@@ -1131,3 +1131,99 @@ test('T-24: Core UI Component Library (F-14, U-05)', async () => {
   assert.ok(emptyStateCode.includes('data-testid="empty-state"'), 'EmptyState must have test ID');
   assert.ok(emptyStateCode.includes('role="region"'), 'EmptyState must have role region for accessibility');
 });
+
+test('T-25: Readable BPMN Viewer, 70% Minimum Zoom & Deduplicated Consecutive Nodes (U-04)', async () => {
+  const fs = await import('fs');
+  const path = await import('path');
+  const { generateCanonicalBpmn2Xml, computeTaskDimensions } = await import('@/services/bpmnXmlGenerator');
+
+  // 1. Acceptance Criterion 1: Consecutive duplicate nodes with same tableName consolidated into [×4]
+  const inputWith4DuplicateDbTasks = {
+    poolName: 'Sales Quotation Engine',
+    discoveredModules: [
+      { moduleName: 'Quotation Header', pagePath: '/quotation/header', tableName: 'quotation table' },
+      { moduleName: 'Quotation Items', pagePath: '/quotation/items', tableName: 'quotation table' },
+      { moduleName: 'Quotation Pricing', pagePath: '/quotation/pricing', tableName: 'quotation table' },
+      { moduleName: 'Quotation Submission', pagePath: '/quotation/submit', tableName: 'quotation table' },
+    ],
+  };
+
+  const xmlOutput = generateCanonicalBpmn2Xml(inputWith4DuplicateDbTasks);
+
+  // Must contain consolidated Persist: quotation table [×4]
+  assert.ok(
+    xmlOutput.includes('Persist: quotation table [×4]'),
+    'Consecutive duplicate DB persist tasks must be consolidated with badge [×4]'
+  );
+
+  // Must NOT contain 4 separate Persist: quotation table nodes
+  const persistMatches = xmlOutput.match(/name="Persist: quotation table"/g) || [];
+  assert.strictEqual(
+    persistMatches.length,
+    0,
+    'Un-badged duplicate Persist: quotation table nodes must not appear'
+  );
+
+  const consolidatedMatches = xmlOutput.match(/name="Persist: quotation table \[×4\]"/g) || [];
+  assert.strictEqual(
+    consolidatedMatches.length,
+    1,
+    'Exactly 1 consolidated DB task must be rendered in the DB lane'
+  );
+
+  // 2. Acceptance Criterion 2: Duplicate identical modules consolidated with multiplier
+  const inputWithIdenticalModules = {
+    discoveredModules: [
+      { moduleName: 'Sales Quotation', pagePath: '/quotation', tableName: 'quotation table' },
+      { moduleName: 'Sales Quotation', pagePath: '/quotation', tableName: 'quotation table' },
+    ],
+  };
+  const collapsedXml = generateCanonicalBpmn2Xml(inputWithIdenticalModules);
+  assert.ok(
+    collapsedXml.includes('Sales Quotation [×2]') || collapsedXml.includes('[×2]'),
+    'Identical modules must be collapsed with multiplier badge'
+  );
+
+  // 3. Acceptance Criterion 3: computeTaskDimensions dynamic node sizing to prevent overflow
+  const shortDim = computeTaskDimensions(['Short']);
+  assert.ok(shortDim.width >= 150, 'Minimum node width must be >= 150px');
+  assert.ok(shortDim.height >= 76, 'Minimum node height must be >= 76px');
+
+  const longLabel = 'Evaluate Invariants [POST /api/v1/commercial/sales-quotations/bulk-approval]';
+  const longDim = computeTaskDimensions([longLabel]);
+  assert.ok(
+    longDim.width >= 180,
+    `Long text must expand node width to accommodate text (got ${longDim.width})`
+  );
+  assert.ok(
+    longDim.height >= 80,
+    `Long text must expand node height to wrap text lines (got ${longDim.height})`
+  );
+
+  // 4. Acceptance Criterion 4: CamundaBpmnViewer.tsx source checks (fit-viewport, min zoom 70%, font >= 11px)
+  const viewerPath = path.resolve(process.cwd(), 'src/components/bpmn/CamundaBpmnViewer.tsx');
+  assert.ok(fs.existsSync(viewerPath), 'CamundaBpmnViewer.tsx must exist');
+  const viewerCode = fs.readFileSync(viewerPath, 'utf-8');
+
+  // Enforces 70% zoom floor
+  assert.ok(
+    viewerCode.includes('currentZoom < 0.70') && viewerCode.includes('canvas.zoom(0.70)'),
+    'CamundaBpmnViewer must enforce minimum zoom floor of 70% (0.70) in fitCanvas'
+  );
+  assert.ok(
+    viewerCode.includes('z < 0.70') && viewerCode.includes('canvas.zoom(0.70)'),
+    'CamundaBpmnViewer must enforce minimum zoom floor of 70% (0.70) in handleResetZoom'
+  );
+
+  // Label font size >= 11px (12px design token standard)
+  assert.ok(
+    viewerCode.includes('font-size: 12px !important;'),
+    'BPMN viewer CSS must enforce font-size: 12px (>= 11px) across shapes, labels, and SVG text'
+  );
+
+  // Word wrapping enabled
+  assert.ok(
+    viewerCode.includes('word-break: break-word !important;'),
+    'BPMN viewer CSS must enforce word wrapping to prevent overflow on 1280px viewports'
+  );
+});

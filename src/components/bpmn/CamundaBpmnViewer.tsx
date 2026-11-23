@@ -134,19 +134,16 @@ export function CamundaBpmnViewer({
             canvas.zoom('fit-viewport', 'auto');
             const currentZoom = canvas.zoom();
             if (Number.isFinite(currentZoom)) {
-              if (currentZoom < 0.65) {
-                try {
-                  canvas.zoom('fit-viewport', { top: 24, right: 24, bottom: 24, left: 24 });
-                } catch {
-                  canvas.zoom(Math.min(Math.max(currentZoom * 1.35, 0.75), 1.1));
-                }
+              // T-25 (U-04): Enforce minimum zoom floor of 70% (0.70) to prevent unreadable 47% scaling
+              if (currentZoom < 0.70) {
+                canvas.zoom(0.70);
               }
               setZoomLevel(canvas.zoom());
             }
           } catch {
             try {
-              canvas.zoom(0.95);
-              setZoomLevel(0.95);
+              canvas.zoom(0.75);
+              setZoomLevel(0.75);
             } catch {}
           }
         };
@@ -252,12 +249,9 @@ export function CamundaBpmnViewer({
       const canvas = viewerRef.current.get('canvas');
       canvas.zoom('fit-viewport', 'auto');
       const z = canvas.zoom();
-      if (Number.isFinite(z) && z < 0.65) {
-        try {
-          canvas.zoom('fit-viewport', { top: 24, right: 24, bottom: 24, left: 24 });
-        } catch {
-          canvas.zoom(Math.min(Math.max(z * 1.35, 0.75), 1.1));
-        }
+      // T-25 (U-04): Enforce minimum zoom floor of 70% (0.70) on viewport reset
+      if (Number.isFinite(z) && z < 0.70) {
+        canvas.zoom(0.70);
       }
       setZoomLevel(canvas.zoom());
     } catch {}
@@ -619,13 +613,20 @@ export function CamundaBpmnViewer({
           fill: #0e1015 !important;
           stroke: #22262e !important;
         }
+        /* T-25 (U-04) & T-21: Typography >= 11px (12px standard) across all BPMN labels and SVG text */
+        .bpmn-dark-theme .djs-shape .djs-visual text,
         .bpmn-dark-theme .djs-shape .djs-label text,
-        .bpmn-dark-theme .djs-label {
+        .bpmn-dark-theme .djs-shape text,
+        .bpmn-dark-theme .djs-label,
+        .bpmn-dark-theme svg text,
+        .bpmn-dark-theme svg tspan {
           fill: #ededed !important;
           font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important;
-          font-size: 11.5px !important;
+          font-size: 12px !important;
           font-weight: 600 !important;
           letter-spacing: 0.01em !important;
+          overflow-wrap: break-word !important;
+          word-break: break-word !important;
         }
         .bpmn-dark-theme .djs-connection .djs-visual path {
           stroke: #4b5563 !important;

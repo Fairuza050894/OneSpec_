@@ -5,6 +5,7 @@
  * - Camunda 8 (Zeebe) Engine Executable (zeebe:taskDefinition, zeebe:ioMapping)
  * - Camunda 7 Engine Executable (camunda:type="external", camunda:topic)
  * Output adheres to Camunda Modeler 5.x / 8.x layout rules with horizontal Pools, 3 Swimlanes, and orthogonal DI coordinates.
+ * T-25 (U-04): Consecutive duplicate node consolidation ([×N] badge), dynamic node sizing, and overflow prevention.
  */
 
 export interface BpmnDiscoveredModuleFlow {
@@ -43,6 +44,52 @@ const escapeXml = (str: string): string =>
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&apos;');
 
+/**
+ * Computes dynamic width and height for BPMN task nodes to avoid text overflow or clipping on 1280px viewports.
+ * Enforces minimum width 150px and maximum 240px, with line wrapping height calculation.
+ */
+export function computeTaskDimensions(labels: string[]): { width: number; height: number } {
+  let maxLen = 0;
+  let maxWordLen = 0;
+  for (const raw of labels) {
+    const label = String(raw || '').trim();
+    if (!label) continue;
+    maxLen = Math.max(maxLen, label.length);
+    const words = label.split(/[\s_\-/.:,;[\]()]+/);
+    for (const w of words) {
+      maxWordLen = Math.max(maxWordLen, w.length);
+    }
+  }
+
+  // Minimum width 150px, up to 240px. Character width ~7.5px average at 12px font
+  const wordWidthNeeded = Math.ceil(maxWordLen * 8 + 32);
+  const totalWidthNeeded = Math.ceil((maxLen / 2.3) * 7.5 + 32);
+  const width = Math.max(150, Math.min(240, Math.max(wordWidthNeeded, totalWidthNeeded)));
+
+  // Compute height based on number of wrapped lines at this width
+  const charsPerLine = Math.max(14, Math.floor((width - 24) / 7.5));
+  const estimatedLines = Math.max(2, Math.ceil(maxLen / charsPerLine));
+  const height = Math.max(76, Math.min(96, estimatedLines * 20 + 24));
+
+  return { width, height };
+}
+
+interface NormalizedModuleFlow {
+  moduleName: string;
+  pagePath: string;
+  inputs?: string[];
+  apiMethod: string;
+  apiPath: string;
+  tableName: string;
+  count: number;
+}
+
+interface ModuleGroup {
+  tableName: string;
+  totalPersistCount: number;
+  modules: NormalizedModuleFlow[];
+}
+
 export function generateCanonicalBpmn2Xml(input: BpmnGeneratorInput = {}): string {
   const poolName = escapeXml(input.poolName || 'Pipeline Workflow Engine Orchestrator');
   const userStoryId = escapeXml(input.userStoryId || 'REQ-US-01');
@@ -65,13 +112,61 @@ export function generateCanonicalBpmn2Xml(input: BpmnGeneratorInput = {}): strin
   const endSuccessName = escapeXml(input.endSuccessName || 'HTTP 200 OK');
   const endErrorName = escapeXml(input.endErrorName || 'HTTP 422 Rejection');
 
-  const modules = (input.discoveredModules || []).filter((m) => m.moduleName || m.pagePath);
-  if (modules.length > 1) {
-    const colStep = 195;
-    const startModX = 400;
-    const gwX = startModX + modules.length * colStep;
-    const poolWidth = Math.max(1100, gwX + 240);
-    const laneWidth = poolWidth - 30;
+  const rawModules = (input.discoveredModules || []).filter((m) => m.moduleName || m.pagePath);
+
+  if (rawModules.length > 0) {
+    // 1. Collapse consecutive identical modules into one with count multiplier
+    const collapsedModules: NormalizedModuleFlow[] = [];
+    for (const m of rawModules) {
+      const modName = (m.moduleName || m.pagePath || '').trim();
+      const pagePath = (m.pagePath || '').trim();
+      const apiMethod = m.apiMethod || 'GET';
+      const apiPath = m.apiPath || pagePath || '/';
+      const tableName = (m.tableName || 'EntityRecords').trim();
+
+      const prev = collapsedModules[collapsedModules.length - 1];
+      if (
+        prev &&
+        prev.moduleName.toLowerCase() === modName.toLowerCase() &&
+        prev.pagePath.toLowerCase() === pagePath.toLowerCase() &&
+        prev.tableName.toLowerCase() === tableName.toLowerCase()
+      ) {
+        prev.count += 1;
+      } else {
+        collapsedModules.push({
+          moduleName: modName,
+          pagePath,
+          inputs: m.inputs,
+          apiMethod,
+          apiPath,
+          tableName,
+          count: 1,
+        });
+      }
+    }
+
+    // 2. Group consecutive modules sharing the same tableName to deduplicate DB tasks (T-25 / U-04)
+    const groups: ModuleGroup[] = [];
+    for (const mod of collapsedModules) {
+      const prevGroup = groups[groups.length - 1];
+      if (prevGroup && prevGroup.tableName.toLowerCase() === mod.tableName.toLowerCase()) {
+        prevGroup.modules.push(mod);
+        prevGroup.totalPersistCount += mod.count;
+      } else {
+        groups.push({
+          tableName: mod.tableName,
+          totalPersistCount: mod.count,
+          modules: [mod],
+        });
+      }
+    }
+
+    // Auth node dimensions
+    const authDim = computeTaskDimensions([userTaskName, gatewayTaskName]);
+    const authX = 190;
+    const authWidth = authDim.width;
+    const authHeight = authDim.height;
+    const startModX = authX + authWidth + 50;
 
     const uiFlowNodeRefs: string[] = ['StartEvent_Trigger', 'UserTask_Interaction'];
     const apiFlowNodeRefs: string[] = ['ServiceTask_GatewayAuth'];
@@ -82,95 +177,160 @@ export function generateCanonicalBpmn2Xml(input: BpmnGeneratorInput = {}): strin
     const diShapes: string[] = [];
     const diEdges: string[] = [];
 
-    // Fixed Auth & Ingress Handshake
+    // Base sequence flows
     sequenceFlows.push(
       `<bpmn:sequenceFlow id="Flow_StartToUserTask" sourceRef="StartEvent_Trigger" targetRef="UserTask_Interaction" />`,
-      `<bpmn:sequenceFlow id="Flow_UserTaskToGatewayAuth" sourceRef="UserTask_Interaction" targetRef="ServiceTask_GatewayAuth" />`,
-      `<bpmn:sequenceFlow id="Flow_GatewayToMod0" sourceRef="ServiceTask_GatewayAuth" targetRef="UserTask_Mod_0" />`
+      `<bpmn:sequenceFlow id="Flow_UserTaskToGatewayAuth" sourceRef="UserTask_Interaction" targetRef="ServiceTask_GatewayAuth" />`
     );
+
+    const authCenterX = authX + Math.round(authWidth / 2);
     diEdges.push(
-      `<bpmndi:BPMNEdge id="Flow_StartToUserTask_di" bpmnElement="Flow_StartToUserTask"><di:waypoint x="166" y="115" /><di:waypoint x="210" y="115" /></bpmndi:BPMNEdge>`,
-      `<bpmndi:BPMNEdge id="Flow_UserTaskToGatewayAuth_di" bpmnElement="Flow_UserTaskToGatewayAuth"><di:waypoint x="275" y="152" /><di:waypoint x="275" y="230" /></bpmndi:BPMNEdge>`,
-      `<bpmndi:BPMNEdge id="Flow_GatewayToMod0_di" bpmnElement="Flow_GatewayToMod0"><di:waypoint x="340" y="267" /><di:waypoint x="370" y="267" /><di:waypoint x="370" y="115" /><di:waypoint x="400" y="115" /></bpmndi:BPMNEdge>`
+      `<bpmndi:BPMNEdge id="Flow_StartToUserTask_di" bpmnElement="Flow_StartToUserTask"><di:waypoint x="156" y="110" /><di:waypoint x="${authX}" y="110" /></bpmndi:BPMNEdge>`,
+      `<bpmndi:BPMNEdge id="Flow_UserTaskToGatewayAuth_di" bpmnElement="Flow_UserTaskToGatewayAuth"><di:waypoint x="${authCenterX}" y="${70 + authHeight}" /><di:waypoint x="${authCenterX}" y="225" /></bpmndi:BPMNEdge>`
     );
 
-    modules.forEach((mod, idx) => {
-      const colX = startModX + idx * colStep;
-      const centerX = colX + 70;
-      const uId = `UserTask_Mod_${idx}`;
-      const sId = `ServiceTask_Mod_${idx}`;
-      const dId = `ServiceTask_Db_${idx}`;
-      const fInUi = idx === 0 ? 'Flow_GatewayToMod0' : `Flow_Db${idx - 1}_To_Mod${idx}`;
-      const fUiToApi = `Flow_Mod${idx}_UiToApi`;
-      const fApiToDb = `Flow_Mod${idx}_ApiToDb`;
-      const fOutDb = idx < modules.length - 1 ? `Flow_Db${idx}_To_Mod${idx + 1}` : 'Flow_LastDbToGateway';
+    let currentX = startModX;
+    let globalModIdx = 0;
+    let prevExitNodeId = 'ServiceTask_GatewayAuth';
+    let prevExitCoords: { x: number; y: number } = { x: authX + authWidth, y: 225 + Math.round(authHeight / 2) };
 
-      uiFlowNodeRefs.push(uId);
-      apiFlowNodeRefs.push(sId);
-      dbFlowNodeRefs.push(dId);
+    groups.forEach((group, groupIdx) => {
+      const groupDbBadge = group.totalPersistCount > 1 ? ` [×${group.totalPersistCount}]` : '';
+      const dbLabel = escapeXml(`Persist: ${group.tableName}${groupDbBadge}`);
+      const dbTaskId = `ServiceTask_Db_Group_${groupIdx}`;
+      dbFlowNodeRefs.push(dbTaskId);
 
-      const modLabel = escapeXml(mod.moduleName || mod.pagePath || `Module ${idx + 1}`);
-      const apiLabel = escapeXml(`${mod.apiMethod || 'GET'} ${mod.apiPath || mod.pagePath || '/'}`);
-      const dbLabel = escapeXml(`Persist: ${mod.tableName || 'EntityRecords'}`);
-      const usRef = `REQ-US-${String(idx + 1).padStart(2, '0')}`;
+      // Track columns in this group
+      const groupColData: Array<{
+        colX: number;
+        width: number;
+        height: number;
+        uId: string;
+        sId: string;
+      }> = [];
 
-      processElements.push(`
+      group.modules.forEach((mod) => {
+        const modCountBadge = mod.count > 1 ? ` [×${mod.count}]` : '';
+        const modLabel = escapeXml(`${mod.moduleName || mod.pagePath || `Module ${globalModIdx + 1}`}${modCountBadge}`);
+        const apiLabel = escapeXml(`${mod.apiMethod || 'GET'} ${mod.apiPath || mod.pagePath || '/'}${modCountBadge}`);
+        const usRef = `REQ-US-${String(globalModIdx + 1).padStart(2, '0')}`;
+
+        const uId = `UserTask_Mod_${globalModIdx}`;
+        const sId = `ServiceTask_Mod_${globalModIdx}`;
+        uiFlowNodeRefs.push(uId);
+        apiFlowNodeRefs.push(sId);
+
+        const colDim = computeTaskDimensions([modLabel, apiLabel, dbLabel]);
+        const colWidth = colDim.width;
+        const colHeight = colDim.height;
+        const colX = currentX;
+        currentX += colWidth + 50;
+
+        groupColData.push({ colX, width: colWidth, height: colHeight, uId, sId });
+
+        processElements.push(`
     <bpmn:userTask id="${uId}" name="${modLabel} UI [${usRef}]">
       <bpmn:documentation>Interactive flow for ${modLabel} (${escapeXml(mod.pagePath)})</bpmn:documentation>
-      <bpmn:incoming>${fInUi}</bpmn:incoming>
-      <bpmn:outgoing>${fUiToApi}</bpmn:outgoing>
+      <bpmn:incoming>Flow_In_${uId}</bpmn:incoming>
+      <bpmn:outgoing>Flow_${uId}_To_${sId}</bpmn:outgoing>
     </bpmn:userTask>
-    <bpmn:serviceTask id="${sId}" name="${apiLabel}" camunda:type="external" camunda:topic="mod-${idx}-api">
+    <bpmn:serviceTask id="${sId}" name="${apiLabel}" camunda:type="external" camunda:topic="mod-${globalModIdx}-api">
       <bpmn:extensionElements>
-        <zeebe:taskDefinition type="mod-${idx}-api" retries="3" />
+        <zeebe:taskDefinition type="mod-${globalModIdx}-api" retries="3" />
       </bpmn:extensionElements>
       <bpmn:documentation>Service contract handler for ${modLabel}</bpmn:documentation>
-      <bpmn:incoming>${fUiToApi}</bpmn:incoming>
-      <bpmn:outgoing>${fApiToDb}</bpmn:outgoing>
-    </bpmn:serviceTask>
-    <bpmn:serviceTask id="${dId}" name="${dbLabel}" camunda:type="external" camunda:topic="mod-${idx}-db">
-      <bpmn:extensionElements>
-        <zeebe:taskDefinition type="mod-${idx}-db" retries="2" />
-      </bpmn:extensionElements>
-      <bpmn:documentation>Database ACID read/write for ${modLabel}</bpmn:documentation>
-      <bpmn:incoming>${fApiToDb}</bpmn:incoming>
-      <bpmn:outgoing>${fOutDb}</bpmn:outgoing>
+      <bpmn:incoming>Flow_${uId}_To_${sId}</bpmn:incoming>
+      <bpmn:outgoing>Flow_Out_${sId}</bpmn:outgoing>
     </bpmn:serviceTask>`);
 
-      sequenceFlows.push(
-        `<bpmn:sequenceFlow id="${fUiToApi}" sourceRef="${uId}" targetRef="${sId}" />`,
-        `<bpmn:sequenceFlow id="${fApiToDb}" sourceRef="${sId}" targetRef="${dId}" />`
-      );
+        diShapes.push(
+          `<bpmndi:BPMNShape id="${uId}_di" bpmnElement="${uId}"><dc:Bounds x="${colX}" y="70" width="${colWidth}" height="${colHeight}" /></bpmndi:BPMNShape>`,
+          `<bpmndi:BPMNShape id="${sId}_di" bpmnElement="${sId}"><dc:Bounds x="${colX}" y="225" width="${colWidth}" height="${colHeight}" /></bpmndi:BPMNShape>`
+        );
+
+        // Connect previous exit node to this module's UI
+        const inFlowId = `Flow_In_${uId}`;
+        sequenceFlows.push(`<bpmn:sequenceFlow id="${inFlowId}" sourceRef="${prevExitNodeId}" targetRef="${uId}" />`);
+
+        const midX = Math.round((prevExitCoords.x + colX) / 2);
+        const uiCenterY = 70 + Math.round(colHeight / 2);
+        diEdges.push(
+          `<bpmndi:BPMNEdge id="${inFlowId}_di" bpmnElement="${inFlowId}"><di:waypoint x="${prevExitCoords.x}" y="${prevExitCoords.y}" /><di:waypoint x="${midX}" y="${prevExitCoords.y}" /><di:waypoint x="${midX}" y="${uiCenterY}" /><di:waypoint x="${colX}" y="${uiCenterY}" /></bpmndi:BPMNEdge>`
+        );
+
+        // Intra-module UI -> API flow
+        const uiToApiFlowId = `Flow_${uId}_To_${sId}`;
+        sequenceFlows.push(`<bpmn:sequenceFlow id="${uiToApiFlowId}" sourceRef="${uId}" targetRef="${sId}" />`);
+        const colCenterX = colX + Math.round(colWidth / 2);
+        diEdges.push(
+          `<bpmndi:BPMNEdge id="${uiToApiFlowId}_di" bpmnElement="${uiToApiFlowId}"><di:waypoint x="${colCenterX}" y="${70 + colHeight}" /><di:waypoint x="${colCenterX}" y="225" /></bpmndi:BPMNEdge>`
+        );
+
+        // Update previous exit to this module's API
+        prevExitNodeId = sId;
+        prevExitCoords = { x: colX + colWidth, y: 225 + Math.round(colHeight / 2) };
+        globalModIdx++;
+      });
+
+      // Position the consolidated DB task under the last column of this group
+      const lastCol = groupColData[groupColData.length - 1];
+      const dbDim = computeTaskDimensions([dbLabel]);
+      const dbWidth = Math.max(lastCol.width, dbDim.width);
+      const dbHeight = Math.max(lastCol.height, dbDim.height);
+      const dbX = lastCol.colX;
+      const dbY = 380;
+
+      processElements.push(`
+    <bpmn:serviceTask id="${dbTaskId}" name="${dbLabel}" camunda:type="external" camunda:topic="db-group-${groupIdx}">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="db-group-${groupIdx}" retries="2" />
+      </bpmn:extensionElements>
+      <bpmn:documentation>Database persistence transaction for ${dbLabel} (consolidated ACID lock)</bpmn:documentation>
+      <bpmn:incoming>Flow_Out_${lastCol.sId}</bpmn:incoming>
+      <bpmn:outgoing>Flow_Db_${groupIdx}_Next</bpmn:outgoing>
+    </bpmn:serviceTask>`);
+
       diShapes.push(
-        `<bpmndi:BPMNShape id="${uId}_di" bpmnElement="${uId}"><dc:Bounds x="${colX}" y="78" width="140" height="74" /></bpmndi:BPMNShape>`,
-        `<bpmndi:BPMNShape id="${sId}_di" bpmnElement="${sId}"><dc:Bounds x="${colX}" y="230" width="140" height="74" /></bpmndi:BPMNShape>`,
-        `<bpmndi:BPMNShape id="${dId}_di" bpmnElement="${dId}"><dc:Bounds x="${colX}" y="385" width="140" height="74" /></bpmndi:BPMNShape>`
-      );
-      diEdges.push(
-        `<bpmndi:BPMNEdge id="${fUiToApi}_di" bpmnElement="${fUiToApi}"><di:waypoint x="${centerX}" y="152" /><di:waypoint x="${centerX}" y="230" /></bpmndi:BPMNEdge>`,
-        `<bpmndi:BPMNEdge id="${fApiToDb}_di" bpmnElement="${fApiToDb}"><di:waypoint x="${centerX}" y="304" /><di:waypoint x="${centerX}" y="385" /></bpmndi:BPMNEdge>`
+        `<bpmndi:BPMNShape id="${dbTaskId}_di" bpmnElement="${dbTaskId}"><dc:Bounds x="${dbX}" y="${dbY}" width="${dbWidth}" height="${dbHeight}" /></bpmndi:BPMNShape>`
       );
 
-      if (idx < modules.length - 1) {
-        const nextX = startModX + (idx + 1) * colStep;
-        const midX = colX + 168;
-        sequenceFlows.push(`<bpmn:sequenceFlow id="${fOutDb}" sourceRef="${dId}" targetRef="UserTask_Mod_${idx + 1}" />`);
-        diEdges.push(
-          `<bpmndi:BPMNEdge id="${fOutDb}_di" bpmnElement="${fOutDb}"><di:waypoint x="${colX + 140}" y="422" /><di:waypoint x="${midX}" y="422" /><di:waypoint x="${midX}" y="115" /><di:waypoint x="${nextX}" y="115" /></bpmndi:BPMNEdge>`
-        );
-      } else {
-        sequenceFlows.push(`<bpmn:sequenceFlow id="${fOutDb}" sourceRef="${dId}" targetRef="Gateway_ValidationDecision" />`);
-        diEdges.push(
-          `<bpmndi:BPMNEdge id="${fOutDb}_di" bpmnElement="${fOutDb}"><di:waypoint x="${colX + 140}" y="422" /><di:waypoint x="${gwX + 25}" y="422" /><di:waypoint x="${gwX + 25}" y="292" /></bpmndi:BPMNEdge>`
-        );
-      }
+      // Connect last module API to the consolidated DB task
+      const apiToDbFlowId = `Flow_Out_${lastCol.sId}`;
+      sequenceFlows.push(`<bpmn:sequenceFlow id="${apiToDbFlowId}" sourceRef="${lastCol.sId}" targetRef="${dbTaskId}" />`);
+      const lastColCenterX = lastCol.colX + Math.round(lastCol.width / 2);
+      diEdges.push(
+        `<bpmndi:BPMNEdge id="${apiToDbFlowId}_di" bpmnElement="${apiToDbFlowId}"><di:waypoint x="${lastColCenterX}" y="${225 + lastCol.height}" /><di:waypoint x="${lastColCenterX}" y="${dbY}" /></bpmndi:BPMNEdge>`
+      );
+
+      // Set DB task as exit for this group
+      prevExitNodeId = dbTaskId;
+      prevExitCoords = { x: dbX + dbWidth, y: dbY + Math.round(dbHeight / 2) };
     });
+
+    // Decision Gateway & End Events
+    const gwX = currentX + 10;
+    const poolWidth = Math.max(1100, gwX + 220);
+    const laneWidth = poolWidth - 30;
 
     uiFlowNodeRefs.push('EndEvent_ErrorFeedback');
     apiFlowNodeRefs.push('Gateway_ValidationDecision');
     dbFlowNodeRefs.push('EndEvent_Success');
 
-    const lastDbId = `ServiceTask_Db_${modules.length - 1}`;
+    // Final edge from last DB task to Gateway
+    const lastDbToGwFlowId = 'Flow_LastDbToGateway';
+    // Replace the pending exit from last group
+    const lastGroupFlowIdx = sequenceFlows.findIndex((f) => f.includes(`id="Flow_Db_${groups.length - 1}_Next"`));
+    if (lastGroupFlowIdx >= 0) {
+      sequenceFlows[lastGroupFlowIdx] = `<bpmn:sequenceFlow id="${lastDbToGwFlowId}" sourceRef="${prevExitNodeId}" targetRef="Gateway_ValidationDecision" />`;
+    } else {
+      sequenceFlows.push(`<bpmn:sequenceFlow id="${lastDbToGwFlowId}" sourceRef="${prevExitNodeId}" targetRef="Gateway_ValidationDecision" />`);
+    }
+
+    const midGwX = Math.round((prevExitCoords.x + gwX) / 2);
+    diEdges.push(
+      `<bpmndi:BPMNEdge id="${lastDbToGwFlowId}_di" bpmnElement="${lastDbToGwFlowId}"><di:waypoint x="${prevExitCoords.x}" y="${prevExitCoords.y}" /><di:waypoint x="${midGwX}" y="${prevExitCoords.y}" /><di:waypoint x="${midGwX}" y="260" /><di:waypoint x="${gwX}" y="260" /></bpmndi:BPMNEdge>`
+    );
+
     return `<?xml version="1.0" encoding="UTF-8"?>
 <bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
   xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
@@ -187,7 +347,7 @@ export function generateCanonicalBpmn2Xml(input: BpmnGeneratorInput = {}): strin
   modeler:executionPlatformVersion="8.5.0">
 
   <bpmn:collaboration id="Collaboration_WorkflowOrchestrator">
-    <bpmn:participant id="Participant_Engine" name="${poolName} (${modules.length} Modules)" processRef="Process_PipelineWorkflow" />
+    <bpmn:participant id="Participant_Engine" name="${poolName} (${groups.length} DB Entity Group / ${collapsedModules.length} Modules)" processRef="Process_PipelineWorkflow" />
   </bpmn:collaboration>
 
   <bpmn:process id="Process_PipelineWorkflow" isExecutable="true">
@@ -216,7 +376,7 @@ export function generateCanonicalBpmn2Xml(input: BpmnGeneratorInput = {}): strin
         <zeebe:taskDefinition type="gateway-auth" retries="3" />
       </bpmn:extensionElements>
       <bpmn:incoming>Flow_UserTaskToGatewayAuth</bpmn:incoming>
-      <bpmn:outgoing>Flow_GatewayToMod0</bpmn:outgoing>
+      <bpmn:outgoing>Flow_In_UserTask_Mod_0</bpmn:outgoing>
     </bpmn:serviceTask>
     ${processElements.join('\n')}
     <bpmn:exclusiveGateway id="Gateway_ValidationDecision" name="${gatewayName}">
@@ -251,40 +411,62 @@ export function generateCanonicalBpmn2Xml(input: BpmnGeneratorInput = {}): strin
         <dc:Bounds x="90" y="345" width="${laneWidth}" height="155" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="StartEvent_Trigger_di" bpmnElement="StartEvent_Trigger">
-        <dc:Bounds x="130" y="97" width="36" height="36" />
+        <dc:Bounds x="120" y="92" width="36" height="36" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="UserTask_Interaction_di" bpmnElement="UserTask_Interaction">
-        <dc:Bounds x="210" y="78" width="130" height="74" />
+        <dc:Bounds x="${authX}" y="70" width="${authWidth}" height="${authHeight}" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="ServiceTask_GatewayAuth_di" bpmnElement="ServiceTask_GatewayAuth">
-        <dc:Bounds x="210" y="230" width="130" height="74" />
+        <dc:Bounds x="${authX}" y="225" width="${authWidth}" height="${authHeight}" />
       </bpmndi:BPMNShape>
       ${diShapes.join('\n      ')}
       <bpmndi:BPMNShape id="Gateway_ValidationDecision_di" bpmnElement="Gateway_ValidationDecision" isMarkerVisible="true">
-        <dc:Bounds x="${gwX}" y="242" width="50" height="50" />
+        <dc:Bounds x="${gwX}" y="235" width="50" height="50" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="EndEvent_Success_di" bpmnElement="EndEvent_Success">
-        <dc:Bounds x="${gwX + 130}" y="404" width="36" height="36" />
+        <dc:Bounds x="${gwX + 130}" y="400" width="36" height="36" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="EndEvent_ErrorFeedback_di" bpmnElement="EndEvent_ErrorFeedback">
-        <dc:Bounds x="${gwX + 130}" y="97" width="36" height="36" />
+        <dc:Bounds x="${gwX + 130}" y="92" width="36" height="36" />
       </bpmndi:BPMNShape>
       ${diEdges.join('\n      ')}
       <bpmndi:BPMNEdge id="Flow_DecisionHappyPath_di" bpmnElement="Flow_DecisionHappyPath">
-        <di:waypoint x="${gwX + 50}" y="267" />
-        <di:waypoint x="${gwX + 90}" y="267" />
-        <di:waypoint x="${gwX + 90}" y="422" />
-        <di:waypoint x="${gwX + 130}" y="422" />
+        <di:waypoint x="${gwX + 50}" y="260" />
+        <di:waypoint x="${gwX + 90}" y="260" />
+        <di:waypoint x="${gwX + 90}" y="418" />
+        <di:waypoint x="${gwX + 130}" y="418" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_DecisionNegativePath_di" bpmnElement="Flow_DecisionNegativePath">
-        <di:waypoint x="${gwX + 25}" y="242" />
-        <di:waypoint x="${gwX + 25}" y="115" />
-        <di:waypoint x="${gwX + 130}" y="115" />
+        <di:waypoint x="${gwX + 25}" y="235" />
+        <di:waypoint x="${gwX + 25}" y="110" />
+        <di:waypoint x="${gwX + 130}" y="110" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>
 </bpmn:definitions>`;
   }
+
+  // Fallback single-flow process with dynamic task dimensions
+  const userDim = computeTaskDimensions([userTaskName]);
+  const authDim = computeTaskDimensions([gatewayTaskName]);
+  const valDim = computeTaskDimensions([serviceTaskName]);
+  const dbDim = computeTaskDimensions([dbTaskName]);
+
+  const userW = userDim.width;
+  const userH = userDim.height;
+  const authW = authDim.width;
+  const authH = authDim.height;
+  const valW = valDim.width;
+  const valH = valDim.height;
+  const dbW = dbDim.width;
+  const dbH = dbDim.height;
+
+  const authX = 220;
+  const valX = authX + Math.max(authW, userW) + 50;
+  const gwX = valX + valW + 50;
+  const dbX = gwX + 90;
+  const poolW = Math.max(1050, dbX + dbW + 160);
+  const laneW = poolW - 30;
 
   return `<?xml version="1.0" encoding="UTF-8"?>
 <bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
@@ -297,7 +479,7 @@ export function generateCanonicalBpmn2Xml(input: BpmnGeneratorInput = {}): strin
   id="Definitions_PipelineOrchestrator"
   targetNamespace="http://bpmn.io/schema/bpmn"
   exporter="OneSpec SDLC Studio"
-  exporterVersion="2.1.0"
+  exporterVersion="2.2.0"
   modeler:executionPlatform="Camunda Cloud"
   modeler:executionPlatformVersion="8.5.0">
 
@@ -409,124 +591,123 @@ export function generateCanonicalBpmn2Xml(input: BpmnGeneratorInput = {}): strin
     <bpmn:sequenceFlow id="Flow_DbToSuccess" sourceRef="ServiceTask_DbCommit" targetRef="EndEvent_Success" />
   </bpmn:process>
 
-  <!-- Canonical Diagram Interchange (DI) Layout -->
   <bpmndi:BPMNDiagram id="BPMNDiagram_Orchestrator">
     <bpmndi:BPMNPlane id="BPMNPlane_Orchestrator" bpmnElement="Collaboration_WorkflowOrchestrator">
       <!-- Participant Pool Shape -->
       <bpmndi:BPMNShape id="Participant_Engine_di" bpmnElement="Participant_Engine" isHorizontal="true">
-        <dc:Bounds x="60" y="40" width="1020" height="420" />
+        <dc:Bounds x="60" y="40" width="${poolW}" height="460" />
       </bpmndi:BPMNShape>
 
       <!-- Lane 1: UI Shape -->
       <bpmndi:BPMNShape id="Lane_UI_di" bpmnElement="Lane_UI" isHorizontal="true">
-        <dc:Bounds x="90" y="40" width="990" height="130" />
+        <dc:Bounds x="90" y="40" width="${laneW}" height="150" />
       </bpmndi:BPMNShape>
 
       <!-- Lane 2: API Gateway & Service Invariants Shape -->
       <bpmndi:BPMNShape id="Lane_API_di" bpmnElement="Lane_API" isHorizontal="true">
-        <dc:Bounds x="90" y="170" width="990" height="140" />
+        <dc:Bounds x="90" y="190" width="${laneW}" height="155" />
       </bpmndi:BPMNShape>
 
       <!-- Lane 3: Persistence Shape -->
       <bpmndi:BPMNShape id="Lane_DB_di" bpmnElement="Lane_DB" isHorizontal="true">
-        <dc:Bounds x="90" y="310" width="990" height="150" />
+        <dc:Bounds x="90" y="345" width="${laneW}" height="155" />
       </bpmndi:BPMNShape>
 
       <!-- Start Event (Lane 1) -->
       <bpmndi:BPMNShape id="StartEvent_Trigger_di" bpmnElement="StartEvent_Trigger">
-        <dc:Bounds x="140" y="87" width="36" height="36" />
+        <dc:Bounds x="130" y="92" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="125" y="128" width="66" height="14" />
+          <dc:Bounds x="115" y="133" width="66" height="14" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
 
       <!-- User Task (Lane 1) -->
       <bpmndi:BPMNShape id="UserTask_Interaction_di" bpmnElement="UserTask_Interaction">
-        <dc:Bounds x="220" y="65" width="130" height="80" />
+        <dc:Bounds x="${authX}" y="70" width="${userW}" height="${userH}" />
       </bpmndi:BPMNShape>
 
       <!-- Service Task 1: Gateway Auth (Lane 2) -->
       <bpmndi:BPMNShape id="ServiceTask_GatewayAuth_di" bpmnElement="ServiceTask_GatewayAuth">
-        <dc:Bounds x="220" y="200" width="140" height="80" />
+        <dc:Bounds x="${authX}" y="225" width="${authW}" height="${authH}" />
       </bpmndi:BPMNShape>
 
       <!-- Service Task 2: Backend Validation (Lane 2) -->
       <bpmndi:BPMNShape id="ServiceTask_BackendValidation_di" bpmnElement="ServiceTask_BackendValidation">
-        <dc:Bounds x="410" y="200" width="150" height="80" />
+        <dc:Bounds x="${valX}" y="225" width="${valW}" height="${valH}" />
       </bpmndi:BPMNShape>
 
       <!-- Exclusive Gateway Decision (Lane 2) -->
       <bpmndi:BPMNShape id="Gateway_ValidationDecision_di" bpmnElement="Gateway_ValidationDecision" isMarkerVisible="true">
-        <dc:Bounds x="610" y="215" width="50" height="50" />
+        <dc:Bounds x="${gwX}" y="235" width="50" height="50" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="600" y="272" width="70" height="14" />
+          <dc:Bounds x="${gwX - 10}" y="292" width="70" height="14" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
 
       <!-- Service Task 3: DB Commit (Lane 3) -->
       <bpmndi:BPMNShape id="ServiceTask_DbCommit_di" bpmnElement="ServiceTask_DbCommit">
-        <dc:Bounds x="720" y="345" width="150" height="80" />
+        <dc:Bounds x="${dbX}" y="380" width="${dbW}" height="${dbH}" />
       </bpmndi:BPMNShape>
 
       <!-- End Event: Success (Lane 3) -->
       <bpmndi:BPMNShape id="EndEvent_Success_di" bpmnElement="EndEvent_Success">
-        <dc:Bounds x="930" y="367" width="36" height="36" />
+        <dc:Bounds x="${dbX + dbW + 40}" y="402" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="915" y="410" width="66" height="14" />
+          <dc:Bounds x="${dbX + dbW + 25}" y="445" width="66" height="14" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
 
       <!-- End Event: Error Feedback (Lane 1) -->
       <bpmndi:BPMNShape id="EndEvent_ErrorFeedback_di" bpmnElement="EndEvent_ErrorFeedback">
-        <dc:Bounds x="780" y="87" width="36" height="36" />
+        <dc:Bounds x="${dbX + dbW + 40}" y="92" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="760" y="128" width="76" height="14" />
+          <dc:Bounds x="${dbX + dbW + 20}" y="133" width="76" height="14" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
 
       <!-- Edges / Sequence Flows -->
       <bpmndi:BPMNEdge id="Flow_StartToUserTask_di" bpmnElement="Flow_StartToUserTask">
-        <di:waypoint x="176" y="105" />
-        <di:waypoint x="220" y="105" />
+        <di:waypoint x="166" y="110" />
+        <di:waypoint x="${authX}" y="110" />
       </bpmndi:BPMNEdge>
 
       <bpmndi:BPMNEdge id="Flow_UserTaskToGatewayAuth_di" bpmnElement="Flow_UserTaskToGatewayAuth">
-        <di:waypoint x="285" y="145" />
-        <di:waypoint x="285" y="200" />
+        <di:waypoint x="${authX + Math.round(userW / 2)}" y="${70 + userH}" />
+        <di:waypoint x="${authX + Math.round(userW / 2)}" y="225" />
       </bpmndi:BPMNEdge>
 
       <bpmndi:BPMNEdge id="Flow_GatewayToValidation_di" bpmnElement="Flow_GatewayToValidation">
-        <di:waypoint x="360" y="240" />
-        <di:waypoint x="410" y="240" />
+        <di:waypoint x="${authX + authW}" y="${225 + Math.round(authH / 2)}" />
+        <di:waypoint x="${valX}" y="${225 + Math.round(valH / 2)}" />
       </bpmndi:BPMNEdge>
 
       <bpmndi:BPMNEdge id="Flow_ValidationToDecision_di" bpmnElement="Flow_ValidationToDecision">
-        <di:waypoint x="560" y="240" />
-        <di:waypoint x="610" y="240" />
+        <di:waypoint x="${valX + valW}" y="${225 + Math.round(valH / 2)}" />
+        <di:waypoint x="${gwX}" y="260" />
       </bpmndi:BPMNEdge>
 
       <bpmndi:BPMNEdge id="Flow_DecisionHappyPath_di" bpmnElement="Flow_DecisionHappyPath">
-        <di:waypoint x="660" y="240" />
-        <di:waypoint x="690" y="240" />
-        <di:waypoint x="690" y="385" />
-        <di:waypoint x="720" y="385" />
+        <di:waypoint x="${gwX + 50}" y="260" />
+        <di:waypoint x="${dbX - 25}" y="260" />
+        <di:waypoint x="${dbX - 25}" y="${380 + Math.round(dbH / 2)}" />
+        <di:waypoint x="${dbX}" y="${380 + Math.round(dbH / 2)}" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="670" y="310" width="65" height="14" />
+          <dc:Bounds x="${dbX - 45}" y="315" width="65" height="14" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
 
       <bpmndi:BPMNEdge id="Flow_DecisionNegativePath_di" bpmnElement="Flow_DecisionNegativePath">
-        <di:waypoint x="635" y="215" />
-        <di:waypoint x="635" y="105" />
-        <di:waypoint x="780" y="105" />
+        <di:waypoint x="${gwX + 25}" y="235" />
+        <di:waypoint x="${gwX + 25}" y="110" />
+        <di:waypoint x="${dbX + dbW + 40}" y="110" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="645" y="150" width="70" height="14" />
+          <dc:Bounds x="${gwX + 35}" y="160" width="70" height="14" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
 
       <bpmndi:BPMNEdge id="Flow_DbToSuccess_di" bpmnElement="Flow_DbToSuccess">
-        <di:waypoint x="870" y="385" />
-        <di:waypoint x="930" y="385" />
+        <di:waypoint x="${dbX + dbW}" y="${380 + Math.round(dbH / 2)}" />
+        <di:waypoint x="${dbX + dbW + 40}" y="420" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

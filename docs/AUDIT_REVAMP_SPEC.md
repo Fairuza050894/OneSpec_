@@ -280,6 +280,14 @@ Format tiap tiket: **Tujuan · File · Perubahan tepat · Kriteria terima · Tes
   4. Komponen `EvidenceChip.tsx`, `MetricValue.tsx`, dan `EmptyState.tsx` diverifikasi memenuhi standar aksesibilitas dan provenance model Bagian 3 (menyelesaikan F-14).
 - **Kriteria terima:** Semua komponen inti UI terverifikasi; grep menunjukkan step 07 dan 12 memakai GateBanner tanpa duplikasi logika gate terpisah; 49 unit test otomatis lulus tanpa error type checking.
 #### T-25 — Viewer BPMN yang terbaca (U-04)
+- **Status:** SELESAI (`fix(T-25)`)
+- **File:** `src/components/bpmn/CamundaBpmnViewer.tsx`, `src/services/bpmnXmlGenerator.ts`, `src/__tests__/compilerAndNoiseFilter.test.ts`
+- **Perubahan:**
+  1. `CamundaBpmnViewer.tsx`: Menerapkan penegakan batas bawah zoom minimum 70% (`canvas.zoom(0.70)`) saat pertama kali muncul (`fitCanvas`) maupun saat reset viewport (`handleResetZoom`), mencegah penskalaan diagram menjadi terlalu kecil (47%) yang membuat teks tidak terbaca.
+  2. `CamundaBpmnViewer.tsx`: Memperbarui styling CSS Dark Mode sehingga seluruh teks node, label, SVG text, dan tspan memiliki ukuran font minimum 12px (`font-size: 12px !important;`, memenuhi syarat $\ge 11\text{px}$ dan token desain T-21) dengan wrapping `overflow-wrap: break-word` dan `word-break: break-word`.
+  3. `bpmnXmlGenerator.ts`: Menggabungkan node persistensi database berurutan yang menargetkan tabel yang sama (mis. `Persist: quotation table` 4 kali) menjadi satu node konsolidasi dengan badge pengali `Persist: quotation table [×4]`. Juga mengonsolidasi modul identik dengan badge pengali `[×N]`.
+  4. `bpmnXmlGenerator.ts`: Menerapkan fungsi `computeTaskDimensions` untuk menghitung lebar (150px–240px) dan tinggi (76px–96px) node secara dinamis berdasarkan panjang teks dan kata terpanjang, dengan jarak antar kolom proporsional (`colStep = colWidth + 50`), sehingga teks tidak mengalami overflow atau keluar dari kotak node pada lebar 1280px.
+- **Kriteria terima:** Diagram multi-modul dengan 4 modul pada tabel yang sama menghasilkan tepat 1 node `Persist: quotation table [×4]`; modul identik terduplikasi terkelompok dengan badge; dimensi bounding box task dinamis; zoom floor 70% dan tipografi $\ge 11\text{px}$ terverifikasi; 50 unit test otomatis lulus tanpa error type checking.
 #### T-26 — Kelengkapan i18n (U-08)
 
 ---
