@@ -14,6 +14,8 @@ export interface ModuleScreenshotProps {
   title?: string;
   /** Shows a compact "blueprint" tag whenever the capture was replaced. */
   showSourceBadge?: boolean;
+  onLoad?: (event: React.SyntheticEvent<HTMLImageElement>) => void;
+  onError?: (event: React.SyntheticEvent<HTMLImageElement>) => void;
 }
 
 /**
@@ -30,6 +32,8 @@ export function ModuleScreenshot({
   className,
   title,
   showSourceBadge = true,
+  onLoad,
+  onError,
 }: ModuleScreenshotProps) {
   const fallbackSvg =
     blueprintDataUrl ||
@@ -79,7 +83,9 @@ export function ModuleScreenshot({
         title={title}
         data-screenshot-source={usedBlueprint ? 'blueprint' : 'capture'}
         className={`w-full min-h-[260px] bg-slate-950 object-contain block ${className || ''}`}
+        onLoad={onLoad}
         onError={(event) => {
+          onError?.(event);
           const img = event.currentTarget;
           if (img.dataset.blueprintFallback === '1') return;
           img.dataset.blueprintFallback = '1';

@@ -687,3 +687,93 @@ test('T-19: Empirical Evidence for Security Verdicts and Honest DAST Grading (F-
   assert.equal(api2Leaked.evidence?.response.status, 200);
   assert.equal(probedLeaked.securityPostureGrade, 'F', 'Critical vulnerability must yield Grade F');
 });
+
+test('T-20: Broken Image & Callout Pin Isolation (F-29)', async () => {
+  const React = await import('react');
+  const { renderToStaticMarkup } = await import('react-dom/server');
+  const { ModuleVisualViewer } = await import('../components/portal/SingleProductDeepReader');
+  const { EmptyState } = await import('../components/ui/EmptyState');
+  const { GET: manualAssetsGet } = await import('../app/api/manual-assets/[...path]/route');
+  const { NextRequest } = await import('next/server');
+
+  const samplePins = [
+    { calloutNumber: 1, xPercent: 15, yPercent: 20, label: 'Search Input', kind: 'FILTER' },
+    { calloutNumber: 2, xPercent: 80, yPercent: 40, label: 'Submit Button', kind: 'BUTTON' },
+    { calloutNumber: 3, xPercent: 50, yPercent: 60, label: 'Sub-Tab Details', kind: 'SUB_TAB' },
+  ];
+
+  // 1. Acceptance Criterion 1: Tidak ada aset (screenshotSrc null/undefined/missing) -> render EmptyState, pin disembunyikan (0 pin)
+  const noAssetHtml = renderToStaticMarkup(
+    React.createElement(ModuleVisualViewer, {
+      screenshotSrc: null,
+      moduleName: 'Sales Orders',
+      visualCalloutPins: samplePins,
+      isId: true,
+    })
+  );
+
+  assert.ok(noAssetHtml.includes('Screenshot belum ada. Jalankan Re-Capture Screenshots'), 'Must render EmptyState description when asset is missing');
+  assert.ok(noAssetHtml.includes('data-testid="empty-state"'), 'Must render data-testid="empty-state"');
+  assert.equal(noAssetHtml.includes('data-callout-pin="true"'), false, 'Pins must be completely hidden when asset is missing');
+  assert.equal(noAssetHtml.includes('callout-pin-1'), false, 'Pin 1 must NOT exist when asset is missing');
+  assert.equal(noAssetHtml.includes('callout-pin-2'), false, 'Pin 2 must NOT exist when asset is missing');
+  assert.equal(noAssetHtml.includes('callout-pin-3'), false, 'Pin 3 must NOT exist when asset is missing');
+
+  // 2. Acceptance Criterion 2: Gambar gagal dimuat (onError / initialLoaded=false) -> tidak ada elemen pin
+  const loadingHtml = renderToStaticMarkup(
+    React.createElement(ModuleVisualViewer, {
+      screenshotSrc: 'http://invalid-broken-domain-test.local/missing-image.png',
+      moduleName: 'Sales Orders',
+      visualCalloutPins: samplePins,
+      isId: true,
+      initialLoaded: false,
+    })
+  );
+
+  // In un-loaded state, image element renders for browser to probe, but pins MUST NOT be rendered
+  assert.ok(loadingHtml.includes('<img'), 'Image tag renders to allow browser to trigger onLoad/onError');
+  assert.equal(loadingHtml.includes('data-callout-pin="true"'), false, 'Pins must NOT be rendered before image successfully loads');
+  assert.equal(loadingHtml.includes('callout-pin-1'), false);
+
+  // 3. Acceptance Criterion 3: Pin HANYA dirender bila gambar sukses dimuat (initialLoaded=true)
+  const validScreenshotDataUrl = `data:image/png;base64,${'iVBORw0KGgoAAAANSUhEUgAA'.padEnd(2000, 'A')}`;
+  const loadedHtml = renderToStaticMarkup(
+    React.createElement(ModuleVisualViewer, {
+      screenshotSrc: validScreenshotDataUrl,
+      moduleName: 'Sales Orders',
+      visualCalloutPins: samplePins,
+      isId: true,
+      initialLoaded: true,
+    })
+  );
+
+  assert.ok(loadedHtml.includes('<img'), 'Loaded image must render');
+  assert.ok(loadedHtml.includes('data-callout-pin="true"'), 'Pins must be rendered when image is successfully loaded');
+  assert.ok(loadedHtml.includes('data-testid="callout-pin-1"'), 'Pin 1 must exist');
+  assert.ok(loadedHtml.includes('data-testid="callout-pin-2"'), 'Pin 2 must exist');
+  assert.ok(loadedHtml.includes('data-testid="callout-pin-3"'), 'Pin 3 must exist');
+  assert.equal(loadedHtml.includes('data-testid="empty-state"'), false, 'EmptyState must NOT be rendered when image is successfully loaded');
+
+  // 4. Acceptance Criterion 4: Standalone EmptyState component accessibility and CTA button
+  let recaptureTriggered = false;
+  const emptyStateHtml = renderToStaticMarkup(
+    React.createElement(EmptyState, {
+      title: 'Screenshot Belum Ada',
+      description: 'Screenshot belum ada. Jalankan Re-Capture Screenshots',
+      actionLabel: 'Potret Ulang Screenshot',
+      onAction: () => { recaptureTriggered = true; },
+    })
+  );
+  assert.ok(emptyStateHtml.includes('role="region"'));
+  assert.ok(emptyStateHtml.includes('Screenshot Belum Ada'));
+  assert.ok(emptyStateHtml.includes('Screenshot belum ada. Jalankan Re-Capture Screenshots'));
+  assert.ok(emptyStateHtml.includes('Potret Ulang Screenshot'));
+
+  // 5. Acceptance Criterion 5: manual-assets route returns 404 for missing assets (firing onError in browser)
+  const req = new NextRequest('http://localhost:3000/api/manual-assets/nonexistent-screenshot.png');
+  const res = await manualAssetsGet(req, { params: Promise.resolve({ path: ['nonexistent-screenshot.png'] }) });
+  assert.equal(res.status, 404, 'Missing asset must return HTTP 404');
+  const body = await res.json();
+  assert.equal(body.error, 'Asset not found');
+  assert.equal(body.message, 'Screenshot belum ada. Jalankan Re-Capture Screenshots');
+});

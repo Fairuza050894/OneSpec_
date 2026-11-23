@@ -67,12 +67,19 @@ export async function GET(
     }
   }
 
-  const svg = createFallbackSvg(fileName.replace(/\.[^.]+$/, '').replace(/[-_]/g, ' '));
-  return new NextResponse(svg, {
-    status: 200,
-    headers: {
-      'Content-Type': 'image/svg+xml',
-      'Cache-Control': 'no-store',
-    },
-  });
+  // T-20 (F-29): Return 404 when asset does not exist so <img> fires onError and renders EmptyState
+  return new NextResponse(
+    JSON.stringify({
+      error: 'Asset not found',
+      message: 'Screenshot belum ada. Jalankan Re-Capture Screenshots',
+      fileName,
+    }),
+    {
+      status: 404,
+      headers: {
+        'Content-Type': 'application/json',
+        'Cache-Control': 'no-store',
+      },
+    }
+  );
 }

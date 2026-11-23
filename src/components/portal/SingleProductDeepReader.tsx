@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import {
   FileText,
   Check,
@@ -51,6 +51,7 @@ import {
   isBlankOrMissingScreenshot,
 } from '@/lib/featureModuleBlueprint';
 import { ModuleScreenshot } from '@/components/shared/ModuleScreenshot';
+import { EmptyState } from '@/components/ui/EmptyState';
 
 function normalizeManualImgSrc(raw?: string | null, fallback = ''): string {
   if (!raw) return fallback;
@@ -65,10 +66,130 @@ function normalizeManualImgSrc(raw?: string | null, fallback = ''): string {
     }
     return s;
   }
-  if (s.startsWith('blob:') || s.startsWith('http://') || s.startsWith('https://')) {
+  if (s.startsWith('/') || s.startsWith('blob:') || s.startsWith('http://') || s.startsWith('https://')) {
     return s;
   }
   return fallback;
+}
+
+export interface ModuleVisualViewerProps {
+  screenshotSrc?: string | null;
+  blueprintDataUrl?: string;
+  moduleName: string;
+  visualCalloutPins?: Array<{
+    calloutNumber: number;
+    xPercent: number;
+    yPercent: number;
+    label: string;
+    kind?: string;
+  }>;
+  isId?: boolean;
+  onRecapture?: () => void;
+  isRecapturing?: boolean;
+  initialLoaded?: boolean;
+  initialError?: boolean;
+}
+
+/**
+ * T-20 (F-29): ModuleVisualViewer
+ * Bila gambar gagal dimuat (onError) atau tidak ada aset -> render EmptyState dan sembunyikan pin.
+ * Pin hanya dirender bila gambar sukses dimuat.
+ */
+export function ModuleVisualViewer({
+  screenshotSrc,
+  blueprintDataUrl,
+  moduleName,
+  visualCalloutPins = [],
+  isId = false,
+  onRecapture,
+  isRecapturing = false,
+  initialLoaded,
+  initialError,
+}: ModuleVisualViewerProps) {
+  const isDataUrl = typeof screenshotSrc === 'string' && screenshotSrc.startsWith('data:image/');
+  const isInvalidDataUrl = isDataUrl && isBlankOrMissingScreenshot(screenshotSrc);
+  const hasAsset = Boolean(
+    screenshotSrc &&
+      typeof screenshotSrc === 'string' &&
+      screenshotSrc.trim().length > 0 &&
+      !isInvalidDataUrl
+  );
+
+  const [hasError, setHasError] = useState(initialError ?? false);
+  const [isLoaded, setIsLoaded] = useState(initialLoaded ?? false);
+
+  useEffect(() => {
+    if (!hasAsset) {
+      setHasError(true);
+      setIsLoaded(false);
+    } else {
+      setHasError(initialError ?? false);
+      if (initialLoaded !== undefined) {
+        setIsLoaded(initialLoaded);
+      }
+    }
+  }, [screenshotSrc, hasAsset, initialLoaded, initialError]);
+
+  const emptyTitle = isId ? 'Screenshot Belum Ada' : 'Screenshot Not Available';
+  const emptyDesc = 'Screenshot belum ada. Jalankan Re-Capture Screenshots';
+  const emptyAction = isId ? 'Potret Ulang Screenshot' : 'Re-Capture Screenshots';
+
+  // T-20 (F-29): Bila gambar gagal dimuat (onError) atau tidak ada aset -> render EmptyState dan sembunyikan pin.
+  if (!hasAsset || hasError) {
+    return (
+      <EmptyState
+        title={emptyTitle}
+        description={emptyDesc}
+        actionLabel={onRecapture ? emptyAction : undefined}
+        onAction={onRecapture}
+        actionLoading={isRecapturing}
+        className="min-h-[260px]"
+      />
+    );
+  }
+
+  return (
+    <div className="relative w-full min-h-[260px] overflow-hidden rounded-[2px] border border-[#22262E] bg-slate-950 flex items-center justify-center">
+      <img
+        src={screenshotSrc as string}
+        alt={moduleName}
+        className="w-full min-h-[260px] bg-slate-950 object-contain block"
+        onLoad={() => {
+          setIsLoaded(true);
+          setHasError(false);
+        }}
+        onError={() => {
+          setHasError(true);
+          setIsLoaded(false);
+        }}
+      />
+      {/* Pin hanya dirender bila gambar sukses dimuat */}
+      {isLoaded &&
+        !hasError &&
+        visualCalloutPins.map((pin) => (
+          <div
+            key={pin.calloutNumber}
+            data-callout-pin="true"
+            data-testid={`callout-pin-${pin.calloutNumber}`}
+            style={{
+              left: `${pin.xPercent}%`,
+              top: `${pin.yPercent}%`,
+              transform: 'translate(-50%, -50%)',
+            }}
+            title={`#${pin.calloutNumber}: ${pin.label}`}
+            className={`absolute w-6 h-6 rounded-full border-2 border-white text-white font-mono text-[11px] font-bold flex items-center justify-center shadow-lg ${
+              pin.kind === 'FILTER'
+                ? 'bg-[#D97706]'
+                : pin.kind === 'SUB_TAB'
+                ? 'bg-[#059669]'
+                : 'bg-[#2563EB]'
+            }`}
+          >
+            {pin.calloutNumber}
+          </div>
+        ))}
+    </div>
+  );
 }
 
 export interface SingleProductDeepReaderProps {
@@ -961,46 +1082,25 @@ export function SingleProductDeepReader({
                   {(manualSubTab === 'VISUAL' || manualSubTab === 'ALL') && (
                     <div className="lg:col-span-5 lg:sticky lg:top-4 self-start space-y-4">
                       {/* Screenshot with Numbered Callout Pins */}
-                      {screenshotSrc && (
-                        <div className="bg-[#111317] border border-[#22262E] rounded-[3px] p-3 space-y-2">
-                          <div className="text-[10px] font-mono text-[#10B981] flex items-center gap-1.5 uppercase font-bold">
-                            <Camera className="h-3.5 w-3.5" />
-                            <span>
-                              {isId
-                                ? `Tangkapan Layar & Pin Navigasi Visual (#1..#${m.visualCalloutPins?.length || 0})`
-                                : `Visual Screen Capture & Numbered Pins (#1..#${m.visualCalloutPins?.length || 0})`}
-                            </span>
-                          </div>
-                          <div className="relative w-full min-h-[260px] overflow-hidden rounded-[2px] border border-[#22262E] bg-slate-950">
-                            <ModuleScreenshot
-                              src={normalizeManualImgSrc(screenshotSrc)}
-                              blueprintDataUrl={blueprintDataUrl}
-                              alt={guide.moduleName}
-                              className="w-full min-h-[260px] bg-slate-950 object-contain block"
-                            />
-                            {(m.visualCalloutPins || []).map((pin) => (
-                              <div
-                                key={pin.calloutNumber}
-                                style={{
-                                  left: `${pin.xPercent}%`,
-                                  top: `${pin.yPercent}%`,
-                                  transform: 'translate(-50%, -50%)',
-                                }}
-                                title={`#${pin.calloutNumber}: ${pin.label}`}
-                                className={`absolute w-6 h-6 rounded-full border-2 border-white text-white font-mono text-[11px] font-bold flex items-center justify-center shadow-lg ${
-                                  pin.kind === 'FILTER'
-                                    ? 'bg-[#D97706]'
-                                    : pin.kind === 'SUB_TAB'
-                                    ? 'bg-[#059669]'
-                                    : 'bg-[#2563EB]'
-                                }`}
-                              >
-                                {pin.calloutNumber}
-                              </div>
-                            ))}
-                          </div>
+                      <div className="bg-[#111317] border border-[#22262E] rounded-[3px] p-3 space-y-2">
+                        <div className="text-[10px] font-mono text-[#10B981] flex items-center gap-1.5 uppercase font-bold">
+                          <Camera className="h-3.5 w-3.5" />
+                          <span>
+                            {isId
+                              ? `Tangkapan Layar & Pin Navigasi Visual (#1..#${m.visualCalloutPins?.length || 0})`
+                              : `Visual Screen Capture & Numbered Pins (#1..#${m.visualCalloutPins?.length || 0})`}
+                          </span>
                         </div>
-                      )}
+                        <ModuleVisualViewer
+                          screenshotSrc={rawShot ? normalizeManualImgSrc(rawShot) : null}
+                          blueprintDataUrl={blueprintDataUrl}
+                          moduleName={guide.moduleName}
+                          visualCalloutPins={m.visualCalloutPins}
+                          isId={isId}
+                          onRecapture={onRecaptureScreenshots}
+                          isRecapturing={isRecapturingScreenshots}
+                        />
+                      </div>
 
                       {/* Seksi 1: Overview & Purpose */}
                       <div className="p-3 bg-[#111317] border border-[#22262E] rounded-[3px] space-y-2 text-[12px]">
