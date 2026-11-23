@@ -956,3 +956,102 @@ test('T-22: Runner Header & Consolidated Toolbar Ergonomics (U-01)', async () =>
     'Step07ExecutionRunner must not use sub-12px text-[11.5px]'
   );
 });
+
+test('T-23: Navigation Simplification, 5 Stages, Step Status & Executive Overview (U-03, U-06, U-07, U-09)', async () => {
+  const fs = await import('fs');
+  const path = await import('path');
+  const { computeStepStatus } = await import('@/components/shared/StageNav');
+
+  // 1. Acceptance Criterion: computeStepStatus returns STALE ("Basi") when isStale is true and step has data
+  const mockStateWithData: any = {
+    appName: 'TestTargetApp',
+    discoveryResult: { apiEndpoints: [{ path: '/api/v1/users' }], databaseTables: [] },
+    brdMatrixRows: [{ ruleId: 'BR-01' }],
+    rtmRows: [{ testId: 'TC-01', executionVerdict: 'PASSED' }],
+    gapAuditSummary: { totalDiscrepancies: 0 },
+    executionTraces: [{ stage: 'E2E_API', durationMs: 120 }],
+    complianceAssessment: { score: 90 },
+    owaspDastSummary: { findings: [] },
+    smtVerificationSummary: { invariants: [] },
+    delphiConsensusSummary: { consensusReached: true },
+    releaseSignOff: { approvedBy: 'Lead QA' },
+  };
+
+  // When isStale is true, steps with data must be STALE (Basi)
+  assert.strictEqual(computeStepStatus(1, mockStateWithData, true), 'STALE');
+  assert.strictEqual(computeStepStatus(3, mockStateWithData, true), 'STALE');
+  assert.strictEqual(computeStepStatus(4, mockStateWithData, true), 'STALE');
+  assert.strictEqual(computeStepStatus(7, mockStateWithData, true), 'STALE');
+  assert.strictEqual(computeStepStatus(9, mockStateWithData, true), 'STALE');
+
+  // When isStale is false, steps with data must be COMPLETED (Selesai)
+  assert.strictEqual(computeStepStatus(1, mockStateWithData, false), 'COMPLETED');
+  assert.strictEqual(computeStepStatus(3, mockStateWithData, false), 'COMPLETED');
+
+  // Steps without data must be NOT_RUN (Belum dijalankan)
+  const emptyState: any = null;
+  assert.strictEqual(computeStepStatus(1, emptyState, false), 'NOT_RUN');
+  assert.strictEqual(computeStepStatus(3, emptyState, true), 'NOT_RUN'); // Even when stale, no-data steps are NOT_RUN
+
+  // Active running step must be RUNNING (Berjalan)
+  assert.strictEqual(computeStepStatus(1, mockStateWithData, false, 1), 'RUNNING');
+  assert.strictEqual(computeStepStatus(5, emptyState, false, 5), 'RUNNING');
+
+  // 2. StageNav.tsx: 5 Stages grouping 12 steps (U-03)
+  const stageNavPath = path.resolve(process.cwd(), 'src/components/shared/StageNav.tsx');
+  assert.ok(fs.existsSync(stageNavPath), 'StageNav.tsx component must exist');
+  const stageNavCode = fs.readFileSync(stageNavPath, 'utf-8');
+
+  // Verify 5 stages
+  assert.ok(stageNavCode.includes('1. Sumber'), 'Stage 1 must be 1. Sumber');
+  assert.ok(stageNavCode.includes('2. Kebutuhan'), 'Stage 2 must be 2. Kebutuhan');
+  assert.ok(stageNavCode.includes('3. Sistem'), 'Stage 3 must be 3. Sistem');
+  assert.ok(stageNavCode.includes('4. Verifikasi'), 'Stage 4 must be 4. Verifikasi');
+  assert.ok(stageNavCode.includes('5. Keputusan'), 'Stage 5 must be 5. Keputusan');
+
+  // Verify status rendering with icon + text (U-06)
+  assert.ok(stageNavCode.includes('data-status="COMPLETED"'), 'StageNav must render COMPLETED status badge');
+  assert.ok(stageNavCode.includes('data-status="STALE"'), 'StageNav must render STALE (Basi) status badge');
+  assert.ok(stageNavCode.includes('data-status="RUNNING"'), 'StageNav must render RUNNING status badge');
+  assert.ok(stageNavCode.includes('data-status="BLOCKED"'), 'StageNav must render BLOCKED status badge');
+  assert.ok(stageNavCode.includes('data-status="NOT_RUN"'), 'StageNav must render NOT_RUN status badge');
+  assert.ok(stageNavCode.includes('Basi'), 'StageNav must display Basi text for STALE');
+
+  // 3. ExecutiveOverviewCanvas.tsx: High-level overview hiding technical tabs (U-07)
+  const execPath = path.resolve(process.cwd(), 'src/components/executive/ExecutiveOverviewCanvas.tsx');
+  assert.ok(fs.existsSync(execPath), 'ExecutiveOverviewCanvas.tsx must exist');
+  const execCode = fs.readFileSync(execPath, 'utf-8');
+
+  // Verify the 5 required executive pillars
+  assert.ok(execCode.includes('data-testid="executive-gate-card"'), 'Must render Release Gate verdict card');
+  assert.ok(execCode.includes('data-testid="executive-coverage-card"'), 'Must render Requirement Coverage card');
+  assert.ok(execCode.includes('data-testid="executive-risks-section"'), 'Must render Top 5 Prioritized Risks section');
+  assert.ok(execCode.includes('data-testid="executive-decisions-section"'), 'Must render Governance Decisions & Sign-Off');
+  assert.ok(execCode.includes('ExportBundleDropdown'), 'Must include Export Bundle action');
+
+  // Verify technical tabs are omitted from executive overview
+  assert.ok(!execCode.includes('API_EXPLORER'), 'Executive overview must omit API_EXPLORER technical tab');
+  assert.ok(!execCode.includes('ERD_CANVAS'), 'Executive overview must omit ERD_CANVAS technical tab');
+  assert.ok(!execCode.includes('DOM_MAP'), 'Executive overview must omit DOM_MAP technical tab');
+  assert.ok(!execCode.includes('PLAYWRIGHT_SPEC'), 'Executive overview must omit PLAYWRIGHT_SPEC technical tab');
+
+  // 4. page.tsx integration: StageNav in sidebar, top bar menu, terminal hidden by default (U-09, req 4 & 5)
+  const pagePath = path.resolve(process.cwd(), 'src/app/page.tsx');
+  const pageCode = fs.readFileSync(pagePath, 'utf-8');
+
+  assert.ok(pageCode.includes('<StageNav'), 'page.tsx must integrate StageNav in the sidebar');
+  assert.ok(pageCode.includes('<ExecutiveOverviewCanvas'), 'page.tsx must render ExecutiveOverviewCanvas in executive mode');
+  assert.ok(pageCode.includes('data-testid="header-logs-btn"'), 'page.tsx header must provide Logs toggle button');
+  assert.ok(pageCode.includes('data-testid="header-more-actions-btn"'), 'page.tsx header must provide More actions menu');
+  assert.ok(pageCode.includes('data-testid="header-more-menu-popover"'), 'page.tsx header must provide popover containing Mask PII, Seed, and History');
+
+  // Terminal hidden by default (no permanent 28px bottom status bar when collapsed)
+  assert.ok(
+    !pageCode.includes('/* Collapsed 28px Status Bar */'),
+    'page.tsx must eliminate permanent 28px status bar showing runner logs on all screens (U-09)'
+  );
+  assert.ok(
+    pageCode.includes('isTerminalExpanded &&'),
+    'Terminal drawer must only render when isTerminalExpanded is explicitly toggled open'
+  );
+});

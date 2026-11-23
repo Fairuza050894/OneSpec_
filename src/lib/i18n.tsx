@@ -46,10 +46,33 @@ export interface StudioCopy {
     group2: string;
     group3: string;
     group4: string;
+    stages: {
+      s1: string;
+      s2: string;
+      s3: string;
+      s4: string;
+      s5: string;
+    };
+    stepStatus: {
+      notRun: string;
+      running: string;
+      completed: string;
+      stale: string;
+      blocked: string;
+    };
     artifactExplorer: string;
     businessRulesLabel: string;
     validationRulesLabel: string;
     steps: Array<{ step: number; label: string; title: string }>;
+  };
+  executiveView: {
+    title: string;
+    subtitle: string;
+    gateTitle: string;
+    coverageTitle: string;
+    risksTitle: string;
+    decisionsTitle: string;
+    exportTitle: string;
   };
   inspector: {
     title: string;
@@ -405,6 +428,20 @@ const EN_COPY: StudioCopy = {
     group2: 'PHASE 2: STAGING & AUTOMATION',
     group3: 'PHASE 3: GRC & SECURITY',
     group4: 'PHASE 4: FORMAL ASSURANCE',
+    stages: {
+      s1: '1. Source',
+      s2: '2. Requirements',
+      s3: '3. System Architecture',
+      s4: '4. Verification & QA',
+      s5: '5. Decisions & Release',
+    },
+    stepStatus: {
+      notRun: 'Not Run',
+      running: 'Running',
+      completed: 'Completed',
+      stale: 'Stale',
+      blocked: 'Blocked',
+    },
     artifactExplorer: 'Artifact Explorer',
     businessRulesLabel: 'Business Rules:',
     validationRulesLabel: 'Validation Rules:',
@@ -422,6 +459,15 @@ const EN_COPY: StudioCopy = {
       { step: 11, label: '11. Delphi ARB Consensus', title: '11. Delphi ARB Consensus' },
       { step: 12, label: '12. Executive Summary & Graph', title: '12. Executive Summary & Graph' },
     ],
+  },
+  executiveView: {
+    title: 'Executive Summary & Release Posture',
+    subtitle: 'High-level ISO 29119 gate verdict, requirement coverage, top risks, and required sign-off decisions.',
+    gateTitle: 'Release Gate Verdict (ISO 29119-3)',
+    coverageTitle: 'Normative Requirement Coverage',
+    risksTitle: 'Top 5 Prioritized Risks',
+    decisionsTitle: 'Required Governance Decisions & Sign-Off',
+    exportTitle: 'Export Executive Audit Bundle',
   },
   inspector: {
     title: 'Contextual Inspector',
@@ -777,6 +823,20 @@ const ID_COPY: StudioCopy = {
     group2: 'PHASE 2: STAGING & AUTOMATION',
     group3: 'PHASE 3: GRC & SECURITY',
     group4: 'PHASE 4: FORMAL ASSURANCE',
+    stages: {
+      s1: '1. Sumber',
+      s2: '2. Kebutuhan',
+      s3: '3. Sistem',
+      s4: '4. Verifikasi',
+      s5: '5. Keputusan',
+    },
+    stepStatus: {
+      notRun: 'Belum dijalankan',
+      running: 'Berjalan',
+      completed: 'Selesai',
+      stale: 'Basi',
+      blocked: 'Terblokir',
+    },
     artifactExplorer: 'Penjelajah Artefak',
     businessRulesLabel: 'Aturan Bisnis:',
     validationRulesLabel: 'Kontrak Validasi:',
@@ -794,6 +854,15 @@ const ID_COPY: StudioCopy = {
       { step: 11, label: '11. Delphi ARB Consensus', title: '11. Delphi ARB Consensus' },
       { step: 12, label: '12. Executive Summary & Graph', title: '12. Executive Summary & Graph' },
     ],
+  },
+  executiveView: {
+    title: 'Ringkasan Eksekutif & Postur Rilis',
+    subtitle: 'Verdict release gate ISO 29119, cakupan kebutuhan normatif, 5 risiko teratas, dan keputusan sign-off rilis.',
+    gateTitle: 'Status Release Gate (ISO 29119-3)',
+    coverageTitle: 'Cakupan Kebutuhan Normatif',
+    risksTitle: '5 Risiko Teratas Diprioritaskan',
+    decisionsTitle: 'Keputusan Tata Kelola & Persetujuan Rilis',
+    exportTitle: 'Ekspor Berkas Audit Eksekutif',
   },
   inspector: {
     title: 'Inspektor Kontekstual',

@@ -261,6 +261,15 @@ Format tiap tiket: **Tujuan · File · Perubahan tepat · Kriteria terima · Tes
   3. Mengganti semua pemakaian ukuran font sub-12px (`text-[11px]`, `text-[12px]`) di header runner dan workbench dengan design token tipografi minimum 12px (`text-xs`).
 - **Kriteria terima:** Toolbar bebas tumpang tindih pada 1280px/1440px/1920px; menu Aksi menampung remediasi SQL; 47 unit test otomatis lulus tanpa error type checking.
 #### T-23 — Penyederhanaan navigasi dan status per step (U-03, U-06, U-07, U-09)
+- **Status:** SELESAI (`fix(T-23)`)
+- **File:** `src/app/page.tsx`, `src/components/shared/StageNav.tsx`, `src/components/executive/ExecutiveOverviewCanvas.tsx`, `src/lib/i18n.tsx`
+- **Perubahan:**
+  1. Dibuat komponen `StageNav.tsx` yang mengelompokkan 12 step menjadi **5 tahap** (1. Sumber, 2. Kebutuhan, 3. Sistem, 4. Verifikasi, 5. Keputusan).
+  2. Tiap step memiliki badge status eksplisit dengan ikon + teks (`Belum dijalankan`, `Berjalan`, `Selesai`, `Basi`, `Terblokir`). Status `Basi` muncul bila data berasal dari cache mesin lama (`isStale === true`).
+  3. Dibuat komponen `ExecutiveOverviewCanvas.tsx` untuk mode Executive (`displayMode === 'EXECUTIVE'`), hanya menampilkan: Gate Rilis (ISO 29119-3), Cakupan Kebutuhan (ISO 29148), 5 Risiko Teratas Diprioritaskan, Keputusan Tata Kelola & Sign-Off, serta Tombol Ekspor Berkas. Seluruh tab teknis granular disembunyikan.
+  4. Terminal strip bawah disembunyikan secara default (menghilangkan bar footer 28px permanen yang tidak relevan); tombol "Log" di header toolbar membukanya sesuai kebutuhan.
+  5. Bar atas disederhanakan: hanya memuat Project, Mode Switcher, Bahasa (ID|EN), Export, Tombol Log, dan Cari (⌘K). Tombol Mask PII, Seed Data, dan Snapshot History dipindahkan ke popover dropdown menu `⋯` (`header-more-actions-btn`).
+- **Kriteria terima:** Test otomatis memverifikasi status `Basi` bila `isStale`; mode Executive menyembunyikan tab teknis dan merender 5 pilar eksekutif; 48 unit test otomatis lulus tanpa error type checking.
 #### T-24 — Pustaka komponen inti (F-14, U-05)
 #### T-25 — Viewer BPMN yang terbaca (U-04)
 #### T-26 — Kelengkapan i18n (U-08)

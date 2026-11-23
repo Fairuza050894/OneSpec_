@@ -57,6 +57,7 @@ import {
   Building2,
   Wrench,
   Camera,
+  MoreHorizontal,
 } from 'lucide-react';
 import type {
   ValidationRuleContract,
@@ -125,6 +126,8 @@ import {
   WORKSPACE_CACHE_LOCAL_STORAGE_KEY,
   type WorkspaceEnvelope,
 } from '@/lib/workspaceCache';
+import { StageNav } from '@/components/shared/StageNav';
+import { ExecutiveOverviewCanvas } from '@/components/executive/ExecutiveOverviewCanvas';
 
 // Dynamically import Camunda BPMN Canvas to prevent SSR hydration conflicts with bpmn-js
 const CamundaBpmnViewer = dynamic(
@@ -216,6 +219,7 @@ export default function OneSpecEngineeringWorkbench() {
   const [showArtifactExplorer, setShowArtifactExplorer] = useState<boolean>(false);
   const [activeDrawerTab, setActiveDrawerTab] = useState<'TERMINAL' | 'AST_OUTPUT' | 'REA_STREAM'>('TERMINAL');
   const [isCmdkOpen, setIsCmdkOpen] = useState<boolean>(false);
+  const [isTopMenuOpen, setIsTopMenuOpen] = useState<boolean>(false);
 
   // Selection State
   const [selectedEntityId, setSelectedEntityId] = useState<string>('BR-01');
@@ -2098,26 +2102,10 @@ ${brdMatrixRows.map((r) => `| ${r.ruleId} | ${r.category} | ${r.statement.replac
             >
               <Plus className="h-3.5 w-3.5 text-zinc-400" strokeWidth={1.5} />
             </button>
-
-            <button
-              type="button"
-              onClick={() => setIsVaultHistoryOpen(true)}
-              title={copy.header.historyBtn}
-              className="h-7 px-2 bg-[#101217] border border-white/[0.07] hover:border-zinc-500 text-zinc-400 hover:text-white rounded-[4px] text-[11px] font-medium flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap shrink-0"
-            >
-              <History className="h-3.5 w-3.5 text-zinc-400" strokeWidth={1.5} />
-              <span className="hidden min-[1680px]:inline">{copy.header.historyBtn}</span>
-              {projectSnapshots.length > 0 && (
-                <span className="inline-flex items-center gap-1 text-[10px] text-zinc-400">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                  <span className="tabular-nums">{projectSnapshots.length}</span>
-                </span>
-              )}
-            </button>
           </div>
 
           {/* Mode Switcher: 12-Step Studio | ISO Library */}
-          <div className="flex items-center bg-[#101217] border border-white/[0.07] p-0.5 rounded-[4px] gap-0.5 shrink-0 text-[11px]">
+          <div className="flex items-center bg-[#101217] border border-white/[0.07] p-0.5 rounded-[4px] gap-0.5 shrink-0 text-xs">
             <button
               type="button"
               onClick={() => setWorkspaceMode('STUDIO')}
@@ -2143,7 +2131,7 @@ ${brdMatrixRows.map((r) => `| ${r.ruleId} | ${r.category} | ${r.statement.replac
             >
               <Building2 className="h-3.5 w-3.5 text-zinc-400" strokeWidth={1.5} />
               <span>{locale === 'id' ? 'Library ISO' : 'ISO Library'}</span>
-              <span className="px-1 py-0.2 bg-zinc-900 border border-white/[0.07] text-zinc-300 text-[10px] rounded-[2px] tabular-nums">
+              <span className="px-1 py-0.2 bg-zinc-900 border border-white/[0.07] text-zinc-300 text-xs rounded-[2px] tabular-nums">
                 {Math.max(1, vaultProjects.length)}
               </span>
             </button>
@@ -2152,14 +2140,15 @@ ${brdMatrixRows.map((r) => `| ${r.ruleId} | ${r.category} | ${r.statement.replac
           {/* View Mode: Ringkas (Executive) | Pakar (Technical Audit) */}
           {workspaceMode === 'STUDIO' && (
             <div
-              className="hidden min-[1360px]:flex items-center bg-[#101217] border border-white/[0.07] p-0.5 rounded-[4px] gap-0.5 shrink-0 text-[11px]"
+              className="hidden min-[1360px]:flex items-center bg-[#101217] border border-white/[0.07] p-0.5 rounded-[4px] gap-0.5 shrink-0 text-xs"
               role="group"
               aria-label={locale === 'id' ? 'Mode Tampilan' : 'Display Mode'}
             >
               <button
                 type="button"
+                data-testid="display-mode-executive-btn"
                 onClick={() => setDisplayMode('EXECUTIVE')}
-                className={`px-2 h-7 rounded-[3px] transition-colors flex items-center gap-1 cursor-pointer whitespace-nowrap text-[10.5px] font-medium ${
+                className={`px-2 h-7 rounded-[3px] transition-colors flex items-center gap-1 cursor-pointer whitespace-nowrap text-xs font-medium ${
                   displayMode === 'EXECUTIVE'
                     ? 'bg-zinc-800 text-white shadow-sm'
                     : 'text-zinc-400 hover:text-zinc-200'
@@ -2170,8 +2159,9 @@ ${brdMatrixRows.map((r) => `| ${r.ruleId} | ${r.category} | ${r.statement.replac
               </button>
               <button
                 type="button"
+                data-testid="display-mode-technical-btn"
                 onClick={() => setDisplayMode('TECHNICAL')}
-                className={`px-2 h-7 rounded-[3px] transition-colors flex items-center gap-1 cursor-pointer whitespace-nowrap text-[10.5px] font-medium ${
+                className={`px-2 h-7 rounded-[3px] transition-colors flex items-center gap-1 cursor-pointer whitespace-nowrap text-xs font-medium ${
                   displayMode === 'TECHNICAL'
                     ? 'bg-zinc-800 text-white shadow-sm'
                     : 'text-zinc-400 hover:text-zinc-200'
@@ -2184,7 +2174,7 @@ ${brdMatrixRows.map((r) => `| ${r.ruleId} | ${r.category} | ${r.statement.replac
           )}
         </div>
 
-        {/* Right: Export Bundle Dropdown + Mask PII + Language ID | EN + ⌘K */}
+        {/* Right: Export Bundle + Log Toggle + Language ID | EN + ⌘K + Menu ⋯ (T-23 / U-09 / req 4 & 5) */}
         <div className="flex items-center gap-2 shrink-0">
           {/* Unified Export Bundle Dropdown Menu */}
           <ExportBundleDropdown
@@ -2194,47 +2184,26 @@ ${brdMatrixRows.map((r) => `| ${r.ruleId} | ${r.category} | ${r.statement.replac
             isStale={isCacheStale}
           />
 
-          {/* Mask PII Toggle */}
+          {/* Log Toggle Button (T-23 / U-09) */}
           <button
             type="button"
-            onClick={() => setIsMaskSensitiveData((prev) => !prev)}
-            title={
-              isMaskSensitiveData
-                ? (locale === 'id' ? 'Nonaktifkan Penyamaran Host / User' : 'Disable Sensitive Host / User Masking')
-                : (locale === 'id' ? 'Samarkan Host / IP / User Sensitif untuk Presentasi & Screenshot' : 'Mask Sensitive Host / User for Demos & Screenshots')
-            }
-            className={`flex items-center gap-1.5 px-2.5 h-7 border text-[11px] rounded-[4px] transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-              isMaskSensitiveData
-                ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400 font-medium'
+            data-testid="header-logs-btn"
+            onClick={() => setIsTerminalExpanded((prev) => !prev)}
+            className={`flex items-center gap-1.5 px-2.5 h-7 border text-xs rounded-[4px] transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+              isTerminalExpanded
+                ? 'bg-sky-500/15 border-sky-500/40 text-sky-300 font-medium'
                 : 'bg-[#101217] border-white/[0.07] hover:border-zinc-500 text-zinc-400 hover:text-zinc-200'
             }`}
+            title={locale === 'id' ? 'Buka / Tutup Terminal Log' : 'Toggle Terminal Logs'}
           >
-            {isMaskSensitiveData ? (
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
-            ) : (
-              <Eye className="h-3.5 w-3.5 text-zinc-400 shrink-0" strokeWidth={1.5} />
-            )}
-            <span className="hidden min-[1280px]:inline">
-              {isMaskSensitiveData
-                ? (locale === 'id' ? 'PII Masked' : 'PII Masked')
-                : (locale === 'id' ? 'Mask PII' : 'Mask PII')}
-            </span>
-          </button>
-
-          {/* Benchmark Seed */}
-          <button
-            type="button"
-            onClick={handleSeedBenchmark}
-            title={copy.header.seedData}
-            className="flex items-center gap-1.5 px-2.5 h-7 bg-[#101217] border border-white/[0.07] hover:border-zinc-500 text-zinc-400 hover:text-zinc-200 text-[11px] rounded-[4px] transition-colors cursor-pointer whitespace-nowrap shrink-0"
-          >
-            <Database className="h-3.5 w-3.5 text-zinc-400 shrink-0" strokeWidth={1.5} />
-            <span className="hidden min-[1500px]:inline">{copy.header.seedData}</span>
+            <Terminal className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Log</span>
+            <span className="text-zinc-500 font-mono text-xs">({terminalLogs.length})</span>
           </button>
 
           {/* Language Switcher: ID | EN */}
           <div
-            className="flex items-center bg-[#101217] border border-white/[0.07] p-0.5 rounded-[4px] text-[11px] h-7 shrink-0"
+            className="flex items-center bg-[#101217] border border-white/[0.07] p-0.5 rounded-[4px] text-xs h-7 shrink-0"
             role="group"
             aria-label={copy.header.localeTooltip}
             title={copy.header.localeTooltip}
@@ -2264,13 +2233,83 @@ ${brdMatrixRows.map((r) => `| ${r.ruleId} | ${r.category} | ${r.statement.replac
             type="button"
             onClick={() => setIsCmdkOpen(true)}
             title={copy.header.cmdkTooltip}
-            className="flex items-center gap-1.5 px-2 h-7 bg-[#101217] border border-white/[0.07] hover:border-zinc-500 text-zinc-400 hover:text-zinc-200 text-[11px] rounded-[4px] transition-colors cursor-pointer shrink-0"
+            className="flex items-center gap-1.5 px-2 h-7 bg-[#101217] border border-white/[0.07] hover:border-zinc-500 text-zinc-400 hover:text-zinc-200 text-xs rounded-[4px] transition-colors cursor-pointer shrink-0"
           >
             <Search className="h-3.5 w-3.5 text-zinc-400 shrink-0" strokeWidth={1.5} />
-            <kbd className="text-[10px] bg-zinc-900 px-1 py-0.2 rounded-[2px] text-zinc-400 border border-white/[0.07]">
+            <kbd className="text-xs bg-zinc-900 px-1 py-0.2 rounded-[2px] text-zinc-400 border border-white/[0.07]">
               ⌘K
             </kbd>
           </button>
+
+          {/* More Actions Menu ⋯ (T-23 / requirement 5) */}
+          <div className="relative">
+            <button
+              type="button"
+              data-testid="header-more-actions-btn"
+              onClick={() => setIsTopMenuOpen((prev) => !prev)}
+              className="flex items-center justify-center w-7 h-7 bg-[#101217] border border-white/[0.07] hover:border-zinc-500 text-zinc-400 hover:text-white rounded-[4px] cursor-pointer transition-colors shrink-0"
+              title={locale === 'id' ? 'Menu Tambahan' : 'More Options'}
+            >
+              <MoreHorizontal className="h-4 w-4" />
+            </button>
+            {isTopMenuOpen && (
+              <div
+                data-testid="header-more-menu-popover"
+                className="absolute right-0 top-full mt-1.5 z-50 w-56 bg-[#16181E] border border-[#262B36] rounded-md shadow-xl p-1 font-sans text-xs space-y-0.5"
+              >
+                {/* Mask PII */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsMaskSensitiveData((prev) => !prev);
+                    setIsTopMenuOpen(false);
+                  }}
+                  className="w-full text-left px-2.5 py-1.5 rounded hover:bg-zinc-800 text-zinc-200 hover:text-white flex items-center justify-between cursor-pointer transition-colors"
+                >
+                  <div className="flex items-center gap-2">
+                    <Eye className="w-3.5 h-3.5 text-zinc-400" />
+                    <span>{locale === 'id' ? 'Samarkan PII / Host' : 'Mask Sensitive PII'}</span>
+                  </div>
+                  {isMaskSensitiveData && (
+                    <span className="w-2 h-2 rounded-full bg-emerald-400" />
+                  )}
+                </button>
+
+                {/* Benchmark Seed */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    handleSeedBenchmark();
+                    setIsTopMenuOpen(false);
+                  }}
+                  className="w-full text-left px-2.5 py-1.5 rounded hover:bg-zinc-800 text-zinc-200 hover:text-white flex items-center gap-2 cursor-pointer transition-colors"
+                >
+                  <Database className="w-3.5 h-3.5 text-zinc-400" />
+                  <span>{copy.header.seedData}</span>
+                </button>
+
+                {/* Vault History */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsVaultHistoryOpen(true);
+                    setIsTopMenuOpen(false);
+                  }}
+                  className="w-full text-left px-2.5 py-1.5 rounded hover:bg-zinc-800 text-zinc-200 hover:text-white flex items-center justify-between cursor-pointer transition-colors"
+                >
+                  <div className="flex items-center gap-2">
+                    <History className="w-3.5 h-3.5 text-zinc-400" />
+                    <span>{copy.header.historyBtn}</span>
+                  </div>
+                  {projectSnapshots.length > 0 && (
+                    <span className="px-1.5 py-0.2 bg-zinc-800 rounded text-xs font-mono text-emerald-400">
+                      {projectSnapshots.length}
+                    </span>
+                  )}
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       </header>
 
@@ -2336,184 +2375,41 @@ ${brdMatrixRows.map((r) => `| ${r.ruleId} | ${r.category} | ${r.statement.replac
           />
         ) : (
           <>
-        {/* LEFT VERTICAL SIDEBAR (248px Fixed Width, Breathable Stepper Navigation) */}
-        <aside className="w-[252px] min-w-[252px] max-w-[252px] bg-[#101217] border-r border-white/[0.07] flex flex-col justify-between overflow-y-auto select-none shrink-0">
-          {/* Stepper Navigation Groups */}
-          <div className="py-2">
-            {/* Group 1: Phase 1 Pre-Development */}
-            <div className="px-3 pt-2 pb-1 text-[10px] font-mono font-medium text-zinc-400 uppercase tracking-wider">
-              {copy.nav.group1}
-            </div>
-            <nav className="space-y-0.5 px-2">
-              {[
-                { step: 1, icon: <FileText className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} /> },
-                { step: 2, icon: <GitBranch className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} /> },
-                { step: 3, icon: <Layers className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} /> },
-                { step: 4, icon: <FileSpreadsheet className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} /> },
-              ].map((item) => {
-                const meta = copy.nav.steps.find((s) => s.step === item.step)!;
-                return (
-                  <button
-                    key={item.step}
-                    title={meta.title}
-                    onClick={() => setActiveStep(item.step)}
-                    className={`w-full h-[36px] px-2.5 flex items-center gap-2 rounded-[3px] text-[11.5px] font-sans font-medium tracking-tight transition-colors text-left cursor-pointer ${
-                      activeStep === item.step
-                        ? 'bg-white/[0.06] text-white font-semibold border-l-2 border-l-zinc-200'
-                        : 'text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.03] border-l-2 border-l-transparent'
-                    }`}
-                  >
-                    <span className={activeStep === item.step ? 'text-zinc-200' : 'text-zinc-400'}>
-                      {item.icon}
-                    </span>
-                    <span className="whitespace-nowrap overflow-hidden text-ellipsis">{meta.label}</span>
-                  </button>
-                );
-              })}
-            </nav>
-
-            {/* Group 2: Phase 2 Staging & Automation */}
-            <div className="px-3 pt-4 pb-1 text-[10px] font-mono font-medium text-zinc-400 uppercase tracking-wider">
-              {copy.nav.group2}
-            </div>
-            <nav className="space-y-0.5 px-2">
-              {[
-                { step: 5, icon: <Globe className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} /> },
-                { step: 6, icon: <GitCompare className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} /> },
-                { step: 7, icon: <Activity className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} /> },
-              ].map((item) => {
-                const meta = copy.nav.steps.find((s) => s.step === item.step)!;
-                return (
-                  <button
-                    key={item.step}
-                    title={meta.title}
-                    onClick={() => setActiveStep(item.step)}
-                    className={`w-full h-[36px] px-2.5 flex items-center gap-2 rounded-[3px] text-[11.5px] font-sans font-medium tracking-tight transition-colors text-left cursor-pointer ${
-                      activeStep === item.step
-                        ? 'bg-white/[0.06] text-white font-semibold border-l-2 border-l-zinc-200'
-                        : 'text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.03] border-l-2 border-l-transparent'
-                    }`}
-                  >
-                    <span className={activeStep === item.step ? 'text-zinc-200' : 'text-zinc-400'}>
-                      {item.icon}
-                    </span>
-                    <span className="whitespace-nowrap overflow-hidden text-ellipsis">{meta.label}</span>
-                  </button>
-                );
-              })}
-            </nav>
-
-            {/* Group 3: Phase 3 Enterprise Governance & Security */}
-            <div className="px-3 pt-4 pb-1 text-[10px] font-mono font-medium text-zinc-400 uppercase tracking-wider">
-              {copy.nav.group3}
-            </div>
-            <nav className="space-y-0.5 px-2">
-              {[
-                { step: 8, icon: <ShieldCheck className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} /> },
-                { step: 9, icon: <ShieldAlert className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} /> },
-              ].map((item) => {
-                const meta = copy.nav.steps.find((s) => s.step === item.step)!;
-                return (
-                  <button
-                    key={item.step}
-                    title={meta.title}
-                    onClick={() => setActiveStep(item.step)}
-                    className={`w-full h-[36px] px-2.5 flex items-center gap-2 rounded-[3px] text-[11.5px] font-sans font-medium tracking-tight transition-colors text-left cursor-pointer ${
-                      activeStep === item.step
-                        ? 'bg-white/[0.06] text-white font-semibold border-l-2 border-l-zinc-200'
-                        : 'text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.03] border-l-2 border-l-transparent'
-                    }`}
-                  >
-                    <span className={activeStep === item.step ? 'text-zinc-200' : 'text-zinc-400'}>
-                      {item.icon}
-                    </span>
-                    <span className="whitespace-nowrap overflow-hidden text-ellipsis">{meta.label}</span>
-                  </button>
-                );
-              })}
-            </nav>
-
-            {/* Group 4: Phase 4 Formal Assurance & Consensus */}
-            <div className="px-3 pt-4 pb-1 text-[10px] font-mono font-medium text-zinc-400 uppercase tracking-wider">
-              {copy.nav.group4}
-            </div>
-            <nav className="space-y-0.5 px-2">
-              {[
-                { step: 10, icon: <Code2 className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} /> },
-                { step: 11, icon: <Users className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} /> },
-                { step: 12, icon: <Share2 className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} /> },
-              ].map((item) => {
-                const meta = copy.nav.steps.find((s) => s.step === item.step)!;
-                return (
-                  <button
-                    key={item.step}
-                    title={meta.title}
-                    onClick={() => setActiveStep(item.step)}
-                    className={`w-full h-[36px] px-2.5 flex items-center gap-2 rounded-[3px] text-[11.5px] font-sans font-medium tracking-tight transition-colors text-left cursor-pointer ${
-                      activeStep === item.step
-                        ? 'bg-white/[0.06] text-white font-semibold border-l-2 border-l-zinc-200'
-                        : 'text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.03] border-l-2 border-l-transparent'
-                    }`}
-                  >
-                    <span className={activeStep === item.step ? 'text-zinc-200' : 'text-zinc-400'}>
-                      {item.icon}
-                    </span>
-                    <span className="whitespace-nowrap overflow-hidden text-ellipsis">{meta.label}</span>
-                  </button>
-                );
-              })}
-            </nav>
-          </div>
-          {/* Bottom: Collapsible Artifact Explorer Toggle (Closed by Default) */}
-          <div className="border-t border-white/[0.07] p-2 bg-[#090A0D]/50">
-            <button
-              onClick={() => setShowArtifactExplorer(!showArtifactExplorer)}
-              className="w-full flex items-center justify-between px-2.5 py-1.5 text-[11px] font-sans text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.04] rounded-[3px] transition-colors cursor-pointer"
-            >
-              <div className="flex items-center gap-1.5">
-                <Folder className="h-3.5 w-3.5 text-zinc-400" strokeWidth={1.5} />
-                <span>{copy.nav.artifactExplorer}</span>
-              </div>
-              {showArtifactExplorer ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
-            </button>
-
-            {showArtifactExplorer && (
-              <div className="max-h-[160px] overflow-y-auto pt-1.5 space-y-1 text-[11px] font-mono">
-                <div className="px-2 py-0.5 text-[#707070] text-[10px] uppercase font-bold">{copy.nav.businessRulesLabel}</div>
-                {brdMatrixRows.map((r) => (
-                  <button
-                    key={r.ruleId}
-                    onClick={() => {
-                      setActiveStep(3);
-                      setStep3SubTab('BRD_MATRIX');
-                      openInspectorForEntity(r.ruleId);
-                    }}
-                    className="w-full px-2 py-0.5 text-left truncate text-[#A1A1A1] hover:text-[#3B82F6] hover:bg-[#16191F] rounded-[2px]"
-                  >
-                    {r.ruleId} — {r.category}
-                  </button>
-                ))}
-                <div className="px-2 pt-1 pb-0.5 text-[#707070] text-[10px] uppercase font-bold">{copy.nav.validationRulesLabel}</div>
-                {validationRules.map((v) => (
-                  <button
-                    key={v.ruleId}
-                    onClick={() => {
-                      setActiveStep(3);
-                      setStep3SubTab('PRD_CONTRACT');
-                      openInspectorForEntity(v.ruleId);
-                    }}
-                    className="w-full px-2 py-0.5 text-left truncate text-[#A1A1A1] hover:text-[#3B82F6] hover:bg-[#16191F] rounded-[2px]"
-                  >
-                    {v.ruleId} — {v.fieldName}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        </aside>
+        {/* LEFT VERTICAL SIDEBAR: 5-Stage Modern Stepper (StageNav T-23 / U-03, U-06) */}
+        <StageNav
+          activeStep={activeStep}
+          onSelectStep={(step) => setActiveStep(step)}
+          isStale={isCacheStale}
+          runningStep={isBlindCrawling || isAnalyzingSource || isRunningAutoRobot ? 1 : null}
+          compiledState={compiledSdlcState}
+          locale={locale}
+          showArtifactExplorer={showArtifactExplorer}
+          onToggleArtifactExplorer={() => setShowArtifactExplorer((prev) => !prev)}
+          brdMatrixRows={brdMatrixRows}
+          validationRules={validationRules}
+          onSelectEntity={(ruleId, type) => {
+            setActiveStep(3);
+            setStep3SubTab(type === "BRD" ? "BRD_MATRIX" : "PRD_CONTRACT");
+            openInspectorForEntity(ruleId);
+          }}
+        />
 
         {/* MAIN WORKSPACE CANVAS (calc(100vw - 248px), Single Focus, Breathing Room) */}
         <main className="flex-1 h-full overflow-y-auto p-4 lg:p-5 bg-[#0B0C0E] flex flex-col">
+          {displayMode === 'EXECUTIVE' ? (
+            <ExecutiveOverviewCanvas
+              compiledState={compiledSdlcState}
+              locale={locale}
+              isStale={isCacheStale}
+              activeVaultProjectId={activeVaultProjectId}
+              onApproveReleaseSignOff={handleApproveReleaseSignOff}
+              onNavigateToStep={(stepId) => {
+                setActiveStep(stepId);
+                setDisplayMode('TECHNICAL');
+              }}
+            />
+          ) : (
+            <>
           {/* =========================================================================
            * STEP 01: PROJECT SOURCE & INGESTION HUB (Unified Ingestion Engine)
            * ========================================================================= */}
@@ -3798,6 +3694,8 @@ ${brdMatrixRows.map((r) => `| ${r.ruleId} | ${r.category} | ${r.statement.replac
               isStale={isCacheStale}
             />
           )}
+            </>
+          )}
         </main>
 
         {/* =========================================================================
@@ -4091,107 +3989,91 @@ ${brdMatrixRows.map((r) => `| ${r.ruleId} | ${r.category} | ${r.statement.replac
         )}
       </div>
       {/* =========================================================================
-       * 4. COLLAPSED BOTTOM TERMINAL BAR (28px Height by Default, Expands to 220px)
-       * (Hidden in Executive View Mode)
+       * 4. EXPANDABLE BOTTOM TERMINAL DRAWER (Closed by default, opened via Log button)
+       * (Hidden in Executive View Mode) (T-23 / U-09)
        * ========================================================================= */}
-      {displayMode !== 'EXECUTIVE' && (
-        isTerminalExpanded ? (
-          <div className="h-[220px] min-h-[220px] bg-[#0E1015] border-t border-[#22262E] flex flex-col font-mono text-[11px] z-30 shrink-0">
-            {/* Expanded Terminal Header */}
-            <div className="h-[28px] bg-[#16191F] border-b border-[#22262E] px-4 flex items-center justify-between text-[#EDEDED] select-none">
-              <div className="flex items-center gap-3">
-                <Terminal className="h-3.5 w-3.5 text-[#3B82F6]" />
-                {[
-                  { key: 'TERMINAL', label: copy.terminal.tabConsole },
-                  { key: 'AST_OUTPUT', label: copy.terminal.tabAst },
-                  { key: 'REA_STREAM', label: copy.terminal.tabStream },
-                ].map((tab) => (
-                  <button
-                    key={tab.key}
-                    onClick={() => setActiveDrawerTab(tab.key as any)}
-                    className={`px-2.5 py-0.5 rounded-[2px] transition-colors cursor-pointer ${
-                      activeDrawerTab === tab.key
-                        ? 'bg-[#111317] text-[#EDEDED] font-bold border border-[#22262E]'
-                        : 'text-[#707070] hover:text-[#EDEDED]'
-                    }`}
-                  >
-                    {tab.label}
-                  </button>
-                ))}
-              </div>
-
-              <div className="flex items-center gap-3 text-[#707070]">
-                <span className="text-[10px] tabular-nums">ws://127.0.0.1:8080/ws/runner-stream (ONLINE)</span>
+      {displayMode !== 'EXECUTIVE' && isTerminalExpanded && (
+        <div
+          data-testid="bottom-terminal-drawer"
+          className="h-[220px] min-h-[220px] bg-[#0E1015] border-t border-[#22262E] flex flex-col font-mono text-xs z-30 shrink-0"
+        >
+          {/* Expanded Terminal Header */}
+          <div className="h-[28px] bg-[#16191F] border-b border-[#22262E] px-4 flex items-center justify-between text-[#EDEDED] select-none">
+            <div className="flex items-center gap-3">
+              <Terminal className="h-3.5 w-3.5 text-[#3B82F6]" />
+              {[
+                { key: 'TERMINAL', label: copy.terminal.tabConsole },
+                { key: 'AST_OUTPUT', label: copy.terminal.tabAst },
+                { key: 'REA_STREAM', label: copy.terminal.tabStream },
+              ].map((tab) => (
                 <button
-                  onClick={() => setIsTerminalExpanded(false)}
-                  className="hover:text-white cursor-pointer"
-                  title={copy.terminal.collapse}
+                  key={tab.key}
+                  type="button"
+                  onClick={() => setActiveDrawerTab(tab.key as any)}
+                  className={`px-2.5 py-0.5 rounded-[2px] transition-colors cursor-pointer ${
+                    activeDrawerTab === tab.key
+                      ? 'bg-[#111317] text-[#EDEDED] font-bold border border-[#22262E]'
+                      : 'text-[#707070] hover:text-[#EDEDED]'
+                  }`}
                 >
-                  <ChevronDown className="h-4 w-4" />
+                  {tab.label}
                 </button>
-              </div>
+              ))}
             </div>
 
-            {/* Terminal Body */}
-            <div className="flex-1 overflow-y-auto p-3 text-[#A1A1A1] space-y-1 font-mono select-text">
-              {activeDrawerTab === 'TERMINAL' && (
-                <div>
-                  {terminalLogs.map((log, i) => (
-                    <div key={i} className="whitespace-pre-wrap leading-relaxed">
-                      {log}
-                    </div>
-                  ))}
-                </div>
-              )}
-              {activeDrawerTab === 'AST_OUTPUT' && (
-                <div>
-                  <div className="text-[#3B82F6]">[AST INSPECTOR] Discovered routes and models from Prisma &amp; Next.js:</div>
-                  <pre className="text-[10px] text-[#EDEDED] mt-1 whitespace-pre-wrap">
-                    {JSON.stringify(
-                      {
-                        routes: discoveryResult.apiEndpoints.map((e) => ({
-                          method: e.method,
-                          path: e.path,
-                          controller: e.controllerPath,
-                        })),
-                        tables: discoveryResult.databaseTables.map((t) => t.tableName),
-                      },
-                      null,
-                      2
-                    )}
-                  </pre>
-                </div>
-              )}
-              {activeDrawerTab === 'REA_STREAM' && (
-                <div>
-                  <div className="text-[#059669]">[WEBSOCKET STREAM] Connected to ws://127.0.0.1:8080/ws/runner-stream</div>
-                  <div className="text-[#707070] mt-1">
-                    Active Listeners: [Playwright POM Runner] ➔ [API Gateway] ➔ [morluto/rea Service Logic] ➔ [PostgreSQL DB Query]
-                  </div>
-                </div>
-              )}
+            <div className="flex items-center gap-3 text-[#707070]">
+              <span className="text-xs tabular-nums">ws://127.0.0.1:8080/ws/runner-stream (ONLINE)</span>
+              <button
+                type="button"
+                onClick={() => setIsTerminalExpanded(false)}
+                className="hover:text-white cursor-pointer"
+                title={copy.terminal.collapse}
+              >
+                <ChevronDown className="h-4 w-4" />
+              </button>
             </div>
           </div>
-        ) : (
-          /* Collapsed 28px Status Bar */
-          <footer
-            onClick={() => setIsTerminalExpanded(true)}
-            className="h-[28px] min-h-[28px] bg-[#0E1015] border-t border-[#22262E] px-4 flex items-center justify-between text-[11px] font-mono text-[#A1A1A1] cursor-pointer hover:bg-[#16191F] transition-colors select-none z-30 shrink-0"
-          >
-            <div className="flex items-center gap-2.5 truncate max-w-[85vw]">
-              <Terminal className="h-3 w-3 text-[#3B82F6]" />
-              <span className="text-[#059669] font-bold">ws://127.0.0.1:8080/ws/runner-stream (ONLINE)</span>
-              <span className="text-[#707070]">·</span>
-              <span className="truncate text-[#EDEDED]">
-                Latest: {terminalLogs[terminalLogs.length - 1] || 'Ready'}
-              </span>
-            </div>
-            <div className="flex items-center gap-1.5 text-[#707070] text-[10px]">
-              <span>{copy.terminal.expand}</span>
-              <ChevronUp className="h-3.5 w-3.5" />
-            </div>
-          </footer>
-        )
+
+          {/* Terminal Body */}
+          <div className="flex-1 overflow-y-auto p-3 text-[#A1A1A1] space-y-1 font-mono select-text">
+            {activeDrawerTab === 'TERMINAL' && (
+              <div>
+                {terminalLogs.map((log, i) => (
+                  <div key={i} className="whitespace-pre-wrap leading-relaxed">
+                    {log}
+                  </div>
+                ))}
+              </div>
+            )}
+            {activeDrawerTab === 'AST_OUTPUT' && (
+              <div>
+                <div className="text-[#3B82F6]">[AST INSPECTOR] Discovered routes and models from Prisma &amp; Next.js:</div>
+                <pre className="text-xs text-[#EDEDED] mt-1 whitespace-pre-wrap">
+                  {JSON.stringify(
+                    {
+                      routes: discoveryResult.apiEndpoints.map((e) => ({
+                        method: e.method,
+                        path: e.path,
+                        controller: e.controllerPath,
+                      })),
+                      tables: discoveryResult.databaseTables.map((t) => t.tableName),
+                    },
+                    null,
+                    2
+                  )}
+                </pre>
+              </div>
+            )}
+            {activeDrawerTab === 'REA_STREAM' && (
+              <div>
+                <div className="text-[#059669]">[WEBSOCKET STREAM] Connected to ws://127.0.0.1:8080/ws/runner-stream</div>
+                <div className="text-[#707070] mt-1">
+                  Active Listeners: [Playwright POM Runner] ➔ [API Gateway] ➔ [morluto/rea Service Logic] ➔ [PostgreSQL DB Query]
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
       )}
 
       {/* =========================================================================
