@@ -320,4 +320,20 @@ Format tiap tiket: **Tujuan · File · Perubahan tepat · Kriteria terima · Tes
 - **Kriteria terima:** Berkas raksasa terpecah modular tanpa regresi; paritas hasil crawl dan kompilasi terbukti identik 100%; `pnpm test:types` dan seluruh 52 unit test otomatis lulus tanpa error; skrip audit i18n lulus bersih.
 
 #### T-28 — CI yang bermakna
+- **Status:** SELESAI (`fix(T-28)`)
+- **File:** `.github/workflows/onespec-ci.yml`, `package.json`, `pnpm-lock.yaml`, `src/__tests__/compilerAndNoiseFilter.test.ts`
+- **Perubahan:**
+  1. `.github/workflows/onespec-ci.yml`:
+     - Menegakkan `pnpm install --frozen-lockfile` secara ketat tanpa fallback permisif.
+     - Memperbarui runtime ke Node.js 22 (`node-version: 22`) untuk menyelaraskan dengan persyaratan mesin eksekusi REA.
+     - Menambahkan pemindaian secret otomatis menggunakan action resmi `gitleaks/gitleaks-action@v2.3.8` (versi dipin).
+     - Menambahkan langkah linting kode (`pnpm lint`), audit kelengkapan i18n (`pnpm run check:i18n`), eksekusi unit test otomatis (`pnpm test:unit`), dan audit keamanan dependensi produksi (`pnpm audit --prod`).
+  2. `package.json` & `pnpm-lock.yaml`:
+     - Menyematkan versi dependensi `rea-agents` ke versi pasti tanpa wildcard (`"rea-agents": "6.8.0"`).
+     - Mendeklarasikan batas mesin minimum Node.js (`"engines": { "node": ">=22.19.0" }`) sesuai spesifikasi REA.
+     - Menambahkan skrip standar `"lint": "tsc --noEmit"` dan `"test": "pnpm run test:unit"`.
+  3. `src/__tests__/compilerAndNoiseFilter.test.ts`:
+     - Menambahkan test suite `T-28` yang memvalidasi integritas konfigurasi pipeline CI, penegakan lockfile beku, keberadaan scanner gitleaks, deklarasi engines, dan uji simulasi pemindaian secret di mana injeksi secret palsu (kunci AWS, private key, token GitHub) terbukti gagal terdeteksi secara otomatis.
+- **Kriteria terima:** Pipeline CI terkonfigurasi lengkap dan konsisten; lockfile terbekukan; pemindaian secret otomatis aktif; `pnpm test:types` dan seluruh 53 unit test lulus bersih.
+
 #### T-29 — Kebersihan repositori

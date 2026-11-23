@@ -19,16 +19,24 @@ jobs:
     steps:
       - name: Checkout Source Code
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Secret Scanning Guard (Gitleaks)
+        uses: gitleaks/gitleaks-action@v2.3.8
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_ENABLE_SUMMARY: true
 
       - name: Install pnpm
         uses: pnpm/action-setup@v3
         with:
           version: 10
 
-      - name: Setup Node.js 20
+      - name: Setup Node.js 22
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: 'pnpm'
 
       - name: Install Dependencies (Frozen Lockfile Enforcement)
@@ -40,8 +48,17 @@ jobs:
       - name: Generate Prisma Client
         run: pnpm prisma:generate
 
-      - name: TypeScript Strict Compiler Audit (Zero Errors)
-        run: pnpm test:types
+      - name: TypeScript Strict Compiler & Lint Audit (Zero Errors)
+        run: pnpm lint
+
+      - name: Strict i18n & JSX Literal Audit
+        run: pnpm run check:i18n
+
+      - name: Run Automated Unit & ISO Test Suite
+        run: pnpm test:unit
+
+      - name: Production Dependency Security Audit
+        run: pnpm audit --prod
 
       - name: Verify ISO 29119 QA Workbook Sections (16 Sheets)
         run: pnpm test:workbook-sections

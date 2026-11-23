@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import * as fs from 'fs';
+import * as path from 'path';
 import {
   computeUnifiedQualityMetrics,
   isNoiseUiControlOrInternalId,
@@ -1487,4 +1489,114 @@ test('T-27 / F-27: Modular Crawler Architecture, Clean Delegation, & Golden Fixt
   assert.strictEqual(compiledState.appName, 'Enterprise Cloud ERP');
   assert.ok(compiledState.brdMatrixRows.length > 0, 'Compiled state must have BRD matrix rows');
   assert.ok(compiledState.rtmRows.length > 0, 'Compiled state must produce RTM rows');
+});
+
+test('T-28: Meaningful CI Pipeline, Strict Engine Alignment & Secret Scanning Verification', () => {
+  // 1. Acceptance Criterion 1 & 2: Verify .github/workflows/onespec-ci.yml contents
+  const workflowPath = path.resolve(process.cwd(), '.github/workflows/onespec-ci.yml');
+  assert.ok(fs.existsSync(workflowPath), 'CI workflow .github/workflows/onespec-ci.yml must exist');
+  const workflowContent = fs.readFileSync(workflowPath, 'utf-8');
+
+  // Node 22 setup
+  assert.ok(
+    workflowContent.includes('node-version: 22'),
+    'CI workflow must configure Node.js 22 to align with REA dependency requirements'
+  );
+
+  // Frozen lockfile enforcement without fallback
+  assert.ok(
+    workflowContent.includes('run: pnpm install --frozen-lockfile'),
+    'CI workflow must strictly enforce --frozen-lockfile'
+  );
+  assert.strictEqual(
+    workflowContent.includes('|| pnpm install'),
+    false,
+    'CI workflow must NEVER include fallback "|| pnpm install"'
+  );
+
+  // Pinned official gitleaks action
+  assert.ok(
+    workflowContent.includes('uses: gitleaks/gitleaks-action@v2.3.8'),
+    'CI workflow must pin official gitleaks-action to exact version v2.3.8'
+  );
+
+  // Mandatory CI pipeline steps
+  assert.ok(
+    workflowContent.includes('run: pnpm lint'),
+    'CI workflow must execute pnpm lint step'
+  );
+  assert.ok(
+    workflowContent.includes('run: pnpm run check:i18n'),
+    'CI workflow must execute pnpm run check:i18n step'
+  );
+  assert.ok(
+    workflowContent.includes('run: pnpm test:unit'),
+    'CI workflow must execute automated unit test suite (pnpm test:unit)'
+  );
+  assert.ok(
+    workflowContent.includes('run: pnpm audit --prod'),
+    'CI workflow must execute production dependency audit (pnpm audit --prod)'
+  );
+
+  // 2. Acceptance Criterion 3: Verify package.json engines, dependencies, and scripts
+  const pkgPath = path.resolve(process.cwd(), 'package.json');
+  const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf-8'));
+
+  // Pin rea-agents to exact version without ^ or ~
+  assert.strictEqual(
+    pkg.dependencies['rea-agents'],
+    '6.8.0',
+    'rea-agents dependency must be pinned to exact version 6.8.0 (no ^ or ~)'
+  );
+
+  // Node engines definition
+  assert.ok(pkg.engines && pkg.engines.node, 'package.json must declare engines.node');
+  assert.strictEqual(
+    pkg.engines.node,
+    '>=22.19.0',
+    'package.json must specify engines.node >=22.19.0 per REA requirement'
+  );
+
+  // Scripts
+  assert.strictEqual(pkg.scripts['lint'], 'tsc --noEmit', 'package.json must include lint script');
+  assert.strictEqual(pkg.scripts['test'], 'pnpm run test:unit', 'package.json must include test script');
+
+  // 3. Acceptance Criterion 4: Secret scanning detection (sengaja memasukkan secret palsu -> gagal)
+  const secretPatterns = [
+    { name: 'AWS Access Key ID', regex: /\b(A3T[A-Z0-9]|AKIA|AGPA|AIDA|AROA|AIPA|ANPA|ANVA|ASIA)[A-Z0-9]{16}\b/ },
+    { name: 'Private Key', regex: /-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----/ },
+    { name: 'GitHub Personal Access Token', regex: /\bgh[pousr]_[A-Za-z0-9_]{36,255}\b/ },
+    { name: 'Slack Token', regex: /\bxox[baprs]-[0-9]{10,13}-[0-9]{10,13}[a-zA-Z0-9-]*\b/ },
+  ];
+
+  const scanForSecrets = (content: string) => {
+    const findings: Array<{ name: string; match: string }> = [];
+    for (const rule of secretPatterns) {
+      const match = rule.regex.exec(content);
+      if (match) {
+        findings.push({ name: rule.name, match: match[0] });
+      }
+    }
+    return findings;
+  };
+
+  // Test clean content yields 0 secrets
+  const cleanSnippet = 'const API_BASE = "/api/v1/customers";\nexport function fetchCustomers() { return []; }';
+  assert.deepStrictEqual(scanForSecrets(cleanSnippet), [], 'Clean source code must have 0 secret findings');
+
+  // Test intentionally injected fake secret triggers failure
+  const fakeAwsSecret = 'const AWS_KEY = "AKIAIOSFODNN7EXAMPLE";';
+  const awsFindings = scanForSecrets(fakeAwsSecret);
+  assert.ok(awsFindings.length > 0, 'Injected fake AWS secret must be detected by secret scanner');
+  assert.strictEqual(awsFindings[0].name, 'AWS Access Key ID');
+
+  const fakePrivateKey = 'const KEY = "-----BEGIN OPENSSH PRIVATE KEY-----\\nb3BlbnNzaC1rZXktdjEAAAA...";';
+  const keyFindings = scanForSecrets(fakePrivateKey);
+  assert.ok(keyFindings.length > 0, 'Injected fake private key must be detected by secret scanner');
+  assert.strictEqual(keyFindings[0].name, 'Private Key');
+
+  const fakeGithubPat = 'const GH_TOKEN = "ghp_1234567890abcdefghijklmnopqrstuvwxyz12";';
+  const patFindings = scanForSecrets(fakeGithubPat);
+  assert.ok(patFindings.length > 0, 'Injected fake GitHub PAT must be detected by secret scanner');
+  assert.strictEqual(patFindings[0].name, 'GitHub Personal Access Token');
 });

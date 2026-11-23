@@ -14,6 +14,8 @@
     "prisma:generate": "prisma generate",
     "prisma:push": "prisma db push",
     "test:types": "tsc --noEmit",
+    "lint": "tsc --noEmit",
+    "test": "pnpm run test:unit",
     "test:workbook-sections": "tsx scripts/check-workbook-sections.ts",
     "test:vault-diff": "tsx scripts/check-vault-snapshot-diff.ts",
     "test:docx-delta": "tsx scripts/check-docx-delta.ts",
@@ -25,6 +27,9 @@
   "keywords": [],
   "author": "Fairuza Restu Chabita",
   "license": "MIT",
+  "engines": {
+    "node": ">=22.19.0"
+  },
   "packageManager": "pnpm@10.30.3",
   "dependencies": {
     "@fastify/cors": "^11.4.0",
@@ -44,7 +49,7 @@
     "fastify": "^5.12.8",
     "lucide-react": "^1.66.0",
     "next": "^16.4.4",
-    "rea-agents": "^6.8.0",
+    "rea-agents": "6.8.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-resizable-panels": "^2.1.9",
