@@ -1600,3 +1600,41 @@ test('T-28: Meaningful CI Pipeline, Strict Engine Alignment & Secret Scanning Ve
   assert.ok(patFindings.length > 0, 'Injected fake GitHub PAT must be detected by secret scanner');
   assert.strictEqual(patFindings[0].name, 'GitHub Personal Access Token');
 });
+
+test('T-29: Repository Hygiene & Zero Stale/Secret Tracking Verification', () => {
+  // 1. Acceptance Criterion 1: Verify .gitignore includes all sensitive and build patterns
+  const gitignorePath = path.resolve(process.cwd(), '.gitignore');
+  assert.ok(fs.existsSync(gitignorePath), '.gitignore file must exist');
+  const gitignoreContent = fs.readFileSync(gitignorePath, 'utf-8');
+
+  assert.ok(gitignoreContent.includes('.env'), '.gitignore must ignore .env');
+  assert.ok(gitignoreContent.includes('!.env.example'), '.gitignore must preserve !.env.example');
+  assert.ok(gitignoreContent.includes('.onespec-crawler-backup-*'), '.gitignore must ignore .onespec-crawler-backup-*');
+  assert.ok(gitignoreContent.includes('graphify-out/'), '.gitignore must ignore graphify-out/');
+
+  // 2. Acceptance Criterion 2: Verify .env.example exists and contains no secret values
+  const envExamplePath = path.resolve(process.cwd(), '.env.example');
+  assert.ok(fs.existsSync(envExamplePath), '.env.example template must exist');
+  const envExampleContent = fs.readFileSync(envExamplePath, 'utf-8');
+  assert.ok(envExampleContent.includes('DATABASE_URL='), '.env.example must define DATABASE_URL template');
+  assert.ok(envExampleContent.includes('FASTIFY_PORT='), '.env.example must define FASTIFY_PORT template');
+  assert.strictEqual(
+    /AKIA|password|secret|bearer\s+[a-zA-Z0-9]/i.test(envExampleContent),
+    false,
+    '.env.example must not contain live production secrets'
+  );
+
+  // 3. Acceptance Criterion 3: git ls-files validation (must not track .env, backup, or graphify-out)
+  const { execSync } = require('child_process');
+  const trackedFiles = execSync('git ls-files', { encoding: 'utf-8' });
+  const forbiddenTracked = trackedFiles
+    .split('\n')
+    .map((f: string) => f.trim())
+    .filter((f: string) => Boolean(f) && (/^\.env$/i.test(f) || /backup/i.test(f) || /graphify-out/i.test(f)));
+
+  assert.deepStrictEqual(
+    forbiddenTracked,
+    [],
+    `git ls-files must NEVER track .env, backup, or graphify-out (found: ${forbiddenTracked.join(', ')})`
+  );
+});

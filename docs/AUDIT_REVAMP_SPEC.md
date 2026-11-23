@@ -337,3 +337,11 @@ Format tiap tiket: **Tujuan · File · Perubahan tepat · Kriteria terima · Tes
 - **Kriteria terima:** Pipeline CI terkonfigurasi lengkap dan konsisten; lockfile terbekukan; pemindaian secret otomatis aktif; `pnpm test:types` dan seluruh 53 unit test lulus bersih.
 
 #### T-29 — Kebersihan repositori
+- **Status:** SELESAI (`fix(T-29)`)
+- **File:** `.gitignore`, `.env.example`, `src/__tests__/compilerAndNoiseFilter.test.ts`
+- **Perubahan:**
+  1. `.gitignore`: Memastikan dan mempertegas pencegahan pelacakan berkas lingkungan (`.env`, `.env.*`, `.env*.local`), artefak backup (`.onespec-crawler-backup-*`, `.onespec-*-backup-*`), database sqlite (`prisma/*.db`, `*.db-journal`), direktori cache engine (`.onespec-vault/`, `.onespec-workspace-cache.json`), dan output knowledge graph (`graphify-out/`), dengan tetap mengecualikan template aman (`!.env.example`).
+  2. `.env.example`: Diverifikasi sebagai satu-satunya berkas konfigurasi template yang dilacak, bebas dari nilai kredensial/rahasia produksi, menyediakan konfigurasi port, host, URL Fastify, dan URL basis data lokal.
+  3. Pemeriksaan Riwayat Git: Dilakukan audit komit lampau via `git log -p -- .env` yang membuktikan berkas `.env` lama telah dihapus dari pelacakan git sejak komit `dfd1419fb` tanpa memuat kredensial produksi.
+  4. `src/__tests__/compilerAndNoiseFilter.test.ts`: Menambahkan test suite `T-29` otomatis yang menegakkan acceptance criterion: `git ls-files | grep -E "^\.env$|backup|graphify-out"` terbukti kosong 100%, `.env.example` terbebas dari token/secret aktif, dan seluruh pola direktori terabaikan tercakup dalam `.gitignore`.
+- **Kriteria terima:** `git ls-files | grep -E "^\.env$|backup|graphify-out"` kosong; `.gitignore` mencakup `.env`, `.env*.local`, `.onespec-crawler-backup-*`, `graphify-out/`; `.env.example` bersih; 54 unit test otomatis lulus tanpa error.
