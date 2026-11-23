@@ -52,7 +52,8 @@ interface ComplianceBinderWorkbenchProps {
 }
 
 export function ComplianceBinderWorkbench(props: ComplianceBinderWorkbenchProps) {
-  const { copy } = useStudioLocale();
+  const { copy, locale } = useStudioLocale();
+  const isId = locale === 'id';
   const [activeTab, setActiveTab] = useState<'SCORECARD' | 'MATRIX' | 'SIGNED_BINDER'>('SCORECARD');
   const [selectedFramework, setSelectedFramework] = useState<RegulatoryFramework | 'ALL'>('ALL');
   const [selectedControl, setSelectedControl] = useState<ComplianceControlItem | null>(null);
@@ -184,25 +185,25 @@ export function ComplianceBinderWorkbench(props: ComplianceBinderWorkbenchProps)
                   <div className="flex items-center justify-between">
                     <span className="text-xs text-[#707070] uppercase font-bold truncate">{key}</span>
                     <span className="text-[#3B82F6] font-bold text-[11px] tabular-nums">
-                      {fw.passed} dari {fw.total} kontrol
+                      {isId ? `${fw.passed} dari ${fw.total} kontrol` : `${fw.passed} of ${fw.total} controls`}
                     </span>
                   </div>
                   <div className="text-[12px] font-sans font-bold text-[#EDEDED] truncate">{fw.name}</div>
                   <div className="pt-1 border-t border-[#22262E]/60 text-xs text-[#A1A1A1] space-y-0.5">
                     <div className="flex items-center justify-between">
-                      <span>Cakupan Dinilai:</span>
+                      <span>{isId ? 'Cakupan Dinilai:' : 'Assessed Scope:'}</span>
                       <strong className="text-[#10B981] tabular-nums">
-                        {fw.passed} dari {fw.total} kontrol berlaku
+                        {isId ? `${fw.passed} dari ${fw.total} kontrol berlaku` : `${fw.passed} of ${fw.total} applicable controls`}
                       </strong>
                     </div>
                     {key === 'ISO_27001' && (
                       <div className="text-xs text-[#707070] leading-tight">
-                        (2 kontrol teknis SDLC A.8 dari 93 kontrol ISO 27001)
+                        {isId ? '(2 kontrol teknis SDLC A.8 dari 93 kontrol ISO 27001)' : '(2 technical SDLC A.8 controls of 93 ISO 27001 controls)'}
                       </div>
                     )}
                     {key === 'PCI_DSS' && (
                       <div className="text-xs text-[#707070] leading-tight">
-                        (2 kontrol web &amp; sesi dari standar PCI-DSS)
+                        {isId ? '(2 kontrol web & sesi dari standar PCI-DSS)' : '(2 web & session controls from PCI-DSS standard)'}
                       </div>
                     )}
                   </div>

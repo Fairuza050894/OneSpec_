@@ -230,7 +230,7 @@ export function RtmSpreadsheetGrid({
       },
       {
         accessorKey: 'moduleName',
-        header: 'Fitur / Modul',
+        header: isId ? 'Fitur / Modul' : 'Feature / Module',
         size: 145,
         cell: (info) => (
           <div className="space-y-0.5">
@@ -245,7 +245,7 @@ export function RtmSpreadsheetGrid({
       },
       {
         accessorKey: 'scenarioType',
-        header: 'Scenario Type',
+        header: isId ? 'Tipe Skenario' : 'Scenario Type',
         size: 135,
         cell: (info) => {
           const type = String(info.getValue() || '');
@@ -267,7 +267,7 @@ export function RtmSpreadsheetGrid({
       },
       {
         accessorKey: 'testTitle',
-        header: 'Test Title & Step-by-Step Actions',
+        header: isId ? 'Judul Pengujian & Langkah Aksi' : 'Test Title & Step-by-Step Actions',
         size: 270,
         cell: (info) => (
           <div className="space-y-1 py-0.5">
@@ -286,7 +286,7 @@ export function RtmSpreadsheetGrid({
       },
       {
         accessorKey: 'testDataInput',
-        header: 'Test Data',
+        header: isId ? 'Data Uji' : 'Test Data',
         size: 160,
         cell: (info) => (
           <code className="text-[#38BDF8] text-xs font-mono break-all py-0.5 block leading-tight whitespace-pre-wrap">
@@ -296,7 +296,7 @@ export function RtmSpreadsheetGrid({
       },
       {
         accessorKey: 'expectedOutcome',
-        header: 'Expected Result',
+        header: isId ? 'Hasil yang Diharapkan' : 'Expected Result',
         size: 220,
         cell: (info) => (
           <div className="text-[#E5E7EB] text-xs leading-snug py-0.5 break-words whitespace-normal font-sans">
@@ -306,7 +306,7 @@ export function RtmSpreadsheetGrid({
       },
       {
         accessorKey: 'actualObservedResult',
-        header: 'Actual Result (Live Web)',
+        header: isId ? 'Hasil Aktual (Observasi Live)' : 'Actual Result (Live Web)',
         size: 230,
         cell: (info) => (
           <div className="text-[#A1A1A1] text-xs leading-snug py-0.5 break-words whitespace-normal font-sans">
@@ -316,7 +316,7 @@ export function RtmSpreadsheetGrid({
       },
       {
         accessorKey: 'executionVerdict',
-        header: 'Verdict',
+        header: isId ? 'Verdict Hasil' : 'Verdict',
         size: 95,
         cell: (info) => {
           const verdict = (info.getValue() as string) || 'PASSED';
@@ -336,7 +336,7 @@ export function RtmSpreadsheetGrid({
         },
       },
     ],
-    []
+    [isId, copy]
   );
 
   const table = useReactTable({

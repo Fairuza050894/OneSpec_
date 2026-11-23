@@ -1227,3 +1227,74 @@ test('T-25: Readable BPMN Viewer, 70% Minimum Zoom & Deduplicated Consecutive No
     'BPMN viewer CSS must enforce word wrapping to prevent overflow on 1280px viewports'
   );
 });
+
+test('T-26 / U-08: Complete bilingual i18n coverage, locale change notice, and check-i18n audit script', async () => {
+  const fs = await import('fs');
+  const path = await import('path');
+  const { runI18nAudit, isAllowed } = await import('../../scripts/check-i18n');
+  const { EN_COPY, ID_COPY } = await import('../lib/i18n');
+
+  // 1. Acceptance Criterion 1 & 2: runI18nAudit returns 0 violations across all TSX component files
+  const auditResult = runI18nAudit();
+  assert.strictEqual(
+    auditResult.violations.length,
+    0,
+    `check-i18n must return 0 violations (found ${auditResult.violations.length}: ${JSON.stringify(auditResult.violations.slice(0, 5))})`
+  );
+  assert.ok(
+    auditResult.checkedFilesCount >= 35,
+    `Must scan all components under src/components/ (checked ${auditResult.checkedFilesCount})`
+  );
+  assert.ok(
+    auditResult.allowlistRulesCount >= 15,
+    `Must have signed allowlist rules with engineering justifications (checked ${auditResult.allowlistRulesCount})`
+  );
+
+  // 2. Acceptance Criterion 1b: isAllowed logic test
+  assert.strictEqual(isAllowed('PRODUCTION_GO').allowed, true, 'Machine readable gates must be allowed');
+  assert.strictEqual(isAllowed('ISO/IEC 25010').allowed, true, 'ISO standards must be allowed');
+  assert.strictEqual(isAllowed('Save').allowed, true, 'Common verbs in allowlist must be allowed');
+  assert.strictEqual(
+    isAllowed('Silakan masukkan nama lengkap pelanggan disini tanpa disingkat').allowed,
+    false,
+    'Arbitrary un-internationalized user text must NOT be allowed'
+  );
+
+  // 3. Acceptance Criterion 3: Dictionary parity between EN_COPY and ID_COPY
+  assert.strictEqual(typeof EN_COPY.header.workspaceLabel, 'string');
+  assert.strictEqual(typeof ID_COPY.header.workspaceLabel, 'string');
+  assert.strictEqual(EN_COPY.nav.stages.s1, '1. Source');
+  assert.strictEqual(ID_COPY.nav.stages.s1, '1. Sumber');
+  assert.strictEqual(EN_COPY.nav.stepStatus.stale, 'Stale');
+  assert.strictEqual(ID_COPY.nav.stepStatus.stale, 'Basi');
+  assert.strictEqual(EN_COPY.nav.stepStatus.completed, 'Completed');
+  assert.strictEqual(ID_COPY.nav.stepStatus.completed, 'Selesai');
+
+  // 4. Acceptance Criterion 4: Verify locale change notice and bilingual UI components
+  const pagePath = path.resolve(process.cwd(), 'src/app/page.tsx');
+  const pageSource = fs.readFileSync(pagePath, 'utf-8');
+  assert.ok(
+    pageSource.includes('data-testid="locale-change-notice"'),
+    'page.tsx must render data-testid="locale-change-notice" banner when locale is toggled'
+  );
+  assert.ok(
+    pageSource.includes('localeNotice.message') && pageSource.includes('localeNotice.dismiss'),
+    'page.tsx must wire up localeNotice message and dismiss action'
+  );
+
+  // Verify RTM Spreadsheet bilingual table headers
+  const rtmPath = path.resolve(process.cwd(), 'src/components/rtm/RtmSpreadsheetGrid.tsx');
+  const rtmSource = fs.readFileSync(rtmPath, 'utf-8');
+  assert.ok(
+    rtmSource.includes("isId ? 'Fitur / Modul' : 'Feature / Module'"),
+    'RTM Grid must render bilingual column header for Feature / Module'
+  );
+  assert.ok(
+    rtmSource.includes("isId ? 'Judul Pengujian & Langkah Aksi' : 'Test Title & Step-by-Step Actions'"),
+    'RTM Grid must render bilingual column header for Test Title & Step-by-Step Actions'
+  );
+  assert.ok(
+    rtmSource.includes("isId ? 'Hasil yang Diharapkan' : 'Expected Result'"),
+    'RTM Grid must render bilingual column header for Expected Result'
+  );
+});

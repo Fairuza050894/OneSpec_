@@ -111,8 +111,8 @@ export function EnterpriseNextGenCommandDeck({
     <div className="space-y-4 mb-6">
       {copiedBanner && (
         <div className="p-2.5 rounded-[4px] bg-emerald-950/90 border border-emerald-500/60 text-emerald-200 text-xs font-medium flex items-center justify-between">
-          <span>✅ Berhasil disalin ke Clipboard: <strong>{copiedBanner}</strong></span>
-          <button onClick={() => setCopiedBanner(null)} className="text-[11px] underline cursor-pointer">Tutup</button>
+          <span>{isId ? '✅ Berhasil disalin ke Clipboard:' : '✅ Copied to clipboard:'} <strong>{copiedBanner}</strong></span>
+          <button onClick={() => setCopiedBanner(null)} className="text-[11px] underline cursor-pointer">{isId ? 'Tutup' : 'Close'}</button>
         </div>
       )}
 
@@ -268,10 +268,10 @@ export function EnterpriseNextGenCommandDeck({
                   </div>
                 )}
                 <div className="text-[11px] text-[#A1A1A1] space-y-1">
-                  <div><strong className="text-white">👤 Aktor:</strong> {activeStage.userActor}</div>
-                  <div><strong className="text-white">🖱️ Aksi di Layar:</strong> {activeStage.whatUserDoes}</div>
-                  <div><strong className="text-white">⚙️ Proses Sistem & API:</strong> {activeStage.whatSystemAndApiDoBehindTheScenes}</div>
-                  <div><strong className="text-white">➡️ Transisi Berikutnya:</strong> {activeStage.nextStageTransition}</div>
+                  <div><strong className="text-white">{isId ? '👤 Aktor:' : '👤 Actor:'}</strong> {activeStage.userActor}</div>
+                  <div><strong className="text-white">{isId ? '🖱️ Aksi di Layar:' : '🖱️ Screen Action:'}</strong> {activeStage.whatUserDoes}</div>
+                  <div><strong className="text-white">{isId ? '⚙️ Proses Sistem & API:' : '⚙️ System & API Process:'}</strong> {activeStage.whatSystemAndApiDoBehindTheScenes}</div>
+                  <div><strong className="text-white">{isId ? '➡️ Transisi Berikutnya:' : '➡️ Next Transition:'}</strong> {activeStage.nextStageTransition}</div>
                 </div>
               </div>
 
@@ -324,10 +324,10 @@ export function EnterpriseNextGenCommandDeck({
                   <table className="w-full text-left border-collapse text-[11px]">
                     <thead>
                       <tr className="bg-[#16191F] text-[#A1A1A1] font-mono">
-                        <th className="p-1.5 border border-[#22262E]">Kontrol / Kolom UI</th>
-                        <th className="p-1.5 border border-[#22262E]">Endpoint & Field JSON API</th>
-                        <th className="p-1.5 border border-[#22262E]">Tabel & Kolom DB</th>
-                        <th className="p-1.5 border border-[#22262E]">Aturan Validasi</th>
+                        <th className="p-1.5 border border-[#22262E]">{isId ? 'Kontrol / Kolom UI' : 'UI Control / Column'}</th>
+                        <th className="p-1.5 border border-[#22262E]">{isId ? 'Endpoint & Field JSON API' : 'JSON API Endpoint & Field'}</th>
+                        <th className="p-1.5 border border-[#22262E]">{isId ? 'Tabel & Kolom DB' : 'DB Table & Column'}</th>
+                        <th className="p-1.5 border border-[#22262E]">{isId ? 'Aturan Validasi' : 'Validation Rule'}</th>
                       </tr>
                     </thead>
                     <tbody>

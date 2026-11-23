@@ -196,7 +196,7 @@ function resolveModuleScreenshot(targetItem: any, state: CompiledSdlcState | nul
 }
 
 export default function OneSpecEngineeringWorkbench() {
-  const { locale, setLocale, copy } = useStudioLocale();
+  const { locale, setLocale, copy, localeNotice } = useStudioLocale();
   // Navigation State (Steps 1–7)
   const [workspaces, setWorkspaces] = useState<any[]>([]);
   const [activeWorkspace, setActiveWorkspace] = useState<any | null>(null);
@@ -2055,6 +2055,27 @@ ${brdMatrixRows.map((r) => `| ${r.ruleId} | ${r.category} | ${r.statement.replac
 
   return (
     <div className="w-screen h-screen overflow-hidden flex flex-col bg-[#0B0C0E] text-[#EDEDED] font-sans select-none">
+      {/* Locale Switch Notification Toast (T-26 / U-08) */}
+      {localeNotice?.visible && (
+        <div
+          role="status"
+          data-testid="locale-change-notice"
+          className="fixed top-14 right-6 z-50 bg-[#16191F] border border-[#3B82F6] text-[#EDEDED] px-3.5 py-2.5 rounded-[4px] shadow-2xl flex items-center gap-3 text-xs font-sans max-w-md animate-in fade-in"
+        >
+          <div className="flex items-center gap-2">
+            <Globe className="h-4 w-4 text-[#3B82F6] shrink-0" />
+            <span className="leading-snug">{localeNotice.message}</span>
+          </div>
+          <button
+            type="button"
+            onClick={localeNotice.dismiss}
+            className="p-1 hover:bg-[#22262E] rounded text-[#A1A1A1] hover:text-white cursor-pointer shrink-0"
+            title="Tutup / Dismiss"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
       {/* =========================================================================
        * 1. SINGLE TOP HEADER BAR (h-12 px-4 border-b border-white/[0.07] bg-[#090A0D])
        * ========================================================================= */}
@@ -2911,13 +2932,13 @@ ${brdMatrixRows.map((r) => `| ${r.ruleId} | ${r.category} | ${r.statement.replac
                       <thead className="bg-[#16191F] text-[#707070] border-b border-[#22262E] sticky top-0 font-mono text-[11px] uppercase z-10">
                         <tr>
                           <th className="py-2.5 px-3 w-[88px] border-r border-[#22262E]">Spec ID</th>
-                          <th className="py-2.5 px-2.5 w-[180px] border-r border-[#22262E]">Architecture Layer</th>
+                          <th className="py-2.5 px-2.5 w-[180px] border-r border-[#22262E]">{locale === 'id' ? 'Lapisan Arsitektur' : 'Architecture Layer'}</th>
                           <th className="py-2.5 px-3 border-r border-[#22262E]">
-                            Technical Requirement Statement (RFC-2119)
+                            {locale === 'id' ? 'Pernyataan Kebutuhan Teknis (RFC-2119)' : 'Technical Requirement Statement (RFC-2119)'}
                           </th>
-                          <th className="py-2.5 px-3 w-[22%] border-r border-[#22262E]">Codebase Grep Pattern</th>
-                          <th className="py-2.5 px-3 w-[18%] border-r border-[#22262E]">Matched File Location</th>
-                          <th className="py-2.5 px-3 w-[108px]">Status</th>
+                          <th className="py-2.5 px-3 w-[22%] border-r border-[#22262E]">{locale === 'id' ? 'Pola Grep Basis Kode' : 'Codebase Grep Pattern'}</th>
+                          <th className="py-2.5 px-3 w-[18%] border-r border-[#22262E]">{locale === 'id' ? 'Lokasi Berkas Cocok' : 'Matched File Location'}</th>
+                          <th className="py-2.5 px-3 w-[108px]">{locale === 'id' ? 'Status' : 'Status'}</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-[#22262E] bg-[#111317]">

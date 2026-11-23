@@ -289,6 +289,16 @@ Format tiap tiket: **Tujuan · File · Perubahan tepat · Kriteria terima · Tes
   4. `bpmnXmlGenerator.ts`: Menerapkan fungsi `computeTaskDimensions` untuk menghitung lebar (150px–240px) dan tinggi (76px–96px) node secara dinamis berdasarkan panjang teks dan kata terpanjang, dengan jarak antar kolom proporsional (`colStep = colWidth + 50`), sehingga teks tidak mengalami overflow atau keluar dari kotak node pada lebar 1280px.
 - **Kriteria terima:** Diagram multi-modul dengan 4 modul pada tabel yang sama menghasilkan tepat 1 node `Persist: quotation table [×4]`; modul identik terduplikasi terkelompok dengan badge; dimensi bounding box task dinamis; zoom floor 70% dan tipografi $\ge 11\text{px}$ terverifikasi; 50 unit test otomatis lulus tanpa error type checking.
 #### T-26 — Kelengkapan i18n (U-08)
+- **Status:** SELESAI (`fix(T-26)`)
+- **File:** `src/lib/i18n.tsx`, `src/app/page.tsx`, `src/components/rtm/RtmSpreadsheetGrid.tsx`, `src/components/EnterpriseNextGenCommandDeck.tsx`, `src/components/IsoLibraryPortal.tsx`, `src/components/shared/ExportBundleDropdown.tsx`, `src/components/ui/EvidenceChip.tsx`, `src/components/compliance/ComplianceBinderWorkbench.tsx`, `scripts/check-i18n.ts`, `package.json`, `src/__tests__/compilerAndNoiseFilter.test.ts`
+- **Perubahan:**
+  1. `src/lib/i18n.tsx`: Menambahkan `StudioLocaleNotice` dan state `localeNotice` ke `StudioLocaleProvider`. Saat locale dialihkan (`setLocale`), notice ditampilkan sekali untuk menginformasikan pengguna bahwa bahasa antarmuka diubah sedangkan data hasil kompilasi/penjelajahan proyek tetap dipertahankan dalam bahasa sumber aslinya.
+  2. `src/app/page.tsx`: Menambahkan floating toast banner `data-testid="locale-change-notice"` dengan tombol dismiss dan teks bilingual, serta menerjemahkan header tabel TSD di Step 03 secara dwibahasa.
+  3. `src/components/rtm/RtmSpreadsheetGrid.tsx`: Menerapkan kamus dwibahasa untuk seluruh kolom tabel RTM (`Fitur / Modul`, `Tipe Skenario`, `Judul Pengujian & Langkah Aksi`, `Data Uji`, `Hasil yang Diharapkan`, `Hasil Aktual (Observasi Live)`, `Verdict Hasil`) dengan dependency `[isId, copy]`.
+  4. `src/components/EnterpriseNextGenCommandDeck.tsx` & `src/components/IsoLibraryPortal.tsx`: Menerjemahkan clipboard toast, label peran/aktor, tabel CRUD data lineage, metrik CTO Bus-Factor & ROI scorecard, dan header kartu integrasi ke dwibahasa (ID/EN).
+  5. `scripts/check-i18n.ts`: Mengimplementasikan skrip audit string literal JSX dengan 23 aturan allowlist bertandatangan dan berjustifikasi teknis eksplisit. Menambahkan skrip `"check:i18n": "tsx scripts/check-i18n.ts"` ke `package.json`.
+  6. `src/__tests__/compilerAndNoiseFilter.test.ts`: Menambahkan unit test otomatis komprehensif yang memverifikasi: `runI18nAudit()` menghasilkan 0 pelanggaran di seluruh 41 komponen TSX, logika `isAllowed` menolak teks un-internationalized bebas, paritas kamus `EN_COPY`/`ID_COPY`, notice perubahan locale, dan header tabel RTM dwibahasa.
+- **Kriteria terima:** Skrip `pnpm run check:i18n` lulus dengan 0 pelanggaran; toggle bahasa menampilkan notice sekali; tabel RTM dwibahasa; `pnpm test:types` dan seluruh 51 unit test otomatis lulus tanpa error.
 
 ---
 

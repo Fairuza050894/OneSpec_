@@ -386,7 +386,7 @@ export interface StudioCopy {
   };
 }
 
-const EN_COPY: StudioCopy = {
+export const EN_COPY: StudioCopy = {
   header: {
     workspaceLabel: 'WORKSPACE:',
     phase1: 'Phase 1: Pre-Dev',
@@ -781,7 +781,7 @@ const EN_COPY: StudioCopy = {
   },
 };
 
-const ID_COPY: StudioCopy = {
+export const ID_COPY: StudioCopy = {
   header: {
     workspaceLabel: 'RUANG KERJA:',
     phase1: 'Fase 1: Pra-Dev',
@@ -1176,20 +1176,33 @@ const ID_COPY: StudioCopy = {
   },
 };
 
-interface StudioLocaleContextValue {
+export interface StudioLocaleNotice {
+  visible: boolean;
+  message: string;
+  dismiss: () => void;
+}
+
+export interface StudioLocaleContextValue {
   locale: StudioLocale;
   setLocale: (loc: StudioLocale) => void;
   copy: StudioCopy;
+  localeNotice: StudioLocaleNotice;
 }
 
 const StudioLocaleContext = createContext<StudioLocaleContextValue>({
   locale: 'en',
   setLocale: () => {},
   copy: EN_COPY,
+  localeNotice: {
+    visible: false,
+    message: '',
+    dismiss: () => {},
+  },
 });
 
 export function StudioLocaleProvider({ children }: { children: React.ReactNode }) {
   const [locale, setLocaleState] = useState<StudioLocale>('en');
+  const [noticeVisible, setNoticeVisible] = useState(false);
 
   useEffect(() => {
     try {
@@ -1202,16 +1215,50 @@ export function StudioLocaleProvider({ children }: { children: React.ReactNode }
   }, []);
 
   const setLocale = useCallback((next: StudioLocale) => {
-    setLocaleState(next);
+    setLocaleState((prev) => {
+      if (prev !== next) {
+        try {
+          const alreadyNotified = localStorage.getItem('onespec_locale_notice_shown');
+          if (!alreadyNotified) {
+            setNoticeVisible(true);
+          }
+        } catch {
+          setNoticeVisible(true);
+        }
+      }
+      return next;
+    });
     try {
       localStorage.setItem('onespec_studio_locale', next);
       document.documentElement.lang = next;
     } catch {}
   }, []);
 
+  const dismissNotice = useCallback(() => {
+    setNoticeVisible(false);
+    try {
+      localStorage.setItem('onespec_locale_notice_shown', 'true');
+    } catch {}
+  }, []);
+
+  const noticeMessage = useMemo(() => {
+    return locale === 'id'
+      ? 'Bahasa antarmuka diubah. Data hasil kompilasi & penjelajahan proyek tetap dipertahankan dalam bahasa sumber asli.'
+      : 'Interface language updated. Compiled project artifacts and discovery data remain in their original source language.';
+  }, [locale]);
+
+  const localeNotice: StudioLocaleNotice = useMemo(() => ({
+    visible: noticeVisible,
+    message: noticeMessage,
+    dismiss: dismissNotice,
+  }), [noticeVisible, noticeMessage, dismissNotice]);
+
   const copy = useMemo(() => (locale === 'id' ? ID_COPY : EN_COPY), [locale]);
 
-  const value = useMemo(() => ({ locale, setLocale, copy }), [locale, setLocale, copy]);
+  const value = useMemo(
+    () => ({ locale, setLocale, copy, localeNotice }),
+    [locale, setLocale, copy, localeNotice]
+  );
 
   return <StudioLocaleContext.Provider value={value}>{children}</StudioLocaleContext.Provider>;
 }

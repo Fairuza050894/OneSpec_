@@ -503,9 +503,9 @@ ${tables || '- Primary entity table'}
             </div>
 
             <section aria-label="CTO Bus-Factor & ROI Scorecard" className="bg-[#101217] border border-white/[0.07] rounded-md p-3 text-[11px]">
-              <h3 className="font-semibold text-[#EDEDED] mb-2">CTO BUS-FACTOR &amp; ROI SCORECARD</h3>
+              <h3 className="font-semibold text-[#EDEDED] mb-2">{isId ? 'SKOR BUS-FACTOR & ROI CTO' : 'CTO BUS-FACTOR & ROI SCORECARD'}</h3>
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 text-zinc-300">
-                <span>Bus-factor coverage <b className="text-[#10B981] font-mono tabular-nums">{portfolio.productCatalogCards.length ? Math.round(portfolio.productCatalogCards.reduce((sum, card) => sum + card.ctoGovernanceScorecard.busFactorEliminationPercent, 0) / portfolio.productCatalogCards.length) : 0}%</b></span>
+                <span>{isId ? 'Cakupan Bus-factor' : 'Bus-factor coverage'} <b className="text-[#10B981] font-mono tabular-nums">{portfolio.productCatalogCards.length ? Math.round(portfolio.productCatalogCards.reduce((sum, card) => sum + card.ctoGovernanceScorecard.busFactorEliminationPercent, 0) / portfolio.productCatalogCards.length) : 0}%</b></span>
                 {(() => {
                   const latestScanMs = portfolio.productCatalogCards.reduce((max, card) => {
                     const dateStr = card.lastScanAt || card.lastUpdated;
@@ -522,15 +522,15 @@ ${tables || '- Primary entity table'}
                     : 'SYNCHRONIZED · ARCHIVED';
                   return (
                     <span>
-                      Freshness{' '}
+                      {isId ? 'Keterkinian' : 'Freshness'}{' '}
                       <b className={isLiveToday ? 'text-[#10B981]' : isThisWeek ? 'text-[#38BDF8]' : 'text-[#EDEDED]'}>
                         {label}
                       </b>
                     </span>
                   );
                 })()}
-                <span>Portfolio hours <b className="text-[#EDEDED] font-mono tabular-nums">{portfolio.totalManHoursSaved}</b> · BA {portfolio.totalManHoursSavedByRole.ba} · Architect {portfolio.totalManHoursSavedByRole.architect} · QA {portfolio.totalManHoursSavedByRole.sdetQa} · Writer {portfolio.totalManHoursSavedByRole.techWriter}</span>
-                <span>Cost savings <b className="text-[#EDEDED] font-mono tabular-nums">Rp {portfolio.totalEstimatedSavingsIdr.toLocaleString('id-ID')} / ${portfolio.totalEstimatedSavingsUsd.toLocaleString('en-US')}</b></span>
+                <span>{isId ? 'Jam portofolio' : 'Portfolio hours'} <b className="text-[#EDEDED] font-mono tabular-nums">{portfolio.totalManHoursSaved}</b> · BA {portfolio.totalManHoursSavedByRole.ba} · Architect {portfolio.totalManHoursSavedByRole.architect} · QA {portfolio.totalManHoursSavedByRole.sdetQa} · Writer {portfolio.totalManHoursSavedByRole.techWriter}</span>
+                <span>{isId ? 'Penghematan biaya' : 'Cost savings'} <b className="text-[#EDEDED] font-mono tabular-nums">Rp {portfolio.totalEstimatedSavingsIdr.toLocaleString('id-ID')} / ${portfolio.totalEstimatedSavingsUsd.toLocaleString('en-US')}</b></span>
               </div>
             </section>
 
@@ -828,19 +828,19 @@ ${tables || '- Primary entity table'}
 
                     <div className="space-y-1.5 text-[11px]">
                       <div>
-                        <span className="text-zinc-400 uppercase font-semibold block text-xs">Shared Auth Gateways:</span>
+                        <span className="text-zinc-400 uppercase font-semibold block text-xs">{isId ? 'Gateway Autentikasi Bersama:' : 'Shared Auth Gateways:'}</span>
                         <span className="text-[#A78BFA] font-mono">
                           {node.sharedAuthGateways.length > 0 ? node.sharedAuthGateways.join(', ') : 'Standard Session / Bearer Gate'}
                         </span>
                       </div>
                       <div>
-                        <span className="text-zinc-400 uppercase font-semibold block text-xs">Linked Upstream System:</span>
+                        <span className="text-zinc-400 uppercase font-semibold block text-xs">{isId ? 'Sistem Hulu Terhubung:' : 'Linked Upstream System:'}</span>
                         <span className="text-[#F59E0B] font-mono">
                           {node.upstreamLinkedProjectName || (isId ? 'Sistem Mandiri (Root Upstream)' : 'Standalone / Root Upstream')}
                         </span>
                       </div>
                       <div>
-                        <span className="text-zinc-400 uppercase font-semibold block text-xs">Key Integration Endpoints:</span>
+                        <span className="text-zinc-400 uppercase font-semibold block text-xs">{isId ? 'Endpoint Integrasi Utama:' : 'Key Integration Endpoints:'}</span>
                         <div className="flex flex-wrap gap-1 pt-0.5">
                           {node.topEndpoints.map((ep) => (
                             <span key={ep} className="px-1.5 py-0.5 bg-[#090A0D] border border-white/[0.07] text-[#D4D4D8] font-mono text-xs rounded">

@@ -149,7 +149,7 @@ export function ExportBundleDropdown({
                 <Archive className="w-3.5 h-3.5 text-zinc-500" strokeWidth={1.5} />
                 <span>Unified Bundle (.zip)</span>
               </div>
-              <span className="text-xs text-amber-500 font-mono">Basi (Nonaktif)</span>
+              <span className="text-xs text-amber-500 font-mono">{locale === 'id' ? 'Basi (Nonaktif)' : 'Stale (Disabled)'}</span>
             </div>
           ) : (
             <a

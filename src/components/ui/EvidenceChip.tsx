@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { type Provenance, migrateLegacyProvenance } from '@/types/provenance';
+import { useStudioLocale } from '@/lib/i18n';
 
 export interface EvidenceChipProps {
   provenance?: Provenance | string | null;
@@ -70,15 +71,17 @@ export function EvidenceChip({
   isStale = false,
   className = '',
 }: EvidenceChipProps) {
+  const { locale } = useStudioLocale();
+
   if (isStale) {
     return (
       <span
         role="status"
-        aria-label="Data basi — dikompilasi dengan engine lama"
-        title="Data basi — dikompilasi dengan engine lama"
+        aria-label={locale === 'id' ? 'Data basi — dikompilasi dengan engine lama' : 'Stale data — compiled with an older engine'}
+        title={locale === 'id' ? 'Data basi — dikompilasi dengan engine lama' : 'Stale data — compiled with an older engine'}
         className={`inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-mono border uppercase tracking-wider font-semibold select-none text-amber-300 bg-amber-950/70 border-amber-800/80 ${className}`}
       >
-        Basi
+        {locale === 'id' ? 'Basi' : 'Stale'}
       </span>
     );
   }
