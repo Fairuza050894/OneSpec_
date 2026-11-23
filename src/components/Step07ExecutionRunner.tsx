@@ -77,7 +77,7 @@ export function Step07ExecutionRunner({
               <Gauge className="w-3.5 h-3.5 text-[#3B82F6]" />
               <span className="text-[#94A3B8]">{isId ? 'Tingkat Kelulusan:' : 'Pass Rate:'}</span>
               <span className="font-mono font-bold text-[#10B981]">{metrics.passRatePercent}%</span>
-              <span className="text-[#64748B] text-[10px]">({metrics.passedCases}/{metrics.totalCases})</span>
+              <span className="text-[#64748B] text-xs">({metrics.passedCases}/{metrics.totalCases})</span>
               <EvidenceChip provenance={metrics.passRate.provenance} />
             </div>
             <span className="text-[#333A44]">|</span>
@@ -88,7 +88,7 @@ export function Step07ExecutionRunner({
               <EvidenceChip provenance={metrics.p95Latency.provenance} />
             </div>
             <span className="text-[#333A44]">|</span>
-            <div className="flex items-center gap-1.5 text-[10.5px]">
+            <div className="flex items-center gap-1.5 text-xs">
               {metrics.releaseGateStatus === 'PRODUCTION_GO' && (
                 <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[3px] bg-[#059669]/20 text-[#10B981] font-bold">
                   <ShieldCheck className="w-3 h-3" />

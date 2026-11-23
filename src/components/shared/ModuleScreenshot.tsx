@@ -94,7 +94,7 @@ export function ModuleScreenshot({
         }}
       />
       {showSourceBadge && usedBlueprint && (
-        <span className="absolute bottom-1 right-1 px-1.5 py-0.5 rounded-[2px] bg-[#0B0C0E]/90 border border-[#22262E] text-[9px] font-mono font-bold uppercase tracking-wide text-[#10B981] pointer-events-none z-10">
+        <span className="absolute bottom-1 right-1 px-1.5 py-0.5 rounded-[2px] bg-[#0B0C0E]/90 border border-[#22262E] text-xs font-mono font-bold uppercase tracking-wide text-[#10B981] pointer-events-none z-10">
           ISO 26514 Blueprint
         </span>
       )}

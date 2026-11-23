@@ -84,7 +84,7 @@ export function VerifiedDfdDiagramCanvas({
 
   return (
     <div className="bg-[#0B0C0E] border border-[#22262E] rounded-[3px] overflow-hidden">
-      <div className="px-3 py-1.5 bg-[#16191F] border-b border-[#22262E] flex items-center justify-between font-mono text-[10px]">
+      <div className="px-3 py-1.5 bg-[#16191F] border-b border-[#22262E] flex items-center justify-between font-mono text-xs">
         <span className="text-[#EDEDED] font-bold uppercase">{levelTitle} · Vector Gane-Sarson Topology</span>
         <div className="flex items-center gap-1.5">
           <button

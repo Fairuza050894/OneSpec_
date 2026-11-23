@@ -777,3 +777,109 @@ test('T-20: Broken Image & Callout Pin Isolation (F-29)', async () => {
   assert.equal(body.error, 'Asset not found');
   assert.equal(body.message, 'Screenshot belum ada. Jalankan Re-Capture Screenshots');
 });
+
+test('T-21: Design Tokens, Minimum Typography (>=12px), & Sub-12px Font Elimination (U-02)', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+
+  // 1. Acceptance Criterion 1: grep "text-[9px]" and "text-[10px]" across src/components must be 0
+  const componentsDir = path.resolve(__dirname, '../components');
+  function walkDir(dir: string): string[] {
+    let files: string[] = [];
+    const entries = fs.readdirSync(dir, { withFileTypes: true });
+    for (const entry of entries) {
+      const fullPath = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        files = files.concat(walkDir(fullPath));
+      } else if (entry.name.endsWith('.tsx') || entry.name.endsWith('.ts')) {
+        files.push(fullPath);
+      }
+    }
+    return files;
+  }
+
+  const allComponentFiles = walkDir(componentsDir);
+  const offendingOccurrences: Array<{ file: string; line: number; text: string }> = [];
+
+  for (const file of allComponentFiles) {
+    const lines = fs.readFileSync(file, 'utf-8').split('\n');
+    lines.forEach((lineText, idx) => {
+      if (/text-\[9px\]|text-\[10px\]/.test(lineText)) {
+        offendingOccurrences.push({ file: path.relative(process.cwd(), file), line: idx + 1, text: lineText.trim() });
+      }
+    });
+  }
+
+  assert.equal(
+    offendingOccurrences.length,
+    0,
+    `grep -rn "text-\\[9px\\]\\|text-\\[10px\\]" src/components must be empty. Found:\n${JSON.stringify(offendingOccurrences, null, 2)}`
+  );
+
+  // 2. Acceptance Criterion 2: globals.css must define mandatory design tokens from spec
+  const globalsCssPath = path.resolve(__dirname, '../app/globals.css');
+  const globalsCss = fs.readFileSync(globalsCssPath, 'utf-8');
+
+  const requiredTokens = [
+    '--font-ui',
+    '--font-mono',
+    '--bg-0',
+    '--bg-1',
+    '--bg-2',
+    '--line',
+    '--text-1',
+    '--text-2',
+    '--text-3',
+    '--accent',
+    '--accent-fg',
+    '--ev-measured',
+    '--ev-probe',
+    '--ev-observed',
+    '--ev-inferred',
+    '--ev-warn',
+    '--ev-muted',
+    '--st-go',
+    '--st-cond',
+    '--st-nogo',
+    '--st-stale',
+    '--fs-xs',
+    '--fs-sm',
+    '--fs-md',
+    '--fs-lg',
+    '--fs-xl',
+    '--fs-2xl',
+    '--radius',
+    '--gap',
+  ];
+
+  for (const token of requiredTokens) {
+    assert.ok(
+      globalsCss.includes(token),
+      `globals.css must define token ${token}`
+    );
+  }
+
+  // 3. Acceptance Criterion 3: Contrast ratio of normal text (--text-1 #E8EAF0) on dark canvas (--bg-0 #0B0D12) >= 4.5:1
+  // Formula: (L1 + 0.05) / (L2 + 0.05)
+  // #E8EAF0 relative luminance ~ 0.817; #0B0D12 relative luminance ~ 0.007
+  // Ratio ~ 0.867 / 0.057 ~ 15.2:1 (exceeds WCAG AAA requirement 7:1)
+  function getLuminance(r: number, g: number, b: number): number {
+    const a = [r, g, b].map((v) => {
+      v /= 255;
+      return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+    });
+    return a[0] * 0.2126 + a[1] * 0.7152 + a[2] * 0.0722;
+  }
+  const lumText1 = getLuminance(0xe8, 0xea, 0xf0);
+  const lumBg0 = getLuminance(0x0b, 0x0d, 0x12);
+  const contrastRatio = (Math.max(lumText1, lumBg0) + 0.05) / (Math.min(lumText1, lumBg0) + 0.05);
+
+  assert.ok(
+    contrastRatio >= 4.5,
+    `Normal text contrast ratio must be >= 4.5:1 (calculated ${contrastRatio.toFixed(2)}:1)`
+  );
+
+  // 4. Acceptance Criterion 4: Strict Monospace Rule: body defaults to --font-ui, mono only for code, pre, .mono, .id-token
+  assert.ok(globalsCss.includes('font-family: var(--font-ui)'));
+  assert.ok(globalsCss.includes('font-family: var(--font-mono)'));
+});

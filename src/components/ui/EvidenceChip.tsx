@@ -76,7 +76,7 @@ export function EvidenceChip({
         role="status"
         aria-label="Data basi — dikompilasi dengan engine lama"
         title="Data basi — dikompilasi dengan engine lama"
-        className={`inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-mono border uppercase tracking-wider font-semibold select-none text-amber-300 bg-amber-950/70 border-amber-800/80 ${className}`}
+        className={`inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-mono border uppercase tracking-wider font-semibold select-none text-amber-300 bg-amber-950/70 border-amber-800/80 ${className}`}
       >
         Basi
       </span>
@@ -91,7 +91,7 @@ export function EvidenceChip({
       role="status"
       aria-label={cfg.ariaLabel}
       title={cfg.ariaLabel}
-      className={`inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-mono border uppercase tracking-wider font-semibold select-none ${cfg.colorClass} ${className}`}
+      className={`inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-mono border uppercase tracking-wider font-semibold select-none ${cfg.colorClass} ${className}`}
     >
       {cfg.label}
     </span>

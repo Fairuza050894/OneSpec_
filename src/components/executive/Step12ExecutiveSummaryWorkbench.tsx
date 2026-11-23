@@ -55,7 +55,7 @@ export function Step12ExecutiveSummaryWorkbench({
               : 'Product Knowledge, Lineage & Bug Monitor'}
           </span>
         </button>
-        <span className="ml-auto text-[9.5px] text-[#707070] hidden xl:inline">
+        <span className="ml-auto text-xs text-[#707070] hidden xl:inline">
           {locale === 'id'
             ? 'Alur kerja end-to-end · CRUD Modul × DB · Lineage UI → API → DB · Monitoring bug live'
             : 'End-to-end workflow · Module × DB CRUD · UI → API → DB lineage · Live bug monitoring'}

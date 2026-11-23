@@ -23,9 +23,9 @@ export function RunnerStageInspector({
       {selectedRunnerStage ? (
         <div className="p-3 bg-[#0B0C0E] border border-white/[0.07] rounded-md space-y-2">
           <div className="flex items-center justify-between pb-1 border-b border-white/[0.07]">
-            <span className="text-[10px] text-zinc-400 uppercase font-semibold">Pipeline Stage:</span>
+            <span className="text-xs text-zinc-400 uppercase font-semibold">Pipeline Stage:</span>
             <span
-              className={`px-1.5 py-0.5 border rounded text-[10px] font-bold ${
+              className={`px-1.5 py-0.5 border rounded text-xs font-bold ${
                 selectedRunnerStage.status === 'BOTTLENECK'
                   ? 'bg-[#EF4444]/15 text-[#EF4444] border-[#EF4444]/50'
                   : 'bg-[#10B981]/15 text-[#10B981] border-[#10B981]/50'
@@ -41,7 +41,7 @@ export function RunnerStageInspector({
         </div>
       ) : (
         <div className="p-3 bg-[#0B0C0E] border border-white/[0.07] rounded-md space-y-1 text-[11px]">
-          <div className="text-[10px] text-zinc-400 uppercase font-semibold">Telemetry Target:</div>
+          <div className="text-xs text-zinc-400 uppercase font-semibold">Telemetry Target:</div>
           <div className="text-[#EDEDED] font-bold">{selectedEntityId}</div>
         </div>
       )}
@@ -54,7 +54,7 @@ export function RunnerStageInspector({
               <Flame className="h-3.5 w-3.5" />
               Root Cause: Database Bottleneck
             </span>
-            <span className="text-zinc-400 text-[10px]">morluto/rea</span>
+            <span className="text-zinc-400 text-xs">morluto/rea</span>
           </div>
 
           <div className="space-y-1.5 text-[11px]">
@@ -75,8 +75,8 @@ export function RunnerStageInspector({
             {/* HAR Latency Waterfall */}
             {selectedRunnerStage.rootCause.harMetrics && (
               <div className="p-2 bg-[#0B0C0E] border border-white/[0.07] rounded space-y-1">
-                <span className="text-[10px] text-zinc-400 uppercase font-semibold">HAR Latency:</span>
-                <div className="grid grid-cols-4 gap-1 text-center text-[10px]">
+                <span className="text-xs text-zinc-400 uppercase font-semibold">HAR Latency:</span>
+                <div className="grid grid-cols-4 gap-1 text-center text-xs">
                   <div className="bg-[#16191F] p-1 rounded">
                     <div className="text-zinc-400">DNS</div>
                     <div className="text-[#EDEDED] font-bold">{selectedRunnerStage.rootCause.harMetrics.dnsMs}ms</div>
@@ -100,8 +100,8 @@ export function RunnerStageInspector({
             {/* EXPLAIN ANALYZE */}
             {selectedRunnerStage.rootCause.explainPlan && (
               <div className="space-y-1">
-                <span className="text-[10px] text-zinc-400 uppercase font-semibold">EXPLAIN ANALYZE:</span>
-                <pre className="text-[#EF4444] bg-[#0B0C0E] p-2 border border-white/[0.07] rounded text-[10px] whitespace-pre-wrap leading-tight">
+                <span className="text-xs text-zinc-400 uppercase font-semibold">EXPLAIN ANALYZE:</span>
+                <pre className="text-[#EF4444] bg-[#0B0C0E] p-2 border border-white/[0.07] rounded text-xs whitespace-pre-wrap leading-tight">
                   {selectedRunnerStage.rootCause.explainPlan}
                 </pre>
               </div>
@@ -111,7 +111,7 @@ export function RunnerStageInspector({
             {selectedRunnerStage.rootCause.sqlRemediationQuery && (
               <div className="space-y-1.5 pt-1.5 border-t border-[#EF4444]/30">
                 <div className="flex items-center justify-between">
-                  <span className="text-[10px] text-[#10B981] uppercase font-bold">Remediation DDL:</span>
+                  <span className="text-xs text-[#10B981] uppercase font-bold">Remediation DDL:</span>
                   <button
                     onClick={() => {
                       navigator.clipboard.writeText(selectedRunnerStage.rootCause!.sqlRemediationQuery!);
@@ -119,13 +119,13 @@ export function RunnerStageInspector({
                       setTimeout(() => setCopiedSqlFix(false), 2000);
                       onAppendLog(`[SQL] Copied fix: ${selectedRunnerStage.rootCause!.sqlRemediationQuery}`);
                     }}
-                    className="flex items-center gap-1 text-[10px] text-[#3B82F6] hover:text-[#60A5FA]"
+                    className="flex items-center gap-1 text-xs text-[#3B82F6] hover:text-[#60A5FA]"
                   >
                     {copiedSqlFix ? <Check className="h-3 w-3 text-[#10B981]" /> : <Copy className="h-3 w-3" />}
                     <span>{copiedSqlFix ? 'Copied' : 'Copy SQL'}</span>
                   </button>
                 </div>
-                <pre className="text-[#10B981] bg-[#0B0C0E] p-2 border border-white/[0.07] rounded text-[10.5px] whitespace-pre-wrap">
+                <pre className="text-[#10B981] bg-[#0B0C0E] p-2 border border-white/[0.07] rounded text-xs whitespace-pre-wrap">
                   {selectedRunnerStage.rootCause.sqlRemediationQuery}
                 </pre>
                 <button
@@ -145,7 +145,7 @@ export function RunnerStageInspector({
 
       {/* REA AST Evidence */}
       <div className="p-3 bg-[#0B0C0E] border border-white/[0.07] rounded-md space-y-1.5 text-[11px]">
-        <div className="text-[10px] text-[#059669] uppercase font-bold">morluto/rea AST Evidence</div>
+        <div className="text-xs text-[#059669] uppercase font-bold">morluto/rea AST Evidence</div>
         <div className="text-zinc-400 space-y-1">
           <div>Controller: <code className="text-[#EDEDED]">handler.controller.ts:42</code></div>
           <div>Query Hook: <code className="text-[#EDEDED]">findUnique(id)</code></div>

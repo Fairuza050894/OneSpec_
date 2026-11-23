@@ -137,7 +137,7 @@ export function ExportBundleDropdown({
 
       {isOpen && (
         <div className="absolute right-0 top-full mt-1.5 w-64 bg-[#101217] border border-white/[0.1] rounded-[6px] shadow-2xl p-1.5 z-50 flex flex-col gap-0.5 text-[11.5px] select-none">
-          <div className="px-2 py-1 text-[10px] font-mono text-zinc-400 uppercase tracking-wider">
+          <div className="px-2 py-1 text-xs font-mono text-zinc-400 uppercase tracking-wider">
             {locale === 'id' ? 'Semua Artefak (1-Click)' : 'All Artifacts (1-Click)'}
           </div>
           {isStale ? (
@@ -149,7 +149,7 @@ export function ExportBundleDropdown({
                 <Archive className="w-3.5 h-3.5 text-zinc-500" strokeWidth={1.5} />
                 <span>Unified Bundle (.zip)</span>
               </div>
-              <span className="text-[10px] text-amber-500 font-mono">Basi (Nonaktif)</span>
+              <span className="text-xs text-amber-500 font-mono">Basi (Nonaktif)</span>
             </div>
           ) : (
             <a
@@ -162,13 +162,13 @@ export function ExportBundleDropdown({
                 <Archive className="w-3.5 h-3.5 text-zinc-400 group-hover:text-zinc-200" strokeWidth={1.5} />
                 <span>Unified Bundle (.zip)</span>
               </div>
-              <span className="text-[10px] text-zinc-400 font-mono">17 Files</span>
+              <span className="text-xs text-zinc-400 font-mono">17 Files</span>
             </a>
           )}
 
           <div className="h-px bg-white/[0.06] my-1" />
 
-          <div className="px-2 py-1 text-[10px] font-mono text-zinc-400 uppercase tracking-wider">
+          <div className="px-2 py-1 text-xs font-mono text-zinc-400 uppercase tracking-wider">
             {locale === 'id' ? 'Dokumen & Spreadsheet' : 'Documents & Reports'}
           </div>
           <button
@@ -188,7 +188,7 @@ export function ExportBundleDropdown({
               )}
               <span>QA Workbook (.xlsx)</span>
             </div>
-            <span className="text-[10px] text-zinc-400 font-mono">16 Sheets</span>
+            <span className="text-xs text-zinc-400 font-mono">16 Sheets</span>
           </button>
 
           <button
@@ -208,12 +208,12 @@ export function ExportBundleDropdown({
               )}
               <span>User Manual (.docx)</span>
             </div>
-            <span className="text-[10px] text-zinc-400 font-mono">ISO 26514</span>
+            <span className="text-xs text-zinc-400 font-mono">ISO 26514</span>
           </button>
 
           <div className="h-px bg-white/[0.06] my-1" />
 
-          <div className="px-2 py-1 text-[10px] font-mono text-zinc-400 uppercase tracking-wider">
+          <div className="px-2 py-1 text-xs font-mono text-zinc-400 uppercase tracking-wider">
             {locale === 'id' ? 'Otomasi & Kode' : 'Automation & Code'}
           </div>
           <a
@@ -226,7 +226,7 @@ export function ExportBundleDropdown({
               <Code2 className="w-3.5 h-3.5 text-zinc-400 group-hover:text-zinc-200" strokeWidth={1.5} />
               <span>Playwright (.spec.ts)</span>
             </div>
-            <span className="text-[10px] text-zinc-400 font-mono">E2E</span>
+            <span className="text-xs text-zinc-400 font-mono">E2E</span>
           </a>
 
           <a
@@ -239,7 +239,7 @@ export function ExportBundleDropdown({
               <Send className="w-3.5 h-3.5 text-zinc-400 group-hover:text-zinc-200" strokeWidth={1.5} />
               <span>Postman Collection</span>
             </div>
-            <span className="text-[10px] text-zinc-400 font-mono">v2.1</span>
+            <span className="text-xs text-zinc-400 font-mono">v2.1</span>
           </a>
 
           <a
@@ -253,7 +253,7 @@ export function ExportBundleDropdown({
               <ShieldCheck className="w-3.5 h-3.5 text-zinc-400 group-hover:text-zinc-200" strokeWidth={1.5} />
               <span>Contoh Patch (ilustratif, tidak untuk diterapkan)</span>
             </div>
-            <span className="text-[10px] text-zinc-400 font-mono">.patch</span>
+            <span className="text-xs text-zinc-400 font-mono">.patch</span>
           </a>
         </div>
       )}

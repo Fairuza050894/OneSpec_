@@ -211,7 +211,7 @@ ${f.remediationPatchSnippet}
           </span>
           <span className="text-[#707070] hidden xl:inline whitespace-nowrap">{copy.step09.subtitleSuffix}</span>
           <span
-            className={`badge-tag px-1.5 py-0.2 font-bold text-[9.5px] ${
+            className={`badge-tag px-1.5 py-0.2 font-bold text-xs ${
               assessment.securityPostureGrade === 'A+' || assessment.securityPostureGrade === 'A'
                 ? 'bg-[#059669]/20 text-[#10B981]'
                 : assessment.securityPostureGrade === 'B'
@@ -281,7 +281,7 @@ ${f.remediationPatchSnippet}
         {/* Top Metric Strip */}
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 shrink-0 font-mono text-[11px]">
           <div className="p-3 bg-[#111317] border border-[#22262E] rounded-[3px] flex flex-col justify-between">
-            <span className="text-[10px] text-[#707070] uppercase font-bold">Grade</span>
+            <span className="text-xs text-[#707070] uppercase font-bold">Grade</span>
             <span
               className={`text-[18px] font-bold ${
                 assessment.securityPostureGrade.startsWith('A')
@@ -295,44 +295,44 @@ ${f.remediationPatchSnippet}
             >
               {assessment.securityPostureGrade}
             </span>
-            <span className="text-[9.5px] text-[#A1A1A1]">Posture Score</span>
+            <span className="text-xs text-[#A1A1A1]">Posture Score</span>
           </div>
           <div className="p-3 bg-[#111317] border border-[#22262E] rounded-[3px] flex flex-col justify-between">
-            <span className="text-[10px] text-[#707070] uppercase font-bold">Critical</span>
+            <span className="text-xs text-[#707070] uppercase font-bold">Critical</span>
             <span className="text-[18px] font-bold text-[#EF4444] tabular-nums">
               {assessment.vulnerabilitiesCount.critical}
             </span>
-            <span className="text-[9.5px] text-[#A1A1A1]">CVSS &gt;= 9.0</span>
+            <span className="text-xs text-[#A1A1A1]">CVSS &gt;= 9.0</span>
           </div>
           <div className="p-3 bg-[#111317] border border-[#22262E] rounded-[3px] flex flex-col justify-between">
-            <span className="text-[10px] text-[#707070] uppercase font-bold">High</span>
+            <span className="text-xs text-[#707070] uppercase font-bold">High</span>
             <span className="text-[18px] font-bold text-[#F97316] tabular-nums">
               {assessment.vulnerabilitiesCount.high}
             </span>
-            <span className="text-[9.5px] text-[#A1A1A1]">CVSS 7.0 - 8.9</span>
+            <span className="text-xs text-[#A1A1A1]">CVSS 7.0 - 8.9</span>
           </div>
           <div className="p-3 bg-[#111317] border border-[#22262E] rounded-[3px] flex flex-col justify-between">
-            <span className="text-[10px] text-[#707070] uppercase font-bold">Potential Risk</span>
+            <span className="text-xs text-[#707070] uppercase font-bold">Potential Risk</span>
             <span className="text-[18px] font-bold text-[#F59E0B] tabular-nums">
               {assessment.vulnerabilitiesCount.medium}
             </span>
-            <span className="text-[9.5px] text-[#A1A1A1]">Under Evaluation</span>
+            <span className="text-xs text-[#A1A1A1]">Under Evaluation</span>
           </div>
           <div className="p-3 bg-[#111317] border border-[#22262E] rounded-[3px] flex flex-col justify-between">
-            <span className="text-[10px] text-[#707070] uppercase font-bold">Coverage</span>
+            <span className="text-xs text-[#707070] uppercase font-bold">Coverage</span>
             <span className="text-[18px] font-bold text-[#3B82F6] tabular-nums">
               {assessment.testedVectorsCount ?? 0} / {assessment.totalVectorsCount ?? 10}
             </span>
-            <span className="text-[9.5px] text-[#A1A1A1]">
+            <span className="text-xs text-[#A1A1A1]">
               {assessment.coverageTestedText || `Cakupan diuji: ${assessment.testedVectorsCount ?? 0} dari 10`}
             </span>
           </div>
           <div className="p-3 bg-[#111317] border border-[#22262E] rounded-[3px] flex flex-col justify-between">
-            <span className="text-[10px] text-[#707070] uppercase font-bold">Endpoints</span>
+            <span className="text-xs text-[#707070] uppercase font-bold">Endpoints</span>
             <span className="text-[18px] font-bold text-[#EDEDED] tabular-nums">
               {assessment.totalEndpointsScanned}
             </span>
-            <span className="text-[9.5px] text-[#10B981]">Surface Mapped</span>
+            <span className="text-xs text-[#10B981]">Surface Mapped</span>
           </div>
         </div>
 
@@ -343,7 +343,7 @@ ${f.remediationPatchSnippet}
           <div className="space-y-3 font-mono text-[11px]">
             {/* Filter buttons */}
             <div className="flex items-center justify-between pb-2 border-b border-[#22262E]">
-              <div className="flex items-center gap-1 bg-[#111317] border border-[#22262E] p-0.5 rounded-[3px] text-[10.5px]">
+              <div className="flex items-center gap-1 bg-[#111317] border border-[#22262E] p-0.5 rounded-[3px] text-xs">
                 {(['ALL', 'CRITICAL', 'HIGH', 'POTENTIAL_RISK', 'VERIFIED_SECURE', 'NOT_TESTED'] as const).map((s) => (
                   <button
                     key={s}
@@ -357,13 +357,13 @@ ${f.remediationPatchSnippet}
                 ))}
               </div>
 
-              <span className="text-[#707070] text-[10.5px]">{filteredFindings.length} Attack Vectors Displayed</span>
+              <span className="text-[#707070] text-xs">{filteredFindings.length} Attack Vectors Displayed</span>
             </div>
 
             {/* Matrix Table */}
             <div className="border border-[#22262E] rounded-[3px] overflow-hidden">
               <table className="w-full border-collapse text-left text-[11px]">
-                <thead className="bg-[#16191F] text-[#707070] border-b border-[#22262E] uppercase text-[10px]">
+                <thead className="bg-[#16191F] text-[#707070] border-b border-[#22262E] uppercase text-xs">
                   <tr>
                     <th className="p-2.5 w-28 border-r border-[#22262E]">Attack ID</th>
                     <th className="p-2.5 w-64 border-r border-[#22262E]">OWASP API Category</th>
@@ -385,11 +385,11 @@ ${f.remediationPatchSnippet}
                       <td className="p-2.5 font-bold text-[#3B82F6] border-r border-[#22262E]">{f.id}</td>
                       <td className="p-2.5 border-r border-[#22262E]">
                         <div className="text-[#EDEDED] font-bold">{f.owaspCategory}</div>
-                        <div className="text-[9.5px] text-[#A1A1A1]">{f.categoryName}</div>
+                        <div className="text-xs text-[#A1A1A1]">{f.categoryName}</div>
                       </td>
                       <td className="p-2.5 border-r border-[#22262E]">
                         <span
-                          className={`badge-tag px-1.5 py-0.2 rounded font-bold text-[9.5px] ${
+                          className={`badge-tag px-1.5 py-0.2 rounded font-bold text-xs ${
                             f.severity === 'CRITICAL'
                               ? 'bg-[#DC2626]/20 text-[#EF4444]'
                               : f.severity === 'HIGH'
@@ -401,10 +401,10 @@ ${f.remediationPatchSnippet}
                         </span>
                       </td>
                       <td className="p-2.5 font-bold text-[#8B5CF6] border-r border-[#22262E]">{f.endpoint}</td>
-                      <td className="p-2.5 border-r border-[#22262E] text-[#A1A1A1] text-[10.5px]">
+                      <td className="p-2.5 border-r border-[#22262E] text-[#A1A1A1] text-xs">
                         <div className="flex items-center gap-1.5">
                           <span
-                            className={`px-1 py-0.2 rounded-[2px] font-mono text-[9px] font-bold ${
+                            className={`px-1 py-0.2 rounded-[2px] font-mono text-xs font-bold ${
                               f.provenance === 'OBSERVED_PROBE'
                                 ? 'bg-[#059669]/20 text-[#10B981]'
                                 : 'bg-[#707070]/20 text-[#707070]'
@@ -419,7 +419,7 @@ ${f.remediationPatchSnippet}
                       </td>
                       <td className="p-2.5">
                         <span
-                          className={`badge-tag px-1.5 py-0.2 rounded-[2px] font-bold text-[9.5px] ${
+                          className={`badge-tag px-1.5 py-0.2 rounded-[2px] font-bold text-xs ${
                             f.status === 'VERIFIED_SECURE'
                               ? 'bg-[#059669]/20 text-[#10B981]'
                               : f.status === 'POTENTIAL_RISK'
@@ -455,12 +455,12 @@ ${f.remediationPatchSnippet}
 
                 {/* Empirical HTTP Probe Evidence Box */}
                 {selectedFinding.evidence ? (
-                  <div className="p-3 bg-[#0B0C0E] border border-[#22262E] rounded-[2px] text-[10.5px] font-mono space-y-1.5">
+                  <div className="p-3 bg-[#0B0C0E] border border-[#22262E] rounded-[2px] text-xs font-mono space-y-1.5">
                     <div className="flex items-center justify-between">
-                      <span className="text-[#10B981] font-bold uppercase tracking-wider text-[10px]">
+                      <span className="text-[#10B981] font-bold uppercase tracking-wider text-xs">
                         ● Empirical HTTP Evidence ({selectedFinding.provenance})
                       </span>
-                      <span className="text-[#707070] text-[9.5px]">{selectedFinding.evidence.probedAt}</span>
+                      <span className="text-[#707070] text-xs">{selectedFinding.evidence.probedAt}</span>
                     </div>
                     <div className="text-[#EDEDED]">
                       <span className="text-[#38BDF8] font-bold">{selectedFinding.evidence.request.method}</span>{' '}
@@ -483,7 +483,7 @@ ${f.remediationPatchSnippet}
                     </div>
                     {selectedFinding.evidence.response.headersSubset &&
                       Object.keys(selectedFinding.evidence.response.headersSubset).length > 0 && (
-                        <div className="pt-1 border-t border-[#1C2029] text-[9.5px] text-[#707070] space-y-0.5">
+                        <div className="pt-1 border-t border-[#1C2029] text-xs text-[#707070] space-y-0.5">
                           <span className="text-[#A1A1A1] font-bold">Response Headers Subset:</span>
                           {Object.entries(selectedFinding.evidence.response.headersSubset).map(([hk, hv]) => (
                             <div key={hk} className="truncate">
@@ -493,7 +493,7 @@ ${f.remediationPatchSnippet}
                         </div>
                       )}
                     {selectedFinding.evidence.response.bodyHash && (
-                      <div className="text-[9px] text-[#707070] pt-0.5">
+                      <div className="text-xs text-[#707070] pt-0.5">
                         Payload Hash:{' '}
                         <span className="text-[#A1A1A1]">{selectedFinding.evidence.response.bodyHash}</span>
                         {selectedFinding.evidence.request.headersHash && (
@@ -506,24 +506,24 @@ ${f.remediationPatchSnippet}
                     )}
                   </div>
                 ) : (
-                  <div className="p-2.5 bg-[#0B0C0E] border border-[#22262E] rounded-[2px] text-[10.5px] text-[#707070] font-mono flex items-center justify-between">
+                  <div className="p-2.5 bg-[#0B0C0E] border border-[#22262E] rounded-[2px] text-xs text-[#707070] font-mono flex items-center justify-between">
                     <span>Status: Belum diuji secara empiris (NOT_RUN).</span>
-                    <span className="text-[9.5px] text-[#A1A1A1]">Jalankan Uji DAST Aktif untuk merekam bukti HTTP</span>
+                    <span className="text-xs text-[#A1A1A1]">Jalankan Uji DAST Aktif untuk merekam bukti HTTP</span>
                   </div>
                 )}
 
                 {selectedFinding.reproductionCurl && (
                   <div className="space-y-1">
-                    <span className="text-[10px] text-[#707070] uppercase font-bold block">Adversarial Reproduction curl:</span>
-                    <pre className="p-2.5 bg-[#0B0C0E] border border-[#22262E] rounded-[2px] text-[10.5px] text-[#38BDF8] overflow-x-auto whitespace-pre-wrap">
+                    <span className="text-xs text-[#707070] uppercase font-bold block">Adversarial Reproduction curl:</span>
+                    <pre className="p-2.5 bg-[#0B0C0E] border border-[#22262E] rounded-[2px] text-xs text-[#38BDF8] overflow-x-auto whitespace-pre-wrap">
                       {selectedFinding.reproductionCurl}
                     </pre>
                   </div>
                 )}
 
                 <div className="space-y-1">
-                  <span className="text-[10px] text-[#10B981] uppercase font-bold block">AST Code Remediation Patch:</span>
-                  <pre className="p-2.5 bg-[#0B0C0E] border border-[#22262E] rounded-[2px] text-[10.5px] text-[#10B981] overflow-x-auto whitespace-pre-wrap">
+                  <span className="text-xs text-[#10B981] uppercase font-bold block">AST Code Remediation Patch:</span>
+                  <pre className="p-2.5 bg-[#0B0C0E] border border-[#22262E] rounded-[2px] text-xs text-[#10B981] overflow-x-auto whitespace-pre-wrap">
                     {selectedFinding.remediationPatchSnippet}
                   </pre>
                 </div>
@@ -547,7 +547,7 @@ ${f.remediationPatchSnippet}
                   </span>
                 </div>
                 <span
-                  className={`badge-tag px-1.5 py-0.2 rounded font-bold text-[9.5px] ${
+                  className={`badge-tag px-1.5 py-0.2 rounded font-bold text-xs ${
                     assessment.corsAudit.status === 'SECURE'
                       ? 'bg-[#059669]/20 text-[#10B981]'
                       : assessment.corsAudit.status === 'NOT_TESTED'
@@ -561,13 +561,13 @@ ${f.remediationPatchSnippet}
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
                 <div className="p-2.5 bg-[#0B0C0E] border border-[#22262E] rounded-[2px]">
-                  <span className="text-[10px] text-[#707070] uppercase font-bold block">Wildcard Origin (*) Allowed:</span>
+                  <span className="text-xs text-[#707070] uppercase font-bold block">Wildcard Origin (*) Allowed:</span>
                   <span className="text-[#EDEDED] font-semibold">
                     {assessment.corsAudit.isWildcardOrigin ? 'YES (Warning)' : 'NO (Restricted Origin Whitelist)'}
                   </span>
                 </div>
                 <div className="p-2.5 bg-[#0B0C0E] border border-[#22262E] rounded-[2px]">
-                  <span className="text-[10px] text-[#707070] uppercase font-bold block">Credentials with Wildcard (*):</span>
+                  <span className="text-xs text-[#707070] uppercase font-bold block">Credentials with Wildcard (*):</span>
                   <span className="text-[#10B981] font-semibold">
                     {assessment.corsAudit.allowsCredentialsWithWildcard ? 'VULNERABLE (CORS Exploit)' : 'SECURE (Blocked)'}
                   </span>
@@ -578,7 +578,7 @@ ${f.remediationPatchSnippet}
             {/* Security Headers Table */}
             <div className="border border-[#22262E] rounded-[3px] overflow-hidden">
               <table className="w-full border-collapse text-left text-[11px]">
-                <thead className="bg-[#16191F] text-[#707070] border-b border-[#22262E] uppercase text-[10px]">
+                <thead className="bg-[#16191F] text-[#707070] border-b border-[#22262E] uppercase text-xs">
                   <tr>
                     <th className="p-2.5 w-60 border-r border-[#22262E]">Security Header</th>
                     <th className="p-2.5 w-24 border-r border-[#22262E]">Status</th>
@@ -593,20 +593,20 @@ ${f.remediationPatchSnippet}
                       <td className="p-2.5 font-bold text-[#EDEDED] border-r border-[#22262E]">{h.headerName}</td>
                       <td className="p-2.5 border-r border-[#22262E]">
                         <span
-                          className={`badge-tag px-1.5 py-0.2 rounded font-bold text-[9px] ${
+                          className={`badge-tag px-1.5 py-0.2 rounded font-bold text-xs ${
                             h.isPresent ? 'bg-[#059669]/20 text-[#10B981]' : 'bg-[#DC2626]/20 text-[#EF4444]'
                           }`}
                         >
                           {h.isPresent ? 'PASS' : 'MISSING'}
                         </span>
                       </td>
-                      <td className="p-2.5 font-mono text-[10px] text-[#38BDF8] border-r border-[#22262E] truncate">
+                      <td className="p-2.5 font-mono text-xs text-[#38BDF8] border-r border-[#22262E] truncate">
                         {h.actualValue || 'None'}
                       </td>
-                      <td className="p-2.5 font-mono text-[10px] text-[#A1A1A1] border-r border-[#22262E]">
+                      <td className="p-2.5 font-mono text-xs text-[#A1A1A1] border-r border-[#22262E]">
                         {h.recommendedValue}
                       </td>
-                      <td className="p-2.5 text-[#A1A1A1] font-sans text-[10.5px]">{h.description}</td>
+                      <td className="p-2.5 text-[#A1A1A1] font-sans text-xs">{h.description}</td>
                     </tr>
                   ))}
                 </tbody>

@@ -174,7 +174,7 @@ export function ApiContractExplorer({
           <div className="flex items-center gap-1 bg-[#0B0C0E] border border-[#22262E] p-0.5 rounded-[2px]">
             <button
               onClick={() => setViewMode('SPLIT_INSPECTOR')}
-              className={`px-2.5 py-0.5 rounded-[2px] text-[10px] font-bold transition-colors ${
+              className={`px-2.5 py-0.5 rounded-[2px] text-xs font-bold transition-colors ${
                 viewMode === 'SPLIT_INSPECTOR'
                   ? 'bg-[#2563EB] text-white'
                   : 'text-[#707070] hover:text-[#EDEDED]'
@@ -184,7 +184,7 @@ export function ApiContractExplorer({
             </button>
             <button
               onClick={() => setViewMode('SCALAR_VIEW')}
-              className={`px-2.5 py-0.5 rounded-[2px] text-[10px] font-bold transition-colors ${
+              className={`px-2.5 py-0.5 rounded-[2px] text-xs font-bold transition-colors ${
                 viewMode === 'SCALAR_VIEW'
                   ? 'bg-[#2563EB] text-white'
                   : 'text-[#707070] hover:text-[#EDEDED]'
@@ -194,7 +194,7 @@ export function ApiContractExplorer({
             </button>
             <button
               onClick={() => setViewMode('RAW_SPEC')}
-              className={`px-2.5 py-0.5 rounded-[2px] text-[10px] font-bold transition-colors ${
+              className={`px-2.5 py-0.5 rounded-[2px] text-xs font-bold transition-colors ${
                 viewMode === 'RAW_SPEC'
                   ? 'bg-[#2563EB] text-white'
                   : 'text-[#707070] hover:text-[#EDEDED]'
@@ -204,7 +204,7 @@ export function ApiContractExplorer({
             </button>
           </div>
 
-          <span className="text-[10px] text-[#707070] tabular-nums">
+          <span className="text-xs text-[#707070] tabular-nums">
             {endpoints.length} Endpoints Discovered
           </span>
         </div>
@@ -212,7 +212,7 @@ export function ApiContractExplorer({
         <div className="flex items-center gap-1.5">
           <button
             onClick={handleCopySpec}
-            className="flex items-center gap-1 px-2 py-0.5 bg-[#0B0C0E] border border-[#22262E] hover:border-[#3B82F6] text-[#A1A1A1] hover:text-[#EDEDED] rounded-[2px] text-[10px] font-bold"
+            className="flex items-center gap-1 px-2 py-0.5 bg-[#0B0C0E] border border-[#22262E] hover:border-[#3B82F6] text-[#A1A1A1] hover:text-[#EDEDED] rounded-[2px] text-xs font-bold"
             title="Copy OpenAPI 3.1 JSON"
           >
             {copiedSpec ? <Check className="h-3 w-3 text-[#059669]" /> : <Copy className="h-3 w-3" />}
@@ -220,7 +220,7 @@ export function ApiContractExplorer({
           </button>
           <button
             onClick={handleDownloadSpec}
-            className="flex items-center gap-1 px-2 py-0.5 bg-[#0B0C0E] border border-[#22262E] hover:border-[#3B82F6] text-[#A1A1A1] hover:text-[#EDEDED] rounded-[2px] text-[10px] font-bold"
+            className="flex items-center gap-1 px-2 py-0.5 bg-[#0B0C0E] border border-[#22262E] hover:border-[#3B82F6] text-[#A1A1A1] hover:text-[#EDEDED] rounded-[2px] text-xs font-bold"
             title="Download OpenAPI 3.1 specification"
           >
             <Download className="h-3 w-3 text-[#3B82F6]" />
@@ -267,7 +267,7 @@ export function ApiContractExplorer({
                       <div className="flex items-center justify-between gap-1 mb-1">
                         <div className="flex items-center gap-1.5">
                           <span
-                            className={`badge-tag px-1.5 py-0.2 border text-[9px] font-bold rounded-[2px] ${getMethodBadgeClass(
+                            className={`badge-tag px-1.5 py-0.2 border text-xs font-bold rounded-[2px] ${getMethodBadgeClass(
                               ep.method
                             )}`}
                           >
@@ -277,14 +277,14 @@ export function ApiContractExplorer({
                             {ep.path}
                           </span>
                         </div>
-                        <span className="text-[10px] text-[#707070]">{ep.id}</span>
+                        <span className="text-xs text-[#707070]">{ep.id}</span>
                       </div>
 
-                      <div className="text-[10px] text-[#A1A1A1] truncate mb-1" title={ep.summary}>
+                      <div className="text-xs text-[#A1A1A1] truncate mb-1" title={ep.summary}>
                         {ep.summary}
                       </div>
 
-                      <div className="flex items-center justify-between text-[10px] text-[#707070]">
+                      <div className="flex items-center justify-between text-xs text-[#707070]">
                         <span className="truncate max-w-[200px]" title={ep.controllerPath}>
                           <code>{ep.controllerPath}:{ep.lineNumber}</code>
                         </span>
@@ -292,13 +292,13 @@ export function ApiContractExplorer({
                           {ep.linkedTestCaseIds?.slice(0, 50).map((tc) => (
                             <span
                               key={tc}
-                              className="badge-tag px-1 py-0.2 bg-[#2563EB]/15 text-[#3B82F6] border border-[#2563EB]/30 text-[9px] font-bold"
+                              className="badge-tag px-1 py-0.2 bg-[#2563EB]/15 text-[#3B82F6] border border-[#2563EB]/30 text-xs font-bold"
                             >
                               {tc}
                             </span>
                           ))}
                           {ep.linkedTestCaseIds?.length > 2 && (
-                            <span className="text-[9px] text-[#707070]">
+                            <span className="text-xs text-[#707070]">
                               +{ep.linkedTestCaseIds.length - 2}
                             </span>
                           )}
@@ -329,12 +329,12 @@ export function ApiContractExplorer({
                           {activeEndpoint.path}
                         </span>
                         {activeEndpoint.featureModule && (
-                          <span className="badge-tag px-2 py-0.5 bg-[#2563EB]/15 text-[#60A5FA] border border-[#2563EB]/30 text-[10px] font-bold">
+                          <span className="badge-tag px-2 py-0.5 bg-[#2563EB]/15 text-[#60A5FA] border border-[#2563EB]/30 text-xs font-bold">
                             {activeEndpoint.featureModule}
                           </span>
                         )}
                       </div>
-                      <span className="badge-tag px-2 py-0.5 bg-[#059669]/15 text-[#059669] border border-[#059669]/30 text-[10px] font-bold">
+                      <span className="badge-tag px-2 py-0.5 bg-[#059669]/15 text-[#059669] border border-[#059669]/30 text-xs font-bold">
                         OPENAPI 3.1
                       </span>
                     </div>
@@ -343,7 +343,7 @@ export function ApiContractExplorer({
                       {activeEndpoint.description || activeEndpoint.summary}
                     </div>
 
-                    <div className="grid grid-cols-2 gap-2 pt-2 border-t border-[#22262E] text-[10px]">
+                    <div className="grid grid-cols-2 gap-2 pt-2 border-t border-[#22262E] text-xs">
                       <div>
                         <span className="text-[#707070]">Controller Source: </span>
                         <code className="text-[#3B82F6] font-bold">
@@ -372,11 +372,11 @@ export function ApiContractExplorer({
                   {/* Live API Sandbox / Try-It-Out Request Executor */}
                   <div className="border border-[#3B82F6]/50 rounded-[2px] bg-[#0B0C0E] p-3 space-y-2.5">
                     <div className="flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-[#22262E]">
-                      <div className="flex items-center gap-1.5 text-[10.5px] font-bold text-[#60A5FA] uppercase">
+                      <div className="flex items-center gap-1.5 text-xs font-bold text-[#60A5FA] uppercase">
                         <Play className="h-3.5 w-3.5" />
                         <span>Live API Sandbox (Try It Out)</span>
                       </div>
-                      <label className="flex items-center gap-1.5 text-[10px] text-[#A1A1A1] cursor-pointer">
+                      <label className="flex items-center gap-1.5 text-xs text-[#A1A1A1] cursor-pointer">
                         <input
                           type="checkbox"
                           checked={useSavedAuth}
@@ -388,7 +388,7 @@ export function ApiContractExplorer({
                     </div>
 
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className={`px-2 py-1 border rounded-[2px] text-[10.5px] font-bold ${getMethodBadgeClass(activeEndpoint.method)}`}>
+                      <span className={`px-2 py-1 border rounded-[2px] text-xs font-bold ${getMethodBadgeClass(activeEndpoint.method)}`}>
                         {activeEndpoint.method}
                       </span>
                       <span className="px-2 py-1 bg-[#111317] border border-[#22262E] rounded-[2px] text-[#EDEDED] truncate max-w-[260px]">
@@ -399,7 +399,7 @@ export function ApiContractExplorer({
                         value={sandboxQuery}
                         onChange={(e) => setSandboxQuery(e.target.value)}
                         placeholder="?page=1&limit=10"
-                        className="flex-1 min-w-[120px] h-7 px-2 bg-[#111317] border border-[#22262E] focus:border-[#3B82F6] text-[#EDEDED] rounded-[2px] outline-none text-[10.5px] select-text"
+                        className="flex-1 min-w-[120px] h-7 px-2 bg-[#111317] border border-[#22262E] focus:border-[#3B82F6] text-[#EDEDED] rounded-[2px] outline-none text-xs select-text"
                       />
                       <button
                         type="button"
@@ -417,13 +417,13 @@ export function ApiContractExplorer({
                         value={sandboxBody}
                         onChange={(e) => setSandboxBody(e.target.value)}
                         rows={4}
-                        className="w-full p-2 bg-[#111317] border border-[#22262E] focus:border-[#3B82F6] text-[#EDEDED] rounded-[2px] outline-none font-mono text-[10.5px] select-text"
+                        className="w-full p-2 bg-[#111317] border border-[#22262E] focus:border-[#3B82F6] text-[#EDEDED] rounded-[2px] outline-none font-mono text-xs select-text"
                       />
                     )}
 
                     {sandboxResponse && (
                       <div className="space-y-1.5 pt-1 border-t border-[#22262E]">
-                        <div className="flex flex-wrap items-center justify-between gap-2 text-[10px]">
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                           <div className="flex items-center gap-2">
                             <span
                               className={`px-1.5 py-0.5 rounded-[2px] font-bold border tabular-nums ${
@@ -451,7 +451,7 @@ export function ApiContractExplorer({
                             </span>
                           )}
                         </div>
-                        <pre className="p-2.5 bg-[#111317] border border-[#22262E] rounded-[2px] text-[10.5px] text-[#D4D4D8] max-h-44 overflow-auto whitespace-pre-wrap">
+                        <pre className="p-2.5 bg-[#111317] border border-[#22262E] rounded-[2px] text-xs text-[#D4D4D8] max-h-44 overflow-auto whitespace-pre-wrap">
                           {sandboxResponse.responseBody}
                         </pre>
                       </div>
@@ -461,7 +461,7 @@ export function ApiContractExplorer({
                   {/* Query Parameters Schema */}
                   {activeEndpoint.queryParameters && Object.keys(activeEndpoint.queryParameters).length > 0 && (
                     <div className="space-y-1.5">
-                      <div className="flex items-center justify-between text-[10px] uppercase font-bold text-[#A1A1A1]">
+                      <div className="flex items-center justify-between text-xs uppercase font-bold text-[#A1A1A1]">
                         <span>Query Parameters Contract (URL Search Params)</span>
                         <span className="text-[#10B981]">OpenAPI 3.1 Parameters</span>
                       </div>
@@ -476,7 +476,7 @@ export function ApiContractExplorer({
                   {/* Request Payload Schema */}
                   {activeEndpoint.requestBodySchema && (
                     <div className="space-y-1.5">
-                      <div className="flex items-center justify-between text-[10px] uppercase font-bold text-[#A1A1A1]">
+                      <div className="flex items-center justify-between text-xs uppercase font-bold text-[#A1A1A1]">
                         <span>Request Body DTO Schema (application/json)</span>
                         <span className="text-[#3B82F6]">JSON Schema Draft 2020-12</span>
                       </div>
@@ -491,7 +491,7 @@ export function ApiContractExplorer({
                   {/* HTTP Response Codes & Schemas */}
                   {activeEndpoint.responseSchemas && (
                     <div className="space-y-2">
-                      <div className="text-[10px] uppercase font-bold text-[#A1A1A1]">
+                      <div className="text-xs uppercase font-bold text-[#A1A1A1]">
                         Response Status Contracts (ISO/IEC/IEEE 29148 SyRS)
                       </div>
                       <div className="space-y-2">
@@ -505,7 +505,7 @@ export function ApiContractExplorer({
                               <div className="flex items-center justify-between">
                                 <div className="flex items-center gap-2">
                                   <span
-                                    className={`badge-tag px-1.5 py-0.2 border text-[10px] font-bold ${
+                                    className={`badge-tag px-1.5 py-0.2 border text-xs font-bold ${
                                       isSuccess
                                         ? 'bg-[#059669]/15 text-[#059669] border-[#059669]'
                                         : 'bg-[#DC2626]/15 text-[#DC2626] border-[#DC2626]'
@@ -518,7 +518,7 @@ export function ApiContractExplorer({
                                   </span>
                                 </div>
                               </div>
-                              <pre className="text-[10px] text-[#A1A1A1] bg-[#111317] p-2 border border-[#22262E] rounded-[2px] overflow-x-auto">
+                              <pre className="text-xs text-[#A1A1A1] bg-[#111317] p-2 border border-[#22262E] rounded-[2px] overflow-x-auto">
                                 {JSON.stringify(schema.schema || schema, null, 2)}
                               </pre>
                             </div>
@@ -563,7 +563,7 @@ export function ApiContractExplorer({
       </div>
 
       {/* Footer */}
-      <div className="h-[24px] bg-[#16191F] border-t border-[#22262E] px-3 flex items-center justify-between text-[10px] font-mono text-[#707070] shrink-0">
+      <div className="h-[24px] bg-[#16191F] border-t border-[#22262E] px-3 flex items-center justify-between text-xs font-mono text-[#707070] shrink-0">
         <div className="flex items-center gap-3">
           <span>Engine: <strong className="text-[#EDEDED]">morluto/rea static AST &amp; Playwright HAR</strong></span>
           <span>Spec: <strong className="text-[#059669]">OpenAPI 3.1.0 Validated</strong></span>

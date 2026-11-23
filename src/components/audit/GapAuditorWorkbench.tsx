@@ -160,15 +160,15 @@ export function GapAuditorWorkbench({
             <GitCompare className="h-3.5 w-3.5 text-[#3B82F6]" />
             <span>PRD-to-Code Gap Auditor</span>
           </div>
-          <span className="text-[#707070] text-[10px]">
+          <span className="text-[#707070] text-xs">
             Audited Rules: <strong className="text-[#EDEDED] tabular-nums">{summary.totalAudited}</strong>
           </span>
           {summary.isZeroDocMode || !summary.hasSourceRequirements ? (
-            <span className="text-[10px] px-2 py-0.5 rounded-[2px] bg-[#707070]/15 text-[#A1A1A1] border border-[#707070]/40 font-bold">
+            <span className="text-xs px-2 py-0.5 rounded-[2px] bg-[#707070]/15 text-[#A1A1A1] border border-[#707070]/40 font-bold">
               {summary.baselineMatchCount ?? summary.totalAudited} BASELINE (N/A Kepatuhan)
             </span>
           ) : (
-            <span className="text-[10px] px-2 py-0.5 rounded-[2px] bg-[#059669]/15 text-[#059669] border border-[#059669]/40 font-bold">
+            <span className="text-xs px-2 py-0.5 rounded-[2px] bg-[#059669]/15 text-[#059669] border border-[#059669]/40 font-bold">
               {summary.compliantCount} COMPLIANT ({summary.complianceRatePercent}%)
             </span>
           )}
@@ -177,7 +177,7 @@ export function GapAuditorWorkbench({
         <div className="flex items-center gap-1.5">
           <button
             onClick={handleCopyReport}
-            className="flex items-center gap-1 px-2 py-0.5 bg-[#111317] border border-[#22262E] hover:border-[#3B82F6] text-[#A1A1A1] hover:text-[#EDEDED] rounded-[2px] text-[10px] font-bold transition-colors"
+            className="flex items-center gap-1 px-2 py-0.5 bg-[#111317] border border-[#22262E] hover:border-[#3B82F6] text-[#A1A1A1] hover:text-[#EDEDED] rounded-[2px] text-xs font-bold transition-colors"
             title="Copy Unified Technical Documentation Markdown"
           >
             {copiedDoc ? <Check className="h-3 w-3 text-[#059669]" /> : <Copy className="h-3 w-3" />}
@@ -186,7 +186,7 @@ export function GapAuditorWorkbench({
 
           <button
             onClick={handleDownloadReport}
-            className="flex items-center gap-1 px-2 py-0.5 bg-[#111317] border border-[#22262E] hover:border-[#3B82F6] text-[#A1A1A1] hover:text-[#EDEDED] rounded-[2px] text-[10px] font-bold transition-colors"
+            className="flex items-center gap-1 px-2 py-0.5 bg-[#111317] border border-[#22262E] hover:border-[#3B82F6] text-[#A1A1A1] hover:text-[#EDEDED] rounded-[2px] text-xs font-bold transition-colors"
             title="Download ISO 29148 PRD-to-Code Audit Report"
           >
             <Download className="h-3 w-3 text-[#3B82F6]" />
@@ -199,14 +199,14 @@ export function GapAuditorWorkbench({
       {(summary.isZeroDocMode || !summary.hasSourceRequirements) && (
         <div className="bg-[#1E293B]/60 border-b border-[#3B82F6]/30 px-3 py-2 flex items-center justify-between text-[11px] font-mono text-[#93C5FD] shrink-0">
           <div className="flex items-center gap-2">
-            <span className="px-1.5 py-0.5 bg-[#3B82F6]/20 border border-[#3B82F6]/40 text-[#60A5FA] font-bold rounded-[2px] text-[10px]">
+            <span className="px-1.5 py-0.5 bg-[#3B82F6]/20 border border-[#3B82F6]/40 text-[#60A5FA] font-bold rounded-[2px] text-xs">
               AS-BUILT BASELINE
             </span>
             <span>
               <strong>Mode As-Built Baseline (Belum ada Dokumen PRD/MoM Pembanding)</strong> — Menganalisis konsistensi spesifikasi as-built hasil reverse-engineering dari live surface & AST. Untuk audit 1:1 terhadap kebutuhan bisnis, masukkan MoM/PRD pada Step 01.
             </span>
           </div>
-          <span className="text-[10px] text-[#94A3B8] font-mono">
+          <span className="text-xs text-[#94A3B8] font-mono">
             {summary.baselineMatchCount ?? summary.totalAudited} BASELINE (N/A Kepatuhan — Baseline Reference)
           </span>
         </div>
@@ -215,7 +215,7 @@ export function GapAuditorWorkbench({
       {/* 2. Discrepancy Matrix Upper Split (Height 42%) */}
       <div className="h-[42%] flex flex-col border-b border-[#22262E] bg-[#0E1015] overflow-hidden">
         {/* Filter & Search Toolbar */}
-        <div className="h-[28px] bg-[#16191F] border-b border-[#22262E] px-2.5 flex items-center justify-between font-mono text-[10px]">
+        <div className="h-[28px] bg-[#16191F] border-b border-[#22262E] px-2.5 flex items-center justify-between font-mono text-xs">
           <div className="flex items-center gap-2">
             <div className="flex items-center gap-1 bg-[#0B0C0E] border border-[#22262E] px-1.5 py-0.5 rounded-[2px]">
               <Search className="h-3 w-3 text-[#707070]" />
@@ -224,7 +224,7 @@ export function GapAuditorWorkbench({
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={copy.step06.searchPlaceholder}
-                className="bg-transparent border-none outline-none text-[#EDEDED] text-[10px] w-48 font-mono"
+                className="bg-transparent border-none outline-none text-[#EDEDED] text-xs w-48 font-mono"
               />
             </div>
 
@@ -245,7 +245,7 @@ export function GapAuditorWorkbench({
                 <button
                   key={v.id}
                   onClick={() => setActiveVerdictFilter(v.id)}
-                  className={`px-1.5 py-0.2 rounded-[2px] text-[9px] font-bold transition-colors ${
+                  className={`px-1.5 py-0.2 rounded-[2px] text-xs font-bold transition-colors ${
                     activeVerdictFilter === v.id
                       ? 'bg-[#2563EB] text-white'
                       : 'text-[#707070] hover:text-[#EDEDED]'
@@ -257,7 +257,7 @@ export function GapAuditorWorkbench({
             </div>
           </div>
 
-          <span className="text-[10px] text-[#707070] tabular-nums">
+          <span className="text-xs text-[#707070] tabular-nums">
             {filteredItems.length} / {items.length} {copy.step06.rulesMapped}
           </span>
         </div>
@@ -267,25 +267,25 @@ export function GapAuditorWorkbench({
           <table className="w-full text-left font-mono text-[11px] border-collapse">
             <thead className="bg-[#16191F] text-[#707070] border-b border-[#22262E] sticky top-0 z-10">
               <tr className="h-[26px]">
-                <th className="py-1 px-2.5 w-20 border-r border-[#22262E] text-[10px] uppercase font-semibold text-[#A1A1A1]">
+                <th className="py-1 px-2.5 w-20 border-r border-[#22262E] text-xs uppercase font-semibold text-[#A1A1A1]">
                   {copy.step06.colAuditId}
                 </th>
-                <th className="py-1 px-2.5 w-40 border-r border-[#22262E] text-[10px] uppercase font-semibold text-[#A1A1A1]">
+                <th className="py-1 px-2.5 w-40 border-r border-[#22262E] text-xs uppercase font-semibold text-[#A1A1A1]">
                   {copy.step06.colVerdict}
                 </th>
-                <th className="py-1 px-2.5 w-24 border-r border-[#22262E] text-[10px] uppercase font-semibold text-[#A1A1A1]">
+                <th className="py-1 px-2.5 w-24 border-r border-[#22262E] text-xs uppercase font-semibold text-[#A1A1A1]">
                   {copy.step06.colRuleRef}
                 </th>
-                <th className="py-1 px-2.5 w-24 border-r border-[#22262E] text-[10px] uppercase font-semibold text-[#A1A1A1]">
+                <th className="py-1 px-2.5 w-24 border-r border-[#22262E] text-xs uppercase font-semibold text-[#A1A1A1]">
                   {copy.step06.colUserStory}
                 </th>
-                <th className="py-1 px-2.5 w-52 border-r border-[#22262E] text-[10px] uppercase font-semibold text-[#A1A1A1]">
+                <th className="py-1 px-2.5 w-52 border-r border-[#22262E] text-xs uppercase font-semibold text-[#A1A1A1]">
                   {copy.step06.colTargetEntity}
                 </th>
-                <th className="py-1 px-2.5 w-20 border-r border-[#22262E] text-[10px] uppercase font-semibold text-[#A1A1A1]">
+                <th className="py-1 px-2.5 w-20 border-r border-[#22262E] text-xs uppercase font-semibold text-[#A1A1A1]">
                   {copy.step06.colSeverity}
                 </th>
-                <th className="py-1 px-2.5 border-r border-[#22262E] text-[10px] uppercase font-semibold text-[#A1A1A1]">
+                <th className="py-1 px-2.5 border-r border-[#22262E] text-xs uppercase font-semibold text-[#A1A1A1]">
                   {copy.step06.colTitle}
                 </th>
               </tr>
@@ -311,7 +311,7 @@ export function GapAuditorWorkbench({
                     </td>
                     <td className="py-1 px-2.5 border-r border-[#22262E]">
                       <span
-                        className={`badge-tag px-1.5 py-0.2 border text-[9px] font-bold rounded-[2px] ${getVerdictBadge(
+                        className={`badge-tag px-1.5 py-0.2 border text-xs font-bold rounded-[2px] ${getVerdictBadge(
                           item.verdict
                         )}`}
                       >
@@ -324,12 +324,12 @@ export function GapAuditorWorkbench({
                     <td className="py-1 px-2.5 border-r border-[#22262E] text-[#059669] font-semibold">
                       {item.userStoryRef}
                     </td>
-                    <td className="py-1 px-2.5 border-r border-[#22262E] text-[#707070] text-[10px] truncate max-w-[200px]" title={item.targetEntity}>
+                    <td className="py-1 px-2.5 border-r border-[#22262E] text-[#707070] text-xs truncate max-w-[200px]" title={item.targetEntity}>
                       <code>{item.targetEntity}</code>
                     </td>
                     <td className="py-1 px-2.5 border-r border-[#22262E]">
                       <span
-                        className={`badge-tag px-1 py-0.2 border text-[9px] font-bold ${getSeverityBadge(
+                        className={`badge-tag px-1 py-0.2 border text-xs font-bold ${getSeverityBadge(
                           item.severity
                         )}`}
                       >
@@ -350,7 +350,7 @@ export function GapAuditorWorkbench({
       {/* 3. Monaco Semantic DiffEditor Lower Split (Height 58%) */}
       <div className="flex-1 flex flex-col bg-[#0B0C0E] overflow-hidden">
         {/* Diff Sub-Header */}
-        <div className="h-[28px] bg-[#16191F] border-b border-[#22262E] px-3 flex items-center justify-between font-mono text-[10px] shrink-0">
+        <div className="h-[28px] bg-[#16191F] border-b border-[#22262E] px-3 flex items-center justify-between font-mono text-xs shrink-0">
           <div className="flex items-center gap-3">
             <div className="flex items-center gap-1.5">
               <span className="text-[#059669] font-bold">ORIGINAL:</span>
@@ -367,7 +367,7 @@ export function GapAuditorWorkbench({
             <span className="text-[#707070]">Language: <code className="text-[#EDEDED]">{activeItem.diffLanguage}</code></span>
             <button
               onClick={() => setRenderSideBySide((prev) => !prev)}
-              className="px-2 py-0.5 bg-[#0B0C0E] border border-[#22262E] hover:border-[#3B82F6] text-[#A1A1A1] hover:text-[#EDEDED] rounded-[2px] text-[10px] font-bold"
+              className="px-2 py-0.5 bg-[#0B0C0E] border border-[#22262E] hover:border-[#3B82F6] text-[#A1A1A1] hover:text-[#EDEDED] rounded-[2px] text-xs font-bold"
             >
               {renderSideBySide ? 'Side-by-Side Diff' : 'Inline Diff'}
             </button>
@@ -397,7 +397,7 @@ export function GapAuditorWorkbench({
         </div>
 
         {/* Diff Status Bar */}
-        <div className="h-[22px] bg-[#16191F] border-t border-[#22262E] px-3 flex items-center justify-between text-[10px] font-mono text-[#707070] shrink-0">
+        <div className="h-[22px] bg-[#16191F] border-t border-[#22262E] px-3 flex items-center justify-between text-xs font-mono text-[#707070] shrink-0">
           <div className="flex items-center gap-2">
             <span>Target: <code className="text-[#3B82F6]">{activeItem.targetEntity}</code></span>
             <span>·</span>

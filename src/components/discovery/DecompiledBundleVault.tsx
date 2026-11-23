@@ -98,7 +98,7 @@ export function DecompiledBundleVault({
             {appName} · Decompiled Bundle &amp; Leaked Secret Vault
           </span>
           <span
-            className={`badge-tag px-1.5 py-0.2 rounded font-bold text-[9px] ${
+            className={`badge-tag px-1.5 py-0.2 rounded font-bold text-xs ${
               unpackResult.highestSeverity === 'CRITICAL'
                 ? 'bg-[#DC2626]/20 text-[#EF4444]'
                 : unpackResult.highestSeverity === 'HIGH'
@@ -108,14 +108,14 @@ export function DecompiledBundleVault({
           >
             THREAT: {unpackResult.highestSeverity}
           </span>
-          <span className="badge-tag px-1.5 py-0.2 bg-[#2563EB]/20 text-[#3B82F6] font-bold text-[9.5px]">
+          <span className="badge-tag px-1.5 py-0.2 bg-[#2563EB]/20 text-[#3B82F6] font-bold text-xs">
             {unpackResult.reconstructedFiles.length} Source Files Recovered
           </span>
         </div>
 
         {/* Sub-View Switchers */}
         <div className="flex items-center gap-2 shrink-0">
-          <div className="flex items-center bg-[#0B0C0E] border border-[#22262E] p-0.5 rounded-[3px] text-[10.5px]">
+          <div className="flex items-center bg-[#0B0C0E] border border-[#22262E] p-0.5 rounded-[3px] text-xs">
             <button
               onClick={() => setActiveSubTab('SOURCE_TREE')}
               className={`px-3 py-1 rounded-[2px] transition-colors cursor-pointer ${
@@ -173,37 +173,37 @@ export function DecompiledBundleVault({
         {/* Top Metric Strip */}
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 shrink-0 font-mono text-[11px]">
           <div className="p-3 bg-[#111317] border border-[#22262E] rounded-[3px] flex flex-col justify-between">
-            <span className="text-[10px] text-[#707070] uppercase font-bold">Scanned Chunks</span>
+            <span className="text-xs text-[#707070] uppercase font-bold">Scanned Chunks</span>
             <span className="text-[18px] font-bold text-[#EDEDED] tabular-nums">
               {unpackResult.totalChunksScanned}
             </span>
-            <span className="text-[9.5px] text-[#A1A1A1]">Client Bundles</span>
+            <span className="text-xs text-[#A1A1A1]">Client Bundles</span>
           </div>
           <div className="p-3 bg-[#111317] border border-[#22262E] rounded-[3px] flex flex-col justify-between">
-            <span className="text-[10px] text-[#707070] uppercase font-bold">Unpacked Files</span>
+            <span className="text-xs text-[#707070] uppercase font-bold">Unpacked Files</span>
             <span className="text-[18px] font-bold text-[#3B82F6] tabular-nums">
               {unpackResult.reconstructedFiles.length}
             </span>
-            <span className="text-[9.5px] text-[#10B981]">Virtual Source Tree</span>
+            <span className="text-xs text-[#10B981]">Virtual Source Tree</span>
           </div>
           <div className="p-3 bg-[#111317] border border-[#22262E] rounded-[3px] flex flex-col justify-between">
-            <span className="text-[10px] text-[#707070] uppercase font-bold">Leaked Secrets</span>
+            <span className="text-xs text-[#707070] uppercase font-bold">Leaked Secrets</span>
             <span className="text-[18px] font-bold text-[#EF4444] tabular-nums">
               {unpackResult.leakedSecrets.length}
             </span>
-            <span className="text-[9.5px] text-[#EF4444]">High-Entropy Tokens</span>
+            <span className="text-xs text-[#EF4444]">High-Entropy Tokens</span>
           </div>
           <div className="p-3 bg-[#111317] border border-[#22262E] rounded-[3px] flex flex-col justify-between">
-            <span className="text-[10px] text-[#707070] uppercase font-bold">Shadow Routes</span>
+            <span className="text-xs text-[#707070] uppercase font-bold">Shadow Routes</span>
             <span className="text-[18px] font-bold text-[#F97316] tabular-nums">
               {unpackResult.shadowEndpoints.length}
             </span>
-            <span className="text-[9.5px] text-[#F97316]">Internal / Admin APIs</span>
+            <span className="text-xs text-[#F97316]">Internal / Admin APIs</span>
           </div>
           <div className="p-3 bg-[#111317] border border-[#22262E] rounded-[3px] flex flex-col justify-between">
-            <span className="text-[10px] text-[#707070] uppercase font-bold">Source Maps</span>
+            <span className="text-xs text-[#707070] uppercase font-bold">Source Maps</span>
             <span className="text-[16px] font-bold text-[#10B981]">RECOVERED</span>
-            <span className="text-[9.5px] text-[#A1A1A1]">AST Reconstructed</span>
+            <span className="text-xs text-[#A1A1A1]">AST Reconstructed</span>
           </div>
         </div>
 
@@ -214,12 +214,12 @@ export function DecompiledBundleVault({
           <div className="grid grid-cols-12 gap-3 h-[600px] min-h-[600px] font-mono text-[11px]">
             {/* File List Tree (col-span-4) */}
             <div className="col-span-12 md:col-span-4 bg-[#111317] border border-[#22262E] rounded-[3px] flex flex-col overflow-hidden">
-              <div className="p-2.5 bg-[#16191F] border-b border-[#22262E] flex items-center justify-between text-[#EDEDED] font-bold text-[10.5px]">
+              <div className="p-2.5 bg-[#16191F] border-b border-[#22262E] flex items-center justify-between text-[#EDEDED] font-bold text-xs">
                 <div className="flex items-center gap-1.5">
                   <Folder className="h-3.5 w-3.5 text-[#3B82F6]" />
                   <span>Virtual Project Tree</span>
                 </div>
-                <span className="text-[#707070] text-[10px]">{unpackResult.reconstructedFiles.length} Files</span>
+                <span className="text-[#707070] text-xs">{unpackResult.reconstructedFiles.length} Files</span>
               </div>
 
               <div className="flex-1 overflow-y-auto p-2 space-y-1">
@@ -239,7 +239,7 @@ export function DecompiledBundleVault({
                         <FileCode className="h-3.5 w-3.5 shrink-0 text-[#707070]" />
                         <span className="truncate">{file.filePath}</span>
                       </div>
-                      <span className="text-[9.5px] text-[#707070] tabular-nums shrink-0">
+                      <span className="text-xs text-[#707070] tabular-nums shrink-0">
                         {(file.sizeBytes / 1024).toFixed(1)} KB
                       </span>
                     </button>
@@ -254,7 +254,7 @@ export function DecompiledBundleVault({
                 <span className="text-[#38BDF8] font-bold">{activeFile?.filePath}</span>
                 <button
                   onClick={() => activeFile && handleCopy(activeFile.content, 'code')}
-                  className="px-2 py-0.5 bg-[#0B0C0E] border border-[#22262E] hover:border-[#3B82F6] text-[#EDEDED] rounded-[2px] transition-colors cursor-pointer flex items-center gap-1 text-[10px]"
+                  className="px-2 py-0.5 bg-[#0B0C0E] border border-[#22262E] hover:border-[#3B82F6] text-[#EDEDED] rounded-[2px] transition-colors cursor-pointer flex items-center gap-1 text-xs"
                 >
                   {copiedKey === 'code' ? <Check className="h-3 w-3 text-[#10B981]" /> : <Copy className="h-3 w-3" />}
                   <span>Copy Source</span>
@@ -295,7 +295,7 @@ export function DecompiledBundleVault({
                     Shannon Entropy Leaked Secret &amp; Credential Hunter
                   </span>
                 </div>
-                <span className="badge-tag px-2 py-0.5 bg-[#DC2626]/20 text-[#EF4444] font-bold text-[10px]">
+                <span className="badge-tag px-2 py-0.5 bg-[#DC2626]/20 text-[#EF4444] font-bold text-xs">
                   {unpackResult.leakedSecrets.length} TOKENS DETECTED
                 </span>
               </div>
@@ -306,7 +306,7 @@ export function DecompiledBundleVault({
 
             <div className="border border-[#22262E] rounded-[3px] overflow-hidden">
               <table className="w-full border-collapse text-left text-[11px]">
-                <thead className="bg-[#16191F] text-[#707070] border-b border-[#22262E] uppercase text-[10px]">
+                <thead className="bg-[#16191F] text-[#707070] border-b border-[#22262E] uppercase text-xs">
                   <tr>
                     <th className="p-2.5 w-24 border-r border-[#22262E]">Secret ID</th>
                     <th className="p-2.5 w-44 border-r border-[#22262E]">Token Classification</th>
@@ -324,11 +324,11 @@ export function DecompiledBundleVault({
                         <td className="p-2.5 font-bold text-[#3B82F6] border-r border-[#22262E]">{sec.id}</td>
                         <td className="p-2.5 border-r border-[#22262E]">
                           <div className="text-[#EDEDED] font-bold">{sec.type.replace(/_/g, ' ')}</div>
-                          <div className="text-[9.5px] text-[#707070] truncate max-w-[180px]">{sec.sourceChunkUrl}</div>
+                          <div className="text-xs text-[#707070] truncate max-w-[180px]">{sec.sourceChunkUrl}</div>
                         </td>
                         <td className="p-2.5 border-r border-[#22262E]">
                           <span
-                            className={`badge-tag px-1.5 py-0.2 rounded font-bold text-[9px] ${
+                            className={`badge-tag px-1.5 py-0.2 rounded font-bold text-xs ${
                               sec.severity === 'CRITICAL'
                                 ? 'bg-[#DC2626]/20 text-[#EF4444]'
                                 : sec.severity === 'HIGH'
@@ -339,12 +339,12 @@ export function DecompiledBundleVault({
                             {sec.severity}
                           </span>
                         </td>
-                        <td className="p-2.5 font-mono text-[10.5px] text-[#38BDF8] border-r border-[#22262E] tabular-nums font-bold">
+                        <td className="p-2.5 font-mono text-xs text-[#38BDF8] border-r border-[#22262E] tabular-nums font-bold">
                           {sec.entropyScore} bits
                         </td>
                         <td className="p-2.5 border-r border-[#22262E]">
                           <div className="flex items-center justify-between gap-2">
-                            <span className="font-mono text-[10px] text-[#EF4444] truncate max-w-[200px]">
+                            <span className="font-mono text-xs text-[#EF4444] truncate max-w-[200px]">
                               {isRevealed ? sec.rawSnippet : sec.maskedValue}
                             </span>
                             <button
@@ -356,7 +356,7 @@ export function DecompiledBundleVault({
                             </button>
                           </div>
                         </td>
-                        <td className="p-2.5 text-[#A1A1A1] text-[10.5px] font-sans">
+                        <td className="p-2.5 text-[#A1A1A1] text-xs font-sans">
                           {sec.remediationAdvice}
                         </td>
                       </tr>
@@ -381,7 +381,7 @@ export function DecompiledBundleVault({
                     Shadow Internal Endpoints &amp; Admin Interfaces
                   </span>
                 </div>
-                <span className="badge-tag px-2 py-0.5 bg-[#F97316]/20 text-[#F97316] font-bold text-[10px]">
+                <span className="badge-tag px-2 py-0.5 bg-[#F97316]/20 text-[#F97316] font-bold text-xs">
                   {unpackResult.shadowEndpoints.length} UNDOCUMENTED ROUTES
                 </span>
               </div>
@@ -392,7 +392,7 @@ export function DecompiledBundleVault({
 
             <div className="border border-[#22262E] rounded-[3px] overflow-hidden">
               <table className="w-full border-collapse text-left text-[11px]">
-                <thead className="bg-[#16191F] text-[#707070] border-b border-[#22262E] uppercase text-[10px]">
+                <thead className="bg-[#16191F] text-[#707070] border-b border-[#22262E] uppercase text-xs">
                   <tr>
                     <th className="p-2.5 w-28 border-r border-[#22262E]">Endpoint ID</th>
                     <th className="p-2.5 w-60 border-r border-[#22262E]">Target Path</th>
@@ -410,7 +410,7 @@ export function DecompiledBundleVault({
                       <td className="p-2.5 font-bold text-[#10B981] border-r border-[#22262E]">{ep.methodGuess}</td>
                       <td className="p-2.5 border-r border-[#22262E]">
                         <span
-                          className={`badge-tag px-1.5 py-0.2 rounded font-bold text-[9px] ${
+                          className={`badge-tag px-1.5 py-0.2 rounded font-bold text-xs ${
                             ep.isInternalAdmin
                               ? 'bg-[#DC2626]/20 text-[#EF4444]'
                               : 'bg-[#D97706]/20 text-[#F59E0B]'
@@ -421,7 +421,7 @@ export function DecompiledBundleVault({
                       </td>
                       <td className="p-2.5 border-r border-[#22262E]">
                         <span
-                          className={`badge-tag px-1.5 py-0.2 rounded font-bold text-[9px] ${
+                          className={`badge-tag px-1.5 py-0.2 rounded font-bold text-xs ${
                             ep.severity === 'CRITICAL'
                               ? 'bg-[#DC2626]/20 text-[#EF4444]'
                               : 'bg-[#F97316]/20 text-[#F97316]'
@@ -430,7 +430,7 @@ export function DecompiledBundleVault({
                           {ep.severity}
                         </span>
                       </td>
-                      <td className="p-2.5 text-[#A1A1A1] text-[10.5px] font-sans">
+                      <td className="p-2.5 text-[#A1A1A1] text-xs font-sans">
                         {ep.riskDescription}
                       </td>
                     </tr>

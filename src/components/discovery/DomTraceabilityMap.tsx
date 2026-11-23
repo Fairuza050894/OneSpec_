@@ -72,7 +72,7 @@ export function DomTraceabilityMap({
               <button
                 key={st}
                 onClick={() => setStatusFilter(st)}
-                className={`px-2 py-0.5 rounded-[2px] text-[10px] font-bold transition-colors ${
+                className={`px-2 py-0.5 rounded-[2px] text-xs font-bold transition-colors ${
                   statusFilter === st
                     ? 'bg-[#2563EB] text-white'
                     : 'text-[#707070] hover:text-[#EDEDED]'
@@ -87,12 +87,12 @@ export function DomTraceabilityMap({
             ))}
           </div>
 
-          <span className="text-[10px] text-[#707070] tabular-nums">
+          <span className="text-xs text-[#707070] tabular-nums">
             {filteredBindings.length} / {bindings.length} Mapped Elements
           </span>
         </div>
 
-        <div className="flex items-center gap-1.5 text-[10px] text-[#059669]">
+        <div className="flex items-center gap-1.5 text-xs text-[#059669]">
           <CheckCircle2 className="h-3.5 w-3.5" />
           <span>Stage 2 Playwright Automation Link Ready</span>
         </div>
@@ -104,28 +104,28 @@ export function DomTraceabilityMap({
           {/* Sticky Header */}
           <thead className="bg-[#16191F] text-[#707070] border-b border-[#22262E] sticky top-0 z-10 shadow-sm">
             <tr className="h-[28px]">
-              <th className="py-1 px-2.5 w-24 border-r border-[#22262E] text-[10px] uppercase font-semibold text-[#A1A1A1]">
+              <th className="py-1 px-2.5 w-24 border-r border-[#22262E] text-xs uppercase font-semibold text-[#A1A1A1]">
                 Binding ID
               </th>
-              <th className="py-1 px-2.5 w-24 border-r border-[#22262E] text-[10px] uppercase font-semibold text-[#A1A1A1]">
+              <th className="py-1 px-2.5 w-24 border-r border-[#22262E] text-xs uppercase font-semibold text-[#A1A1A1]">
                 SyRS / StRS
               </th>
-              <th className="py-1 px-2.5 w-20 border-r border-[#22262E] text-[10px] uppercase font-semibold text-[#A1A1A1]">
+              <th className="py-1 px-2.5 w-20 border-r border-[#22262E] text-xs uppercase font-semibold text-[#A1A1A1]">
                 RTM Test
               </th>
-              <th className="py-1 px-2.5 border-r border-[#22262E] text-[10px] uppercase font-semibold text-[#A1A1A1]">
+              <th className="py-1 px-2.5 border-r border-[#22262E] text-xs uppercase font-semibold text-[#A1A1A1]">
                 DOM Target Selector (Playwright Locator)
               </th>
-              <th className="py-1 px-2.5 w-24 border-r border-[#22262E] text-[10px] uppercase font-semibold text-[#A1A1A1]">
+              <th className="py-1 px-2.5 w-24 border-r border-[#22262E] text-xs uppercase font-semibold text-[#A1A1A1]">
                 ARIA Role
               </th>
-              <th className="py-1 px-2.5 w-60 border-r border-[#22262E] text-[10px] uppercase font-semibold text-[#A1A1A1]">
+              <th className="py-1 px-2.5 w-60 border-r border-[#22262E] text-xs uppercase font-semibold text-[#A1A1A1]">
                 Discovered API Route
               </th>
-              <th className="py-1 px-2.5 w-44 border-r border-[#22262E] text-[10px] uppercase font-semibold text-[#A1A1A1]">
+              <th className="py-1 px-2.5 w-44 border-r border-[#22262E] text-xs uppercase font-semibold text-[#A1A1A1]">
                 Database Target
               </th>
-              <th className="py-1 px-2.5 w-32 text-[10px] uppercase font-semibold text-[#A1A1A1]">
+              <th className="py-1 px-2.5 w-32 text-xs uppercase font-semibold text-[#A1A1A1]">
                 Parity Status
               </th>
             </tr>
@@ -180,19 +180,19 @@ export function DomTraceabilityMap({
                       </div>
                     </td>
                     <td className="py-1 px-2.5 border-r border-[#22262E] text-[#A1A1A1] truncate">
-                      <span className="badge-tag px-1 py-0.2 bg-[#0B0C0E] border border-[#22262E] text-[10px]">
+                      <span className="badge-tag px-1 py-0.2 bg-[#0B0C0E] border border-[#22262E] text-xs">
                         {binding.ariaRole}
                       </span>
                     </td>
-                    <td className="py-1 px-2.5 border-r border-[#22262E] text-[#EDEDED] truncate font-mono text-[10px]">
+                    <td className="py-1 px-2.5 border-r border-[#22262E] text-[#EDEDED] truncate font-mono text-xs">
                       {binding.apiEndpoint}
                     </td>
-                    <td className="py-1 px-2.5 border-r border-[#22262E] text-[#D97706] truncate font-mono text-[10px]">
+                    <td className="py-1 px-2.5 border-r border-[#22262E] text-[#D97706] truncate font-mono text-xs">
                       {binding.dbTarget}
                     </td>
                     <td className="py-1 px-2.5 truncate">
                       <span
-                        className={`badge-tag px-1.5 py-0.2 text-[9px] font-bold ${
+                        className={`badge-tag px-1.5 py-0.2 text-xs font-bold ${
                           binding.parityStatus === 'BOUND_AND_VERIFIED'
                             ? 'bg-[#059669]/20 text-[#059669] border border-[#059669]'
                             : 'bg-[#2563EB]/20 text-[#3B82F6] border border-[#2563EB]'
@@ -210,7 +210,7 @@ export function DomTraceabilityMap({
       </div>
 
       {/* Footer */}
-      <div className="h-[24px] bg-[#16191F] border-t border-[#22262E] px-3 flex items-center justify-between text-[10px] font-mono text-[#707070] shrink-0">
+      <div className="h-[24px] bg-[#16191F] border-t border-[#22262E] px-3 flex items-center justify-between text-xs font-mono text-[#707070] shrink-0">
         <div className="flex items-center gap-3">
           <span>Standards: <strong className="text-[#EDEDED]">ISO/IEC/IEEE 29119-3 Clause 7 (Automation Parity)</strong></span>
           <span>Coverage: <strong className="text-[#059669]">100% Core DOM Elements Mapped</strong></span>

@@ -192,7 +192,7 @@ export function ContractWireframePreview({
 
         {/* State Pill */}
         <div className="flex items-center gap-1.5 shrink-0">
-          <div className="flex items-center bg-[#0B0C0E] border border-[#22262E] p-0.5 rounded-[2px] text-[10px] font-mono">
+          <div className="flex items-center bg-[#0B0C0E] border border-[#22262E] p-0.5 rounded-[2px] text-xs font-mono">
             {(['IDLE', 'VALIDATION_ERROR', 'SUBMITTING', 'SUCCESS'] as WireframeState[]).map((state) => (
               <button
                 key={state}
@@ -233,7 +233,7 @@ export function ContractWireframePreview({
 
         {/* Form Inputs Container */}
         <div className="bg-[#0B0C0E] border border-[#22262E] rounded-[2px] p-4 space-y-3 font-mono">
-          <div className="text-[10px] uppercase tracking-wider text-[#707070] pb-2 border-b border-[#22262E] flex justify-between font-bold">
+          <div className="text-xs uppercase tracking-wider text-[#707070] pb-2 border-b border-[#22262E] flex justify-between font-bold">
             <span>Dynamic Input Invariants ({effectiveRules.length})</span>
             <span className="text-[#059669]">ISO 29148 SyRS Verified</span>
           </div>
@@ -257,11 +257,11 @@ export function ContractWireframePreview({
                           .trim()
                           .replace(/\b\w/g, (c) => c.toUpperCase())}
                       </span>
-                      <span className="text-[9px] px-1 py-0.2 bg-[#16191F] border border-[#22262E] text-[#A1A1A1] rounded-[2px]">
+                      <span className="text-xs px-1 py-0.2 bg-[#16191F] border border-[#22262E] text-[#A1A1A1] rounded-[2px]">
                         {rule.dataType}
                       </span>
                     </span>
-                    <span className="text-[10px] text-[#707070]">
+                    <span className="text-xs text-[#707070]">
                       {rule.ruleId}
                     </span>
                   </div>
@@ -285,7 +285,7 @@ export function ContractWireframePreview({
                         : 'border-[#22262E] focus:border-[#3B82F6]'
                     }`}
                   />
-                  <div className="text-[9.5px] text-[#707070] font-mono truncate">
+                  <div className="text-xs text-[#707070] font-mono truncate">
                     Constraint: <code>{rule.constraintExpression}</code>
                   </div>
                 </div>
@@ -299,7 +299,7 @@ export function ContractWireframePreview({
               <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
               <div>
                 <div className="font-bold">{primaryRule.exactUiErrorString}</div>
-                <div className="text-[10px] text-[#A1A1A1] mt-0.5">
+                <div className="text-xs text-[#A1A1A1] mt-0.5">
                   Violation: <code>{primaryRule.constraintExpression}</code> · HTTP {primaryRule.httpStatus} <code>{primaryRule.errorCode}</code>
                 </div>
               </div>
@@ -312,7 +312,7 @@ export function ContractWireframePreview({
               <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" />
               <div>
                 <div className="font-bold">Workflow Contract Validation Succeeded</div>
-                <div className="text-[10px] text-[#A1A1A1] mt-0.5">
+                <div className="text-xs text-[#A1A1A1] mt-0.5">
                   All {effectiveRules.length} invariants satisfied · HTTP 200 OK Response Dispatched{' '}
                   {measuredLatency && `(${measuredLatency}ms TTFB)`}
                 </div>
@@ -352,7 +352,7 @@ export function ContractWireframePreview({
 
         {/* Telemetry & Invariant Matrix */}
         <div className="bg-[#0B0C0E] border border-[#22262E] rounded-[2px] p-3 font-mono text-[11px] space-y-2">
-          <div className="text-[10px] text-[#707070] uppercase font-bold tracking-wider flex items-center justify-between pb-1 border-b border-[#22262E]">
+          <div className="text-xs text-[#707070] uppercase font-bold tracking-wider flex items-center justify-between pb-1 border-b border-[#22262E]">
             <span>Active Contract Invariants Matrix</span>
             <span className="text-[#3B82F6]">Bi-Directional Tracing</span>
           </div>
@@ -365,8 +365,8 @@ export function ContractWireframePreview({
                   <span className="text-[#EDEDED] font-semibold">{r.fieldName}</span>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
-                  <span className="text-[#707070] text-[10px]">HTTP {r.httpStatus}</span>
-                  <span className="badge-tag px-1.5 py-0.2 bg-[#059669]/20 text-[#10B981] font-bold text-[9px]">
+                  <span className="text-[#707070] text-xs">HTTP {r.httpStatus}</span>
+                  <span className="badge-tag px-1.5 py-0.2 bg-[#059669]/20 text-[#10B981] font-bold text-xs">
                     BOUND
                   </span>
                 </div>

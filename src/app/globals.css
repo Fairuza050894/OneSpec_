@@ -1,27 +1,51 @@
 @import "tailwindcss";
 
 :root {
-  --surface-canvas: #090A0D;
-  --surface-panel: #101217;
-  --surface-elevated: #16181E;
-  --surface-terminal: #0B0D11;
-  --border-hairline: rgba(255, 255, 255, 0.07);
-  --border-focus: #3B82F6;
-  --text-primary: #EDEDED;
-  --text-secondary: #CBD5E1; /* WCAG 2.2 AA compliant (contrast ratio >= 4.5:1 against dark surface) */
-  --text-muted: #94A3B8;     /* WCAG 2.2 AA compliant secondary text */
-  --accent-action: #2563EB;
-  --status-conformant: #10B981;
-  --status-warning: #F59E0B;
-  --status-defect: #EF4444;
-
-  /* Provenance Evidence Design Tokens (ISO 29119 / Audit Spec Section 3) */
-  --ev-measured: #10B981;
-  --ev-probe: #38BDF8;
-  --ev-observed: #A78BFA;
+  /* T-21 / U-02: Design Tokens & Typography */
+  --font-ui: Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+  --bg-0: #0B0D12;
+  --bg-1: #11141B;
+  --bg-2: #171B24;
+  --line: #262B36;
+  --text-1: #E8EAF0;
+  --text-2: #B4BAC8;
+  --text-3: #8D94A5;  /* text-3 hanya untuk metadata */
+  --accent: #4C7DFF;
+  --accent-fg: #0B0D12;
+  --ev-measured: #34D399;
+  --ev-probe: #60A5FA;
+  --ev-observed: #93C5FD;
   --ev-inferred: #FBBF24;
-  --ev-simulated: #C084FC;
-  --ev-notrun: #94A3B8;
+  --ev-warn: #F59E0B;
+  --ev-muted: #8D94A5;
+  --st-go: #34D399;
+  --st-cond: #FBBF24;
+  --st-nogo: #F87171;
+  --st-stale: #F59E0B;
+  --fs-xs: 12px;
+  --fs-sm: 13px;
+  --fs-md: 14px;
+  --fs-lg: 16px;
+  --fs-xl: 20px;
+  --fs-2xl: 24px;
+  --radius: 10px;
+  --gap: 12px;
+
+  /* Backwards-compatibility aliases */
+  --surface-canvas: var(--bg-0);
+  --surface-panel: var(--bg-1);
+  --surface-elevated: var(--bg-2);
+  --surface-terminal: #0B0D11;
+  --border-hairline: var(--line);
+  --border-focus: var(--accent);
+  --text-primary: var(--text-1);
+  --text-secondary: var(--text-2);
+  --text-muted: var(--text-3);
+  --accent-action: var(--accent);
+  --status-conformant: var(--st-go);
+  --status-warning: var(--st-cond);
+  --status-defect: var(--st-nogo);
 }
 
 html, body {
@@ -30,16 +54,18 @@ html, body {
   margin: 0;
   padding: 0;
   overflow: hidden;
-  background-color: var(--surface-canvas);
-  color: var(--text-primary);
-  font-family: "Inter", "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  background-color: var(--bg-0);
+  color: var(--text-1);
+  font-family: var(--font-ui);
+  font-size: var(--fs-md);
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
 /* Strict Monospace & Numeric Discipline: Only for URLs, test code, SHA hashes, DB columns/tables, and IDs */
-code, pre, .font-mono, [data-code] {
-  font-family: "JetBrains Mono", "Geist Mono", Menlo, Monaco, Consolas, monospace;
+code, pre, .mono, .id-token, .font-mono, [data-code] {
+  font-family: var(--font-mono);
 }
 
 .tabular-nums {

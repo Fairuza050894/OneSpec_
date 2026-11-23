@@ -144,7 +144,7 @@ export function SmtFormalVerifierWorkbench({
           </span>
           <span className="text-[#707070] hidden 2xl:inline whitespace-nowrap">{copy.step10.subtitleSuffix}</span>
           <span
-            className={`badge-tag px-1.5 py-0.2 font-bold text-[9.5px] whitespace-nowrap ${
+            className={`badge-tag px-1.5 py-0.2 font-bold text-xs whitespace-nowrap ${
               summary.z3Installed
                 ? 'bg-[#059669]/20 text-[#10B981]'
                 : 'bg-amber-950/70 border border-amber-700/60 text-amber-300'
@@ -154,14 +154,14 @@ export function SmtFormalVerifierWorkbench({
               ? `VERIFIED_BY_Z3_SOLVER (${summary.formalTrustScore !== null ? summary.formalTrustScore : 0}% UNSAT)`
               : 'SMT_LIB2_SPEC_GENERATED (Z3 Binary Not Installed)'}
           </span>
-          <span className="badge-tag px-1.5 py-0.2 bg-[#2563EB]/20 text-[#3B82F6] font-bold text-[9.5px] whitespace-nowrap">
+          <span className="badge-tag px-1.5 py-0.2 bg-[#2563EB]/20 text-[#3B82F6] font-bold text-xs whitespace-nowrap">
             SMT-LIB v2
           </span>
         </div>
 
         {/* Sub-View Switchers */}
         <div className="flex items-center gap-2 shrink-0">
-          <div className="flex items-center bg-[#0B0C0E] border border-[#22262E] p-0.5 rounded-[3px] text-[10.5px]">
+          <div className="flex items-center bg-[#0B0C0E] border border-[#22262E] p-0.5 rounded-[3px] text-xs">
             <button
               onClick={() => setActiveTab('INVARIANTS')}
               className={`px-3 py-1 rounded-[2px] transition-colors cursor-pointer ${
@@ -199,7 +199,7 @@ export function SmtFormalVerifierWorkbench({
           <button
             onClick={handleReverify}
             disabled={isVerifying}
-            className="px-2.5 py-1 bg-[#10B981] hover:bg-[#059669] text-black font-bold text-[10.5px] rounded-[2px] transition-colors cursor-pointer flex items-center gap-1.5"
+            className="px-2.5 py-1 bg-[#10B981] hover:bg-[#059669] text-black font-bold text-xs rounded-[2px] transition-colors cursor-pointer flex items-center gap-1.5"
           >
             {isVerifying ? (
               <>
@@ -242,45 +242,45 @@ export function SmtFormalVerifierWorkbench({
         {/* Top Metric Strip */}
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 shrink-0 font-mono text-[11px]">
           <div className="p-3 bg-[#111317] border border-[#22262E] rounded-[3px] flex flex-col justify-between">
-            <span className="text-[10px] text-[#707070] uppercase font-bold">Total Invariants</span>
+            <span className="text-xs text-[#707070] uppercase font-bold">Total Invariants</span>
             <span className="text-[18px] font-bold text-[#EDEDED] tabular-nums">
               {summary.totalInvariants}
             </span>
-            <span className="text-[9.5px] text-[#A1A1A1]">First-Order Logic</span>
+            <span className="text-xs text-[#A1A1A1]">First-Order Logic</span>
           </div>
           <div className="p-3 bg-[#111317] border border-[#22262E] rounded-[3px] flex flex-col justify-between">
-            <span className="text-[10px] text-[#707070] uppercase font-bold">
+            <span className="text-xs text-[#707070] uppercase font-bold">
               {summary.z3Installed ? 'Proven (UNSAT)' : 'Specs Synthesized'}
             </span>
             <span className="text-[18px] font-bold text-[#10B981] tabular-nums">
               {summary.z3Installed ? summary.provenCount : summary.totalInvariants}
             </span>
-            <span className="text-[9.5px] text-[#10B981]">
+            <span className="text-xs text-[#10B981]">
               {summary.z3Installed ? 'No Counter-Examples' : 'SMT-LIB v2 Valid'}
             </span>
           </div>
           <div className="p-3 bg-[#111317] border border-[#22262E] rounded-[3px] flex flex-col justify-between">
-            <span className="text-[10px] text-[#707070] uppercase font-bold">Host Solver</span>
+            <span className="text-xs text-[#707070] uppercase font-bold">Host Solver</span>
             <span className={`text-[16px] font-bold tabular-nums truncate ${summary.z3Installed ? 'text-[#10B981]' : 'text-amber-400'}`}>
               {summary.z3Installed ? 'Z3 Prover Active' : 'Tidak terpasang'}
             </span>
-            <span className="text-[9.5px] text-[#A1A1A1]">
+            <span className="text-xs text-[#A1A1A1]">
               {summary.z3Installed ? `${summary.violatedCount} Violations (SAT)` : 'Download .smt2'}
             </span>
           </div>
           <div className="p-3 bg-[#111317] border border-[#22262E] rounded-[3px] flex flex-col justify-between">
-            <span className="text-[10px] text-[#707070] uppercase font-bold">Formal Trust</span>
+            <span className="text-xs text-[#707070] uppercase font-bold">Formal Trust</span>
             <span className={`text-[18px] font-bold tabular-nums ${summary.formalTrustScore !== null ? 'text-[#3B82F6]' : 'text-zinc-400'}`}>
               {summary.formalTrustScore !== null ? `${summary.formalTrustScore}%` : 'N/A (tidak diselesaikan)'}
             </span>
-            <span className="text-[9.5px] text-[#A1A1A1]">
+            <span className="text-xs text-[#A1A1A1]">
               {summary.formalTrustScore !== null ? 'Soundness Level' : 'Z3 Belum Dijalankan'}
             </span>
           </div>
           <div className="p-3 bg-[#111317] border border-[#22262E] rounded-[3px] flex flex-col justify-between">
-            <span className="text-[10px] text-[#707070] uppercase font-bold">Standard</span>
+            <span className="text-xs text-[#707070] uppercase font-bold">Standard</span>
             <span className="text-[16px] font-bold text-[#F59E0B]">SMT-LIB v2</span>
-            <span className="text-[9.5px] text-[#A1A1A1]">ISO/IEC 25010</span>
+            <span className="text-xs text-[#A1A1A1]">ISO/IEC 25010</span>
           </div>
         </div>
 
@@ -291,7 +291,7 @@ export function SmtFormalVerifierWorkbench({
           <div className="space-y-4 font-mono text-[11px]">
             <div className="border border-[#22262E] rounded-[3px] overflow-x-auto">
               <table className="w-full min-w-[840px] border-collapse text-left text-[11px]">
-                <thead className="bg-[#16191F] text-[#707070] border-b border-[#22262E] uppercase text-[10px]">
+                <thead className="bg-[#16191F] text-[#707070] border-b border-[#22262E] uppercase text-xs">
                   <tr>
                     <th className="p-2.5 w-28 border-r border-[#22262E] whitespace-nowrap">Invariant ID</th>
                     <th className="p-2.5 w-40 border-r border-[#22262E] whitespace-nowrap">Category</th>
@@ -331,7 +331,7 @@ export function SmtFormalVerifierWorkbench({
                     >
                       <td className="p-2.5 font-bold text-[#3B82F6] border-r border-[#22262E] whitespace-nowrap">{inv.id}</td>
                       <td className="p-2.5 font-bold text-[#EDEDED] border-r border-[#22262E] whitespace-nowrap">{inv.category}</td>
-                      <td className="p-2.5 border-r border-[#22262E] text-[#38BDF8] text-[10.5px] break-words">
+                      <td className="p-2.5 border-r border-[#22262E] text-[#38BDF8] text-xs break-words">
                         {formattedMath}
                       </td>
                       <td className="p-2.5 border-r border-[#22262E]">
@@ -339,7 +339,7 @@ export function SmtFormalVerifierWorkbench({
                           <span className="text-zinc-500 font-mono text-[11px]">—</span>
                         ) : (
                           <span
-                            className={`badge-tag px-1.5 py-0.2 rounded font-bold text-[9px] ${
+                            className={`badge-tag px-1.5 py-0.2 rounded font-bold text-xs ${
                               inv.solverSatisfiability === 'UNSAT'
                                 ? 'bg-[#059669]/20 text-[#10B981]'
                                 : 'bg-[#DC2626]/20 text-[#EF4444]'
@@ -354,7 +354,7 @@ export function SmtFormalVerifierWorkbench({
                           <span className="text-zinc-500 font-mono text-[11px]">—</span>
                         ) : (
                           <span
-                            className={`badge-tag px-1.5 py-0.2 rounded font-bold text-[9px] ${
+                            className={`badge-tag px-1.5 py-0.2 rounded font-bold text-xs ${
                               inv.solverVerdict === 'PROVEN_CORRECT'
                                 ? 'bg-[#059669]/20 text-[#10B981]'
                                 : 'bg-[#DC2626]/20 text-[#EF4444]'
@@ -364,7 +364,7 @@ export function SmtFormalVerifierWorkbench({
                           </span>
                         )}
                       </td>
-                      <td className="p-2.5 text-[#A1A1A1] text-[10px] font-sans">
+                      <td className="p-2.5 text-[#A1A1A1] text-xs font-sans">
                         {inv.proofDescription}
                       </td>
                     </tr>
@@ -385,12 +385,12 @@ export function SmtFormalVerifierWorkbench({
                     </span>
                   </div>
                   {selectedInvariant.solverSatisfiability === 'NOT_SOLVED' ? (
-                    <span className="badge-tag px-2 py-0.5 bg-zinc-800 text-zinc-400 font-bold text-[9.5px]">
+                    <span className="badge-tag px-2 py-0.5 bg-zinc-800 text-zinc-400 font-bold text-xs">
                       SMT Satisfiability: Spec Generated (Z3 not executed)
                     </span>
                   ) : (
                     <span
-                      className={`badge-tag px-2 py-0.5 font-bold text-[9.5px] ${
+                      className={`badge-tag px-2 py-0.5 font-bold text-xs ${
                         selectedInvariant.solverSatisfiability === 'UNSAT'
                           ? 'bg-[#059669]/20 text-[#10B981]'
                           : 'bg-[#DC2626]/20 text-[#EF4444]'
@@ -402,13 +402,13 @@ export function SmtFormalVerifierWorkbench({
                 </div>
 
                 <div className="space-y-1">
-                  <span className="text-[10px] text-[#707070] uppercase font-bold block">Formal SMT-LIB v2 Script:</span>
-                  <pre className="p-3 bg-[#0B0C0E] border border-[#22262E] rounded-[2px] text-[10.5px] text-[#10B981] overflow-x-auto whitespace-pre-wrap">
+                  <span className="text-xs text-[#707070] uppercase font-bold block">Formal SMT-LIB v2 Script:</span>
+                  <pre className="p-3 bg-[#0B0C0E] border border-[#22262E] rounded-[2px] text-xs text-[#10B981] overflow-x-auto whitespace-pre-wrap">
                     {selectedInvariant.smtLibScript}
                   </pre>
                 </div>
 
-                <div className="p-2.5 bg-[#16191F] border border-[#22262E] rounded-[2px] text-[10.5px] text-[#A1A1A1]">
+                <div className="p-2.5 bg-[#16191F] border border-[#22262E] rounded-[2px] text-xs text-[#A1A1A1]">
                   <span className="text-[#38BDF8] font-bold block mb-0.5">Formal Remediation &amp; Architecture Control:</span>
                   {selectedInvariant.remediationGuidance}
                 </div>

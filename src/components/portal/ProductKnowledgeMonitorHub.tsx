@@ -325,7 +325,7 @@ export function ProductKnowledgeMonitorHub({
               {tab.icon}
               <span>{tab.label}</span>
               <span
-                className={`px-1.5 py-0.2 rounded-[2px] text-[10px] tabular-nums font-mono ${
+                className={`px-1.5 py-0.2 rounded-[2px] text-xs tabular-nums font-mono ${
                   isActive ? 'bg-white/20 text-white font-bold' : 'bg-[#16191F] text-[#707070] border border-[#22262E]'
                 }`}
               >
@@ -375,7 +375,7 @@ export function ProductKnowledgeMonitorHub({
                     >
                       <span className="font-mono font-bold text-[11px] opacity-80">{st.stageNumber}.</span>
                       <span className="font-sans font-medium">{st.moduleName}</span>
-                      <span className="font-mono text-[10px] text-[#707070] hidden md:inline">({st.routePath})</span>
+                      <span className="font-mono text-xs text-[#707070] hidden md:inline">({st.routePath})</span>
                     </button>
                   );
                 })}
@@ -459,7 +459,7 @@ export function ProductKnowledgeMonitorHub({
                         <span>🗄️</span>
                         <strong>{ep.tableName}</strong>
                         <span className="text-amber-300">[{ep.crudFlags}]</span>
-                        <span className="text-[#707070] text-[10.5px]">({ep.triggeredEndpoints.join(', ')})</span>
+                        <span className="text-[#707070] text-xs">({ep.triggeredEndpoints.join(', ')})</span>
                       </span>
                     ))}
                     {(!matchedCrud || matchedCrud.entityPermissions.length === 0) && (
@@ -789,8 +789,8 @@ export function ProductKnowledgeMonitorHub({
                           </div>
 
                           <div className="flex items-center justify-between pt-1 border-t border-[#1A1D23]">
-                            <span className="font-mono text-[10px] text-[#707070] uppercase">Status Tiket:</span>
-                            <div className="flex items-center gap-1 font-mono text-[10px]">
+                            <span className="font-mono text-xs text-[#707070] uppercase">Status Tiket:</span>
+                            <div className="flex items-center gap-1 font-mono text-xs">
                               {(['OPEN', 'FIXED', 'VERIFIED'] as IssueStatus[]).map((next) => (
                                 <button
                                   key={next}
@@ -952,15 +952,15 @@ export function ProductKnowledgeMonitorHub({
 
                     <div className="grid grid-cols-3 gap-1.5 font-mono text-xs">
                       <div className="bg-[#111317] border border-[#22262E] rounded-[2px] px-2 py-1">
-                        <div className="text-[10px] text-[#707070] uppercase">Bugs</div>
+                        <div className="text-xs text-[#707070] uppercase">Bugs</div>
                         <div className="text-[#EDEDED] font-bold tabular-nums">{module.activeBugsCount}</div>
                       </div>
                       <div className="bg-[#111317] border border-[#22262E] rounded-[2px] px-2 py-1">
-                        <div className="text-[10px] text-[#707070] uppercase">HTTP</div>
+                        <div className="text-xs text-[#707070] uppercase">HTTP</div>
                         <div className="text-[#EDEDED] font-bold tabular-nums">{module.httpStatusObserved ?? '—'}</div>
                       </div>
                       <div className="bg-[#111317] border border-[#22262E] rounded-[2px] px-2 py-1">
-                        <div className="text-[10px] text-[#707070] uppercase">Latency</div>
+                        <div className="text-xs text-[#707070] uppercase">Latency</div>
                         <div className="text-[#EDEDED] font-bold tabular-nums">
                           {module.avgLatencyMs === null ? '—' : `${module.avgLatencyMs}ms`}
                         </div>
@@ -968,7 +968,7 @@ export function ProductKnowledgeMonitorHub({
                     </div>
 
                     <div className="flex items-center gap-2 pt-1 border-t border-[#1A1D23]">
-                      <span className="font-mono text-[10.5px] text-[#707070] uppercase">Root cause:</span>
+                      <span className="font-mono text-xs text-[#707070] uppercase">Root cause:</span>
                       <StatusBadge text={module.rootCauseLayer} tone={statusTone[module.rootCauseLayer]} />
                     </div>
                     <p className="font-sans text-xs text-[#A1A1A1] leading-snug">{module.actionRequiredSummary}</p>

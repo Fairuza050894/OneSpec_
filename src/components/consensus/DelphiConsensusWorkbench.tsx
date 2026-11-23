@@ -163,20 +163,20 @@ export function DelphiConsensusWorkbench({
             {appName}
           </span>
           <span className="text-[#707070] hidden 2xl:inline whitespace-nowrap">{copy.step11.subtitleSuffix}</span>
-          <span className="badge-tag px-1.5 py-0.2 bg-[#059669]/20 text-[#10B981] font-bold text-[9.5px] whitespace-nowrap">
+          <span className="badge-tag px-1.5 py-0.2 bg-[#059669]/20 text-[#10B981] font-bold text-xs whitespace-nowrap">
             CONVERGENCE: {summary.convergenceScorePercent ?? summary.consensusScorePercent}%
           </span>
-          <span className="badge-tag px-1.5 py-0.2 bg-blue-950/70 border border-blue-700/60 text-blue-300 font-bold text-[9px] whitespace-nowrap">
+          <span className="badge-tag px-1.5 py-0.2 bg-blue-950/70 border border-blue-700/60 text-blue-300 font-bold text-xs whitespace-nowrap">
             RULE_BASED_SIMULATION
           </span>
-          <span className="badge-tag px-1.5 py-0.2 bg-[#2563EB]/20 text-[#3B82F6] font-bold text-[9.5px] whitespace-nowrap">
+          <span className="badge-tag px-1.5 py-0.2 bg-[#2563EB]/20 text-[#3B82F6] font-bold text-xs whitespace-nowrap">
             {summary.clearanceVerdict.replace(/_/g, ' ')}
           </span>
         </div>
 
         {/* Tab & Action Switchers */}
         <div className="flex items-center gap-2 shrink-0">
-          <div className="flex items-center bg-[#0B0C0E] border border-[#22262E] p-0.5 rounded-[3px] text-[10.5px]">
+          <div className="flex items-center bg-[#0B0C0E] border border-[#22262E] p-0.5 rounded-[3px] text-xs">
             <button
               onClick={() => setActiveTab('DEBATE_ROOM')}
               className={`px-3 py-1 rounded-[2px] transition-colors cursor-pointer ${
@@ -214,7 +214,7 @@ export function DelphiConsensusWorkbench({
           <button
             onClick={handleConveneDebate}
             disabled={isConvening}
-            className="px-2.5 py-1 bg-[#10B981] hover:bg-[#059669] text-black font-bold text-[10.5px] rounded-[2px] transition-colors cursor-pointer flex items-center gap-1.5"
+            className="px-2.5 py-1 bg-[#10B981] hover:bg-[#059669] text-black font-bold text-xs rounded-[2px] transition-colors cursor-pointer flex items-center gap-1.5"
           >
             {isConvening ? (
               <>
@@ -244,39 +244,39 @@ export function DelphiConsensusWorkbench({
         {/* Top Metric Strip */}
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 shrink-0 font-mono text-[11px]">
           <div className="p-3 bg-[#111317] border border-[#22262E] rounded-[3px] flex flex-col justify-between">
-            <span className="text-[10px] text-[#707070] uppercase font-bold">Consensus</span>
+            <span className="text-xs text-[#707070] uppercase font-bold">Consensus</span>
             <span className="text-[18px] font-bold text-[#10B981] tabular-nums">
               {summary.consensusScorePercent}%
             </span>
-            <span className="text-[9.5px] text-[#A1A1A1]">Convergence: {summary.convergenceScorePercent ?? summary.consensusScorePercent}%</span>
+            <span className="text-xs text-[#A1A1A1]">Convergence: {summary.convergenceScorePercent ?? summary.consensusScorePercent}%</span>
           </div>
           <div className="p-3 bg-[#111317] border border-[#22262E] rounded-[3px] flex flex-col justify-between">
-            <span className="text-[10px] text-[#707070] uppercase font-bold">Verdict</span>
+            <span className="text-xs text-[#707070] uppercase font-bold">Verdict</span>
             <span className="text-[11.5px] font-bold text-[#EDEDED] leading-tight break-words">
               {summary.clearanceVerdict.replace(/_/g, ' ')}
             </span>
-            <span className="text-[9.5px] text-[#A1A1A1]">ARB Decision</span>
+            <span className="text-xs text-[#A1A1A1]">ARB Decision</span>
           </div>
           <div className="p-3 bg-[#111317] border border-[#22262E] rounded-[3px] flex flex-col justify-between">
-            <span className="text-[10px] text-[#707070] uppercase font-bold">Total Debates</span>
+            <span className="text-xs text-[#707070] uppercase font-bold">Total Debates</span>
             <span className="text-[18px] font-bold text-[#3B82F6] tabular-nums">
               {summary.totalDebates}
             </span>
-            <span className="text-[9.5px] text-[#A1A1A1]">Statements Filed</span>
+            <span className="text-xs text-[#A1A1A1]">Statements Filed</span>
           </div>
           <div className="p-3 bg-[#111317] border border-[#22262E] rounded-[3px] flex flex-col justify-between">
-            <span className="text-[10px] text-[#707070] uppercase font-bold">Delphi Rounds</span>
+            <span className="text-xs text-[#707070] uppercase font-bold">Delphi Rounds</span>
             <span className="text-[18px] font-bold text-[#F59E0B] tabular-nums">
               {summary.totalRounds} Rounds
             </span>
-            <span className="text-[9.5px] text-[#A1A1A1]">Formal Sequence</span>
+            <span className="text-xs text-[#A1A1A1]">Formal Sequence</span>
           </div>
           <div className="p-3 bg-[#111317] border border-[#22262E] rounded-[3px] flex flex-col justify-between">
-            <span className="text-[10px] text-[#707070] uppercase font-bold">Seals Signed</span>
+            <span className="text-xs text-[#707070] uppercase font-bold">Seals Signed</span>
             <span className="text-[18px] font-bold text-[#10B981] tabular-nums">
               {summary.signOffSeals.filter((s) => s.status === 'SIGNED_APPROVED' || s.status === 'SIGNED_WITH_CONDITIONS').length} / 6
             </span>
-            <span className={`text-[9.5px] ${
+            <span className={`text-xs ${
               summary.signOffSeals.every((s) => s.status === 'SIGNED_APPROVED')
                 ? 'text-[#10B981]'
                 : summary.signOffSeals.some((s) => s.status === 'CHALLENGED_UNRESOLVED')
@@ -291,9 +291,9 @@ export function DelphiConsensusWorkbench({
             </span>
           </div>
           <div className="p-3 bg-[#111317] border border-[#22262E] rounded-[3px] flex flex-col justify-between">
-            <span className="text-[10px] text-[#707070] uppercase font-bold">Reference</span>
+            <span className="text-xs text-[#707070] uppercase font-bold">Reference</span>
             <span className="text-[14px] font-bold text-[#38BDF8]">ISO 29148</span>
-            <span className="text-[9.5px] text-[#A1A1A1]">NASA SP-6105</span>
+            <span className="text-xs text-[#A1A1A1]">NASA SP-6105</span>
           </div>
         </div>
 
@@ -321,7 +321,7 @@ export function DelphiConsensusWorkbench({
               </div>
 
               {/* Persona Filter */}
-              <div className="flex items-center gap-1 bg-[#111317] border border-[#22262E] p-0.5 rounded-[3px] text-[10px]">
+              <div className="flex items-center gap-1 bg-[#111317] border border-[#22262E] p-0.5 rounded-[3px] text-xs">
                 {(['ALL', 'BSA', 'QA_LEAD', 'APPSEC', 'DBA_ARCHITECT', 'GRC_OFFICER', 'TECH_WRITER'] as const).map((p) => (
                   <button
                     key={p}
@@ -340,9 +340,9 @@ export function DelphiConsensusWorkbench({
             <div className="p-3 bg-[#111317] border border-[#22262E] rounded-[3px] flex items-center justify-between">
               <div>
                 <div className="text-[#EDEDED] font-bold text-[12px]">{currentRound.roundTitle}</div>
-                <div className="text-[10px] text-[#A1A1A1] font-sans mt-0.5">{currentRound.roundDescription}</div>
+                <div className="text-xs text-[#A1A1A1] font-sans mt-0.5">{currentRound.roundDescription}</div>
               </div>
-              <span className="badge-tag px-2 py-0.5 bg-[#2563EB]/20 text-[#3B82F6] font-bold text-[10px]">
+              <span className="badge-tag px-2 py-0.5 bg-[#2563EB]/20 text-[#3B82F6] font-bold text-xs">
                 {displayedDebates.length} Statements
               </span>
             </div>
@@ -356,15 +356,15 @@ export function DelphiConsensusWorkbench({
                 >
                   <div className="flex items-center justify-between pb-1 border-b border-[#22262E]">
                     <div className="flex items-center gap-2">
-                      <span className={`px-2 py-0.5 border rounded-[2px] font-bold text-[10px] ${getPersonaColor(entry.persona)}`}>
+                      <span className={`px-2 py-0.5 border rounded-[2px] font-bold text-xs ${getPersonaColor(entry.persona)}`}>
                         {entry.persona}
                       </span>
                       <span className="text-[#EDEDED] font-bold text-[11.5px]">{entry.personaTitle}</span>
                     </div>
 
                     <div className="flex items-center gap-2">
-                      <span className="text-[10px] text-[#707070]">Topic: <strong className="text-[#A1A1A1]">{entry.topicDomain}</strong></span>
-                      <span className={`badge-tag px-2 py-0.2 rounded font-bold text-[9px] ${getStanceBadge(entry.stance)}`}>
+                      <span className="text-xs text-[#707070]">Topic: <strong className="text-[#A1A1A1]">{entry.topicDomain}</strong></span>
+                      <span className={`badge-tag px-2 py-0.2 rounded font-bold text-xs ${getStanceBadge(entry.stance)}`}>
                         {entry.stance}
                       </span>
                     </div>
@@ -374,7 +374,7 @@ export function DelphiConsensusWorkbench({
                     "{entry.statement}"
                   </p>
 
-                  <div className="flex items-center justify-between text-[9.5px] text-[#707070] pt-1 border-t border-[#22262E]/50">
+                  <div className="flex items-center justify-between text-xs text-[#707070] pt-1 border-t border-[#22262E]/50">
                     <div className="flex items-center gap-1.5">
                       <span className="text-[#3B82F6] font-bold">Evidence:</span>
                       <span className="text-[#A1A1A1]">{entry.evidenceReference}</span>
@@ -400,7 +400,7 @@ export function DelphiConsensusWorkbench({
                     Autonomous Architecture Clearance Sign-Off Seals
                   </span>
                 </div>
-                <span className={`badge-tag px-2 py-0.5 font-bold text-[10px] ${
+                <span className={`badge-tag px-2 py-0.5 font-bold text-xs ${
                   summary.signOffSeals.every((s) => s.status === 'SIGNED_APPROVED')
                     ? 'bg-[#059669]/20 text-[#10B981]'
                     : summary.signOffSeals.some((s) => s.status === 'CHALLENGED_UNRESOLVED')
@@ -441,10 +441,10 @@ export function DelphiConsensusWorkbench({
                   }`}
                 >
                   <div className="flex items-center justify-between pb-1.5 border-b border-[#22262E]">
-                    <span className={`px-2 py-0.5 border rounded-[2px] font-bold text-[10px] ${getPersonaColor(seal.persona)}`}>
+                    <span className={`px-2 py-0.5 border rounded-[2px] font-bold text-xs ${getPersonaColor(seal.persona)}`}>
                       {seal.persona}
                     </span>
-                    <span className={`badge-tag px-1.5 py-0.2 font-bold text-[9px] ${
+                    <span className={`badge-tag px-1.5 py-0.2 font-bold text-xs ${
                       seal.status === 'CHALLENGED_UNRESOLVED'
                         ? 'bg-[#DC2626]/20 text-[#EF4444] border border-[#DC2626]/50'
                         : seal.status === 'SIGNED_WITH_CONDITIONS'
@@ -457,12 +457,12 @@ export function DelphiConsensusWorkbench({
 
                   <div>
                     <div className="text-[#EDEDED] font-bold text-[11.5px]">{seal.personaTitle}</div>
-                    <div className="text-[10px] text-[#38BDF8]">{seal.signerDesignation}</div>
+                    <div className="text-xs text-[#38BDF8]">{seal.signerDesignation}</div>
                   </div>
 
                   <div className="p-2 bg-[#0B0C0E] border border-[#22262E] rounded-[2px] space-y-1">
-                    <span className="text-[9px] text-[#707070] uppercase font-bold block">Digital Seal Signature:</span>
-                    <span className={`font-mono text-[9.5px] break-all block ${
+                    <span className="text-xs text-[#707070] uppercase font-bold block">Digital Seal Signature:</span>
+                    <span className={`font-mono text-xs break-all block ${
                       seal.status === 'CHALLENGED_UNRESOLVED' ? 'text-[#EF4444]' : 'text-[#10B981]'
                     }`}>
                       {seal.signatureDigest}
@@ -470,15 +470,15 @@ export function DelphiConsensusWorkbench({
                   </div>
 
                   <div className="space-y-1">
-                    <span className="text-[9.5px] text-[#707070] font-bold block">Approved Stipulations:</span>
-                    <ul className="list-disc list-inside text-[9.5px] text-[#A1A1A1] font-sans space-y-0.5">
+                    <span className="text-xs text-[#707070] font-bold block">Approved Stipulations:</span>
+                    <ul className="list-disc list-inside text-xs text-[#A1A1A1] font-sans space-y-0.5">
                       {seal.stipulations.map((stip, idx) => (
                         <li key={idx}>{stip}</li>
                       ))}
                     </ul>
                   </div>
 
-                  <div className="text-[9px] text-[#707070] pt-1 border-t border-[#22262E]">
+                  <div className="text-xs text-[#707070] pt-1 border-t border-[#22262E]">
                     Signed At: {seal.signedAt}
                   </div>
                 </div>

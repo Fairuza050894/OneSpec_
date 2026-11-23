@@ -15,7 +15,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className="dark">
-      <body className="w-screen h-screen overflow-hidden bg-[#090A0D] text-[#EDEDED] font-sans antialiased selection:bg-[#2563EB]/40">
+      <body className="w-screen h-screen overflow-hidden bg-[#0B0D12] text-[#E8EAF0] font-sans antialiased selection:bg-[#4C7DFF]/40">
         <StudioLocaleProvider>{children}</StudioLocaleProvider>
       </body>
     </html>

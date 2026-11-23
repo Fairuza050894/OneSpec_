@@ -150,10 +150,10 @@ export function IsoRiskAuditWorkbench({
           <span className="text-[#EDEDED] font-bold uppercase tracking-wide truncate">
             {appName} {copy.step08.riskTitleSuffix}
           </span>
-          <span className="badge-tag px-1.5 py-0.2 bg-[#059669]/20 text-[#10B981] font-bold text-[9.5px]">
+          <span className="badge-tag px-1.5 py-0.2 bg-[#059669]/20 text-[#10B981] font-bold text-xs">
             SOC 2: {assessment.soc2ComplianceScore}% COMPLIANT
           </span>
-          <span className="badge-tag px-1.5 py-0.2 bg-[#2563EB]/20 text-[#3B82F6] font-bold text-[9.5px] truncate max-w-[200px]">
+          <span className="badge-tag px-1.5 py-0.2 bg-[#2563EB]/20 text-[#3B82F6] font-bold text-xs truncate max-w-[200px]">
             {assessment.merkleVault.rootHash.slice(0, 18)}...
           </span>
         </div>
@@ -221,46 +221,46 @@ export function IsoRiskAuditWorkbench({
         {/* Top KPI Metrics Strip */}
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 shrink-0 font-mono text-[11px]">
           <div className="p-3 bg-[#111317] border border-[#22262E] rounded-[3px] flex flex-col justify-between">
-            <span className="text-[10px] text-[#707070] uppercase font-bold">Inherent Risk</span>
+            <span className="text-xs text-[#707070] uppercase font-bold">Inherent Risk</span>
             <span className="text-[18px] font-bold text-[#F97316] tabular-nums">
               {assessment.overallInherentRiskScore} <span className="text-[11px] text-[#707070]">/ 25</span>
             </span>
-            <span className="text-[9.5px] text-[#A1A1A1]">Unmitigated Index</span>
+            <span className="text-xs text-[#A1A1A1]">Unmitigated Index</span>
           </div>
           <div className="p-3 bg-[#111317] border border-[#22262E] rounded-[3px] flex flex-col justify-between">
-            <span className="text-[10px] text-[#707070] uppercase font-bold">Residual Risk</span>
+            <span className="text-xs text-[#707070] uppercase font-bold">Residual Risk</span>
             <span className="text-[18px] font-bold text-[#10B981] tabular-nums">
               {assessment.overallResidualRiskScore} <span className="text-[11px] text-[#707070]">/ 25</span>
             </span>
-            <span className="text-[9.5px] text-[#10B981]">Post-Mitigation</span>
+            <span className="text-xs text-[#10B981]">Post-Mitigation</span>
           </div>
           <div className="p-3 bg-[#111317] border border-[#22262E] rounded-[3px] flex flex-col justify-between">
-            <span className="text-[10px] text-[#707070] uppercase font-bold">Extreme Risks</span>
+            <span className="text-xs text-[#707070] uppercase font-bold">Extreme Risks</span>
             <span className="text-[18px] font-bold text-[#EF4444] tabular-nums">
               {assessment.extremeCount}
             </span>
-            <span className="text-[9.5px] text-[#A1A1A1]">Score &gt;= 15</span>
+            <span className="text-xs text-[#A1A1A1]">Score &gt;= 15</span>
           </div>
           <div className="p-3 bg-[#111317] border border-[#22262E] rounded-[3px] flex flex-col justify-between">
-            <span className="text-[10px] text-[#707070] uppercase font-bold">High Risks</span>
+            <span className="text-xs text-[#707070] uppercase font-bold">High Risks</span>
             <span className="text-[18px] font-bold text-[#F97316] tabular-nums">
               {assessment.highCount}
             </span>
-            <span className="text-[9.5px] text-[#A1A1A1]">Score 10 - 14</span>
+            <span className="text-xs text-[#A1A1A1]">Score 10 - 14</span>
           </div>
           <div className="p-3 bg-[#111317] border border-[#22262E] rounded-[3px] flex flex-col justify-between">
-            <span className="text-[10px] text-[#707070] uppercase font-bold">SOC 2 Score</span>
+            <span className="text-xs text-[#707070] uppercase font-bold">SOC 2 Score</span>
             <span className="text-[18px] font-bold text-[#3B82F6] tabular-nums">
               {assessment.soc2ComplianceScore}%
             </span>
-            <span className="text-[9.5px] text-[#A1A1A1]">Active Controls</span>
+            <span className="text-xs text-[#A1A1A1]">Active Controls</span>
           </div>
           <div className="p-3 bg-[#111317] border border-[#22262E] rounded-[3px] flex flex-col justify-between">
-            <span className="text-[10px] text-[#707070] uppercase font-bold">Merkle Leaves</span>
+            <span className="text-xs text-[#707070] uppercase font-bold">Merkle Leaves</span>
             <span className="text-[18px] font-bold text-[#EDEDED] tabular-nums">
               {assessment.merkleVault.totalLeaves}
             </span>
-            <span className="text-[9.5px] text-[#10B981]">Sealed Evidence</span>
+            <span className="text-xs text-[#10B981]">Sealed Evidence</span>
           </div>
         </div>
 
@@ -283,7 +283,7 @@ export function IsoRiskAuditWorkbench({
                   {selectedHeatmapCell && (
                     <button
                       onClick={() => setSelectedHeatmapCell(null)}
-                      className="text-[10px] text-[#3B82F6] hover:underline cursor-pointer"
+                      className="text-xs text-[#3B82F6] hover:underline cursor-pointer"
                     >
                       Clear Cell Filter
                     </button>
@@ -291,7 +291,7 @@ export function IsoRiskAuditWorkbench({
                 </div>
 
                 <div className="space-y-1">
-                  <div className="flex items-center justify-between text-[10px] text-[#707070] uppercase font-bold px-1">
+                  <div className="flex items-center justify-between text-xs text-[#707070] uppercase font-bold px-1">
                     <span>Likelihood (L) $\downarrow$ vs Impact (I) $\rightarrow$</span>
                     <span>1: Minor $\to$ 5: Catastrophic</span>
                   </div>
@@ -317,7 +317,7 @@ export function IsoRiskAuditWorkbench({
                                 cellRisks.length
                               )} ${isSelected ? 'ring-2 ring-white scale-105 z-10' : ''}`}
                             >
-                              <span className="text-[10px]">{l}x{i}</span>
+                              <span className="text-xs">{l}x{i}</span>
                               <span className="text-[13px] font-bold tabular-nums">
                                 {cellRisks.length > 0 ? cellRisks.length : '·'}
                               </span>
@@ -329,7 +329,7 @@ export function IsoRiskAuditWorkbench({
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between text-[10px] text-[#707070] pt-1">
+                <div className="flex items-center justify-between text-xs text-[#707070] pt-1">
                   <span className="flex items-center gap-1.5">
                     <span className="h-2 w-2 rounded-full bg-[#059669]"></span> Low (1-4)
                   </span>
@@ -355,7 +355,7 @@ export function IsoRiskAuditWorkbench({
                     </span>
                   </div>
 
-                  <div className="flex items-center gap-1 bg-[#0B0C0E] border border-[#22262E] p-0.5 rounded-[3px] text-[10.5px]">
+                  <div className="flex items-center gap-1 bg-[#0B0C0E] border border-[#22262E] p-0.5 rounded-[3px] text-xs">
                     {(['ALL', 'EXTREME', 'HIGH', 'MEDIUM', 'LOW'] as const).map((sev) => (
                       <button
                         key={sev}
@@ -382,7 +382,7 @@ export function IsoRiskAuditWorkbench({
                         [{selectedRisk.id}] {selectedRisk.title}
                       </span>
                       <span
-                        className={`badge-tag px-1.5 py-0.2 rounded font-bold text-[9.5px] ${
+                        className={`badge-tag px-1.5 py-0.2 rounded font-bold text-xs ${
                           selectedRisk.residualSeverity === 'EXTREME'
                             ? 'bg-[#DC2626]/20 text-[#EF4444]'
                             : selectedRisk.residualSeverity === 'HIGH'
@@ -394,18 +394,18 @@ export function IsoRiskAuditWorkbench({
                       </span>
                     </div>
 
-                    <p className="text-[#A1A1A1] text-[10.5px] font-sans">{selectedRisk.threatDescription}</p>
+                    <p className="text-[#A1A1A1] text-xs font-sans">{selectedRisk.threatDescription}</p>
 
                     <div className="space-y-1 pt-1">
-                      <span className="text-[10px] text-[#10B981] uppercase font-bold block">
+                      <span className="text-xs text-[#10B981] uppercase font-bold block">
                         ISO 31000 Mitigation Treatment Control:
                       </span>
-                      <div className="p-2 bg-[#16191F] border border-[#22262E] rounded-[2px] text-[#EDEDED] text-[10.5px]">
+                      <div className="p-2 bg-[#16191F] border border-[#22262E] rounded-[2px] text-[#EDEDED] text-xs">
                         {selectedRisk.mitigationControl}
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-3 text-[10px] text-[#707070] pt-1">
+                    <div className="flex items-center gap-3 text-xs text-[#707070] pt-1">
                       <span>Affected: {selectedRisk.affectedAssets.join(', ') || 'Global Application'}</span>
                       {selectedRisk.linkedSdlcArtifacts.testCaseId && (
                         <span>Linked TC: <code className="text-[#3B82F6]">{selectedRisk.linkedSdlcArtifacts.testCaseId}</code></span>
@@ -423,7 +423,7 @@ export function IsoRiskAuditWorkbench({
             {/* Risk Register Table */}
             <div className="border border-[#22262E] rounded-[3px] overflow-hidden">
               <table className="w-full border-collapse text-left text-[11px]">
-                <thead className="bg-[#16191F] text-[#707070] border-b border-[#22262E] uppercase text-[10px]">
+                <thead className="bg-[#16191F] text-[#707070] border-b border-[#22262E] uppercase text-xs">
                   <tr>
                     <th className="p-2.5 w-28 border-r border-[#22262E]">Risk ID</th>
                     <th className="p-2.5 w-44 border-r border-[#22262E]">Category</th>
@@ -444,7 +444,7 @@ export function IsoRiskAuditWorkbench({
                     >
                       <td className="p-2.5 font-bold text-[#3B82F6] border-r border-[#22262E]">{r.id}</td>
                       <td className="p-2.5 font-bold text-[#EDEDED] border-r border-[#22262E]">{r.category}</td>
-                      <td className="p-2.5 border-r border-[#22262E] text-[#A1A1A1] text-[10.5px]">
+                      <td className="p-2.5 border-r border-[#22262E] text-[#A1A1A1] text-xs">
                         <div className="text-[#EDEDED] font-semibold">{r.title}</div>
                         <div className="truncate max-w-[450px]">{r.threatDescription}</div>
                       </td>
@@ -452,11 +452,11 @@ export function IsoRiskAuditWorkbench({
                         <span className="text-[#F97316] font-bold tabular-nums">
                           {r.inherentLikelihood}x{r.inherentImpact} = {r.inherentScore}
                         </span>
-                        <span className="text-[9.5px] text-[#707070] ml-1">({r.inherentSeverity})</span>
+                        <span className="text-xs text-[#707070] ml-1">({r.inherentSeverity})</span>
                       </td>
                       <td className="p-2.5 border-r border-[#22262E]">
                         <span
-                          className={`badge-tag px-1.5 py-0.2 rounded font-bold text-[9.5px] ${
+                          className={`badge-tag px-1.5 py-0.2 rounded font-bold text-xs ${
                             r.residualSeverity === 'EXTREME'
                               ? 'bg-[#DC2626]/20 text-[#EF4444]'
                               : r.residualSeverity === 'HIGH'
@@ -469,7 +469,7 @@ export function IsoRiskAuditWorkbench({
                       </td>
                       <td className="p-2.5">
                         <span
-                          className={`badge-tag px-1.5 py-0.2 rounded font-bold text-[9px] ${
+                          className={`badge-tag px-1.5 py-0.2 rounded font-bold text-xs ${
                             r.status === 'MITIGATED'
                               ? 'bg-[#059669]/20 text-[#10B981]'
                               : r.status === 'ACTION_REQUIRED'
@@ -501,7 +501,7 @@ export function IsoRiskAuditWorkbench({
                     AICPA SOC 2 Type II Continuous Control Monitoring (CCM)
                   </span>
                 </div>
-                <span className="badge-tag px-2 py-0.5 bg-[#059669]/20 text-[#10B981] font-bold text-[10px]">
+                <span className="badge-tag px-2 py-0.5 bg-[#059669]/20 text-[#10B981] font-bold text-xs">
                   {assessment.soc2ComplianceScore}% CONTROLS VERIFIED
                 </span>
               </div>
@@ -512,7 +512,7 @@ export function IsoRiskAuditWorkbench({
 
             <div className="border border-[#22262E] rounded-[3px] overflow-hidden">
               <table className="w-full border-collapse text-left text-[11px]">
-                <thead className="bg-[#16191F] text-[#707070] border-b border-[#22262E] uppercase text-[10px]">
+                <thead className="bg-[#16191F] text-[#707070] border-b border-[#22262E] uppercase text-xs">
                   <tr>
                     <th className="p-2.5 w-24 border-r border-[#22262E]">Criteria ID</th>
                     <th className="p-2.5 w-44 border-r border-[#22262E]">Category</th>
@@ -529,7 +529,7 @@ export function IsoRiskAuditWorkbench({
                       <td className="p-2.5 border-r border-[#22262E] font-semibold text-[#EDEDED]">{c.title}</td>
                       <td className="p-2.5 border-r border-[#22262E]">
                         <span
-                          className={`badge-tag px-1.5 py-0.2 rounded font-bold text-[9px] ${
+                          className={`badge-tag px-1.5 py-0.2 rounded font-bold text-xs ${
                             c.auditTelemetryStatus === 'COMPLIANT_ACTIVE'
                               ? 'bg-[#059669]/20 text-[#10B981]'
                               : 'bg-[#DC2626]/20 text-[#EF4444]'
@@ -538,7 +538,7 @@ export function IsoRiskAuditWorkbench({
                           {c.auditTelemetryStatus}
                         </span>
                       </td>
-                      <td className="p-2.5 font-mono text-[10.5px] text-[#A1A1A1]">{c.evidenceProof}</td>
+                      <td className="p-2.5 font-mono text-xs text-[#A1A1A1]">{c.evidenceProof}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -572,20 +572,20 @@ export function IsoRiskAuditWorkbench({
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                 <div className="p-2.5 bg-[#0B0C0E] border border-[#22262E] rounded-[2px]">
-                  <span className="text-[10px] text-[#707070] uppercase font-bold block">Root Hash Signature:</span>
+                  <span className="text-xs text-[#707070] uppercase font-bold block">Root Hash Signature:</span>
                   <span className="text-[#10B981] font-bold text-[11px] break-all">
                     {assessment.merkleVault.rootHash}
                   </span>
                 </div>
                 <div className="p-2.5 bg-[#0B0C0E] border border-[#22262E] rounded-[2px]">
-                  <span className="text-[10px] text-[#707070] uppercase font-bold block">Total Sealed Leaves:</span>
+                  <span className="text-xs text-[#707070] uppercase font-bold block">Total Sealed Leaves:</span>
                   <span className="text-[#EDEDED] font-bold text-[14px] tabular-nums">
                     {assessment.merkleVault.totalLeaves} Leaves
                   </span>
                 </div>
                 <div className="p-2.5 bg-[#0B0C0E] border border-[#22262E] rounded-[2px]">
-                  <span className="text-[10px] text-[#707070] uppercase font-bold block">Hashing Algorithm:</span>
-                  <span className="text-[#3B82F6] font-semibold text-[10.5px]">
+                  <span className="text-xs text-[#707070] uppercase font-bold block">Hashing Algorithm:</span>
+                  <span className="text-[#3B82F6] font-semibold text-xs">
                     {assessment.merkleVault.algorithm}
                   </span>
                 </div>
@@ -596,7 +596,7 @@ export function IsoRiskAuditWorkbench({
             <div className="border border-[#22262E] rounded-[3px] overflow-hidden">
               <div className="p-2.5 bg-[#16191F] text-[#EDEDED] font-bold border-b border-[#22262E] flex items-center justify-between text-[11px]">
                 <span>Sealed Evidence Leaves ({assessment.merkleVault.leafHashes.length})</span>
-                <span className="text-[10px] text-[#707070]">RFC 6962 SHA-256 Digest</span>
+                <span className="text-xs text-[#707070]">RFC 6962 SHA-256 Digest</span>
               </div>
               <div className="p-3 bg-[#0B0C0E] space-y-1.5 max-h-[400px] overflow-y-auto">
                 {assessment.merkleVault.leafHashes.map((hash, idx) => (
@@ -605,8 +605,8 @@ export function IsoRiskAuditWorkbench({
                     className="p-2 bg-[#111317] border border-[#22262E] rounded-[2px] flex items-center justify-between hover:border-[#3B82F6] transition-colors"
                   >
                     <div className="flex items-center gap-2 truncate">
-                      <span className="text-[#707070] text-[10px] w-6 text-right font-bold">#{idx + 1}</span>
-                      <span className="text-[#38BDF8] font-mono text-[10.5px] truncate">{hash}</span>
+                      <span className="text-[#707070] text-xs w-6 text-right font-bold">#{idx + 1}</span>
+                      <span className="text-[#38BDF8] font-mono text-xs truncate">{hash}</span>
                     </div>
                     <button
                       onClick={() => handleCopy(hash, `leaf-${idx}`)}

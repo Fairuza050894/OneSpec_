@@ -234,11 +234,11 @@ export function RtmSpreadsheetGrid({
         size: 145,
         cell: (info) => (
           <div className="space-y-0.5">
-            <span className="inline-block px-1.5 py-0.5 bg-[#2563EB]/15 border border-[#2563EB]/30 text-[#60A5FA] text-[9.5px] font-mono font-bold rounded-[2px] break-words">
+            <span className="inline-block px-1.5 py-0.5 bg-[#2563EB]/15 border border-[#2563EB]/30 text-[#60A5FA] text-xs font-mono font-bold rounded-[2px] break-words">
               {(info.getValue() as string) || 'Core'}
             </span>
             {info.row.original.scenarioId && (
-              <div className="text-[9px] text-[#707070] font-mono">{info.row.original.scenarioId}</div>
+              <div className="text-xs text-[#707070] font-mono">{info.row.original.scenarioId}</div>
             )}
           </div>
         ),
@@ -259,7 +259,7 @@ export function RtmSpreadsheetGrid({
           else if (type === 'API_CONTRACT_FUZZ') badgeClass = 'bg-[#8B5CF6]/15 border-[#8B5CF6] text-[#A78BFA]';
           else if (type === 'RESILIENCE_TIMEOUT') badgeClass = 'bg-[#F97316]/15 border-[#F97316] text-[#FB923C]';
           return (
-            <span className={`inline-block px-1.5 py-0.5 border text-[9px] font-mono font-bold rounded-[2px] leading-tight whitespace-nowrap ${badgeClass}`}>
+            <span className={`inline-block px-1.5 py-0.5 border text-xs font-mono font-bold rounded-[2px] leading-tight whitespace-nowrap ${badgeClass}`}>
               {type}
             </span>
           );
@@ -275,7 +275,7 @@ export function RtmSpreadsheetGrid({
               {info.getValue() as string}
             </div>
             {info.row.original.manualSteps && info.row.original.manualSteps.length > 0 && (
-              <ol className="text-[10px] text-[#A1A1A1] font-sans space-y-0.5 pl-3 list-decimal">
+              <ol className="text-xs text-[#A1A1A1] font-sans space-y-0.5 pl-3 list-decimal">
                 {info.row.original.manualSteps.map((st) => (
                   <li key={st.stepNumber}>{st.action}</li>
                 ))}
@@ -289,7 +289,7 @@ export function RtmSpreadsheetGrid({
         header: 'Test Data',
         size: 160,
         cell: (info) => (
-          <code className="text-[#38BDF8] text-[9.5px] font-mono break-all py-0.5 block leading-tight whitespace-pre-wrap">
+          <code className="text-[#38BDF8] text-xs font-mono break-all py-0.5 block leading-tight whitespace-pre-wrap">
             {info.getValue() as string}
           </code>
         ),
@@ -299,7 +299,7 @@ export function RtmSpreadsheetGrid({
         header: 'Expected Result',
         size: 220,
         cell: (info) => (
-          <div className="text-[#E5E7EB] text-[10.5px] leading-snug py-0.5 break-words whitespace-normal font-sans">
+          <div className="text-[#E5E7EB] text-xs leading-snug py-0.5 break-words whitespace-normal font-sans">
             {info.getValue() as string}
           </div>
         ),
@@ -309,7 +309,7 @@ export function RtmSpreadsheetGrid({
         header: 'Actual Result (Live Web)',
         size: 230,
         cell: (info) => (
-          <div className="text-[#A1A1A1] text-[10.5px] leading-snug py-0.5 break-words whitespace-normal font-sans">
+          <div className="text-[#A1A1A1] text-xs leading-snug py-0.5 break-words whitespace-normal font-sans">
             {(info.getValue() as string) || info.row.original.verificationLayers?.uiResult || 'Observed during crawl'}
           </div>
         ),
@@ -322,7 +322,7 @@ export function RtmSpreadsheetGrid({
           const verdict = (info.getValue() as string) || 'PASSED';
           return (
             <span
-              className={`inline-block px-1.5 py-0.5 text-[9.5px] font-mono font-bold rounded-[2px] whitespace-nowrap border ${
+              className={`inline-block px-1.5 py-0.5 text-xs font-mono font-bold rounded-[2px] whitespace-nowrap border ${
                 verdict === 'FAILED'
                   ? 'bg-[#DC2626]/20 text-[#EF4444] border-[#DC2626]'
                   : verdict === 'WARNING'
@@ -415,7 +415,7 @@ export function RtmSpreadsheetGrid({
           >
             <Layers className="h-3.5 w-3.5 text-blue-400 shrink-0" />
             <span>{copy.step04.tabScenarios}</span>
-            <span className="font-mono text-[10.5px] text-zinc-400">({filteredScenarios.length})</span>
+            <span className="font-mono text-xs text-zinc-400">({filteredScenarios.length})</span>
           </button>
 
           <button
@@ -429,7 +429,7 @@ export function RtmSpreadsheetGrid({
           >
             <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
             <span>{copy.step04.tabCases}</span>
-            <span className="font-mono text-[10.5px] text-zinc-400">({filteredData.length})</span>
+            <span className="font-mono text-xs text-zinc-400">({filteredData.length})</span>
           </button>
 
           <button
@@ -443,7 +443,7 @@ export function RtmSpreadsheetGrid({
           >
             <Bug className={`h-3.5 w-3.5 shrink-0 ${filteredBugs.length > 0 ? 'text-red-400' : 'text-zinc-500'}`} />
             <span>{copy.step04.tabDefects}</span>
-            <span className="font-mono text-[10.5px] text-zinc-400">({filteredBugs.length})</span>
+            <span className="font-mono text-xs text-zinc-400">({filteredBugs.length})</span>
           </button>
 
           <button
@@ -457,7 +457,7 @@ export function RtmSpreadsheetGrid({
           >
             <ShieldCheck className="h-3.5 w-3.5 text-amber-400 shrink-0" />
             <span>{copy.step04.tabUat}</span>
-            <span className="font-mono text-[10.5px] text-zinc-400">({filteredUats.length})</span>
+            <span className="font-mono text-xs text-zinc-400">({filteredUats.length})</span>
           </button>
         </div>
 
@@ -499,7 +499,7 @@ export function RtmSpreadsheetGrid({
           <button
             type="button"
             onClick={() => setIsCrOpen((prev) => !prev)}
-            className={`h-7 px-2.5 border rounded-[3px] text-[10.5px] font-medium cursor-pointer transition-colors flex items-center gap-1.5 whitespace-nowrap ${
+            className={`h-7 px-2.5 border rounded-[3px] text-xs font-medium cursor-pointer transition-colors flex items-center gap-1.5 whitespace-nowrap ${
               isCrOpen
                 ? 'bg-amber-600 border-amber-500 text-white'
                 : 'bg-[#16191F] border-amber-500/40 hover:border-amber-400 text-amber-300'
@@ -515,7 +515,7 @@ export function RtmSpreadsheetGrid({
             <button
               type="button"
               onClick={onSaveOverridesToVault}
-              className="h-7 px-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-[3px] text-[10.5px] font-semibold cursor-pointer transition-colors flex items-center gap-1 whitespace-nowrap"
+              className="h-7 px-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-[3px] text-xs font-semibold cursor-pointer transition-colors flex items-center gap-1 whitespace-nowrap"
               title={isId ? 'Simpan perubahan ke Vault' : 'Save overrides to Vault'}
             >
               <Save className="h-3 w-3" />
@@ -610,7 +610,7 @@ export function RtmSpreadsheetGrid({
               <p className="text-[#D4D4D8] font-sans text-[11.5px]">
                 {isId ? crReport.plainImpactSummaryId : crReport.plainImpactSummaryEn}
               </p>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-2 text-[10px]">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-2 text-xs">
                 <div className="p-2 bg-[#0B0C0E] border border-[#22262E] rounded-[2px]">
                   <span className="text-[#707070] uppercase font-bold block">API Terdampak ({crReport.impactedApis.length})</span>
                   <span className="text-[#60A5FA]">{crReport.impactedApis.join(', ')}</span>
@@ -635,11 +635,11 @@ export function RtmSpreadsheetGrid({
           <table className="w-full text-left font-mono text-[11px] border-collapse">
             <thead className="bg-[#16191F] text-[#707070] border-b border-[#22262E] sticky top-0 z-10">
               <tr className="h-[30px]">
-                <th className="py-1.5 px-3 w-[125px] border-r border-[#22262E] uppercase text-[10px]">{copy.step04.colScenarioId}</th>
-                <th className="py-1.5 px-3 w-[180px] border-r border-[#22262E] uppercase text-[10px]">{copy.step04.colFeatureModule}</th>
-                <th className="py-1.5 px-3 w-[185px] border-r border-[#22262E] uppercase text-[10px]">{copy.step04.colCategory}</th>
-                <th className="py-1.5 px-3 border-r border-[#22262E] uppercase text-[10px]">{copy.step04.colScenarioCoverage}</th>
-                <th className="py-1.5 px-3 w-[135px] uppercase text-[10px]">{copy.step04.colLinkedTcs}</th>
+                <th className="py-1.5 px-3 w-[125px] border-r border-[#22262E] uppercase text-xs">{copy.step04.colScenarioId}</th>
+                <th className="py-1.5 px-3 w-[180px] border-r border-[#22262E] uppercase text-xs">{copy.step04.colFeatureModule}</th>
+                <th className="py-1.5 px-3 w-[185px] border-r border-[#22262E] uppercase text-xs">{copy.step04.colCategory}</th>
+                <th className="py-1.5 px-3 border-r border-[#22262E] uppercase text-xs">{copy.step04.colScenarioCoverage}</th>
+                <th className="py-1.5 px-3 w-[135px] uppercase text-xs">{copy.step04.colLinkedTcs}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#22262E] bg-[#111317]">
@@ -658,11 +658,11 @@ export function RtmSpreadsheetGrid({
                   </td>
                   <td className="py-2 px-3 border-r border-[#22262E] align-top">
                     <div className="font-bold text-[#EDEDED]">{sc.moduleName}</div>
-                    <div className="text-[9.5px] text-[#707070]">{sc.routePath}</div>
+                    <div className="text-xs text-[#707070]">{sc.routePath}</div>
                   </td>
                   <td className="py-2 px-3 border-r border-[#22262E] align-top">
                     <span
-                      className={`inline-block px-1.5 py-0.5 text-[9.5px] font-bold rounded-[2px] border ${
+                      className={`inline-block px-1.5 py-0.5 text-xs font-bold rounded-[2px] border ${
                         sc.category.startsWith('POSITIVE') || sc.category === 'CARD_DETAIL_WORKFLOW'
                           ? 'bg-[#059669]/15 text-[#10B981] border-[#059669]/50'
                           : sc.category.startsWith('NEGATIVE')
@@ -679,12 +679,12 @@ export function RtmSpreadsheetGrid({
                   </td>
                   <td className="py-2 px-3 border-r border-[#22262E] align-top font-sans">
                     <div className="text-[#EDEDED] font-semibold text-[11.5px]">{sc.title}</div>
-                    <div className="text-[#A1A1A1] text-[10.5px] mt-0.5">{sc.description}</div>
+                    <div className="text-[#A1A1A1] text-xs mt-0.5">{sc.description}</div>
                   </td>
                   <td className="py-2 px-3 align-top">
                     <div className="flex flex-wrap gap-1">
                       {sc.linkedTestCaseIds.map((tcId) => (
-                        <span key={tcId} className="px-1.5 py-0.5 bg-[#2563EB]/20 text-[#60A5FA] border border-[#2563EB]/40 rounded-[2px] text-[9.5px] font-bold">
+                        <span key={tcId} className="px-1.5 py-0.5 bg-[#2563EB]/20 text-[#60A5FA] border border-[#2563EB]/40 rounded-[2px] text-xs font-bold">
                           {tcId}
                         </span>
                       ))}
@@ -700,13 +700,13 @@ export function RtmSpreadsheetGrid({
       {/* TAB 2: Detailed Test Cases & Test Report (Expected vs Actual) */}
       {activeWorkbookTab === 'DETAILED_CASES' && (
         <>
-          <div className="min-h-[30px] py-1 bg-[#111317] border-b border-[#22262E] px-3 flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] shrink-0">
+          <div className="min-h-[30px] py-1 bg-[#111317] border-b border-[#22262E] px-3 flex flex-wrap items-center justify-between gap-2 font-mono text-xs shrink-0">
             <div className="flex items-center gap-1 bg-[#0B0C0E] border border-[#22262E] p-0.5 rounded-[2px] overflow-x-auto">
               <button
                 type="button"
                 aria-pressed={p0SmokeOnly}
                 onClick={() => setP0SmokeOnly((active) => !active)}
-                className={`px-2 py-0.5 rounded-[2px] text-[9.5px] font-mono font-bold whitespace-nowrap cursor-pointer ${p0SmokeOnly ? 'bg-[#059669] text-white' : 'text-[#A1A1A1] hover:text-white'}`}
+                className={`px-2 py-0.5 rounded-[2px] text-xs font-mono font-bold whitespace-nowrap cursor-pointer ${p0SmokeOnly ? 'bg-[#059669] text-white' : 'text-[#A1A1A1] hover:text-white'}`}
               >
                 P0 CRITICAL SMOKE {p0SmokeOnly ? 'ON' : 'OFF'}
               </button>
@@ -721,7 +721,7 @@ export function RtmSpreadsheetGrid({
                 <button
                   key={sc.id}
                   onClick={() => setScenarioFilter(sc.id)}
-                  className={`px-2 py-0.5 rounded-[2px] text-[9.5px] font-mono font-bold transition-colors whitespace-nowrap cursor-pointer ${
+                  className={`px-2 py-0.5 rounded-[2px] text-xs font-mono font-bold transition-colors whitespace-nowrap cursor-pointer ${
                     scenarioFilter === sc.id
                       ? 'bg-[#2563EB] text-white'
                       : 'text-[#707070] hover:text-[#EDEDED]'
@@ -731,7 +731,7 @@ export function RtmSpreadsheetGrid({
                 </button>
               ))}
             </div>
-            <span className="px-2 py-0.5 bg-[#0B0C0E] border border-[#22262E] text-[10px] font-bold text-[#3B82F6] rounded-[2px] tabular-nums">
+            <span className="px-2 py-0.5 bg-[#0B0C0E] border border-[#22262E] text-xs font-bold text-[#3B82F6] rounded-[2px] tabular-nums">
               {table.getRowModel().rows.length} / {data.length} TEST CASES
             </span>
           </div>
@@ -744,7 +744,7 @@ export function RtmSpreadsheetGrid({
                       <th
                         key={header.id}
                         style={{ width: header.getSize() }}
-                        className="py-1 px-2.5 border-r border-[#22262E] font-semibold text-[10px] uppercase tracking-wider text-[#A1A1A1] truncate whitespace-nowrap"
+                        className="py-1 px-2.5 border-r border-[#22262E] font-semibold text-xs uppercase tracking-wider text-[#A1A1A1] truncate whitespace-nowrap"
                       >
                         {header.isPlaceholder ? null : flexRender(header.column.columnDef.header, header.getContext())}
                       </th>
@@ -798,12 +798,12 @@ export function RtmSpreadsheetGrid({
             <table className="w-full text-left font-mono text-[11px] border-collapse">
               <thead className="bg-[#16191F] text-[#707070] border-b border-[#22262E] sticky top-0 z-10">
                 <tr className="h-[30px]">
-                  <th className="py-1.5 px-3 w-[90px] border-r border-[#22262E] uppercase text-[10px]">{copy.step04.colBugId}</th>
-                  <th className="py-1.5 px-3 w-[160px] border-r border-[#22262E] uppercase text-[10px]">{copy.step04.colFeatureModule}</th>
-                  <th className="py-1.5 px-3 w-[110px] border-r border-[#22262E] uppercase text-[10px]">{copy.step04.colSeverity}</th>
-                  <th className="py-1.5 px-3 w-[210px] border-r border-[#22262E] uppercase text-[10px]">{copy.step04.colDefectSteps}</th>
-                  <th className="py-1.5 px-3 w-[230px] border-r border-[#22262E] uppercase text-[10px]">{copy.step04.colExpectedActual}</th>
-                  <th className="py-1.5 px-3 uppercase text-[10px]">{copy.step04.colEvidenceFix}</th>
+                  <th className="py-1.5 px-3 w-[90px] border-r border-[#22262E] uppercase text-xs">{copy.step04.colBugId}</th>
+                  <th className="py-1.5 px-3 w-[160px] border-r border-[#22262E] uppercase text-xs">{copy.step04.colFeatureModule}</th>
+                  <th className="py-1.5 px-3 w-[110px] border-r border-[#22262E] uppercase text-xs">{copy.step04.colSeverity}</th>
+                  <th className="py-1.5 px-3 w-[210px] border-r border-[#22262E] uppercase text-xs">{copy.step04.colDefectSteps}</th>
+                  <th className="py-1.5 px-3 w-[230px] border-r border-[#22262E] uppercase text-xs">{copy.step04.colExpectedActual}</th>
+                  <th className="py-1.5 px-3 uppercase text-xs">{copy.step04.colEvidenceFix}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#22262E] bg-[#111317]">
@@ -811,12 +811,12 @@ export function RtmSpreadsheetGrid({
                   <tr key={bug.bugId} className="hover:bg-[#16191F]">
                     <td className="py-2.5 px-3 font-bold text-[#EF4444] border-r border-[#22262E] align-top whitespace-nowrap">
                       {bug.bugId}
-                      <div className="text-[9px] text-[#707070] mt-0.5">{bug.priority}</div>
+                      <div className="text-xs text-[#707070] mt-0.5">{bug.priority}</div>
                       <select
                         aria-label={`Bug status for ${bug.bugId}`}
                         value={bug.status}
                         onChange={(e) => onUpdateBugStatus?.(bug.bugId, e.target.value as 'OPEN' | 'FIXED' | 'VERIFIED')}
-                        className={`mt-1 px-1.5 py-0.5 rounded-[2px] border text-[9.5px] font-bold outline-none cursor-pointer ${
+                        className={`mt-1 px-1.5 py-0.5 rounded-[2px] border text-xs font-bold outline-none cursor-pointer ${
                           bug.status === 'VERIFIED'
                             ? 'bg-[#059669]/20 text-[#10B981] border-[#059669]'
                             : bug.status === 'FIXED'
@@ -831,11 +831,11 @@ export function RtmSpreadsheetGrid({
                     </td>
                     <td className="py-2.5 px-3 border-r border-[#22262E] align-top">
                       <div className="text-[#EDEDED] font-bold">{bug.moduleName}</div>
-                      <div className="text-[9.5px] text-[#60A5FA] break-all">{bug.featureUrl}</div>
+                      <div className="text-xs text-[#60A5FA] break-all">{bug.featureUrl}</div>
                     </td>
                     <td className="py-2.5 px-3 border-r border-[#22262E] align-top">
                       <span
-                        className={`inline-block px-1.5 py-0.5 text-[9.5px] font-bold rounded-[2px] border ${
+                        className={`inline-block px-1.5 py-0.5 text-xs font-bold rounded-[2px] border ${
                           bug.severity === 'CRITICAL'
                             ? 'bg-[#DC2626]/25 text-[#EF4444] border-[#EF4444]'
                             : bug.severity === 'MAJOR'
@@ -848,27 +848,27 @@ export function RtmSpreadsheetGrid({
                     </td>
                     <td className="py-2.5 px-3 border-r border-[#22262E] align-top font-sans">
                       <div className="text-[#EDEDED] font-semibold text-[11.5px]">{bug.title}</div>
-                      <ol className="text-[10px] text-[#A1A1A1] mt-1 pl-3.5 list-decimal space-y-0.5">
+                      <ol className="text-xs text-[#A1A1A1] mt-1 pl-3.5 list-decimal space-y-0.5">
                         {bug.stepsToReproduce.map((s, i) => (
                           <li key={i}>{s}</li>
                         ))}
                       </ol>
                     </td>
-                    <td className="py-2.5 px-3 border-r border-[#22262E] align-top font-sans text-[10.5px] space-y-1">
+                    <td className="py-2.5 px-3 border-r border-[#22262E] align-top font-sans text-xs space-y-1">
                       <div>
-                        <span className="text-[#10B981] font-mono font-bold text-[9.5px]">EXPECTED: </span>
+                        <span className="text-[#10B981] font-mono font-bold text-xs">EXPECTED: </span>
                         <span className="text-[#EDEDED]">{bug.expectedResult}</span>
                       </div>
                       <div>
-                        <span className="text-[#EF4444] font-mono font-bold text-[9.5px]">ACTUAL: </span>
+                        <span className="text-[#EF4444] font-mono font-bold text-xs">ACTUAL: </span>
                         <span className="text-[#F87171]">{bug.actualResult}</span>
                       </div>
                     </td>
                     <td className="py-2.5 px-3 align-top space-y-1">
-                      <code className="block text-[9.5px] text-[#38BDF8] bg-[#0B0C0E] p-1.5 border border-[#22262E] rounded-[2px] break-all">
+                      <code className="block text-xs text-[#38BDF8] bg-[#0B0C0E] p-1.5 border border-[#22262E] rounded-[2px] break-all">
                         {bug.technicalEvidence}
                       </code>
-                      <div className="text-[10px] text-[#10B981] font-sans">Fix: {bug.recommendedFix}</div>
+                      <div className="text-xs text-[#10B981] font-sans">Fix: {bug.recommendedFix}</div>
                     </td>
                   </tr>
                 ))}
@@ -891,16 +891,16 @@ export function RtmSpreadsheetGrid({
                 <div className="flex items-center gap-2">
                   <span className="font-bold text-[#3B82F6]">{uat.uatId}</span>
                   <span className="font-bold text-[#EDEDED]">{uat.moduleName}</span>
-                  <span className="text-[10px] text-[#60A5FA] bg-[#0B0C0E] px-1.5 py-0.5 border border-[#22262E] rounded-[2px]">
+                  <span className="text-xs text-[#60A5FA] bg-[#0B0C0E] px-1.5 py-0.5 border border-[#22262E] rounded-[2px]">
                     {uat.routePath}
                   </span>
-                  <span className="text-[10px] text-[#707070]">{uat.userRole}</span>
+                  <span className="text-xs text-[#707070]">{uat.userRole}</span>
                 </div>
                 <select
                   aria-label={`UAT status for ${uat.uatId}`}
                   value={uat.uatStatus}
                   onChange={(e) => onUpdateUat?.(uat.uatId, e.target.value as UatFeatureFlow['uatStatus'], uat.testerNotes)}
-                  className={`px-2 py-0.5 text-[10px] font-bold rounded-[2px] border outline-none cursor-pointer ${
+                  className={`px-2 py-0.5 text-xs font-bold rounded-[2px] border outline-none cursor-pointer ${
                     uat.uatStatus === 'ACCEPTED'
                       ? 'bg-[#059669]/20 text-[#10B981] border-[#059669]'
                       : uat.uatStatus === 'ACCEPTED_WITH_NOTES'
@@ -916,9 +916,9 @@ export function RtmSpreadsheetGrid({
 
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 font-sans">
                 <div className={`${matchedModSurface?.screenshotDataUrl ? 'lg:col-span-4' : 'lg:col-span-6'} bg-[#0B0C0E] border border-[#22262E] p-2.5 rounded-[2px] space-y-1`}>
-                  <div className="font-mono text-[10px] text-[#707070] uppercase font-bold">{copy.step04.uatJourneyHeader}</div>
+                  <div className="font-mono text-xs text-[#707070] uppercase font-bold">{copy.step04.uatJourneyHeader}</div>
                   <div className="text-[#EDEDED] font-semibold text-[11.5px]">{uat.businessScenarioTitle}</div>
-                  <div className="space-y-0.5 text-[10.5px] text-[#A1A1A1] pt-1">
+                  <div className="space-y-0.5 text-xs text-[#A1A1A1] pt-1">
                     {uat.endToEndJourneySteps.map((st, idx) => (
                       <div key={idx}>{st}</div>
                     ))}
@@ -926,17 +926,17 @@ export function RtmSpreadsheetGrid({
                 </div>
 
                 <div className={`${matchedModSurface?.screenshotDataUrl ? 'lg:col-span-5' : 'lg:col-span-6'} bg-[#0B0C0E] border border-[#22262E] p-2.5 rounded-[2px] space-y-1.5`}>
-                  <div className="font-mono text-[10px] text-[#707070] uppercase font-bold">{copy.step04.uatCriteriaHeader}</div>
+                  <div className="font-mono text-xs text-[#707070] uppercase font-bold">{copy.step04.uatCriteriaHeader}</div>
                   {uat.acceptanceCriteria.map((ac, idx) => (
-                    <div key={idx} className="flex items-start justify-between gap-2 text-[10.5px] border-b border-[#22262E]/60 pb-1 last:border-b-0">
+                    <div key={idx} className="flex items-start justify-between gap-2 text-xs border-b border-[#22262E]/60 pb-1 last:border-b-0">
                       <div className="min-w-0">
                         <div className="text-[#EDEDED] font-medium">{ac.criterion}</div>
-                        <div className="text-[10px] text-[#A1A1A1]">
+                        <div className="text-xs text-[#A1A1A1]">
                           Exp: {ac.expected} · <span className={ac.passed ? 'text-[#10B981]' : 'text-[#EF4444]'}>Actual: {ac.actual}</span>
                         </div>
                       </div>
                       <span
-                        className={`px-1.5 py-0.2 rounded-[2px] text-[9px] font-mono font-bold shrink-0 ${
+                        className={`px-1.5 py-0.2 rounded-[2px] text-xs font-mono font-bold shrink-0 ${
                           ac.passed ? 'bg-[#059669]/20 text-[#10B981]' : 'bg-[#DC2626]/20 text-[#EF4444]'
                         }`}
                       >
@@ -948,7 +948,7 @@ export function RtmSpreadsheetGrid({
 
                 {matchedModSurface?.screenshotDataUrl && (
                   <div className="lg:col-span-3 bg-[#0B0C0E] border border-[#22262E] p-2 rounded-[2px] flex flex-col gap-1.5">
-                    <div className="font-mono text-[9.5px] text-[#10B981] uppercase font-bold flex items-center gap-1">
+                    <div className="font-mono text-xs text-[#10B981] uppercase font-bold flex items-center gap-1">
                       <Camera className="h-3 w-3" />
                       <span>{isId ? 'Bukti Visual UAT' : 'UAT Visual Proof'}</span>
                     </div>
@@ -965,8 +965,8 @@ export function RtmSpreadsheetGrid({
                   </div>
                 )}
               </div>
-              <div className="flex flex-col sm:flex-row sm:items-center gap-2 text-[10.5px] text-[#A1A1A1] font-sans">
-                <strong className="font-mono text-[10px] text-[#707070] shrink-0">{copy.step04.uatTesterNotes}</strong>
+              <div className="flex flex-col sm:flex-row sm:items-center gap-2 text-xs text-[#A1A1A1] font-sans">
+                <strong className="font-mono text-xs text-[#707070] shrink-0">{copy.step04.uatTesterNotes}</strong>
                 <input
                   type="text"
                   aria-label={`Tester notes for ${uat.uatId}`}
@@ -982,7 +982,7 @@ export function RtmSpreadsheetGrid({
       )}
 
       {/* Grid Footer Status Bar */}
-      <div className="min-h-[26px] py-1 bg-[#16191F] border-t border-[#22262E] px-3 flex items-center justify-between gap-3 text-[10px] font-mono text-[#707070] shrink-0">
+      <div className="min-h-[26px] py-1 bg-[#16191F] border-t border-[#22262E] px-3 flex items-center justify-between gap-3 text-xs font-mono text-[#707070] shrink-0">
         <div className="flex items-center gap-3 tabular-nums whitespace-nowrap shrink-0">
           <span>ISO/IEC/IEEE 29119-3:2022</span>
           <span>{copy.step04.modulesStat} <strong className="text-[#3B82F6]">{moduleOptions.length}</strong> · {copy.step04.defectsStat} <strong className={filteredBugs.length > 0 ? 'text-[#EF4444]' : 'text-[#10B981]'}>{filteredBugs.length}</strong></span>

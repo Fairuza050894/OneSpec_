@@ -57,7 +57,7 @@ function ErdTableNode({ data, selected }: NodeProps) {
             {table.tableName}
           </span>
         </div>
-        <span className="text-[10px] text-[#707070] tabular-nums">
+        <span className="text-xs text-[#707070] tabular-nums">
           {table.columns.length} cols
         </span>
       </div>
@@ -67,15 +67,15 @@ function ErdTableNode({ data, selected }: NodeProps) {
         {table.columns.map((col) => (
           <div
             key={col.name}
-            className="h-[24px] px-2 flex items-center justify-between text-[10px] hover:bg-[#16191F]/50"
+            className="h-[24px] px-2 flex items-center justify-between text-xs hover:bg-[#16191F]/50"
           >
             <div className="flex items-center gap-1.5 truncate max-w-[170px]">
               {col.isPrimaryKey ? (
-                <span className="badge-tag px-1 py-0.2 bg-[#D97706]/20 text-[#D97706] text-[8px] font-bold border border-[#D97706]/40">
+                <span className="badge-tag px-1 py-0.2 bg-[#D97706]/20 text-[#D97706] text-xs font-bold border border-[#D97706]/40">
                   PK
                 </span>
               ) : col.isForeignKey ? (
-                <span className="badge-tag px-1 py-0.2 bg-[#3B82F6]/20 text-[#3B82F6] text-[8px] font-bold border border-[#3B82F6]/40">
+                <span className="badge-tag px-1 py-0.2 bg-[#3B82F6]/20 text-[#3B82F6] text-xs font-bold border border-[#3B82F6]/40">
                   FK
                 </span>
               ) : (
@@ -91,7 +91,7 @@ function ErdTableNode({ data, selected }: NodeProps) {
               </span>
             </div>
 
-            <div className="flex items-center gap-1 text-[9px] text-[#707070]">
+            <div className="flex items-center gap-1 text-xs text-[#707070]">
               <span className="font-mono">{col.type}</span>
               {col.isNullable && <span className="text-[#DC2626]/70">?</span>}
             </div>
@@ -273,7 +273,7 @@ export function DatabaseErdCanvas({
             <Database className="h-3.5 w-3.5 text-[#3B82F6]" />
             <span>Database ERD Graph Canvas (@xyflow/react + elkjs)</span>
           </div>
-          <span className="text-[10px] text-[#707070] tabular-nums">
+          <span className="text-xs text-[#707070] tabular-nums">
             {tables.length} Tables · {edges.length} Relationships
           </span>
         </div>
@@ -282,7 +282,7 @@ export function DatabaseErdCanvas({
           <button
             onClick={() => applyElkLayout(tables)}
             disabled={isLayouting}
-            className="flex items-center gap-1 px-2.5 py-0.5 bg-[#111317] border border-[#22262E] hover:border-[#3B82F6] text-[#A1A1A1] hover:text-[#EDEDED] rounded-[2px] text-[10px] font-bold transition-colors disabled:opacity-50"
+            className="flex items-center gap-1 px-2.5 py-0.5 bg-[#111317] border border-[#22262E] hover:border-[#3B82F6] text-[#A1A1A1] hover:text-[#EDEDED] rounded-[2px] text-xs font-bold transition-colors disabled:opacity-50"
             title="Recalculate graph layout with ELK layered engine"
           >
             <RefreshCw className={`h-3 w-3 text-[#3B82F6] ${isLayouting ? 'animate-spin' : ''}`} />
@@ -316,7 +316,7 @@ export function DatabaseErdCanvas({
       </div>
 
       {/* Footer */}
-      <div className="h-[24px] bg-[#16191F] border-t border-[#22262E] px-3 flex items-center justify-between text-[10px] font-mono text-[#707070] shrink-0">
+      <div className="h-[24px] bg-[#16191F] border-t border-[#22262E] px-3 flex items-center justify-between text-xs font-mono text-[#707070] shrink-0">
         <div className="flex items-center gap-3">
           <span>Engine: <strong className="text-[#EDEDED]">elkjs Layered (Orthogonal)</strong></span>
           <span>Source: <strong className="text-[#059669]">schema.prisma / SQL DDL</strong></span>

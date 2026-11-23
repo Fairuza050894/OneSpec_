@@ -116,16 +116,16 @@ export function InAppLiveQaPanel({
               <span className="font-bold text-[12px] text-[#F1F5F9] tracking-tight">
                 ⚡ IN-APP AI-AUGMENTED QA & MULTI-ENGINE LIVE RUNNER
               </span>
-              <span className="px-1.5 py-0.2 rounded bg-indigo-950/70 border border-indigo-700/50 text-indigo-300 text-[9px] font-bold">
+              <span className="px-1.5 py-0.2 rounded bg-indigo-950/70 border border-indigo-700/50 text-indigo-300 text-xs font-bold">
                 ISO 29119-5
               </span>
               {report && (
-                <span className="px-1.5 py-0.2 rounded bg-emerald-950/70 border border-emerald-700/50 text-emerald-300 text-[9px] font-bold">
+                <span className="px-1.5 py-0.2 rounded bg-emerald-950/70 border border-emerald-700/50 text-emerald-300 text-xs font-bold">
                   {Math.min(report.summary.enginesPassed, 4)}/4 Engines Verified ({report.summary.durationMs}ms)
                 </span>
               )}
             </div>
-            <p className="text-[10px] text-[#64748B]">
+            <p className="text-xs text-[#64748B]">
               Real In-App Execution: Playwright Desktop + Mobile Touch, 3-Point BVA Fuzzing, Visual Diff & 5 AI Guardrails
             </p>
           </div>
@@ -159,7 +159,7 @@ export function InAppLiveQaPanel({
       </div>
 
       {errorMsg && (
-        <div className="p-2 rounded bg-rose-950/40 border border-rose-800/60 text-rose-300 text-[10px] flex items-center gap-2">
+        <div className="p-2 rounded bg-rose-950/40 border border-rose-800/60 text-rose-300 text-xs flex items-center gap-2">
           <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
           <span>{errorMsg}</span>
         </div>
@@ -170,10 +170,10 @@ export function InAppLiveQaPanel({
           {/* Section 1: 8 AI QA Capabilities Scorecard */}
           <div className="flex flex-col gap-1">
             <div className="flex items-center justify-between px-0.5">
-              <span className="text-[10px] font-bold text-[#94A3B8] uppercase tracking-wider">
+              <span className="text-xs font-bold text-[#94A3B8] uppercase tracking-wider">
                 ISO 29119-5 · 8 AI QA Capabilities Engine Scorecard
               </span>
-              <span className="text-[9px] text-[#64748B]">
+              <span className="text-xs text-[#64748B]">
                 Deterministic Synthesis · AST Invariants + DOM Anchors
               </span>
             </div>
@@ -181,106 +181,106 @@ export function InAppLiveQaPanel({
             <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-1.5">
               {/* 1. Test Gen */}
               <div className="bg-[#11141A] border border-[#1E232F] rounded p-1.5 flex flex-col justify-between">
-                <span className="text-[9px] text-[#64748B] font-semibold">1. TEST GEN</span>
+                <span className="text-xs text-[#64748B] font-semibold">1. TEST GEN</span>
                 <div className="my-0.5">
                   <span className="text-[13px] font-bold text-[#38BDF8]">
                     {caps?.tgTestGen?.totalGeneratedScenarios || 0}
                   </span>
-                  <span className="text-[9px] text-[#94A3B8] ml-1">Tests</span>
+                  <span className="text-xs text-[#94A3B8] ml-1">Tests</span>
                 </div>
-                <span className="text-[8.5px] text-[#64748B] truncate">
+                <span className="text-xs text-[#64748B] truncate">
                   {caps?.tgTestGen?.positiveScenariosCount || 0} Pos / {caps?.tgTestGen?.negativeScenariosCount || 0} Neg / {caps?.tgTestGen?.bva3PointScenariosCount || 0} BVA
                 </span>
               </div>
 
               {/* 2. Self Heal */}
               <div className="bg-[#11141A] border border-[#1E232F] rounded p-1.5 flex flex-col justify-between">
-                <span className="text-[9px] text-[#64748B] font-semibold">2. SELF-HEAL</span>
+                <span className="text-xs text-[#64748B] font-semibold">2. SELF-HEAL</span>
                 <div className="my-0.5">
                   <span className="text-[13px] font-bold text-[#10B981]">
                     {caps?.shSelfHeal?.overallResilienceScorePercent || 96}%
                   </span>
                 </div>
-                <span className="text-[8.5px] text-[#64748B] truncate">
+                <span className="text-xs text-[#64748B] truncate">
                   {caps?.shSelfHeal?.totalLocatorsAnalyzed || 0} 4-Tier Fallback Chains
                 </span>
               </div>
 
               {/* 3. Visual QA Diff */}
               <div className="bg-[#11141A] border border-[#1E232F] rounded p-1.5 flex flex-col justify-between">
-                <span className="text-[9px] text-[#64748B] font-semibold">3. VISUAL QA</span>
+                <span className="text-xs text-[#64748B] font-semibold">3. VISUAL QA</span>
                 <div className="my-0.5">
                   <span className="text-[13px] font-bold text-[#A855F7]">
                     {caps?.vtVisualQaDiff?.visualParityStatus === 'PERFECT_PARITY' ? '100%' : '98%'}
                   </span>
                 </div>
-                <span className="text-[8.5px] text-[#64748B] truncate">
+                <span className="text-xs text-[#64748B] truncate">
                   {caps?.vtVisualQaDiff?.pinCoordinateShifts?.length || 0} Pin Drift / {caps?.vtVisualQaDiff?.totalScreenPinsCalibrated || 0} Pins
                 </span>
               </div>
 
               {/* 4. API Assist */}
               <div className="bg-[#11141A] border border-[#1E232F] rounded p-1.5 flex flex-col justify-between">
-                <span className="text-[9px] text-[#64748B] font-semibold">4. API ASSIST</span>
+                <span className="text-xs text-[#64748B] font-semibold">4. API ASSIST</span>
                 <div className="my-0.5">
                   <span className="text-[13px] font-bold text-[#F59E0B]">
                     {caps?.apiContractAssist?.contractParityPercent || 100}%
                   </span>
                 </div>
-                <span className="text-[8.5px] text-[#64748B] truncate">
+                <span className="text-xs text-[#64748B] truncate">
                   {caps?.apiContractAssist?.totalEndpointsAnalyzed || 0} Endpoints (OAS 3.1)
                 </span>
               </div>
 
               {/* 5. Log Cluster */}
               <div className="bg-[#11141A] border border-[#1E232F] rounded p-1.5 flex flex-col justify-between">
-                <span className="text-[9px] text-[#64748B] font-semibold">5. LOG CLUSTER</span>
+                <span className="text-xs text-[#64748B] font-semibold">5. LOG CLUSTER</span>
                 <div className="my-0.5">
                   <span className="text-[13px] font-bold text-[#EC4899]">
                     {caps?.lgLogCluster?.clusters?.length || 4}
                   </span>
-                  <span className="text-[9px] text-[#94A3B8] ml-1">Clusters</span>
+                  <span className="text-xs text-[#94A3B8] ml-1">Clusters</span>
                 </div>
-                <span className="text-[8.5px] text-[#64748B] truncate">
+                <span className="text-xs text-[#64748B] truncate">
                   AUTH, DTO, DB, UI
                 </span>
               </div>
 
               {/* 6. Flaky Detect */}
               <div className="bg-[#11141A] border border-[#1E232F] rounded p-1.5 flex flex-col justify-between">
-                <span className="text-[9px] text-[#64748B] font-semibold">6. FLAKY DETECT</span>
+                <span className="text-xs text-[#64748B] font-semibold">6. FLAKY DETECT</span>
                 <div className="my-0.5">
                   <span className="text-[13px] font-bold text-[#06B6D4]">
                     {100 - (caps?.flFlakyDetect?.suiteFlakinessRiskPercent || 2)}/100
                   </span>
                 </div>
-                <span className="text-[8.5px] text-[#64748B] truncate">
+                <span className="text-xs text-[#64748B] truncate">
                   {caps?.flFlakyDetect?.flakinessRating || 'STABLE_LOW_RISK'}
                 </span>
               </div>
 
               {/* 7. Coverage Gaps */}
               <div className="bg-[#11141A] border border-[#1E232F] rounded p-1.5 flex flex-col justify-between">
-                <span className="text-[9px] text-[#64748B] font-semibold">7. COVERAGE GAPS</span>
+                <span className="text-xs text-[#64748B] font-semibold">7. COVERAGE GAPS</span>
                 <div className="my-0.5">
                   <span className="text-[13px] font-bold text-[#10B981]">
                     {caps?.cvCoverageGaps?.overallSdlcCoveragePercent || 100}%
                   </span>
                 </div>
-                <span className="text-[8.5px] text-[#64748B] truncate">
+                <span className="text-xs text-[#64748B] truncate">
                   0 Untested Modules
                 </span>
               </div>
 
               {/* 8. Guardrails Eval */}
               <div className="bg-[#11141A] border border-[#1E232F] rounded p-1.5 flex flex-col justify-between">
-                <span className="text-[9px] text-[#64748B] font-semibold">8. GUARDRAILS</span>
+                <span className="text-xs text-[#64748B] font-semibold">8. GUARDRAILS</span>
                 <div className="my-0.5">
                   <span className="text-[13px] font-bold text-[#818CF8]">
                     5/5 PASS
                   </span>
                 </div>
-                <span className="text-[8.5px] text-[#64748B] truncate">
+                <span className="text-xs text-[#64748B] truncate">
                   Zero Hallucination
                 </span>
               </div>
@@ -290,10 +290,10 @@ export function InAppLiveQaPanel({
           {/* Section 2: Live Multi-Engine Execution Results */}
           <div className="flex flex-col gap-1">
             <div className="flex items-center justify-between px-0.5">
-              <span className="text-[10px] font-bold text-[#94A3B8] uppercase tracking-wider">
+              <span className="text-xs font-bold text-[#94A3B8] uppercase tracking-wider">
                 ISO 29119-4 · Live Multi-Engine Execution & Viewport Fuzzing
               </span>
-              <span className="text-[9px] text-[#64748B]">
+              <span className="text-xs text-[#64748B]">
                 Engine Telemetry: {e1?.status || 'Active'}
               </span>
             </div>
@@ -302,15 +302,15 @@ export function InAppLiveQaPanel({
               {/* Engine 1: Desktop + Mobile Touch Viewport */}
               <div className="bg-[#11141A] border border-[#1E232F] rounded p-2 flex flex-col gap-1.5">
                 <div className="flex items-center justify-between border-b border-[#1A1F2A] pb-1">
-                  <span className="text-[10px] font-bold text-[#E2E8F0] flex items-center gap-1.5">
+                  <span className="text-xs font-bold text-[#E2E8F0] flex items-center gap-1.5">
                     <Smartphone className="h-3 w-3 text-[#38BDF8]" />
                     <span>Engine 01: Multi-Viewport & Touch</span>
                   </span>
-                  <span className="text-[8.5px] px-1 rounded bg-[#06B6D4]/20 text-[#38BDF8]">
+                  <span className="text-xs px-1 rounded bg-[#06B6D4]/20 text-[#38BDF8]">
                     Appium / Playwright
                   </span>
                 </div>
-                <div className="flex flex-col gap-1 text-[9.5px]">
+                <div className="flex flex-col gap-1 text-xs">
                   <div className="flex justify-between text-[#94A3B8]">
                     <span>Desktop (1366x768):</span>
                     <span className="text-[#E2E8F0] font-semibold">
@@ -335,15 +335,15 @@ export function InAppLiveQaPanel({
               {/* Engine 02: API Contract & 3-Point BVA Fuzzing */}
               <div className="bg-[#11141A] border border-[#1E232F] rounded p-2 flex flex-col gap-1.5">
                 <div className="flex items-center justify-between border-b border-[#1A1F2A] pb-1">
-                  <span className="text-[10px] font-bold text-[#E2E8F0] flex items-center gap-1.5">
+                  <span className="text-xs font-bold text-[#E2E8F0] flex items-center gap-1.5">
                     <Cpu className="h-3 w-3 text-[#EAB308]" />
                     <span>Engine 02: Live API & 3-Pt BVA</span>
                   </span>
-                  <span className="text-[8.5px] px-1 rounded bg-amber-950/40 text-amber-300">
+                  <span className="text-xs px-1 rounded bg-amber-950/40 text-amber-300">
                     REST-assured / Postman
                   </span>
                 </div>
-                <div className="flex flex-col gap-1 text-[9.5px]">
+                <div className="flex flex-col gap-1 text-xs">
                   <div className="flex justify-between text-[#94A3B8]">
                     <span>Positive SLA (&lt;1500ms):</span>
                     <span className="text-emerald-400 font-semibold">
@@ -368,15 +368,15 @@ export function InAppLiveQaPanel({
               {/* Engine 03: Visual Regression & sharp Diff */}
               <div className="bg-[#11141A] border border-[#1E232F] rounded p-2 flex flex-col gap-1.5">
                 <div className="flex items-center justify-between border-b border-[#1A1F2A] pb-1">
-                  <span className="text-[10px] font-bold text-[#E2E8F0] flex items-center gap-1.5">
+                  <span className="text-xs font-bold text-[#E2E8F0] flex items-center gap-1.5">
                     <Layers className="h-3 w-3 text-[#A855F7]" />
                     <span>Engine 03: Visual & DOM Diff</span>
                   </span>
-                  <span className="text-[8.5px] px-1 rounded bg-purple-950/40 text-purple-300">
+                  <span className="text-xs px-1 rounded bg-purple-950/40 text-purple-300">
                     Sharp / Vault
                   </span>
                 </div>
-                <div className="flex flex-col gap-1 text-[9.5px]">
+                <div className="flex flex-col gap-1 text-xs">
                   <div className="flex justify-between text-[#94A3B8]">
                     <span>Visual Parity Rate:</span>
                     <span className="text-emerald-400 font-semibold">
@@ -403,12 +403,12 @@ export function InAppLiveQaPanel({
               {/* Engine 04: 5 AI Guardrails Verification */}
               <div className="bg-[#11141A] border border-[#1E232F] rounded p-2 flex flex-col gap-1.5">
                 <div className="flex items-center justify-between border-b border-[#1A1F2A] pb-1">
-                  <span className="text-[10px] font-bold text-[#E2E8F0] flex items-center gap-1.5">
+                  <span className="text-xs font-bold text-[#E2E8F0] flex items-center gap-1.5">
                     <ShieldCheck className="h-3 w-3 text-[#10B981]" />
                     <span>Engine 04: 5 AI Guardrails Gate</span>
                   </span>
                   <span
-                    className={`text-[8.5px] px-1.5 py-0.2 rounded font-bold ${
+                    className={`text-xs px-1.5 py-0.2 rounded font-bold ${
                       g5?.maturityRating === 'BEST'
                         ? 'bg-emerald-950/80 text-emerald-300 border border-emerald-700/60'
                         : g5?.maturityRating === 'BETTER'
@@ -419,7 +419,7 @@ export function InAppLiveQaPanel({
                     MATURITY: {g5?.maturityRating || 'BEST'}
                   </span>
                 </div>
-                <div className="flex flex-col gap-1 text-[9.5px]">
+                <div className="flex flex-col gap-1 text-xs">
                   <div className="flex justify-between text-[#94A3B8]">
                     <span>Zero Hallucination:</span>
                     <span className="text-emerald-400 font-semibold">
@@ -446,10 +446,10 @@ export function InAppLiveQaPanel({
           {/* Section 3: 16-Tool Ecosystem Export & Sync Bar */}
           <div className="flex flex-col gap-1 pt-1 border-t border-[#1E232E]">
             <div className="flex items-center justify-between px-0.5">
-              <span className="text-[10px] font-bold text-[#94A3B8] uppercase tracking-wider">
+              <span className="text-xs font-bold text-[#94A3B8] uppercase tracking-wider">
                 ISO 29119-3 · 16-Tool Ecosystem Sync & 1-Click Code Generation Hub
               </span>
-              <span className="text-[9px] text-[#64748B]">
+              <span className="text-xs text-[#64748B]">
                 Playwright · Cypress · Selenium · Appium · REST-assured · Postman · Jira · TestRail · Promptfoo · Allure
               </span>
             </div>
@@ -458,7 +458,7 @@ export function InAppLiveQaPanel({
               <a
                 href={`/api/sdlc/automation-bundle?format=playwright${projectParam}`}
                 download={`${slug}-e2e.spec.ts`}
-                className="h-6 px-2 rounded bg-[#13161D] hover:bg-[#1A1F29] border border-[#232834] text-[#E2E8F0] text-[9.5px] flex items-center gap-1 transition-colors"
+                className="h-6 px-2 rounded bg-[#13161D] hover:bg-[#1A1F29] border border-[#232834] text-[#E2E8F0] text-xs flex items-center gap-1 transition-colors"
                 title="Download Playwright E2E Suite"
               >
                 <Code2 className="h-3 w-3 text-amber-400" />
@@ -468,7 +468,7 @@ export function InAppLiveQaPanel({
               <a
                 href={`/api/sdlc/automation-bundle?format=cypress${projectParam}`}
                 download={`${slug}-cypress.e2e.cy.ts`}
-                className="h-6 px-2 rounded bg-[#13161D] hover:bg-[#1A1F29] border border-[#232834] text-[#E2E8F0] text-[9.5px] flex items-center gap-1 transition-colors"
+                className="h-6 px-2 rounded bg-[#13161D] hover:bg-[#1A1F29] border border-[#232834] text-[#E2E8F0] text-xs flex items-center gap-1 transition-colors"
                 title="Download Cypress E2E Suite"
               >
                 <FileCode className="h-3 w-3 text-cyan-400" />
@@ -478,7 +478,7 @@ export function InAppLiveQaPanel({
               <a
                 href={`/api/sdlc/automation-bundle?format=selenium${projectParam}`}
                 download={`${slug}-selenium.webdriver.spec.ts`}
-                className="h-6 px-2 rounded bg-[#13161D] hover:bg-[#1A1F29] border border-[#232834] text-[#E2E8F0] text-[9.5px] flex items-center gap-1 transition-colors"
+                className="h-6 px-2 rounded bg-[#13161D] hover:bg-[#1A1F29] border border-[#232834] text-[#E2E8F0] text-xs flex items-center gap-1 transition-colors"
                 title="Download Selenium WebDriver Suite"
               >
                 <Code2 className="h-3 w-3 text-emerald-400" />
@@ -488,7 +488,7 @@ export function InAppLiveQaPanel({
               <a
                 href={`/api/sdlc/automation-bundle?format=appium${projectParam}`}
                 download={`${slug}-appium.mobile.spec.ts`}
-                className="h-6 px-2 rounded bg-[#13161D] hover:bg-[#1A1F29] border border-[#232834] text-[#E2E8F0] text-[9.5px] flex items-center gap-1 transition-colors"
+                className="h-6 px-2 rounded bg-[#13161D] hover:bg-[#1A1F29] border border-[#232834] text-[#E2E8F0] text-xs flex items-center gap-1 transition-colors"
                 title="Download Appium Mobile Touch Suite"
               >
                 <Smartphone className="h-3 w-3 text-rose-400" />
@@ -498,7 +498,7 @@ export function InAppLiveQaPanel({
               <a
                 href={`/api/sdlc/automation-bundle?format=postman${projectParam}`}
                 download={`${slug}-postman-v2.1.json`}
-                className="h-6 px-2 rounded bg-[#13161D] hover:bg-[#1A1F29] border border-[#232834] text-[#E2E8F0] text-[9.5px] flex items-center gap-1 transition-colors"
+                className="h-6 px-2 rounded bg-[#13161D] hover:bg-[#1A1F29] border border-[#232834] text-[#E2E8F0] text-xs flex items-center gap-1 transition-colors"
                 title="Download Postman Collection v2.1"
               >
                 <Send className="h-3 w-3 text-pink-400" />
@@ -508,7 +508,7 @@ export function InAppLiveQaPanel({
               <a
                 href={`/api/sdlc/automation-bundle?format=rest-assured${projectParam}`}
                 download="ApiContractTest.java"
-                className="h-6 px-2 rounded bg-[#13161D] hover:bg-[#1A1F29] border border-[#232834] text-[#E2E8F0] text-[9.5px] flex items-center gap-1 transition-colors"
+                className="h-6 px-2 rounded bg-[#13161D] hover:bg-[#1A1F29] border border-[#232834] text-[#E2E8F0] text-xs flex items-center gap-1 transition-colors"
                 title="Download REST-assured JUnit 5 Java Suite"
               >
                 <Cpu className="h-3 w-3 text-yellow-400" />
@@ -518,7 +518,7 @@ export function InAppLiveQaPanel({
               <a
                 href={`/api/sdlc/automation-bundle?format=jira${projectParam}`}
                 download={`${slug}-jira-issues.csv`}
-                className="h-6 px-2 rounded bg-[#13161D] hover:bg-[#1A1F29] border border-[#232834] text-[#E2E8F0] text-[9.5px] flex items-center gap-1 transition-colors"
+                className="h-6 px-2 rounded bg-[#13161D] hover:bg-[#1A1F29] border border-[#232834] text-[#E2E8F0] text-xs flex items-center gap-1 transition-colors"
                 title="Download Jira Import CSV"
               >
                 <Download className="h-3 w-3 text-sky-400" />
@@ -528,7 +528,7 @@ export function InAppLiveQaPanel({
               <a
                 href={`/api/sdlc/automation-bundle?format=testrail${projectParam}`}
                 download={`${slug}-testrail-cases.csv`}
-                className="h-6 px-2 rounded bg-[#13161D] hover:bg-[#1A1F29] border border-[#232834] text-[#E2E8F0] text-[9.5px] flex items-center gap-1 transition-colors"
+                className="h-6 px-2 rounded bg-[#13161D] hover:bg-[#1A1F29] border border-[#232834] text-[#E2E8F0] text-xs flex items-center gap-1 transition-colors"
                 title="Download TestRail Import CSV"
               >
                 <Download className="h-3 w-3 text-purple-400" />
@@ -538,7 +538,7 @@ export function InAppLiveQaPanel({
               <a
                 href={`/api/sdlc/automation-bundle?format=promptfoo${projectParam}`}
                 download="promptfooconfig.yaml"
-                className="h-6 px-2 rounded bg-[#13161D] hover:bg-[#1A1F29] border border-[#232834] text-[#E2E8F0] text-[9.5px] flex items-center gap-1 transition-colors"
+                className="h-6 px-2 rounded bg-[#13161D] hover:bg-[#1A1F29] border border-[#232834] text-[#E2E8F0] text-xs flex items-center gap-1 transition-colors"
                 title="Download Promptfoo LLM/RAG Evaluation Config"
               >
                 <Sparkles className="h-3 w-3 text-indigo-400" />
@@ -548,7 +548,7 @@ export function InAppLiveQaPanel({
               <a
                 href={`/api/sdlc/automation-bundle?format=allure${projectParam}`}
                 download={`${slug}-onespec-devops-ci-bundle.json`}
-                className="h-6 px-2 rounded bg-[#13161D] hover:bg-[#1A1F29] border border-[#232834] text-[#E2E8F0] text-[9.5px] flex items-center gap-1 transition-colors"
+                className="h-6 px-2 rounded bg-[#13161D] hover:bg-[#1A1F29] border border-[#232834] text-[#E2E8F0] text-xs flex items-center gap-1 transition-colors"
                 title="Download Allure & DevOps CI Bundle"
               >
                 <Layers className="h-3 w-3 text-orange-400" />
@@ -558,7 +558,7 @@ export function InAppLiveQaPanel({
               <a
                 href={`/api/sdlc/automation-bundle?format=git-patch${projectParam}`}
                 download={`${slug}-contoh-patch-ilustratif.patch`}
-                className="h-6 px-2 rounded bg-emerald-950/60 hover:bg-emerald-900/60 border border-emerald-700/60 text-emerald-300 text-[9.5px] font-semibold flex items-center gap-1 transition-colors"
+                className="h-6 px-2 rounded bg-emerald-950/60 hover:bg-emerald-900/60 border border-emerald-700/60 text-emerald-300 text-xs font-semibold flex items-center gap-1 transition-colors"
                 title="Contoh Patch (ilustratif, tidak untuk diterapkan)"
               >
                 <span>🩹</span>

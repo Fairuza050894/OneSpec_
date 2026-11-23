@@ -116,7 +116,7 @@ export function ComplianceBinderWorkbench(props: ComplianceBinderWorkbenchProps)
             {computedInput.appName}
           </span>
           <span className="text-[#707070] hidden xl:inline whitespace-nowrap">{copy.step08.complianceSubtitle}</span>
-          <span className="badge-tag px-1.5 py-0.2 bg-[#059669]/20 text-[#10B981] font-bold text-[9.5px] whitespace-nowrap">
+          <span className="badge-tag px-1.5 py-0.2 bg-[#059669]/20 text-[#10B981] font-bold text-xs whitespace-nowrap">
             {scorecard.overallComplianceRate}% COMPLIANT
           </span>
         </div>
@@ -182,13 +182,13 @@ export function ComplianceBinderWorkbench(props: ComplianceBinderWorkbenchProps)
                   className="p-3.5 bg-[#111317] border border-[#22262E] hover:border-[#3B82F6] rounded-[3px] space-y-2 cursor-pointer transition-colors"
                 >
                   <div className="flex items-center justify-between">
-                    <span className="text-[10px] text-[#707070] uppercase font-bold truncate">{key}</span>
+                    <span className="text-xs text-[#707070] uppercase font-bold truncate">{key}</span>
                     <span className="text-[#3B82F6] font-bold text-[11px] tabular-nums">
                       {fw.passed} dari {fw.total} kontrol
                     </span>
                   </div>
                   <div className="text-[12px] font-sans font-bold text-[#EDEDED] truncate">{fw.name}</div>
-                  <div className="pt-1 border-t border-[#22262E]/60 text-[10px] text-[#A1A1A1] space-y-0.5">
+                  <div className="pt-1 border-t border-[#22262E]/60 text-xs text-[#A1A1A1] space-y-0.5">
                     <div className="flex items-center justify-between">
                       <span>Cakupan Dinilai:</span>
                       <strong className="text-[#10B981] tabular-nums">
@@ -196,12 +196,12 @@ export function ComplianceBinderWorkbench(props: ComplianceBinderWorkbenchProps)
                       </strong>
                     </div>
                     {key === 'ISO_27001' && (
-                      <div className="text-[9px] text-[#707070] leading-tight">
+                      <div className="text-xs text-[#707070] leading-tight">
                         (2 kontrol teknis SDLC A.8 dari 93 kontrol ISO 27001)
                       </div>
                     )}
                     {key === 'PCI_DSS' && (
-                      <div className="text-[9px] text-[#707070] leading-tight">
+                      <div className="text-xs text-[#707070] leading-tight">
                         (2 kontrol web &amp; sesi dari standar PCI-DSS)
                       </div>
                     )}
@@ -219,14 +219,14 @@ export function ComplianceBinderWorkbench(props: ComplianceBinderWorkbenchProps)
                     UU PDP No. 27/2022 Data Sovereignty &amp; PII Exposure Audit
                   </span>
                 </div>
-                <span className="badge-tag px-1.5 py-0.2 bg-[#F59E0B]/20 text-[#F59E0B] font-bold text-[9.5px]">
+                <span className="badge-tag px-1.5 py-0.2 bg-[#F59E0B]/20 text-[#F59E0B] font-bold text-xs">
                   {scorecard.piiExposureAudit.piiFieldsDetected.length} PII ATTRIBUTES SCANNED
                 </span>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                 <div className="p-3 bg-[#0B0C0E] border border-[#22262E] rounded-[2px] space-y-1">
-                  <span className="text-[10px] text-[#707070] uppercase font-bold block">Detected PII Attributes:</span>
+                  <span className="text-xs text-[#707070] uppercase font-bold block">Detected PII Attributes:</span>
                   <div className="flex flex-wrap gap-1 pt-0.5">
                     {scorecard.piiExposureAudit.piiFieldsDetected.length > 0 ? (
                       scorecard.piiExposureAudit.piiFieldsDetected.map((p) => (
@@ -241,7 +241,7 @@ export function ComplianceBinderWorkbench(props: ComplianceBinderWorkbenchProps)
                 </div>
 
                 <div className="p-3 bg-[#0B0C0E] border border-[#22262E] rounded-[2px] space-y-1">
-                  <span className="text-[10px] text-[#707070] uppercase font-bold block">Database Storage Tables:</span>
+                  <span className="text-xs text-[#707070] uppercase font-bold block">Database Storage Tables:</span>
                   <div className="flex flex-wrap gap-1 pt-0.5">
                     {scorecard.piiExposureAudit.piiStorageTables.map((t) => (
                       <span key={t} className="px-1.5 py-0.2 bg-[#16191F] border border-[#22262E] text-[#F59E0B] rounded-[2px]">
@@ -252,7 +252,7 @@ export function ComplianceBinderWorkbench(props: ComplianceBinderWorkbenchProps)
                 </div>
 
                 <div className="p-3 bg-[#0B0C0E] border border-[#22262E] rounded-[2px] space-y-1">
-                  <span className="text-[10px] text-[#707070] uppercase font-bold block">Public Ingress Exposure:</span>
+                  <span className="text-xs text-[#707070] uppercase font-bold block">Public Ingress Exposure:</span>
                   <div className="text-[11px] font-semibold pt-0.5">
                     {scorecard.piiExposureAudit.unprotectedPiiEndpoints.length === 0 ? (
                       <span className="text-[#10B981]">100% Protected via Ingress Auth Gate</span>
@@ -271,21 +271,21 @@ export function ComplianceBinderWorkbench(props: ComplianceBinderWorkbenchProps)
                   <Key className="h-4 w-4 text-[#3B82F6]" />
                   <span className="text-[#EDEDED] font-bold">Cryptographic Integrity Seal &amp; Non-Repudiation Proof</span>
                 </div>
-                <span className="text-[10px] text-[#707070]">POJK 11 / ISO 27001 Sealed</span>
+                <span className="text-xs text-[#707070]">POJK 11 / ISO 27001 Sealed</span>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-1">
                 <div className="p-2.5 bg-[#0B0C0E] border border-[#22262E] rounded-[2px]">
-                  <span className="text-[9.5px] text-[#707070] uppercase font-bold block">Seal Algorithm</span>
+                  <span className="text-xs text-[#707070] uppercase font-bold block">Seal Algorithm</span>
                   <span className="text-[#EDEDED] text-[11px] font-semibold">{scorecard.auditCryptographicSignature.algorithm}</span>
                 </div>
                 <div className="p-2.5 bg-[#0B0C0E] border border-[#22262E] rounded-[2px]">
-                  <span className="text-[9.5px] text-[#707070] uppercase font-bold block">Timestamp</span>
+                  <span className="text-xs text-[#707070] uppercase font-bold block">Timestamp</span>
                   <span className="text-[#EDEDED] text-[11px] font-semibold">{scorecard.auditCryptographicSignature.timestamp}</span>
                 </div>
                 <div className="p-2.5 bg-[#0B0C0E] border border-[#22262E] rounded-[2px]">
-                  <span className="text-[9.5px] text-[#707070] uppercase font-bold block">SHA-256 Digest</span>
-                  <span className="text-[#38BDF8] text-[10.5px] break-all">{scorecard.auditCryptographicSignature.digestSha256}</span>
+                  <span className="text-xs text-[#707070] uppercase font-bold block">SHA-256 Digest</span>
+                  <span className="text-[#38BDF8] text-xs break-all">{scorecard.auditCryptographicSignature.digestSha256}</span>
                 </div>
               </div>
             </div>
@@ -299,7 +299,7 @@ export function ComplianceBinderWorkbench(props: ComplianceBinderWorkbenchProps)
           <div className="space-y-3 font-mono text-[11px]">
             {/* Filter toolbar */}
             <div className="flex items-center justify-between pb-2 border-b border-[#22262E]">
-              <div className="flex items-center gap-1 bg-[#111317] border border-[#22262E] p-0.5 rounded-[3px] text-[10.5px]">
+              <div className="flex items-center gap-1 bg-[#111317] border border-[#22262E] p-0.5 rounded-[3px] text-xs">
                 {(['ALL', 'UU_PDP', 'POJK_BI', 'ISO_27001', 'PCI_DSS'] as const).map((fw) => (
                   <button
                     key={fw}
@@ -313,13 +313,13 @@ export function ComplianceBinderWorkbench(props: ComplianceBinderWorkbenchProps)
                 ))}
               </div>
 
-              <span className="text-[#707070] text-[10.5px]">{filteredControls.length} Controls Displayed</span>
+              <span className="text-[#707070] text-xs">{filteredControls.length} Controls Displayed</span>
             </div>
 
             {/* Matrix Table */}
             <div className="border border-[#22262E] rounded-[3px] overflow-hidden">
               <table className="w-full border-collapse text-left text-[11px]">
-                <thead className="bg-[#16191F] text-[#707070] border-b border-[#22262E] uppercase text-[10px]">
+                <thead className="bg-[#16191F] text-[#707070] border-b border-[#22262E] uppercase text-xs">
                   <tr>
                     <th className="p-2.5 w-24 border-r border-[#22262E]">Control ID</th>
                     <th className="p-2.5 w-60 border-r border-[#22262E]">Clause Reference</th>
@@ -340,12 +340,12 @@ export function ComplianceBinderWorkbench(props: ComplianceBinderWorkbenchProps)
                       <td className="p-2.5 font-bold text-[#3B82F6] border-r border-[#22262E]">{c.controlId}</td>
                       <td className="p-2.5 border-r border-[#22262E] text-[#EDEDED] font-semibold">{c.clauseReference}</td>
                       <td className="p-2.5 border-r border-[#22262E] text-[#A1A1A1]">{c.title}</td>
-                      <td className="p-2.5 border-r border-[#22262E] text-[#EDEDED] font-mono text-[10.5px]">
+                      <td className="p-2.5 border-r border-[#22262E] text-[#EDEDED] font-mono text-xs">
                         {c.technicalProof}
                       </td>
                       <td className="p-2.5">
                         <span
-                          className={`badge-tag px-1.5 py-0.2 rounded-[2px] font-bold text-[9.5px] ${
+                          className={`badge-tag px-1.5 py-0.2 rounded-[2px] font-bold text-xs ${
                             c.evidenceStatus === 'VERIFIED_COMPLIANT'
                               ? 'bg-[#059669]/20 text-[#10B981]'
                               : c.evidenceStatus === 'PARTIALLY_SATISFIED'
@@ -378,7 +378,7 @@ export function ComplianceBinderWorkbench(props: ComplianceBinderWorkbenchProps)
               </div>
 
               <div className="flex items-center gap-2">
-                <div className="flex items-center bg-[#0B0C0E] border border-[#22262E] p-0.5 rounded-[2px] text-[10px]">
+                <div className="flex items-center bg-[#0B0C0E] border border-[#22262E] p-0.5 rounded-[2px] text-xs">
                   <button
                     onClick={() => setBinderViewMode('FORMAL_DOC')}
                     className={`px-2.5 py-1 rounded-[2px] transition-colors cursor-pointer ${
@@ -426,7 +426,7 @@ export function ComplianceBinderWorkbench(props: ComplianceBinderWorkbenchProps)
                   <h1 className="text-[24px] font-bold text-[#EDEDED]">
                     {computedInput.appName} — Regulatory Compliance &amp; Technical Evidence Report
                   </h1>
-                  <div className="font-mono text-[10.5px] text-[#A1A1A1]">
+                  <div className="font-mono text-xs text-[#A1A1A1]">
                     Audited Target: <code className="text-[#3B82F6]">{computedInput.targetUrl}</code> · Seal: {scorecard.auditCryptographicSignature.digestSha256}
                   </div>
                 </div>
@@ -449,12 +449,12 @@ export function ComplianceBinderWorkbench(props: ComplianceBinderWorkbenchProps)
                           <td className="p-2 font-bold text-[#EDEDED] border-r border-[#22262E]">
                             <div>{fw.name}</div>
                             {key === 'ISO_27001' && (
-                              <div className="text-[9px] text-[#707070] font-normal">
+                              <div className="text-xs text-[#707070] font-normal">
                                 Cakupan terbatas: 2 dari 93 kontrol ISO 27001 Annex A
                               </div>
                             )}
                             {key === 'PCI_DSS' && (
-                              <div className="text-[9px] text-[#707070] font-normal">
+                              <div className="text-xs text-[#707070] font-normal">
                                 Cakupan terbatas: 2 kontrol teknis dari persyaratan PCI-DSS
                               </div>
                             )}
@@ -479,13 +479,13 @@ export function ComplianceBinderWorkbench(props: ComplianceBinderWorkbenchProps)
                     <div key={c.controlId} className="p-3 bg-[#111317] border border-[#22262E] rounded-[3px] space-y-1.5">
                       <div className="flex items-center justify-between">
                         <span className="text-[#3B82F6] font-bold">[{c.controlId}] {c.title}</span>
-                        <span className="badge-tag px-1.5 py-0.2 bg-[#059669]/20 text-[#10B981] font-bold text-[9px]">
+                        <span className="badge-tag px-1.5 py-0.2 bg-[#059669]/20 text-[#10B981] font-bold text-xs">
                           {c.evidenceStatus}
                         </span>
                       </div>
-                      <div className="text-[10px] text-[#A1A1A1]">{c.clauseReference}</div>
+                      <div className="text-xs text-[#A1A1A1]">{c.clauseReference}</div>
                       <p className="text-[11px] font-sans text-[#EDEDED] leading-relaxed">{c.requirementStatement}</p>
-                      <div className="p-2 bg-[#0B0C0E] border border-[#22262E] rounded-[2px] text-[10px] text-[#38BDF8]">
+                      <div className="p-2 bg-[#0B0C0E] border border-[#22262E] rounded-[2px] text-xs text-[#38BDF8]">
                         Technical Audit Proof: {c.technicalProof}
                       </div>
                     </div>

@@ -459,7 +459,7 @@ export function TriModalDiscoveryToolbar({
                 <span>Browse .ZIP / Folder</span>
               </button>
               {uploadedTelemetry && (
-                <span className="text-[10px] text-zinc-400 font-mono truncate">
+                <span className="text-xs text-zinc-400 font-mono truncate">
                   {uploadedTelemetry.filename} ({uploadedTelemetry.sizeFormatted})
                 </span>
               )}
@@ -495,7 +495,7 @@ export function TriModalDiscoveryToolbar({
         <div className="bg-[#0B0C0E] border border-[#22262E] p-2 rounded-[3px] flex flex-wrap items-center gap-2.5">
           {/* Provider Selector */}
           <div className="flex items-center gap-1.5">
-            <span className="text-[#707070] text-[10px]">PROVIDER:</span>
+            <span className="text-[#707070] text-xs">PROVIDER:</span>
             <select
               value={gitProvider}
               onChange={(e) => setGitProvider(e.target.value as GitProvider)}
@@ -510,7 +510,7 @@ export function TriModalDiscoveryToolbar({
 
           {/* Repo URL Input */}
           <div className="flex items-center gap-1.5 flex-1 min-w-[280px]">
-            <span className="text-[#707070] text-[10px]">REPO URL:</span>
+            <span className="text-[#707070] text-xs">REPO URL:</span>
             <input
               type="text"
               value={gitUrl}
@@ -558,7 +558,7 @@ export function TriModalDiscoveryToolbar({
 
           {/* Branch / PR Dropdown */}
           <div className="flex items-center gap-1.5 min-w-[280px]">
-            <span className="text-[#707070] text-[10px]">BRANCH / PR:</span>
+            <span className="text-[#707070] text-xs">BRANCH / PR:</span>
             <select
               value={selectedRef}
               onChange={(e) => setSelectedRef(e.target.value)}
@@ -611,7 +611,7 @@ export function TriModalDiscoveryToolbar({
 
             {/* Manual Local Path Fallback */}
             <div className="flex items-center gap-1.5 flex-1 min-w-[240px]">
-              <span className="text-[#707070] text-[10px]">DIR PATH:</span>
+              <span className="text-[#707070] text-xs">DIR PATH:</span>
               <input
                 type="text"
                 value={localPathInput}
@@ -647,7 +647,7 @@ export function TriModalDiscoveryToolbar({
             </div>
 
             {uploadedTelemetry && (
-              <div className="flex items-center gap-2 text-[10px] text-[#A1A1A1] font-mono bg-[#0B0C0E] px-2.5 py-0.5 rounded border border-[#22262E]">
+              <div className="flex items-center gap-2 text-xs text-[#A1A1A1] font-mono bg-[#0B0C0E] px-2.5 py-0.5 rounded border border-[#22262E]">
                 <span className="text-[#10B981] font-bold">{uploadedTelemetry.status}</span>
                 <span>{uploadedTelemetry.filename}</span>
                 <span className="text-[#707070]">({uploadedTelemetry.sizeFormatted})</span>
@@ -669,7 +669,7 @@ export function TriModalDiscoveryToolbar({
           <div className="flex flex-wrap items-center gap-2.5">
             <div className="flex items-center gap-1.5 w-full sm:w-64">
               <Database className="h-3 w-3 text-[#707070] shrink-0" />
-              <span className="text-[#707070] text-[10px] shrink-0">DB URI:</span>
+              <span className="text-[#707070] text-xs shrink-0">DB URI:</span>
               <input
                 type="text"
                 value={dbUri}
@@ -680,7 +680,7 @@ export function TriModalDiscoveryToolbar({
             </div>
 
             <div className="flex items-center gap-1.5">
-              <span className="text-[#707070] text-[10px] shrink-0">AUTH:</span>
+              <span className="text-[#707070] text-xs shrink-0">AUTH:</span>
               <select
                 value={modeCAuthType}
                 onChange={(e) => setModeCAuthType(e.target.value as BlindCrawlAuthType)}
@@ -709,7 +709,7 @@ export function TriModalDiscoveryToolbar({
                     accessRoleOrTenant: modeCAccessRole || undefined,
                   });
                 }}
-                className="px-2.5 py-1 bg-[#16191F] border border-[#22262E] hover:border-[#3B82F6] text-[#EDEDED] font-mono text-[10.5px] rounded-[2px] transition-colors cursor-pointer flex items-center gap-1.5 shrink-0"
+                className="px-2.5 py-1 bg-[#16191F] border border-[#22262E] hover:border-[#3B82F6] text-[#EDEDED] font-mono text-xs rounded-[2px] transition-colors cursor-pointer flex items-center gap-1.5 shrink-0"
                 title="Open a live Chrome browser for manual sign-in and guided exploration"
               >
                 <MousePointer className="h-3 w-3 text-[#60A5FA]" />
@@ -721,7 +721,7 @@ export function TriModalDiscoveryToolbar({
           {(modeCAuthType === 'LOGIN_FORM' || modeCAuthType === 'INTERACTIVE_LOGIN') && (
             <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center pt-2 border-t border-[#22262E]">
               <div className="sm:col-span-4 flex items-center gap-1.5 min-w-0">
-                <span className="text-[#707070] text-[10px] shrink-0">USERNAME:</span>
+                <span className="text-[#707070] text-xs shrink-0">USERNAME:</span>
                 <input
                   type="text"
                   value={modeCUsername}
@@ -731,7 +731,7 @@ export function TriModalDiscoveryToolbar({
                 />
               </div>
               <div className="sm:col-span-4 flex items-center gap-1.5 min-w-0">
-                <span className="text-[#707070] text-[10px] shrink-0">PASSWORD:</span>
+                <span className="text-[#707070] text-xs shrink-0">PASSWORD:</span>
                 <div className="relative flex-1 min-w-0 flex items-center">
                   <input
                     type={showModeCPassword ? 'text' : 'password'}
@@ -751,7 +751,7 @@ export function TriModalDiscoveryToolbar({
                 </div>
               </div>
               <div className="sm:col-span-4 flex items-center gap-1.5 min-w-0">
-                <span className="text-[#707070] text-[10px] shrink-0">ACCESS:</span>
+                <span className="text-[#707070] text-xs shrink-0">ACCESS:</span>
                 <input
                   type="text"
                   value={modeCAccessRole}
@@ -765,7 +765,7 @@ export function TriModalDiscoveryToolbar({
 
           {modeCAuthType === 'BEARER_COOKIE' && (
             <div className="flex items-center gap-1.5 pt-2 border-t border-[#22262E]">
-              <span className="text-[#707070] text-[10px] shrink-0">TOKEN / COOKIE:</span>
+              <span className="text-[#707070] text-xs shrink-0">TOKEN / COOKIE:</span>
               <input
                 type="text"
                 value={modeCBearerToken}
@@ -777,7 +777,7 @@ export function TriModalDiscoveryToolbar({
           )}
 
           {modeCNotice && (
-            <div className="flex items-center gap-2 px-2.5 py-1.5 bg-[#D97706]/10 border border-[#D97706]/40 text-[#FBBF24] text-[10.5px] rounded-[2px]">
+            <div className="flex items-center gap-2 px-2.5 py-1.5 bg-[#D97706]/10 border border-[#D97706]/40 text-[#FBBF24] text-xs rounded-[2px]">
               <AlertCircle className="h-3.5 w-3.5 shrink-0" />
               <span>{modeCNotice}</span>
             </div>

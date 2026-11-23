@@ -292,7 +292,7 @@ export function Step01IngestionWorkbench({
                   </span>
                 </span>
               </div>
-              <span className="text-[10.5px] text-[#A1A1A1] mt-0.5">
+              <span className="text-xs text-[#A1A1A1] mt-0.5">
                 {interactiveSession.status === 'ROBOT_EXPLORING'
                   ? copy.step01.liveSessionExploring
                   : copy.step01.liveSessionPassive}
@@ -430,7 +430,7 @@ export function Step01IngestionWorkbench({
 
           {/* STEP 2: Surface Configuration & Authentication Credential Inputs (Always Visible) */}
           <div className="bg-[#0B0C0E] border border-[#22262E] p-3 rounded-[3px] space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-[10.5px] pb-2 border-b border-[#22262E]">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs pb-2 border-b border-[#22262E]">
               <div className="flex items-center gap-2">
                 <ShieldCheck className="h-3.5 w-3.5 text-[#3B82F6]" />
                 <span className="font-bold text-[#EDEDED] uppercase tracking-wider">
@@ -469,7 +469,7 @@ export function Step01IngestionWorkbench({
                     <div className="space-y-2">
                       {loginSurfaceProbe.detectedTabs.map((tabGroup) => (
                         <div key={tabGroup.selector} className="space-y-1">
-                          <label className="text-[10px] text-[#707070] uppercase font-bold block">
+                          <label className="text-xs text-[#707070] uppercase font-bold block">
                             {tabGroup.label}
                           </label>
                           <div className="flex flex-wrap items-center gap-1.5 bg-[#111317] border border-[#22262E] p-1 rounded-[3px]">
@@ -514,7 +514,7 @@ export function Step01IngestionWorkbench({
                         hasTabAccessControl ? 'md:col-span-6' : 'md:col-span-4'
                       } flex flex-col gap-1 min-w-0`}
                     >
-                      <label className="text-[10px] text-[#A1A1A1] uppercase font-bold truncate flex items-center gap-1">
+                      <label className="text-xs text-[#A1A1A1] uppercase font-bold truncate flex items-center gap-1">
                         <span>Username / User ID *</span>
                       </label>
                       <input
@@ -545,7 +545,7 @@ export function Step01IngestionWorkbench({
                         hasTabAccessControl ? 'md:col-span-6' : 'md:col-span-4'
                       } flex flex-col gap-1 min-w-0`}
                     >
-                      <label className="text-[10px] text-[#A1A1A1] uppercase font-bold truncate flex items-center gap-1">
+                      <label className="text-xs text-[#A1A1A1] uppercase font-bold truncate flex items-center gap-1">
                         <span>Password / Kata Sandi *</span>
                       </label>
                       <div className="relative w-full min-w-0 flex items-center">
@@ -585,7 +585,7 @@ export function Step01IngestionWorkbench({
                     {/* 3. Tipe Akses / Domain Otorisasi (Pancaran / Eksternal) */}
                     {!hasTabAccessControl && (
                       <div className="md:col-span-4 flex flex-col gap-1 min-w-0">
-                        <label className="text-[10px] text-[#A1A1A1] uppercase font-bold truncate flex items-center gap-1">
+                        <label className="text-xs text-[#A1A1A1] uppercase font-bold truncate flex items-center gap-1">
                           <span>Tipe Akses / Domain *</span>
                         </label>
                         <select
@@ -640,7 +640,7 @@ export function Step01IngestionWorkbench({
                       )
                       ?.map((inp) => (
                         <div key={inp.selector} className="md:col-span-4 flex flex-col gap-1 min-w-0">
-                          <label className="text-[10px] text-[#707070] uppercase font-bold truncate">
+                          <label className="text-xs text-[#707070] uppercase font-bold truncate">
                             {inp.label || inp.placeholder || inp.name}
                             {inp.required ? ' *' : ''}
                           </label>
@@ -670,7 +670,7 @@ export function Step01IngestionWorkbench({
             <div className="bg-[#0B0C0E] border border-[#22262E] p-2.5 rounded-[3px] flex flex-col justify-between gap-2">
               <div className="space-y-0.5">
                 <div className="text-[11px] font-bold text-[#EDEDED]">{copy.step01.modeATitle}</div>
-                <p className="text-[10.5px] text-[#A1A1A1] font-sans leading-snug">
+                <p className="text-xs text-[#A1A1A1] font-sans leading-snug">
                   {copy.step01.modeADesc}
                 </p>
               </div>
@@ -698,7 +698,7 @@ export function Step01IngestionWorkbench({
             <div className="bg-[#0B0C0E] border border-[#22262E] p-2.5 rounded-[3px] flex flex-col justify-between gap-2">
               <div className="space-y-0.5">
                 <div className="text-[11px] font-bold text-[#EDEDED]">{copy.step01.modeBTitle}</div>
-                <p className="text-[10.5px] text-[#A1A1A1] font-sans leading-snug">
+                <p className="text-xs text-[#A1A1A1] font-sans leading-snug">
                   {copy.step01.modeBDesc}
                 </p>
               </div>
@@ -767,23 +767,23 @@ export function Step01IngestionWorkbench({
           )}
 
           {/* Environment Classification & Mutation Guard */}
-          <div className="pt-2 border-t border-[#22262E] flex flex-wrap items-center justify-between gap-2 text-[10.5px] font-mono">
+          <div className="pt-2 border-t border-[#22262E] flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
             <div className="flex items-center gap-2">
               <span className="text-[#707070] uppercase font-bold">{copy.step01.safetyGuardLabel}</span>
               {detectEnvironment(blindTargetUrl).mode === 'SANDBOX_AUTONOMOUS' ? (
-                <span className="badge-tag px-2 py-0.5 bg-[#059669]/20 text-[#10B981] font-bold text-[10px] flex items-center gap-1.5">
+                <span className="badge-tag px-2 py-0.5 bg-[#059669]/20 text-[#10B981] font-bold text-xs flex items-center gap-1.5">
                   <span className="h-1.5 w-1.5 rounded-full bg-[#10B981] animate-pulse"></span>
                   <span>{copy.step01.safetySandbox}</span>
                 </span>
               ) : (
-                <span className="badge-tag px-2 py-0.5 bg-[#F97316]/20 text-[#F97316] font-bold text-[10px] flex items-center gap-1.5">
+                <span className="badge-tag px-2 py-0.5 bg-[#F97316]/20 text-[#F97316] font-bold text-xs flex items-center gap-1.5">
                   <Lock className="h-3 w-3" />
                   <span>{copy.step01.safetyProduction}</span>
                 </span>
               )}
             </div>
             <span
-              className="text-[10px] text-[#707070] truncate max-w-[520px]"
+              className="text-xs text-[#707070] truncate max-w-[520px]"
               title={detectEnvironment(blindTargetUrl).reason}
             >
               {detectEnvironment(blindTargetUrl).reason}
@@ -927,7 +927,7 @@ export function Step01IngestionWorkbench({
               : 'Link Integration Target from Vault (Optional):'}
           </span>
           {linkedUpstreamProject && (
-            <span className="px-2 py-0.5 bg-[#8B5CF6]/20 border border-[#8B5CF6]/40 text-[#A78BFA] rounded-[2px] text-[10px] font-bold truncate">
+            <span className="px-2 py-0.5 bg-[#8B5CF6]/20 border border-[#8B5CF6]/40 text-[#A78BFA] rounded-[2px] text-xs font-bold truncate">
               {linkedUpstreamProject.projectName} ({linkedUpstreamProject.linkedContracts.length} APIs)
             </span>
           )}
@@ -993,7 +993,7 @@ export function Step01IngestionWorkbench({
                 >
                   <span>{copy.step01.discoverySummaryTitle}</span>
                   {isAutonomousZeroDoc && (
-                    <span className="px-1 py-0.2 bg-black/40 text-[9px] rounded uppercase font-bold text-amber-200">
+                    <span className="px-1 py-0.2 bg-black/40 text-xs rounded uppercase font-bold text-amber-200">
                       CRAWL
                     </span>
                   )}
@@ -1012,7 +1012,7 @@ export function Step01IngestionWorkbench({
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    className="flex items-center gap-1 px-2 py-0.5 bg-[#16191F] border border-[#22262E] hover:border-[#3B82F6] text-[#EDEDED] text-[10.5px] font-mono rounded-[2px] transition-colors cursor-pointer"
+                    className="flex items-center gap-1 px-2 py-0.5 bg-[#16191F] border border-[#22262E] hover:border-[#3B82F6] text-[#EDEDED] text-xs font-mono rounded-[2px] transition-colors cursor-pointer"
                     title={copy.step01.uploadNotesBtn}
                   >
                     <Upload className="h-3 w-3 text-[#3B82F6]" />
@@ -1020,7 +1020,7 @@ export function Step01IngestionWorkbench({
                   </button>
                 </div>
               ) : (
-                <span className="text-[10px] font-mono text-[#F59E0B] uppercase font-bold">
+                <span className="text-xs font-mono text-[#F59E0B] uppercase font-bold">
                   {locale === 'id' ? 'Hasil Discovery Otomatis' : 'Autonomous Discovery'}
                 </span>
               )}
@@ -1038,7 +1038,7 @@ export function Step01IngestionWorkbench({
               />
             ) : (
               <div className="flex-1 flex flex-col space-y-2 min-h-[160px] overflow-hidden">
-                <div className="px-2 py-1 bg-[#1F1608] border border-[#F59E0B]/30 rounded text-[10.5px] font-mono text-[#FBBF24]">
+                <div className="px-2 py-1 bg-[#1F1608] border border-[#F59E0B]/30 rounded text-xs font-mono text-[#FBBF24]">
                   {locale === 'id'
                     ? 'Ringkasan ini dihasilkan dari penelusuran as-built tanpa dokumen sumber. Unggah atau tempel notulen manusia di tab sebelah untuk menghasilkan BRD normatif.'
                     : 'This summary was compiled from as-built discovery without source documents. Upload or paste human notes in the other tab to generate normative BRD.'}
@@ -1070,14 +1070,14 @@ export function Step01IngestionWorkbench({
                 {copy.step01.entitiesCardTitle}
               </span>
             </div>
-            <span className="badge-tag px-2 py-0.5 bg-[#059669]/20 text-[#059669] font-bold tabular-nums text-[10px]">
+            <span className="badge-tag px-2 py-0.5 bg-[#059669]/20 text-[#059669] font-bold tabular-nums text-xs">
               {extractedEntities.length} {copy.step01.extractedBadge}
             </span>
           </div>
 
           <div className="flex-1 overflow-auto border border-[#22262E] rounded-[3px] min-h-[180px]">
             <table className="w-full table-fixed border-collapse text-left text-[12px]">
-              <thead className="bg-[#16191F] text-[#707070] border-b border-[#22262E] sticky top-0 font-mono text-[10.5px] uppercase z-10">
+              <thead className="bg-[#16191F] text-[#707070] border-b border-[#22262E] sticky top-0 font-mono text-xs uppercase z-10">
                 <tr>
                   <th className="py-2.5 px-3 w-[124px] border-r border-[#22262E]">
                     {copy.step01.colType}
@@ -1102,7 +1102,7 @@ export function Step01IngestionWorkbench({
                   >
                     <td className="py-2.5 px-3 border-r border-[#22262E] whitespace-nowrap">
                       <span
-                        className={`badge-tag px-1.5 py-0.5 font-bold text-[10px] ${
+                        className={`badge-tag px-1.5 py-0.5 font-bold text-xs ${
                           ent.type === 'ACTOR'
                             ? 'bg-[#2563EB]/20 text-[#3B82F6]'
                             : ent.type === 'BUSINESS_RULE'

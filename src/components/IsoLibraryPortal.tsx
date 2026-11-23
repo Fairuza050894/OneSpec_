@@ -366,7 +366,7 @@ ${tables || '- Primary entity table'}
             <h1 className="text-[15px] font-bold text-[#EDEDED] tracking-tight">
               {isId ? 'Portal Perpustakaan Produk & Dokumentasi ISO Enterprise' : 'Enterprise ISO Product & Documentation Library'}
             </h1>
-            <span className="px-1.5 py-0.5 bg-[#059669]/20 border border-[#059669]/40 text-[#10B981] font-mono text-[10px] font-bold rounded">
+            <span className="px-1.5 py-0.5 bg-[#059669]/20 border border-[#059669]/40 text-[#10B981] font-mono text-xs font-bold rounded">
               ISO 9001 · 29148 · 29119 · 26514
             </span>
           </div>
@@ -476,7 +476,7 @@ ${tables || '- Primary entity table'}
                   </span>
                   <span
                     title="(jumlah kontrak × 8 + 48) × 65 jam"
-                    className="px-1.5 py-0.2 rounded bg-amber-950/70 border border-amber-700/60 text-amber-300 text-[9px] font-bold font-mono"
+                    className="px-1.5 py-0.2 rounded bg-amber-950/70 border border-amber-700/60 text-amber-300 text-xs font-bold font-mono"
                   >
                     ESTIMATED
                   </span>
@@ -590,7 +590,7 @@ ${tables || '- Primary entity table'}
                       >
                         <div className="min-w-0 space-y-0.5 flex-1">
                           <div className="flex flex-wrap items-center gap-2 text-[11px]">
-                            <span className={`px-1.5 py-0.5 rounded border text-[9.5px] font-bold font-mono ${getCategoryBadgeTone(hit.matchCategory)}`}>
+                            <span className={`px-1.5 py-0.5 rounded border text-xs font-bold font-mono ${getCategoryBadgeTone(hit.matchCategory)}`}>
                               {hit.matchCategory}
                             </span>
                             <span className="text-[#3B82F6] font-semibold">{hit.projectName}</span>
@@ -643,7 +643,7 @@ ${tables || '- Primary entity table'}
                           <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-2">
                               <h3 className="text-[14px] font-bold text-[#EDEDED] truncate">{card.projectName}</h3>
-                              <span className="px-1.5 py-0.5 bg-[#2563EB]/20 border border-[#2563EB]/40 text-[#60A5FA] font-mono text-[9.5px] font-bold rounded">
+                              <span className="px-1.5 py-0.5 bg-[#2563EB]/20 border border-[#2563EB]/40 text-[#60A5FA] font-mono text-xs font-bold rounded">
                                 {card.documentControlId} · {card.versionNumber}
                               </span>
                             </div>
@@ -652,7 +652,7 @@ ${tables || '- Primary entity table'}
                             </span>
                           </div>
                           <span
-                            className={`px-2 py-0.5 rounded font-mono text-[9.5px] font-bold whitespace-nowrap border ${
+                            className={`px-2 py-0.5 rounded font-mono text-xs font-bold whitespace-nowrap border ${
                               card.lifecycleStatus === 'APPROVED & RELEASED'
                                 ? 'bg-[#059669]/20 text-[#10B981] border-[#059669]/50'
                                 : 'bg-[#D97706]/20 text-[#F59E0B] border-[#D97706]/50'
@@ -664,19 +664,19 @@ ${tables || '- Primary entity table'}
 
                         <div className="grid grid-cols-4 gap-2 font-mono text-[11px]">
                           <div className="p-2 bg-[#090A0D] border border-white/[0.07] rounded">
-                            <span className="text-zinc-400 text-[9px] block">READINESS</span>
+                            <span className="text-zinc-400 text-xs block">READINESS</span>
                             <strong className="text-[#10B981] tabular-nums">{card.healthScorePercent}%</strong>
                           </div>
                           <div className="p-2 bg-[#090A0D] border border-white/[0.07] rounded">
-                            <span className="text-zinc-400 text-[9px] block">MODULES</span>
+                            <span className="text-zinc-400 text-xs block">MODULES</span>
                             <strong className="text-[#EDEDED] tabular-nums">{card.modulesCount}</strong>
                           </div>
                           <div className="p-2 bg-[#090A0D] border border-white/[0.07] rounded">
-                            <span className="text-zinc-400 text-[9px] block">APIS / DB</span>
+                            <span className="text-zinc-400 text-xs block">APIS / DB</span>
                             <strong className="text-[#60A5FA] tabular-nums">{card.apisCount} / {card.tablesCount}</strong>
                           </div>
                           <div className="p-2 bg-[#090A0D] border border-white/[0.07] rounded">
-                            <span className="text-zinc-400 text-[9px] block">QA PASS</span>
+                            <span className="text-zinc-400 text-xs block">QA PASS</span>
                             <strong className="text-[#34D399] tabular-nums">{card.passRatePercent}%</strong>
                           </div>
                         </div>
@@ -717,7 +717,7 @@ ${tables || '- Primary entity table'}
                         </div>
 
                         {rec && (
-                          <div className="flex items-center gap-1.5 font-mono text-[10.5px]">
+                          <div className="flex items-center gap-1.5 font-mono text-xs">
                             <button
                               type="button"
                               onClick={() => handleExportDocx(rec)}
@@ -821,29 +821,29 @@ ${tables || '- Primary entity table'}
                         <div className="text-[13.5px] font-bold text-[#EDEDED]">{node.projectName}</div>
                         <div className="text-[11px] font-mono text-[#3B82F6]">{node.targetUrl}</div>
                       </div>
-                      <span className="px-2 py-0.5 bg-[#10B981]/15 border border-[#10B981]/40 text-[#10B981] font-mono text-[10px] font-bold rounded">
+                      <span className="px-2 py-0.5 bg-[#10B981]/15 border border-[#10B981]/40 text-[#10B981] font-mono text-xs font-bold rounded">
                         {node.exposedEndpointsCount} APIs
                       </span>
                     </div>
 
                     <div className="space-y-1.5 text-[11px]">
                       <div>
-                        <span className="text-zinc-400 uppercase font-semibold block text-[10px]">Shared Auth Gateways:</span>
+                        <span className="text-zinc-400 uppercase font-semibold block text-xs">Shared Auth Gateways:</span>
                         <span className="text-[#A78BFA] font-mono">
                           {node.sharedAuthGateways.length > 0 ? node.sharedAuthGateways.join(', ') : 'Standard Session / Bearer Gate'}
                         </span>
                       </div>
                       <div>
-                        <span className="text-zinc-400 uppercase font-semibold block text-[10px]">Linked Upstream System:</span>
+                        <span className="text-zinc-400 uppercase font-semibold block text-xs">Linked Upstream System:</span>
                         <span className="text-[#F59E0B] font-mono">
                           {node.upstreamLinkedProjectName || (isId ? 'Sistem Mandiri (Root Upstream)' : 'Standalone / Root Upstream')}
                         </span>
                       </div>
                       <div>
-                        <span className="text-zinc-400 uppercase font-semibold block text-[10px]">Key Integration Endpoints:</span>
+                        <span className="text-zinc-400 uppercase font-semibold block text-xs">Key Integration Endpoints:</span>
                         <div className="flex flex-wrap gap-1 pt-0.5">
                           {node.topEndpoints.map((ep) => (
-                            <span key={ep} className="px-1.5 py-0.5 bg-[#090A0D] border border-white/[0.07] text-[#D4D4D8] font-mono text-[10px] rounded">
+                            <span key={ep} className="px-1.5 py-0.5 bg-[#090A0D] border border-white/[0.07] text-[#D4D4D8] font-mono text-xs rounded">
                               {ep}
                             </span>
                           ))}

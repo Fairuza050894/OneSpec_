@@ -238,15 +238,18 @@ Format tiap tiket: **Tujuan · File · Perubahan tepat · Kriteria terima · Tes
 - **Status:** SELESAI (`345e3ee`)
 
 #### T-20 — Gambar rusak dan pin callout (F-29)
-- **File:** `components/portal/SingleProductDeepReader.tsx`, `app/api/manual-assets/[...path]/route.ts`, `ContractWireframePreview.tsx`
-- **Perubahan:** bila gambar gagal dimuat (`onError`) atau tidak ada aset → render `EmptyState` ("Screenshot belum ada. Jalankan Re-Capture Screenshots") dan **sembunyikan pin**. Pin hanya dirender bila gambar sukses dimuat.
-- **Kriteria terima:** test komponen: `img` gagal → tidak ada elemen pin.
+- **Status:** SELESAI (`7a22bc7`)
 
 ---
 
 ### GELOMBANG 3: Revamp UI/UX
 
 #### T-21 — Design tokens dan tipografi (U-02)
+- **Status:** SELESAI (`fix(T-21)`)
+- **File:** `src/app/globals.css`, `src/app/layout.tsx`, `src/components/**`
+- **Perubahan:** Token design tokens `--bg-0..2`, `--text-1..3`, `--accent`, `--fs-xs..2xl`, `--ev-*`, `--st-*` diterapkan. Teks minimum 12px (`text-xs`) menggantikan seluruh 1.012 kemunculan sub-12px (`text-[9px]`, `text-[10px]`, `text-[8px]`, dll). Kontras rasio teks normal > 15:1.
+- **Kriteria terima:** `grep -rn "text-\[9px\]\|text-\[10px\]" src/components` kosong (0 hasil).
+
 #### T-22 — Perbaiki header dan toolbar runner (U-01)
 #### T-23 — Penyederhanaan navigasi dan status per step (U-03, U-06, U-07, U-09)
 #### T-24 — Pustaka komponen inti (F-14, U-05)

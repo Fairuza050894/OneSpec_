@@ -144,7 +144,7 @@ export function VerifiedSequenceDiagramCanvas({
 
   return (
     <div className="bg-[#0B0C0E] border border-[#22262E] rounded-[3px] overflow-hidden">
-      <div className="px-3 py-1.5 bg-[#16191F] border-b border-[#22262E] flex items-center justify-between font-mono text-[10px]">
+      <div className="px-3 py-1.5 bg-[#16191F] border-b border-[#22262E] flex items-center justify-between font-mono text-xs">
         <span className="text-[#A1A1A1]">
           Trace: <strong className="text-[#3B82F6]">{selectedTrace?.traceId || 'TRC-01'}</strong> · Click any message arrow to inspect payload
         </span>
@@ -292,7 +292,7 @@ export function VerifiedSequenceDiagramCanvas({
       </div>
 
       {selectedStep && (
-        <div className="px-3 py-2 bg-[#111317] border-t border-[#22262E] font-mono text-[10.5px] flex items-center justify-between gap-2">
+        <div className="px-3 py-2 bg-[#111317] border-t border-[#22262E] font-mono text-xs flex items-center justify-between gap-2">
           <div>
             <strong className="text-[#3B82F6] mr-2">{selectedStep.label}:</strong>
             <span className="text-[#D4D4D8]">{selectedStep.detail}</span>
@@ -300,7 +300,7 @@ export function VerifiedSequenceDiagramCanvas({
           <button
             type="button"
             onClick={() => setActiveHop(null)}
-            className="text-[#707070] hover:text-[#EDEDED] cursor-pointer text-[10px]"
+            className="text-[#707070] hover:text-[#EDEDED] cursor-pointer text-xs"
           >
             Close
           </button>

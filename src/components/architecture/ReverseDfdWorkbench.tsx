@@ -123,10 +123,10 @@ export function ReverseDfdWorkbench({
           <span className="text-[#EDEDED] font-bold uppercase tracking-wide truncate">
             {appName} · Reverse DFD (IEEE 1016 / Gane-Sarson)
           </span>
-          <span className="badge-tag px-1.5 py-0.2 bg-[#2563EB]/20 text-[#3B82F6] font-bold text-[9.5px]">
+          <span className="badge-tag px-1.5 py-0.2 bg-[#2563EB]/20 text-[#3B82F6] font-bold text-xs">
             {selectedLevel}
           </span>
-          <span className="badge-tag px-1.5 py-0.2 bg-[#EF4444]/20 text-[#EF4444] font-bold text-[9.5px]">
+          <span className="badge-tag px-1.5 py-0.2 bg-[#EF4444]/20 text-[#EF4444] font-bold text-xs">
             {dfdResult.piiFlowsCount} {isId ? 'Aliran PII Diaudit' : 'PII Flows Audited'}
           </span>
         </div>
@@ -134,7 +134,7 @@ export function ReverseDfdWorkbench({
         {/* Level & Sub-View Switchers */}
         <div className="flex items-center gap-2 shrink-0">
           {/* Level Switcher */}
-          <div className="flex items-center bg-[#0B0C0E] border border-[#22262E] p-0.5 rounded-[3px] text-[10.5px]">
+          <div className="flex items-center bg-[#0B0C0E] border border-[#22262E] p-0.5 rounded-[3px] text-xs">
             {(['LEVEL_0', 'LEVEL_1', 'LEVEL_2'] as const).map((lvl) => (
               <button
                 key={lvl}
@@ -156,7 +156,7 @@ export function ReverseDfdWorkbench({
           <div className="h-4 w-px bg-[#22262E] mx-1" />
 
           {/* Mode Switcher */}
-          <div className="flex items-center bg-[#0B0C0E] border border-[#22262E] p-0.5 rounded-[3px] text-[10.5px]">
+          <div className="flex items-center bg-[#0B0C0E] border border-[#22262E] p-0.5 rounded-[3px] text-xs">
             <button
               onClick={() => setActiveTab('VISUAL_CANVAS')}
               className={`px-2.5 py-1 rounded-[2px] transition-colors cursor-pointer ${
@@ -187,7 +187,7 @@ export function ReverseDfdWorkbench({
 
           <button
             onClick={() => setFilterPiiOnly(!filterPiiOnly)}
-            className={`px-2.5 py-1 rounded-[2px] text-[10.5px] font-bold transition-colors cursor-pointer border ${
+            className={`px-2.5 py-1 rounded-[2px] text-xs font-bold transition-colors cursor-pointer border ${
               filterPiiOnly
                 ? 'bg-[#DC2626]/20 text-[#EF4444] border-[#DC2626]'
                 : 'bg-[#111317] text-[#A1A1A1] border-[#22262E] hover:text-[#EDEDED]'
@@ -211,44 +211,44 @@ export function ReverseDfdWorkbench({
         {/* Top Metric Strip */}
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 shrink-0 font-mono text-[11px]">
           <div className="p-3 bg-[#111317] border border-[#22262E] rounded-[3px] flex flex-col justify-between">
-            <span className="text-[10px] text-[#707070] uppercase font-bold">Current Level</span>
+            <span className="text-xs text-[#707070] uppercase font-bold">Current Level</span>
             <span className="text-[16px] font-bold text-[#3B82F6]">{selectedLevel}</span>
-            <span className="text-[9.5px] text-[#A1A1A1]">Gane-Sarson View</span>
+            <span className="text-xs text-[#A1A1A1]">Gane-Sarson View</span>
           </div>
           <div className="p-3 bg-[#111317] border border-[#22262E] rounded-[3px] flex flex-col justify-between">
-            <span className="text-[10px] text-[#707070] uppercase font-bold">Processes</span>
+            <span className="text-xs text-[#707070] uppercase font-bold">Processes</span>
             <span className="text-[18px] font-bold text-[#EDEDED] tabular-nums">
               {activeLevelData.nodes.filter((n) => n.type === 'PROCESS').length}
             </span>
-            <span className="text-[9.5px] text-[#10B981]">Active Transformers</span>
+            <span className="text-xs text-[#10B981]">Active Transformers</span>
           </div>
           <div className="p-3 bg-[#111317] border border-[#22262E] rounded-[3px] flex flex-col justify-between">
-            <span className="text-[10px] text-[#707070] uppercase font-bold">Data Stores</span>
+            <span className="text-xs text-[#707070] uppercase font-bold">Data Stores</span>
             <span className="text-[18px] font-bold text-[#8B5CF6] tabular-nums">
               {activeLevelData.nodes.filter((n) => n.type === 'DATA_STORE').length}
             </span>
-            <span className="text-[9.5px] text-[#A1A1A1]">Persistent Storage</span>
+            <span className="text-xs text-[#A1A1A1]">Persistent Storage</span>
           </div>
           <div className="p-3 bg-[#111317] border border-[#22262E] rounded-[3px] flex flex-col justify-between">
-            <span className="text-[10px] text-[#707070] uppercase font-bold">External Entities</span>
+            <span className="text-xs text-[#707070] uppercase font-bold">External Entities</span>
             <span className="text-[18px] font-bold text-[#F59E0B] tabular-nums">
               {activeLevelData.nodes.filter((n) => n.type === 'EXTERNAL_ENTITY').length}
             </span>
-            <span className="text-[9.5px] text-[#A1A1A1]">Ingress / Egress</span>
+            <span className="text-xs text-[#A1A1A1]">Ingress / Egress</span>
           </div>
           <div className="p-3 bg-[#111317] border border-[#22262E] rounded-[3px] flex flex-col justify-between">
-            <span className="text-[10px] text-[#707070] uppercase font-bold">Data Flows</span>
+            <span className="text-xs text-[#707070] uppercase font-bold">Data Flows</span>
             <span className="text-[18px] font-bold text-[#38BDF8] tabular-nums">
               {displayedFlows.length}
             </span>
-            <span className="text-[9.5px] text-[#A1A1A1]">Traversals</span>
+            <span className="text-xs text-[#A1A1A1]">Traversals</span>
           </div>
           <div className="p-3 bg-[#111317] border border-[#22262E] rounded-[3px] flex flex-col justify-between">
-            <span className="text-[10px] text-[#707070] uppercase font-bold">PII Security</span>
+            <span className="text-xs text-[#707070] uppercase font-bold">PII Security</span>
             <span className="text-[18px] font-bold text-[#EF4444] tabular-nums">
               {dfdResult.piiFlowsCount}
             </span>
-            <span className="text-[9.5px] text-[#EF4444]">UU PDP Sensitive</span>
+            <span className="text-xs text-[#EF4444]">UU PDP Sensitive</span>
           </div>
         </div>
 
@@ -294,10 +294,10 @@ export function ReverseDfdWorkbench({
                           {node.type === 'EXTERNAL_ENTITY' && <User className="h-3.5 w-3.5 text-[#F59E0B]" />}
                           {node.type === 'PROCESS' && <Cpu className="h-3.5 w-3.5 text-[#3B82F6]" />}
                           {node.type === 'DATA_STORE' && <Database className="h-3.5 w-3.5 text-[#8B5CF6]" />}
-                          <span className="text-[#38BDF8] font-bold text-[10.5px]">{node.id}</span>
+                          <span className="text-[#38BDF8] font-bold text-xs">{node.id}</span>
                         </div>
                         <span
-                          className={`badge-tag px-1 py-0.2 rounded text-[8.5px] font-bold ${
+                          className={`badge-tag px-1 py-0.2 rounded text-xs font-bold ${
                             node.type === 'EXTERNAL_ENTITY'
                               ? 'bg-[#F59E0B]/20 text-[#F59E0B]'
                               : node.type === 'PROCESS'
@@ -311,23 +311,23 @@ export function ReverseDfdWorkbench({
 
                       <div className="pt-2 space-y-1">
                         <div className="text-[#EDEDED] font-bold text-[11px]">{node.name}</div>
-                        <div className="text-[10px] text-[#A1A1A1] font-sans line-clamp-2">
+                        <div className="text-xs text-[#A1A1A1] font-sans line-clamp-2">
                           {node.description}
                         </div>
                         {node.systemOwner && (
-                          <div className="text-[9px] text-[#707070] pt-1">
+                          <div className="text-xs text-[#707070] pt-1">
                             Owner: <span className="text-[#EDEDED]">{node.systemOwner}</span>
                           </div>
                         )}
                         {node.piiFlag && (
-                          <div className="flex items-center gap-1 pt-1 text-[9px] text-[#EF4444] font-bold">
+                          <div className="flex items-center gap-1 pt-1 text-xs text-[#EF4444] font-bold">
                             <ShieldAlert className="h-3 w-3" />
                             <span>Stores Sensitive PII (UU PDP Pasal 35)</span>
                           </div>
                         )}
                       </div>
 
-                      <div className="pt-2 text-[9.5px] text-[#707070] flex items-center justify-between border-t border-[#22262E] mt-2">
+                      <div className="pt-2 text-xs text-[#707070] flex items-center justify-between border-t border-[#22262E] mt-2">
                         <span>Connected Flows:</span>
                         <span className="text-[#38BDF8] font-bold">{connectedFlows.length}</span>
                       </div>
@@ -340,33 +340,33 @@ export function ReverseDfdWorkbench({
               <div className="space-y-2 pt-2 border-t border-[#22262E]">
                 <div className="text-[11px] font-bold text-[#EDEDED] flex items-center gap-2">
                   <span>Data Flows &amp; Egress Traversals ({displayedFlows.length})</span>
-                  <span className="text-[9.5px] text-[#707070]">Directional Data Boundaries</span>
+                  <span className="text-xs text-[#707070]">Directional Data Boundaries</span>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
                   {displayedFlows.map((flow) => (
                     <div
                       key={flow.id}
-                      className="p-2.5 bg-[#111317] border border-[#22262E] hover:border-[#3B82F6] rounded-[2px] flex items-center justify-between text-[10.5px] transition-colors"
+                      className="p-2.5 bg-[#111317] border border-[#22262E] hover:border-[#3B82F6] rounded-[2px] flex items-center justify-between text-xs transition-colors"
                     >
                       <div className="space-y-1">
                         <div className="flex items-center gap-2">
                           <span className="font-bold text-[#38BDF8]">{flow.id}:</span>
                           <span className="text-[#EDEDED] font-semibold">{flow.dataLabel}</span>
                         </div>
-                        <div className="flex items-center gap-1 text-[10px] text-[#707070]">
+                        <div className="flex items-center gap-1 text-xs text-[#707070]">
                           <span className="text-[#A1A1A1]">{flow.fromNodeId}</span>
                           <ArrowRight className="h-3 w-3 text-[#3B82F6]" />
                           <span className="text-[#A1A1A1]">{flow.toNodeId}</span>
                           <span className="text-[#707070] ml-2">({flow.protocol})</span>
                         </div>
-                        <div className="text-[9px] text-[#38BDF8] font-mono">
+                        <div className="text-xs text-[#38BDF8] font-mono">
                           Attrs: {flow.dataAttributes.join(', ')}
                         </div>
                       </div>
 
                       <span
-                        className={`badge-tag px-1.5 py-0.2 rounded font-bold text-[9px] shrink-0 ml-2 ${
+                        className={`badge-tag px-1.5 py-0.2 rounded font-bold text-xs shrink-0 ml-2 ${
                           flow.piiClassification === 'PII_CRITICAL'
                             ? 'bg-[#DC2626]/20 text-[#EF4444] border border-[#DC2626]/50'
                             : flow.piiClassification === 'PII_STANDARD'
@@ -391,7 +391,7 @@ export function ReverseDfdWorkbench({
                   </span>
                   <button
                     onClick={() => setSelectedNode(null)}
-                    className="text-[10px] text-[#707070] hover:text-[#EDEDED] cursor-pointer"
+                    className="text-xs text-[#707070] hover:text-[#EDEDED] cursor-pointer"
                   >
                     Close Inspector
                   </button>
@@ -409,7 +409,7 @@ export function ReverseDfdWorkbench({
           <div className="space-y-4 font-mono text-[11px]">
             <div className="border border-[#22262E] rounded-[3px] overflow-hidden">
               <table className="w-full border-collapse text-left text-[11px]">
-                <thead className="bg-[#16191F] text-[#707070] border-b border-[#22262E] uppercase text-[10px]">
+                <thead className="bg-[#16191F] text-[#707070] border-b border-[#22262E] uppercase text-xs">
                   <tr>
                     <th className="p-2.5 w-24 border-r border-[#22262E]">Flow ID</th>
                     <th className="p-2.5 w-52 border-r border-[#22262E]">Origin $\to$ Destination</th>
@@ -427,13 +427,13 @@ export function ReverseDfdWorkbench({
                         {f.fromNodeId} $\to$ {f.toNodeId}
                       </td>
                       <td className="p-2.5 border-r border-[#22262E] font-bold text-[#EDEDED]">{f.dataLabel}</td>
-                      <td className="p-2.5 border-r border-[#22262E] text-[#38BDF8] text-[10px] font-mono">
+                      <td className="p-2.5 border-r border-[#22262E] text-[#38BDF8] text-xs font-mono">
                         {f.dataAttributes.join(', ')}
                       </td>
-                      <td className="p-2.5 border-r border-[#22262E] text-[#A1A1A1] text-[10px]">{f.protocol}</td>
+                      <td className="p-2.5 border-r border-[#22262E] text-[#A1A1A1] text-xs">{f.protocol}</td>
                       <td className="p-2.5">
                         <span
-                          className={`badge-tag px-1.5 py-0.2 rounded font-bold text-[9px] ${
+                          className={`badge-tag px-1.5 py-0.2 rounded font-bold text-xs ${
                             f.piiClassification === 'PII_CRITICAL'
                               ? 'bg-[#DC2626]/20 text-[#EF4444]'
                               : f.piiClassification === 'PII_STANDARD'

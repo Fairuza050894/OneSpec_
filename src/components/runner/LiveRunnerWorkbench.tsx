@@ -141,7 +141,7 @@ function PipelineStageNode({ data, selected }: NodeProps) {
   return (
     <div
       onClick={() => stageData.onSelect(stage)}
-      className={`min-w-[280px] max-w-[320px] rounded-[3px] border p-2.5 transition-all cursor-pointer font-mono text-[10px] ${getStatusBorder()}`}
+      className={`min-w-[280px] max-w-[320px] rounded-[3px] border p-2.5 transition-all cursor-pointer font-mono text-xs ${getStatusBorder()}`}
     >
       <Handle
         type="target"
@@ -157,7 +157,7 @@ function PipelineStageNode({ data, selected }: NodeProps) {
           </div>
 
           <span
-            className={`px-1.5 py-0.2 rounded-[2px] text-[8.5px] font-bold uppercase tracking-wider ${
+            className={`px-1.5 py-0.2 rounded-[2px] text-xs font-bold uppercase tracking-wider ${
               isBottleneck
                 ? 'bg-[#EF4444]/20 text-[#EF4444] border border-[#EF4444]/40'
                 : isElevated
@@ -169,7 +169,7 @@ function PipelineStageNode({ data, selected }: NodeProps) {
           </span>
         </div>
 
-        <div className="flex items-center justify-between text-[#A1A1A1] text-[9.5px]">
+        <div className="flex items-center justify-between text-[#A1A1A1] text-xs">
           <span>Single TTFB:</span>
           <span className="tabular-nums font-bold text-[#EDEDED]">{stage.latencyMs}ms</span>
           <span className="text-[#52525B]">|</span>
@@ -184,7 +184,7 @@ function PipelineStageNode({ data, selected }: NodeProps) {
         </div>
 
         {stage.inputPayload && (
-          <div className="pt-1 border-t border-[#22262E]/60 text-[9px]">
+          <div className="pt-1 border-t border-[#22262E]/60 text-xs">
             <div className="text-[#707070] flex items-center justify-between">
               <span>Input:</span>
               <span className="text-[#52525B] truncate max-w-[190px]">{stage.inputPayload}</span>
@@ -193,7 +193,7 @@ function PipelineStageNode({ data, selected }: NodeProps) {
         )}
 
         {isBottleneck && (
-          <div className="mt-1 p-1.5 bg-[#EF4444]/15 border border-[#EF4444]/40 rounded-[2px] text-[#EF4444] text-[9px] flex items-center gap-1.5">
+          <div className="mt-1 p-1.5 bg-[#EF4444]/15 border border-[#EF4444]/40 rounded-[2px] text-[#EF4444] text-xs flex items-center gap-1.5">
             <AlertOctagon className="h-3 w-3 shrink-0" />
             <div className="truncate">
               <strong>{stage.latencyMs}ms (&gt; 200ms SLA):</strong> {stage.rootCause?.summary || 'Elevated query latency'}
@@ -1272,7 +1272,7 @@ COMMIT;
             <span>ISO 29119-3 • {releaseGateVerdict.replace(/_/g, ' ')}</span>
           </div>
 
-          <span className="px-1.5 py-0.5 rounded bg-zinc-800/80 border border-zinc-700/60 text-zinc-400 text-[10px] font-mono shrink-0">
+          <span className="px-1.5 py-0.5 rounded bg-zinc-800/80 border border-zinc-700/60 text-zinc-400 text-xs font-mono shrink-0">
             {unifiedQuality.provenance}
           </span>
 
@@ -1285,7 +1285,7 @@ COMMIT;
             <button
               type="button"
               onClick={handleDownloadMigrationSql}
-              className="h-6 px-2 bg-blue-600/30 border border-blue-500 text-blue-300 hover:bg-blue-600 hover:text-white rounded text-[10px] font-semibold cursor-pointer transition-colors whitespace-nowrap flex items-center gap-1 shrink-0"
+              className="h-6 px-2 bg-blue-600/30 border border-blue-500 text-blue-300 hover:bg-blue-600 hover:text-white rounded text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap flex items-center gap-1 shrink-0"
               title="Download verified SQL migration script to resolve DB lock contention"
             >
               <Download className="w-2.5 h-2.5" />
@@ -1352,7 +1352,7 @@ COMMIT;
           >
             <Terminal className="w-3 h-3 text-sky-400" />
             <span className="hidden sm:inline">Logs</span>
-            <span className="font-mono text-[10px] text-zinc-500">({liveStreamLogs.length})</span>
+            <span className="font-mono text-xs text-zinc-500">({liveStreamLogs.length})</span>
             {isStreamExpanded ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
           </button>
 
@@ -1389,7 +1389,7 @@ COMMIT;
         <div className="bg-[#0B0D12] border border-white/[0.05] rounded-md h-6.5 px-2.5 flex items-center justify-between gap-3 text-[11px] font-mono shrink-0">
           <div className="flex items-center gap-2 min-w-0">
             <span
-              className={`px-1.5 py-0.2 rounded text-[9.5px] font-semibold flex items-center gap-1 shrink-0 ${
+              className={`px-1.5 py-0.2 rounded text-xs font-semibold flex items-center gap-1 shrink-0 ${
                 isRunningAll
                   ? 'bg-amber-950/80 border border-amber-600 text-amber-300 animate-pulse'
                   : 'bg-emerald-950/80 border border-emerald-700/60 text-emerald-300'
@@ -1399,7 +1399,7 @@ COMMIT;
               <span>{isRunningAll ? 'STREAMING' : 'READY'}</span>
             </span>
 
-            <div className="text-zinc-400 truncate text-[10.5px]">
+            <div className="text-zinc-400 truncate text-xs">
               <span className="text-sky-400 font-semibold mr-1.5">
                 [{liveStreamLogs[0]?.timestamp || '18:25:00'}] [{liveStreamLogs[0]?.engineOrTool || 'SYSTEM'}]
               </span>
@@ -1410,7 +1410,7 @@ COMMIT;
           <button
             type="button"
             onClick={() => setIsStreamExpanded(!isStreamExpanded)}
-            className="h-5 px-1.5 bg-zinc-800/80 hover:bg-zinc-700/80 border border-zinc-700/50 text-sky-400 rounded text-[9.5px] font-semibold flex items-center gap-1 cursor-pointer transition-colors shrink-0"
+            className="h-5 px-1.5 bg-zinc-800/80 hover:bg-zinc-700/80 border border-zinc-700/50 text-sky-400 rounded text-xs font-semibold flex items-center gap-1 cursor-pointer transition-colors shrink-0"
           >
             <Terminal className="w-2.5 h-2.5" />
             <span>Logs ({liveStreamLogs.length})</span>
@@ -1423,7 +1423,7 @@ COMMIT;
       {isStreamExpanded && (
         <div className="bg-[#0B0D12] border border-zinc-800 rounded-md p-2 flex flex-col gap-1.5 shrink-0">
           <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1 text-[9px]">
+            <div className="flex items-center gap-1 text-xs">
               {(['ALL', 'AI_PILLAR', 'TOOL_RUNNER', 'E2E_K6'] as const).map((cat) => (
                 <button
                   key={cat}
@@ -1447,13 +1447,13 @@ COMMIT;
             <button
               type="button"
               onClick={() => setLiveStreamLogs([])}
-              className="text-[9px] text-zinc-500 hover:text-zinc-200 cursor-pointer"
+              className="text-xs text-zinc-500 hover:text-zinc-200 cursor-pointer"
             >
               Clear Console
             </button>
           </div>
 
-          <div className="max-h-[140px] overflow-y-auto bg-[#07090D] border border-zinc-900 rounded p-2 space-y-1 font-mono text-[9px]">
+          <div className="max-h-[140px] overflow-y-auto bg-[#07090D] border border-zinc-900 rounded p-2 space-y-1 font-mono text-xs">
             {filteredStreamLogs.map((log) => (
               <div key={log.id} className="flex items-start gap-2 hover:bg-[#11141C] p-0.5 rounded">
                 <span className="text-zinc-500 shrink-0">[{log.timestamp}]</span>
@@ -1462,7 +1462,7 @@ COMMIT;
                 </span>
                 <span className="text-zinc-200 flex-1">{log.message}</span>
                 <span
-                  className={`px-1 py-0.2 rounded text-[8.5px] font-bold shrink-0 ${
+                  className={`px-1 py-0.2 rounded text-xs font-bold shrink-0 ${
                     log.status === 'PASS'
                       ? 'bg-emerald-950/80 text-emerald-300'
                       : log.status === 'RUNNING'
@@ -1648,7 +1648,7 @@ COMMIT;
                   <Smartphone className="w-3.5 h-3.5 text-sky-400 shrink-0" />
                   <span>01. Viewport &amp; Touch</span>
                 </span>
-                <span className="text-[9px] px-1.5 py-0.5 rounded bg-sky-950/60 border border-sky-800/50 text-sky-300 font-mono shrink-0">
+                <span className="text-xs px-1.5 py-0.5 rounded bg-sky-950/60 border border-sky-800/50 text-sky-300 font-mono shrink-0">
                   Playwright
                 </span>
               </div>
@@ -1681,7 +1681,7 @@ COMMIT;
                   <Cpu className="w-3.5 h-3.5 text-amber-400 shrink-0" />
                   <span>02. API &amp; BVA Probes</span>
                 </span>
-                <span className="text-[9px] px-1.5 py-0.5 rounded bg-amber-950/60 border border-amber-800/50 text-amber-300 font-mono shrink-0">
+                <span className="text-xs px-1.5 py-0.5 rounded bg-amber-950/60 border border-amber-800/50 text-amber-300 font-mono shrink-0">
                   REST / BVA
                 </span>
               </div>
@@ -1714,7 +1714,7 @@ COMMIT;
                   <Layers className="w-3.5 h-3.5 text-purple-400 shrink-0" />
                   <span>03. Visual DOM Diff</span>
                 </span>
-                <span className="text-[9px] px-1.5 py-0.5 rounded bg-purple-950/60 border border-purple-800/50 text-purple-300 font-mono shrink-0">
+                <span className="text-xs px-1.5 py-0.5 rounded bg-purple-950/60 border border-purple-800/50 text-purple-300 font-mono shrink-0">
                   Sharp / Vault
                 </span>
               </div>
@@ -1747,7 +1747,7 @@ COMMIT;
                   <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
                   <span>04. Governance Gate</span>
                 </span>
-                <span className={`text-[9px] px-1.5 py-0.5 rounded font-mono shrink-0 ${
+                <span className={`text-xs px-1.5 py-0.5 rounded font-mono shrink-0 ${
                   failedCount > 0 ? 'bg-rose-950/60 border border-rose-800/50 text-rose-300' :
                   warningCount > 0 ? 'bg-amber-950/60 border border-amber-800/50 text-amber-300' :
                   'bg-emerald-950/60 border border-emerald-800/50 text-emerald-300'
@@ -1783,7 +1783,7 @@ COMMIT;
             {/* Left: 4-Stage Live Pipeline Stream View (5 Cols) */}
             <div className="lg:col-span-5 border border-white/[0.07] bg-[#101217] rounded-lg overflow-hidden flex flex-col min-h-[380px]">
               {/* Header with View Mode Switcher */}
-              <div className="p-2 bg-[#161922] border-b border-[#22262E] flex items-center justify-between text-[10px] text-[#8B9BB4] shrink-0">
+              <div className="p-2 bg-[#161922] border-b border-[#22262E] flex items-center justify-between text-xs text-[#8B9BB4] shrink-0">
                 <div className="flex items-center gap-2">
                   <Activity className="h-3.5 w-3.5 text-[#38BDF8]" />
                   <span className="font-bold text-[#EDEDED]">Pipeline Execution Trace</span>
@@ -1792,7 +1792,7 @@ COMMIT;
                   </span>
                 </div>
 
-                <div className="flex items-center gap-1 bg-[#0B0C0E] border border-[#22262E] rounded-[2px] p-0.5 text-[9px]">
+                <div className="flex items-center gap-1 bg-[#0B0C0E] border border-[#22262E] rounded-[2px] p-0.5 text-xs">
                   <button
                     type="button"
                     onClick={() => setPipelineViewMode('CARDS')}
@@ -1874,15 +1874,15 @@ COMMIT;
                       <div className="flex items-center justify-between gap-2 pb-1 border-b border-[#1D2436]">
                         <div className="flex items-center gap-1.5">
                           {stg.icon}
-                          <span className="font-bold text-[#EDEDED] text-[10.5px]">
+                          <span className="font-bold text-[#EDEDED] text-xs">
                             Stage {stg.num}: {stg.title}
                           </span>
                         </div>
-                        <span className={`px-1.5 py-0.2 rounded border text-[9px] font-bold ${stg.badgeColor}`}>
+                        <span className={`px-1.5 py-0.2 rounded border text-xs font-bold ${stg.badgeColor}`}>
                           {stg.badge}
                         </span>
                       </div>
-                      <div className="mt-1.5 space-y-0.5 text-[9.5px]">
+                      <div className="mt-1.5 space-y-0.5 text-xs">
                         <div className="text-[#8B9BB4] font-mono truncate">
                           Target: <strong className="text-[#E2E8F0]">{stg.target}</strong>
                         </div>
@@ -1892,14 +1892,14 @@ COMMIT;
                       </div>
                       {stg.isBottleneck && (
                         <div className="mt-2 pt-1.5 border-t border-amber-900/50 flex items-center justify-between">
-                          <span className="text-[9px] text-amber-300 font-semibold flex items-center gap-1">
+                          <span className="text-xs text-amber-300 font-semibold flex items-center gap-1">
                             <AlertTriangle className="h-3 w-3 text-amber-400 shrink-0" />
                             <span>Remediation index advisable for foreign key lookup under concurrency.</span>
                           </span>
                           <button
                             type="button"
                             onClick={handleDownloadMigrationSql}
-                            className="px-2 py-0.5 bg-blue-600 hover:bg-blue-500 text-white rounded-[2px] font-bold text-[9px] cursor-pointer flex items-center gap-1"
+                            className="px-2 py-0.5 bg-blue-600 hover:bg-blue-500 text-white rounded-[2px] font-bold text-xs cursor-pointer flex items-center gap-1"
                           >
                             <Download className="h-2.5 w-2.5" />
                             <span>Download Migration SQL</span>
@@ -1949,7 +1949,7 @@ COMMIT;
 
                 <div className="flex items-center gap-1.5">
                   {/* Status Filters */}
-                  <div className="flex items-center bg-[#0B0C0E] border border-[#22262E] rounded-[2px] p-0.5 text-[9.5px]">
+                  <div className="flex items-center bg-[#0B0C0E] border border-[#22262E] rounded-[2px] p-0.5 text-xs">
                     {(warningCount > 0
                       ? (['ALL', 'PASSED', 'WARNING', 'FAILED'] as const)
                       : (['ALL', 'PASSED', 'FAILED'] as const)
@@ -1983,7 +1983,7 @@ COMMIT;
                       value={testSearch}
                       onChange={(e) => setTestSearch(e.target.value)}
                       placeholder="Search test or module..."
-                      className="h-6 pl-6 pr-2 bg-[#0B0C0E] border border-[#22262E] rounded-[2px] text-[10px] text-[#EDEDED] placeholder-[#64748B] focus:border-blue-500 outline-none w-[160px]"
+                      className="h-6 pl-6 pr-2 bg-[#0B0C0E] border border-[#22262E] rounded-[2px] text-xs text-[#EDEDED] placeholder-[#64748B] focus:border-blue-500 outline-none w-[160px]"
                     />
                   </div>
                 </div>
@@ -2039,7 +2039,7 @@ COMMIT;
                           <span className="font-bold text-[#EDEDED] font-mono shrink-0">{t.testId}</span>
                           {t.moduleName && (
                             <span
-                              className="px-1.5 py-0.5 bg-blue-950/60 text-blue-300 border border-blue-800/40 rounded text-[9px] font-mono shrink-0"
+                              className="px-1.5 py-0.5 bg-blue-950/60 text-blue-300 border border-blue-800/40 rounded text-xs font-mono shrink-0"
                               title={t.moduleName}
                             >
                               {getModuleBadge(t.moduleName)}
@@ -2049,11 +2049,11 @@ COMMIT;
                         </div>
 
                         <div className="flex items-center gap-2 shrink-0">
-                          <span className="text-[#8B9BB4] text-[10px] tabular-nums font-mono">
+                          <span className="text-[#8B9BB4] text-xs tabular-nums font-mono">
                             {t.durationMs}ms
                           </span>
                           <span
-                            className={`px-1.5 py-0.2 rounded-[2px] text-[9px] font-bold ${
+                            className={`px-1.5 py-0.2 rounded-[2px] text-xs font-bold ${
                               isPassed
                                 ? 'bg-emerald-950/70 text-emerald-300 border border-emerald-700/60'
                                 : isWarning
@@ -2071,7 +2071,7 @@ COMMIT;
                       </button>
 
                       {isExpanded && (
-                        <div className="px-3 pb-2.5 pt-1 border-t border-[#22262E] text-[10.5px] space-y-2">
+                        <div className="px-3 pb-2.5 pt-1 border-t border-[#22262E] text-xs space-y-2">
                           <div className="flex flex-wrap items-center gap-4 text-[#8B9BB4]">
                             <span>
                               Rule Ref: <strong className="text-[#EDEDED]">{t.ruleRef || 'VR-AST-01'}</strong>
@@ -2085,7 +2085,7 @@ COMMIT;
                           </div>
 
                           <div className="space-y-1">
-                            <span className="text-[#8B9BB4] font-bold uppercase text-[9.5px]">
+                            <span className="text-[#8B9BB4] font-bold uppercase text-xs">
                               Step Execution Assertions:
                             </span>
                             {t.steps.map((stg) => (
@@ -2094,7 +2094,7 @@ COMMIT;
                                 className="flex items-start gap-2 bg-[#111317] p-1.5 rounded-[2px] border border-[#22262E]"
                               >
                                 <span
-                                  className={`px-1 py-0.2 rounded text-[9px] font-bold shrink-0 ${
+                                  className={`px-1 py-0.2 rounded text-xs font-bold shrink-0 ${
                                     stg.status === 'PASSED'
                                       ? 'bg-emerald-950/80 text-emerald-300'
                                       : 'bg-rose-950/80 text-rose-300'
@@ -2104,7 +2104,7 @@ COMMIT;
                                 </span>
                                 <div className="flex-1 truncate">
                                   <div className="text-[#EDEDED]">{stg.action}</div>
-                                  <div className="text-[#707070] text-[10px]">
+                                  <div className="text-[#707070] text-xs">
                                     Actual: <span className="text-[#A1A1A1]">{stg.actual}</span>
                                   </div>
                                 </div>
@@ -2114,10 +2114,10 @@ COMMIT;
 
                           {t.errorPayload && (
                             <div className="p-2 bg-rose-950/20 border border-rose-800/40 rounded-[2px] space-y-1">
-                              <span className="text-rose-400 font-bold uppercase text-[9.5px]">
+                              <span className="text-rose-400 font-bold uppercase text-xs">
                                 Diagnostics &amp; Response Payload:
                               </span>
-                              <pre className="text-[10px] text-rose-300 overflow-x-auto p-1 bg-[#060709] rounded border border-rose-800/30">
+                              <pre className="text-xs text-rose-300 overflow-x-auto p-1 bg-[#060709] rounded border border-rose-800/30">
                                 {JSON.stringify(t.errorPayload, null, 2)}
                               </pre>
                             </div>
@@ -2213,7 +2213,7 @@ COMMIT;
                     </span>
                     <div className="flex items-center gap-1.5 shrink-0">
                       <span
-                        className={`text-[9px] px-1.5 py-0.5 rounded font-mono font-medium flex items-center gap-1 ${
+                        className={`text-xs px-1.5 py-0.5 rounded font-mono font-medium flex items-center gap-1 ${
                           isRunning
                             ? 'bg-amber-950/80 text-amber-300 border border-amber-600/60 animate-pulse'
                             : 'bg-emerald-950/60 text-emerald-300 border border-emerald-800/50'
@@ -2227,7 +2227,7 @@ COMMIT;
                         type="button"
                         onClick={() => handleRunSinglePillar(pillar.id, `${pillar.number}. ${pillar.name}`)}
                         disabled={isRunning}
-                        className="h-5 px-1.5 rounded bg-blue-600/20 hover:bg-blue-600 text-blue-300 hover:text-white border border-blue-500/40 text-[9.5px] font-medium flex items-center gap-0.5 cursor-pointer transition-colors disabled:opacity-50"
+                        className="h-5 px-1.5 rounded bg-blue-600/20 hover:bg-blue-600 text-blue-300 hover:text-white border border-blue-500/40 text-xs font-medium flex items-center gap-0.5 cursor-pointer transition-colors disabled:opacity-50"
                         title={`Re-test ${pillar.name} individually`}
                       >
                         <Play className="h-2 w-2 fill-current" />
@@ -2259,7 +2259,7 @@ COMMIT;
                   <Activity className="h-4 w-4 text-pink-400" />
                   <span>AI Root-Cause Anomaly Clusters (LG_LOG_CLUSTER)</span>
                 </span>
-                <span className="text-[9px] px-1.5 py-0.2 rounded bg-pink-950/70 border border-pink-700/60 text-pink-300 font-bold">
+                <span className="text-xs px-1.5 py-0.2 rounded bg-pink-950/70 border border-pink-700/60 text-pink-300 font-bold">
                   Multi-Tier Clustering
                 </span>
               </div>
@@ -2300,18 +2300,18 @@ COMMIT;
                     className="p-2.5 bg-[#131720] border border-[#21293B] rounded-[3px] space-y-1"
                   >
                     <div className="flex items-center justify-between">
-                      <span className="font-bold text-[#EDEDED] text-[10.5px]">{cluster.id}</span>
+                      <span className="font-bold text-[#EDEDED] text-xs">{cluster.id}</span>
                       <div className="flex items-center gap-1.5">
-                        <span className="text-[9px] px-1.5 py-0.2 rounded bg-[#1A2234] text-[#8B9BB4]">
+                        <span className="text-xs px-1.5 py-0.2 rounded bg-[#1A2234] text-[#8B9BB4]">
                           {cluster.cat}
                         </span>
-                        <span className="text-[9px] font-bold text-emerald-400">
+                        <span className="text-xs font-bold text-emerald-400">
                           {cluster.conf} Conf
                         </span>
                       </div>
                     </div>
-                    <p className="text-[10px] text-[#8B9BB4]">{cluster.desc}</p>
-                    <div className="text-[9.5px] text-[#38BDF8] pt-1 border-t border-[#1D2538] flex items-center gap-1">
+                    <p className="text-xs text-[#8B9BB4]">{cluster.desc}</p>
+                    <div className="text-xs text-[#38BDF8] pt-1 border-t border-[#1D2538] flex items-center gap-1">
                       <span className="font-bold">Mitigation:</span>
                       <span>{cluster.fix}</span>
                     </div>
@@ -2328,10 +2328,10 @@ COMMIT;
                   <span>5 AI Guardrails Verification Checklist</span>
                 </span>
                 <div className="flex items-center gap-1.5">
-                  <span className="text-[9px] px-1.5 py-0.2 rounded bg-blue-950/70 border border-blue-700/60 text-blue-300 font-mono font-bold">
+                  <span className="text-xs px-1.5 py-0.2 rounded bg-blue-950/70 border border-blue-700/60 text-blue-300 font-mono font-bold">
                     RULE_BASED_HEURISTIC
                   </span>
-                  <span className="text-[9px] px-1.5 py-0.2 rounded bg-emerald-950/70 border border-emerald-700/60 text-emerald-300 font-bold">
+                  <span className="text-xs px-1.5 py-0.2 rounded bg-emerald-950/70 border border-emerald-700/60 text-emerald-300 font-bold">
                     Active Security Lock
                   </span>
                 </div>
@@ -2377,14 +2377,14 @@ COMMIT;
                     <div className="space-y-1 min-w-0">
                       <div className="flex items-center gap-1.5">
                         <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
-                        <span className="font-bold text-[#EDEDED] text-[10.5px]">{guard.title}</span>
+                        <span className="font-bold text-[#EDEDED] text-xs">{guard.title}</span>
                       </div>
-                      <p className="text-[10px] text-[#8B9BB4] leading-relaxed">{guard.desc}</p>
-                      <span className="text-[9px] font-bold text-emerald-400 block pt-0.5">
+                      <p className="text-xs text-[#8B9BB4] leading-relaxed">{guard.desc}</p>
+                      <span className="text-xs font-bold text-emerald-400 block pt-0.5">
                         {guard.status}
                       </span>
                     </div>
-                    <span className="text-[9px] font-extrabold px-2 py-0.5 rounded bg-emerald-950/80 border border-emerald-700/60 text-emerald-300 shrink-0">
+                    <span className="text-xs font-extrabold px-2 py-0.5 rounded bg-emerald-950/80 border border-emerald-700/60 text-emerald-300 shrink-0">
                       {guard.badge}
                     </span>
                   </div>
@@ -2433,7 +2433,7 @@ COMMIT;
                   key={s.id}
                   type="button"
                   onClick={() => setActiveScriptTab(s.id as typeof activeScriptTab)}
-                  className={`h-7 px-2.5 rounded-[3px] flex items-center gap-1.5 transition-colors cursor-pointer text-[10.5px] font-bold ${
+                  className={`h-7 px-2.5 rounded-[3px] flex items-center gap-1.5 transition-colors cursor-pointer text-xs font-bold ${
                     activeScriptTab === s.id
                       ? 'bg-[#1E2330] text-[#EDEDED] border border-blue-500'
                       : 'text-[#8B9BB4] hover:text-[#EDEDED] border border-transparent hover:bg-[#111317]'
@@ -2441,7 +2441,7 @@ COMMIT;
                 >
                   {s.icon}
                   <span>{s.name}</span>
-                  <span className="text-[8.5px] px-1 rounded bg-[#0B0C0E] text-[#8B9BB4]">{s.tag}</span>
+                  <span className="text-xs px-1 rounded bg-[#0B0C0E] text-[#8B9BB4]">{s.tag}</span>
                 </button>
               ))}
             </div>
@@ -2460,7 +2460,7 @@ COMMIT;
                       : k6ScriptCode;
                   handleCopyCode(code, activeScriptTab);
                 }}
-                className="flex items-center gap-1 h-6 px-2.5 text-[10px] text-[#A1A1A1] hover:text-white bg-[#0B0C0E] border border-[#22262E] rounded-[2px] cursor-pointer"
+                className="flex items-center gap-1 h-6 px-2.5 text-xs text-[#A1A1A1] hover:text-white bg-[#0B0C0E] border border-[#22262E] rounded-[2px] cursor-pointer"
               >
                 {copiedKey === activeScriptTab ? (
                   <>
@@ -2488,7 +2488,7 @@ COMMIT;
                     downloadFile(`${slug}-load.k6.js`, k6ScriptCode, 'application/javascript');
                   }
                 }}
-                className="flex items-center gap-1 h-6 px-2.5 text-[10px] bg-blue-600 hover:bg-blue-500 text-white rounded-[2px] font-bold cursor-pointer"
+                className="flex items-center gap-1 h-6 px-2.5 text-xs bg-blue-600 hover:bg-blue-500 text-white rounded-[2px] font-bold cursor-pointer"
               >
                 <Download className="h-3 w-3" />
                 <span>Download</span>
@@ -2544,7 +2544,7 @@ COMMIT;
                 <span className="font-bold text-[11px] text-[#EDEDED] block">
                   {isId ? '16 Alat Otomasi & Ekosistem CI/CD' : '16 Automation Tools & CI/CD Ecosystem'}
                 </span>
-                <span className="text-[9.5px] text-[#8B9BB4]">
+                <span className="text-xs text-[#8B9BB4]">
                   {isId
                     ? 'Ekspor berkas pengujian, kontrak API teruji, dan integrasi pipeline CI/CD.'
                     : 'Testing artifact exports, verified API contracts, and CI/CD pipeline integrations.'}
@@ -2556,7 +2556,7 @@ COMMIT;
               type="button"
               onClick={handleRunAll16Tools}
               disabled={isRunningAll}
-              className="h-7 px-3 rounded-[3px] bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-bold text-[10px] flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shadow-sm"
+              className="h-7 px-3 rounded-[3px] bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-bold text-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shadow-sm"
             >
               {isRunningAll ? (
                 <>
@@ -2581,7 +2581,7 @@ COMMIT;
                   <Smartphone className="h-4 w-4 text-[#38BDF8]" />
                   <span>1. UI &amp; Mobile E2E Suite</span>
                 </span>
-                <span className="text-[9px] px-2 py-0.2 rounded bg-sky-950/80 text-sky-300 font-bold border border-sky-800/50">
+                <span className="text-xs px-2 py-0.2 rounded bg-sky-950/80 text-sky-300 font-bold border border-sky-800/50">
                   4 Tools
                 </span>
               </div>
@@ -2628,12 +2628,12 @@ COMMIT;
                       <div className="min-w-0 flex-1 space-y-1">
                         <div className="flex items-center gap-2 flex-wrap">
                           {tool.icon}
-                          <span className="font-bold text-[#EDEDED] text-[10.5px]">{tool.name}</span>
-                          <span className="text-[9px] px-1.5 py-0.2 rounded bg-[#1A2234] text-[#8B9BB4] font-mono">
+                          <span className="font-bold text-[#EDEDED] text-xs">{tool.name}</span>
+                          <span className="text-xs px-1.5 py-0.2 rounded bg-[#1A2234] text-[#8B9BB4] font-mono">
                             {tool.ext}
                           </span>
                           <span
-                            className={`text-[8.5px] px-1.5 py-0.2 rounded font-bold ${
+                            className={`text-xs px-1.5 py-0.2 rounded font-bold ${
                               isToolRunning
                                 ? 'bg-amber-950/80 text-amber-300 border border-amber-600 animate-pulse'
                                 : stat?.status === 'VERIFIED'
@@ -2648,7 +2648,7 @@ COMMIT;
                               : (isId ? 'Belum dijalankan' : 'NOT_RUN')}
                           </span>
                         </div>
-                        <p className="text-[9.5px] text-[#38BDF8] font-mono truncate">
+                        <p className="text-xs text-[#38BDF8] font-mono truncate">
                           {getToolLiveEvidence(tool.key, stat?.liveEvidence)}
                         </p>
                       </div>
@@ -2658,7 +2658,7 @@ COMMIT;
                           type="button"
                           onClick={() => handleRunSingleTool(tool.key, tool.name)}
                           disabled={isToolRunning}
-                          className="h-6 px-2.5 rounded bg-blue-600/30 hover:bg-blue-600 text-blue-300 hover:text-white border border-blue-500/50 text-[9.5px] font-bold flex items-center gap-1 cursor-pointer transition-colors"
+                          className="h-6 px-2.5 rounded bg-blue-600/30 hover:bg-blue-600 text-blue-300 hover:text-white border border-blue-500/50 text-xs font-bold flex items-center gap-1 cursor-pointer transition-colors"
                           title={`Execute live probe for ${tool.name}`}
                         >
                           <Play className="h-2.5 w-2.5 fill-current" />
@@ -2668,7 +2668,7 @@ COMMIT;
                         <a
                           href={`/api/sdlc/automation-bundle?format=${tool.fmt}${projectParam}`}
                           download={`${slug}-${tool.fmt}${tool.ext}`}
-                          className="h-6 px-2.5 rounded bg-[#1A202C] hover:bg-[#252E3E] text-[#E2E8F0] border border-[#2D3748] text-[9.5px] font-bold flex items-center gap-1 transition-colors"
+                          className="h-6 px-2.5 rounded bg-[#1A202C] hover:bg-[#252E3E] text-[#E2E8F0] border border-[#2D3748] text-xs font-bold flex items-center gap-1 transition-colors"
                         >
                           <Download className="h-2.5 w-2.5" />
                           <span>Export</span>
@@ -2687,7 +2687,7 @@ COMMIT;
                   <Cpu className="h-4 w-4 text-amber-400" />
                   <span>2. API Contract &amp; Security</span>
                 </span>
-                <span className="text-[9px] px-2 py-0.2 rounded bg-amber-950/80 text-amber-300 font-bold border border-amber-800/50">
+                <span className="text-xs px-2 py-0.2 rounded bg-amber-950/80 text-amber-300 font-bold border border-amber-800/50">
                   4 Tools
                 </span>
               </div>
@@ -2734,14 +2734,14 @@ COMMIT;
                       <div className="min-w-0 flex-1 space-y-1">
                         <div className="flex items-center gap-2 flex-wrap">
                           {tool.icon}
-                          <span className="font-bold text-[#EDEDED] text-[10.5px]">{tool.name}</span>
-                          <span className="text-[9px] px-1.5 py-0.2 rounded bg-[#1A2234] text-[#8B9BB4] font-mono">
+                          <span className="font-bold text-[#EDEDED] text-xs">{tool.name}</span>
+                          <span className="text-xs px-1.5 py-0.2 rounded bg-[#1A2234] text-[#8B9BB4] font-mono">
                             {tool.ext}
                           </span>
                           {tool.key === 'k6' ? (
                             <div className="flex items-center gap-1.5">
                               <span
-                                className={`text-[8.5px] px-1.5 py-0.2 rounded font-bold ${
+                                className={`text-xs px-1.5 py-0.2 rounded font-bold ${
                                   isToolRunning
                                     ? 'bg-amber-950/80 text-amber-300 border border-amber-600 animate-pulse'
                                     : k6Metrics.provenance === 'MEASURED_K6'
@@ -2763,7 +2763,7 @@ COMMIT;
                             </div>
                           ) : (
                             <span
-                              className={`text-[8.5px] px-1.5 py-0.2 rounded font-bold ${
+                              className={`text-xs px-1.5 py-0.2 rounded font-bold ${
                                 isToolRunning
                                   ? 'bg-amber-950/80 text-amber-300 border border-amber-600 animate-pulse'
                                   : stat?.status === 'VERIFIED'
@@ -2779,7 +2779,7 @@ COMMIT;
                             </span>
                           )}
                         </div>
-                        <p className="text-[9.5px] text-[#38BDF8] font-mono truncate">
+                        <p className="text-xs text-[#38BDF8] font-mono truncate">
                           {getToolLiveEvidence(tool.key, stat?.liveEvidence)}
                         </p>
                       </div>
@@ -2789,7 +2789,7 @@ COMMIT;
                           type="button"
                           onClick={() => handleRunSingleTool(tool.key, tool.name)}
                           disabled={isToolRunning}
-                          className="h-6 px-2.5 rounded bg-blue-600/30 hover:bg-blue-600 text-blue-300 hover:text-white border border-blue-500/50 text-[9.5px] font-bold flex items-center gap-1 cursor-pointer transition-colors"
+                          className="h-6 px-2.5 rounded bg-blue-600/30 hover:bg-blue-600 text-blue-300 hover:text-white border border-blue-500/50 text-xs font-bold flex items-center gap-1 cursor-pointer transition-colors"
                           title={`Execute live probe for ${tool.name}`}
                         >
                           <Play className="h-2.5 w-2.5 fill-current" />
@@ -2800,7 +2800,7 @@ COMMIT;
                           <button
                             type="button"
                             onClick={() => downloadFile(`${slug}-load.k6.js`, k6ScriptCode, 'application/javascript')}
-                            className="h-6 px-2.5 rounded bg-[#1A202C] hover:bg-[#252E3E] text-[#E2E8F0] border border-[#2D3748] text-[9.5px] font-bold flex items-center gap-1 transition-colors"
+                            className="h-6 px-2.5 rounded bg-[#1A202C] hover:bg-[#252E3E] text-[#E2E8F0] border border-[#2D3748] text-xs font-bold flex items-center gap-1 transition-colors"
                           >
                             <Download className="h-2.5 w-2.5" />
                             <span>Export</span>
@@ -2809,7 +2809,7 @@ COMMIT;
                           <a
                             href={`/api/sdlc/automation-bundle?format=${tool.fmt}${projectParam}`}
                             download={`${slug}-${tool.fmt}${tool.ext}`}
-                            className="h-6 px-2.5 rounded bg-[#1A202C] hover:bg-[#252E3E] text-[#E2E8F0] border border-[#2D3748] text-[9.5px] font-bold flex items-center gap-1 transition-colors"
+                            className="h-6 px-2.5 rounded bg-[#1A202C] hover:bg-[#252E3E] text-[#E2E8F0] border border-[#2D3748] text-xs font-bold flex items-center gap-1 transition-colors"
                           >
                             <Download className="h-2.5 w-2.5" />
                             <span>Export</span>
@@ -2829,7 +2829,7 @@ COMMIT;
                   <Database className="h-4 w-4 text-purple-400" />
                   <span>3. Agile &amp; Defect Hub</span>
                 </span>
-                <span className="text-[9px] px-2 py-0.2 rounded bg-purple-950/80 text-purple-300 font-bold border border-purple-800/50">
+                <span className="text-xs px-2 py-0.2 rounded bg-purple-950/80 text-purple-300 font-bold border border-purple-800/50">
                   4 Tools
                 </span>
               </div>
@@ -2876,12 +2876,12 @@ COMMIT;
                       <div className="min-w-0 flex-1 space-y-1">
                         <div className="flex items-center gap-2 flex-wrap">
                           {tool.icon}
-                          <span className="font-bold text-[#EDEDED] text-[10.5px]">{tool.name}</span>
-                          <span className="text-[9px] px-1.5 py-0.2 rounded bg-[#1A2234] text-[#8B9BB4] font-mono">
+                          <span className="font-bold text-[#EDEDED] text-xs">{tool.name}</span>
+                          <span className="text-xs px-1.5 py-0.2 rounded bg-[#1A2234] text-[#8B9BB4] font-mono">
                             {tool.ext}
                           </span>
                           <span
-                            className={`text-[8.5px] px-1.5 py-0.2 rounded font-bold ${
+                            className={`text-xs px-1.5 py-0.2 rounded font-bold ${
                               isToolRunning
                                 ? 'bg-amber-950/80 text-amber-300 border border-amber-600 animate-pulse'
                                 : 'bg-zinc-800/80 text-zinc-300 border border-zinc-700/60'
@@ -2892,7 +2892,7 @@ COMMIT;
                               : (isId ? 'Ekspor berkas (tidak terhubung)' : 'File export (disconnected)')}
                           </span>
                         </div>
-                        <p className="text-[9.5px] text-[#38BDF8] font-mono truncate">
+                        <p className="text-xs text-[#38BDF8] font-mono truncate">
                           {getToolLiveEvidence(tool.key, stat?.liveEvidence)}
                         </p>
                       </div>
@@ -2902,7 +2902,7 @@ COMMIT;
                           type="button"
                           onClick={() => handleRunSingleTool(tool.key, tool.name)}
                           disabled={isToolRunning}
-                          className="h-6 px-2.5 rounded bg-blue-600/30 hover:bg-blue-600 text-blue-300 hover:text-white border border-blue-500/50 text-[9.5px] font-bold flex items-center gap-1 cursor-pointer transition-colors"
+                          className="h-6 px-2.5 rounded bg-blue-600/30 hover:bg-blue-600 text-blue-300 hover:text-white border border-blue-500/50 text-xs font-bold flex items-center gap-1 cursor-pointer transition-colors"
                           title={`Execute live probe for ${tool.name}`}
                         >
                           <Play className="h-2.5 w-2.5 fill-current" />
@@ -2912,7 +2912,7 @@ COMMIT;
                         <a
                           href={`/api/sdlc/automation-bundle?format=${tool.fmt}${projectParam}`}
                           download={`${slug}-${tool.name.toLowerCase().replace(/\s+/g, '-')}${tool.ext}`}
-                          className="h-6 px-2.5 rounded bg-[#1A202C] hover:bg-[#252E3E] text-[#E2E8F0] border border-[#2D3748] text-[9.5px] font-bold flex items-center gap-1 transition-colors"
+                          className="h-6 px-2.5 rounded bg-[#1A202C] hover:bg-[#252E3E] text-[#E2E8F0] border border-[#2D3748] text-xs font-bold flex items-center gap-1 transition-colors"
                         >
                           <Download className="h-2.5 w-2.5" />
                           <span>Export</span>
@@ -2931,7 +2931,7 @@ COMMIT;
                   <ShieldCheck className="h-4 w-4 text-emerald-400" />
                   <span>4. AI Eval &amp; CI/CD Gate</span>
                 </span>
-                <span className="text-[9px] px-2 py-0.2 rounded bg-emerald-950/80 text-emerald-300 font-bold border border-emerald-800/50">
+                <span className="text-xs px-2 py-0.2 rounded bg-emerald-950/80 text-emerald-300 font-bold border border-emerald-800/50">
                   4 Tools
                 </span>
               </div>
@@ -2978,12 +2978,12 @@ COMMIT;
                       <div className="min-w-0 flex-1 space-y-1">
                         <div className="flex items-center gap-2 flex-wrap">
                           {tool.icon}
-                          <span className="font-bold text-[#EDEDED] text-[10.5px]">{tool.name}</span>
-                          <span className="text-[9px] px-1.5 py-0.2 rounded bg-[#1A2234] text-[#8B9BB4] font-mono">
+                          <span className="font-bold text-[#EDEDED] text-xs">{tool.name}</span>
+                          <span className="text-xs px-1.5 py-0.2 rounded bg-[#1A2234] text-[#8B9BB4] font-mono">
                             {tool.ext}
                           </span>
                           <span
-                            className={`text-[8.5px] px-1.5 py-0.2 rounded font-bold ${
+                            className={`text-xs px-1.5 py-0.2 rounded font-bold ${
                               isToolRunning
                                 ? 'bg-amber-950/80 text-amber-300 border border-amber-600 animate-pulse'
                                 : 'bg-zinc-800/80 text-zinc-300 border border-zinc-700/60'
@@ -2994,7 +2994,7 @@ COMMIT;
                               : (isId ? 'Ekspor berkas (tidak terhubung)' : 'File export (disconnected)')}
                           </span>
                         </div>
-                        <p className="text-[9.5px] text-[#38BDF8] font-mono truncate">
+                        <p className="text-xs text-[#38BDF8] font-mono truncate">
                           {getToolLiveEvidence(tool.key, stat?.liveEvidence)}
                         </p>
                       </div>
@@ -3004,7 +3004,7 @@ COMMIT;
                           type="button"
                           onClick={() => handleRunSingleTool(tool.key, tool.name)}
                           disabled={isToolRunning}
-                          className="h-6 px-2.5 rounded bg-blue-600/30 hover:bg-blue-600 text-blue-300 hover:text-white border border-blue-500/50 text-[9.5px] font-bold flex items-center gap-1 cursor-pointer transition-colors"
+                          className="h-6 px-2.5 rounded bg-blue-600/30 hover:bg-blue-600 text-blue-300 hover:text-white border border-blue-500/50 text-xs font-bold flex items-center gap-1 cursor-pointer transition-colors"
                           title={`Execute live probe for ${tool.name}`}
                         >
                           <Play className="h-2.5 w-2.5 fill-current" />
@@ -3022,7 +3022,7 @@ COMMIT;
                               });
                               downloadFile('onespec-qa.yml', yml, 'text/yaml');
                             }}
-                            className="h-6 px-2.5 rounded bg-[#1A202C] hover:bg-[#252E3E] text-[#E2E8F0] border border-[#2D3748] text-[9.5px] font-bold flex items-center gap-1 transition-colors"
+                            className="h-6 px-2.5 rounded bg-[#1A202C] hover:bg-[#252E3E] text-[#E2E8F0] border border-[#2D3748] text-xs font-bold flex items-center gap-1 transition-colors"
                           >
                             <Download className="h-2.5 w-2.5" />
                             <span>Export</span>
@@ -3038,7 +3038,7 @@ COMMIT;
                               });
                               downloadFile('.gitlab-ci.yml', gitlabYml, 'text/yaml');
                             }}
-                            className="h-6 px-2.5 rounded bg-[#1A202C] hover:bg-[#252E3E] text-[#E2E8F0] border border-[#2D3748] text-[9.5px] font-bold flex items-center gap-1 transition-colors"
+                            className="h-6 px-2.5 rounded bg-[#1A202C] hover:bg-[#252E3E] text-[#E2E8F0] border border-[#2D3748] text-xs font-bold flex items-center gap-1 transition-colors"
                           >
                             <Download className="h-2.5 w-2.5" />
                             <span>Export</span>
@@ -3047,7 +3047,7 @@ COMMIT;
                           <a
                             href={`/api/sdlc/automation-bundle?format=${tool.fmt}${projectParam}`}
                             download={`${slug}-${tool.name.toLowerCase().replace(/\s+/g, '-')}${tool.ext}`}
-                            className="h-6 px-2.5 rounded bg-[#1A202C] hover:bg-[#252E3E] text-[#E2E8F0] border border-[#2D3748] text-[9.5px] font-bold flex items-center gap-1 transition-colors"
+                            className="h-6 px-2.5 rounded bg-[#1A202C] hover:bg-[#252E3E] text-[#E2E8F0] border border-[#2D3748] text-xs font-bold flex items-center gap-1 transition-colors"
                           >
                             <Download className="h-2.5 w-2.5" />
                             <span>Export</span>

@@ -160,26 +160,26 @@ export function EnterpriseNextGenCommandDeck({
         {/* 4 Executive KPI Cards */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5">
           <div className="p-2.5 rounded-[3px] bg-[#16191F] border border-[#22262E]">
-            <div className="text-[10.5px] text-[#A1A1A1]">{isId ? 'Eliminasi Ketergantungan Developer (Bus-Factor)' : 'Bus-Factor Elimination'}</div>
+            <div className="text-xs text-[#A1A1A1]">{isId ? 'Eliminasi Ketergantungan Developer (Bus-Factor)' : 'Bus-Factor Elimination'}</div>
             <div className="text-base font-bold text-emerald-400 tabular-nums mt-0.5">{sreCard.busFactorEliminationPercent}% TERDOKUMENTASI</div>
-            <div className="text-[10.5px] text-[#707070]">{featureModules.length} Modul, {compiledState.discoveryResult?.apiEndpoints?.length || 0} API, {compiledState.discoveryResult?.databaseTables?.length || 0} Tabel DB</div>
+            <div className="text-xs text-[#707070]">{featureModules.length} Modul, {compiledState.discoveryResult?.apiEndpoints?.length || 0} API, {compiledState.discoveryResult?.databaseTables?.length || 0} Tabel DB</div>
           </div>
           <div className="p-2.5 rounded-[3px] bg-[#16191F] border border-[#22262E]">
-            <div className="text-[10.5px] text-[#A1A1A1]">{isId ? 'Skor Kesiapan Produksi SRE (6 Gate)' : 'SRE Production Readiness'}</div>
+            <div className="text-xs text-[#A1A1A1]">{isId ? 'Skor Kesiapan Produksi SRE (6 Gate)' : 'SRE Production Readiness'}</div>
             <div className="text-base font-bold text-blue-400 tabular-nums mt-0.5">{sreCard.overallSreScore}% READY</div>
-            <div className="text-[10.5px] text-[#707070]">ISO/IEC 25010 & OpenAPI 3.1</div>
+            <div className="text-xs text-[#707070]">ISO/IEC 25010 & OpenAPI 3.1</div>
           </div>
           <div className="p-2.5 rounded-[3px] bg-[#16191F] border border-[#22262E]">
-            <div className="text-[10.5px] text-[#A1A1A1]">{isId ? 'Status Versi & Perubahan (1:1 Sync)' : 'Version & 1:1 Change State'}</div>
+            <div className="text-xs text-[#A1A1A1]">{isId ? 'Status Versi & Perubahan (1:1 Sync)' : 'Version & 1:1 Change State'}</div>
             <div className="text-base font-bold text-amber-300 tabular-nums mt-0.5">
               {regressionDiff ? `${regressionDiff.previousVersion} ➔ ${regressionDiff.newVersion}` : 'v1.0.0 (Baseline)'}
             </div>
-            <div className="text-[10.5px] text-[#707070]">{regressionDiff?.autoChangeRequestId || 'CR-AUTO-001'}</div>
+            <div className="text-xs text-[#707070]">{regressionDiff?.autoChangeRequestId || 'CR-AUTO-001'}</div>
           </div>
           <div className="p-2.5 rounded-[3px] bg-[#16191F] border border-[#22262E]">
-            <div className="text-[10.5px] text-[#A1A1A1]">{isId ? 'Penghematan Jam Kerja (BA/SA/QA/Doc)' : 'Engineering Hours Saved'}</div>
+            <div className="text-xs text-[#A1A1A1]">{isId ? 'Penghematan Jam Kerja (BA/SA/QA/Doc)' : 'Engineering Hours Saved'}</div>
             <div className="text-base font-bold text-emerald-300 tabular-nums mt-0.5">{sreCard.manHoursSavedTotal} Jam Kerja</div>
-            <div className="text-[10.5px] text-[#707070]">BA:{sreCard.roleHoursSaved.baAndPmHours}j | SA:{sreCard.roleHoursSaved.systemAnalystAndArchHours}j | QA:{sreCard.roleHoursSaved.qaAndSdetHours}j</div>
+            <div className="text-xs text-[#707070]">BA:{sreCard.roleHoursSaved.baAndPmHours}j | SA:{sreCard.roleHoursSaved.systemAnalystAndArchHours}j | QA:{sreCard.roleHoursSaved.qaAndSdetHours}j</div>
           </div>
         </div>
 
@@ -189,11 +189,11 @@ export function EnterpriseNextGenCommandDeck({
             <div key={g.gateId} className="p-2 rounded-[3px] bg-[#0B0C0E] border border-[#22262E] flex flex-col justify-between">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[11px] font-semibold text-[#EDEDED]">{isId ? g.gateNameId : g.gateNameEn}</span>
-                <span className="px-1.5 py-0.5 rounded-[2px] text-[10px] font-mono font-bold bg-emerald-950 text-emerald-300 border border-emerald-600/40 tabular-nums">
+                <span className="px-1.5 py-0.5 rounded-[2px] text-xs font-mono font-bold bg-emerald-950 text-emerald-300 border border-emerald-600/40 tabular-nums">
                   {g.scorePercent}% {g.status}
                 </span>
               </div>
-              <div className="text-[10.5px] text-[#A1A1A1] mt-1">{g.evidenceId}</div>
+              <div className="text-xs text-[#A1A1A1] mt-1">{g.evidenceId}</div>
             </div>
           ))}
         </div>
@@ -245,7 +245,7 @@ export function EnterpriseNextGenCommandDeck({
                   <span className="text-xs font-bold text-[#EDEDED]">
                     🖥️ {activeStage.moduleName} <code className="text-blue-400 font-mono">{activeStage.routePath}</code>
                   </span>
-                  <span className="px-2 py-0.5 rounded-[2px] text-[10px] font-mono font-semibold bg-blue-950 text-blue-300 border border-blue-500/40">
+                  <span className="px-2 py-0.5 rounded-[2px] text-xs font-mono font-semibold bg-blue-950 text-blue-300 border border-blue-500/40">
                     {matchedHealth?.healthBadge || 'NORMAL'}
                   </span>
                 </div>
@@ -283,13 +283,13 @@ export function EnterpriseNextGenCommandDeck({
                   </div>
                   {/* Evidence Provenance Badges */}
                   <div className="flex items-center gap-1.5 flex-wrap">
-                    <span className="px-2 py-0.5 rounded-sm bg-[#16191F] border border-blue-500/40 text-[10px] font-mono text-blue-300 tabular-nums font-semibold" title="Rules extracted directly from AST source code">
+                    <span className="px-2 py-0.5 rounded-sm bg-[#16191F] border border-blue-500/40 text-xs font-mono text-blue-300 tabular-nums font-semibold" title="Rules extracted directly from AST source code">
                       [AST-VERIFIED: {astVerifiedCount}]
                     </span>
-                    <span className="px-2 py-0.5 rounded-sm bg-[#16191F] border border-amber-500/40 text-[10px] font-mono text-amber-300 tabular-nums font-semibold" title="Rules extracted from DOM UI form inputs">
+                    <span className="px-2 py-0.5 rounded-sm bg-[#16191F] border border-amber-500/40 text-xs font-mono text-amber-300 tabular-nums font-semibold" title="Rules extracted from DOM UI form inputs">
                       [DOM-HARVESTED: {domHarvestedCount}]
                     </span>
-                    <span className="px-2 py-0.5 rounded-sm bg-[#16191F] border border-emerald-500/40 text-[10px] font-mono text-emerald-300 tabular-nums font-semibold" title="Database Foreign Key Referential Integrity Constraints">
+                    <span className="px-2 py-0.5 rounded-sm bg-[#16191F] border border-emerald-500/40 text-xs font-mono text-emerald-300 tabular-nums font-semibold" title="Database Foreign Key Referential Integrity Constraints">
                       [DB-FK-LINKED: {dbFkCount}]
                     </span>
                   </div>
@@ -297,14 +297,14 @@ export function EnterpriseNextGenCommandDeck({
 
                 {/* Database Foreign Key Relations for active stage */}
                 {displayFks.length > 0 && (
-                  <div className="flex flex-wrap items-center gap-1.5 text-[10.5px] font-mono bg-[#111317] p-1.5 rounded-sm border border-[#22262E]">
-                    <span className="text-[#A1A1A1] text-[10px] uppercase tracking-wider font-semibold">
+                  <div className="flex flex-wrap items-center gap-1.5 text-xs font-mono bg-[#111317] p-1.5 rounded-sm border border-[#22262E]">
+                    <span className="text-[#A1A1A1] text-xs uppercase tracking-wider font-semibold">
                       {isId ? 'Relasi FK Database:' : 'DB Foreign Keys:'}
                     </span>
                     {displayFks.map((fk, i) => (
                       <span
                         key={i}
-                        className="px-1.5 py-0.5 rounded-sm bg-[#16191F] border border-[#22262E] text-amber-300 font-mono text-[10.5px]"
+                        className="px-1.5 py-0.5 rounded-sm bg-[#16191F] border border-[#22262E] text-amber-300 font-mono text-xs"
                         title={`Foreign Key Constraint: ${fk.sourceTable}.${fk.sourceCol} -> ${fk.targetTable}.${fk.targetCol}`}
                       >
                         {fk.sourceTable}.{fk.sourceCol} ➔ {fk.targetTable}.{fk.targetCol}
@@ -439,7 +439,7 @@ export function EnterpriseNextGenCommandDeck({
                       [{bug.bugId} • {bug.severity}] {bug.moduleName}
                     </div>
                     <div className="text-[11px] text-[#EDEDED] mt-0.5">{bug.title}</div>
-                    <div className="text-[10.5px] text-[#A1A1A1] mt-0.5">Solusi: {bug.recommendedFix}</div>
+                    <div className="text-xs text-[#A1A1A1] mt-0.5">Solusi: {bug.recommendedFix}</div>
                   </div>
                   <button
                     type="button"

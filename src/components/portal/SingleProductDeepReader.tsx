@@ -671,10 +671,10 @@ export function SingleProductDeepReader({
               </h1>
             )}
 
-            <span className="px-1.5 py-0.5 bg-[#2563EB]/20 border border-[#2563EB]/40 text-[#60A5FA] font-mono text-[10px] font-bold rounded-[2px]">
+            <span className="px-1.5 py-0.5 bg-[#2563EB]/20 border border-[#2563EB]/40 text-[#60A5FA] font-mono text-xs font-bold rounded-[2px]">
               {docControl.documentControlId} · {docControl.versionNumber}
             </span>
-            <span className="px-1.5 py-0.5 bg-[#059669]/20 border border-[#059669]/40 text-[#10B981] font-mono text-[10px] font-bold rounded-[2px]">
+            <span className="px-1.5 py-0.5 bg-[#059669]/20 border border-[#059669]/40 text-[#10B981] font-mono text-xs font-bold rounded-[2px]">
               {docControl.lifecycleStatus}
             </span>
             <span className="text-[11px] font-mono text-[#707070] hidden xl:inline">
@@ -682,7 +682,7 @@ export function SingleProductDeepReader({
             </span>
           </div>
 
-          <div className="flex items-center gap-1.5 font-mono text-[10.5px]">
+          <div className="flex items-center gap-1.5 font-mono text-xs">
             {onSyncProject && (
               <button
                 type="button"
@@ -762,7 +762,7 @@ export function SingleProductDeepReader({
                 <span>{chap.label}</span>
                 {chap.count && (
                   <span
-                    className={`px-1 py-0.2 text-[9px] rounded-[2px] tabular-nums ${
+                    className={`px-1 py-0.2 text-xs rounded-[2px] tabular-nums ${
                       activeSection === chap.id
                         ? 'bg-white/20 text-white'
                         : 'bg-[#16191F] text-[#707070] border border-[#22262E]'
@@ -778,7 +778,7 @@ export function SingleProductDeepReader({
           <button
             type="button"
             onClick={() => setActiveSection('ALL')}
-            className={`px-2.5 py-1 rounded-[2px] font-mono text-[10.5px] transition-colors cursor-pointer flex items-center gap-1 border ${
+            className={`px-2.5 py-1 rounded-[2px] font-mono text-xs transition-colors cursor-pointer flex items-center gap-1 border ${
               activeSection === 'ALL'
                 ? 'bg-[#059669] border-[#059669] text-white font-bold'
                 : 'bg-[#0B0C0E] border-[#22262E] text-[#707070] hover:text-[#EDEDED]'
@@ -804,29 +804,29 @@ export function SingleProductDeepReader({
                   : '📋 1. OFFICIAL ISO 9001:2015 CLAUSE 7.5 DOCUMENT CONTROL & ESTIMATED ENGINEERING EFFICIENCY (HEURISTIC MODEL)'}
               </span>
             </div>
-            <span className="font-mono text-[10px] text-[#707070]">
+            <span className="font-mono text-xs text-[#707070]">
               ID: {docControl.documentControlId}
             </span>
           </div>
 
           {/* Metadata Grid */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 font-mono text-[10.5px]">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 font-mono text-xs">
             <div className="p-2.5 bg-[#0B0C0E] border border-[#22262E] rounded-[2px]">
-              <span className="text-[#707070] text-[9.5px] uppercase font-bold block">CLASSIFICATION</span>
+              <span className="text-[#707070] text-xs uppercase font-bold block">CLASSIFICATION</span>
               <span className="text-[#EDEDED] font-bold">{docControl.classification.split('—')[0].trim()}</span>
             </div>
             <div className="p-2.5 bg-[#0B0C0E] border border-[#22262E] rounded-[2px]">
-              <span className="text-[#707070] text-[9.5px] uppercase font-bold block">EFFECTIVE → NEXT REVIEW</span>
+              <span className="text-[#707070] text-xs uppercase font-bold block">EFFECTIVE → NEXT REVIEW</span>
               <span className="text-[#38BDF8] tabular-nums font-bold">
                 {docControl.effectiveDate.slice(0, 10)} → {docControl.nextReviewDate.slice(0, 10)}
               </span>
             </div>
             <div className="p-2.5 bg-[#0B0C0E] border border-[#22262E] rounded-[2px]">
-              <span className="text-[#707070] text-[9.5px] uppercase font-bold block">PREPARED BY (AUTHOR)</span>
+              <span className="text-[#707070] text-xs uppercase font-bold block">PREPARED BY (AUTHOR)</span>
               <span className="text-[#EDEDED] truncate block">{docControl.preparedBy}</span>
             </div>
             <div className="p-2.5 bg-[#0B0C0E] border border-[#22262E] rounded-[2px]">
-              <span className="text-[#707070] text-[9.5px] uppercase font-bold block">APPROVED BY</span>
+              <span className="text-[#707070] text-xs uppercase font-bold block">APPROVED BY</span>
               <span className="text-[#10B981] font-bold truncate block">{docControl.approvedBy}</span>
             </div>
           </div>
@@ -835,12 +835,12 @@ export function SingleProductDeepReader({
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3 font-mono">
             <div className="p-3 bg-[#0B0C0E] border border-[#22262E] rounded-[3px] space-y-1">
               <div className="flex items-center justify-between">
-                <span className="text-[10px] text-[#707070] uppercase font-bold block">
+                <span className="text-xs text-[#707070] uppercase font-bold block">
                   {isId ? 'Estimasi Efisiensi Rekayasa (Model Heuristik)' : 'Estimated Engineering Hours Saved (Heuristic Model)'}
                 </span>
                 <span
                   title="(jumlah kontrak × 8 + 48) × 65 jam"
-                  className="px-1.5 py-0.2 rounded bg-amber-950/70 border border-amber-700/60 text-amber-300 text-[8.5px] font-bold"
+                  className="px-1.5 py-0.2 rounded bg-amber-950/70 border border-amber-700/60 text-amber-300 text-xs font-bold"
                 >
                   ESTIMATED
                 </span>
@@ -848,31 +848,31 @@ export function SingleProductDeepReader({
               <div className="text-[20px] font-bold text-[#F59E0B] tabular-nums" title="(jumlah kontrak × 8 + 48) × 65 jam">
                 {(contracts.length * 8 + 48).toLocaleString()} {isId ? 'Jam' : 'Hrs'}
               </div>
-              <span className="text-[10.5px] text-[#A1A1A1]">
+              <span className="text-xs text-[#A1A1A1]">
                 {isId ? 'BA Specs + OpenAPI + Test Cases + Manual' : 'BA Specs + OpenAPI + Test Cases + Manual'}
               </span>
             </div>
 
             <div className="p-3 bg-[#0B0C0E] border border-[#22262E] rounded-[3px] space-y-1">
-              <span className="text-[10px] text-[#707070] uppercase font-bold block">
+              <span className="text-xs text-[#707070] uppercase font-bold block">
                 {isId ? 'Estimasi Penghematan Biaya' : 'Estimated Cost Savings (ROI)'}
               </span>
               <div className="text-[20px] font-bold text-[#10B981] tabular-nums">
                 ${((contracts.length * 8 + 48) * 65).toLocaleString()} USD
               </div>
-              <span className="text-[10.5px] text-[#A1A1A1] tabular-nums">
+              <span className="text-xs text-[#A1A1A1] tabular-nums">
                 Rp {((contracts.length * 8 + 48) * 65 * 16200).toLocaleString('id-ID')}
               </span>
             </div>
 
             <div className="p-3 bg-[#0B0C0E] border border-[#22262E] rounded-[3px] space-y-1">
-              <span className="text-[10px] text-[#707070] uppercase font-bold block">
+              <span className="text-xs text-[#707070] uppercase font-bold block">
                 {isId ? 'Tingkat Kesiapan Audit & Kepatuhan' : 'Audit Readiness & Compliance Grade'}
               </span>
               <div className="text-[20px] font-bold text-[#3B82F6] tabular-nums">
                 {lib.book4QaAndCompliance.securityGrade} · {lib.book4QaAndCompliance.complianceRatePercent}%
               </div>
-              <span className="text-[10.5px] text-[#A1A1A1]">
+              <span className="text-xs text-[#A1A1A1]">
                 ISO 26514 + ISO 42010 + ISO 29119 + ISO 31000
               </span>
             </div>
@@ -880,12 +880,12 @@ export function SingleProductDeepReader({
 
           {/* Revision History Ledger Table */}
           <div className="border border-[#22262E] rounded-[3px] overflow-hidden">
-            <div className="px-3 py-1.5 bg-[#16191F] border-b border-[#22262E] font-mono text-[10px] font-bold text-[#707070] uppercase">
+            <div className="px-3 py-1.5 bg-[#16191F] border-b border-[#22262E] font-mono text-xs font-bold text-[#707070] uppercase">
               {isId ? 'Buku Besar Riwayat Revisi Otomatis (ISO 9001:2015)' : 'Automated Revision History Ledger'}
             </div>
             <div className="overflow-x-auto max-h-[300px] overflow-y-auto">
-              <table className="w-full text-left font-mono text-[10.5px] border-collapse">
-                <thead className="bg-[#0B0C0E] text-[#707070] uppercase text-[9.5px] border-b border-[#22262E] sticky top-0 z-10">
+              <table className="w-full text-left font-mono text-xs border-collapse">
+                <thead className="bg-[#0B0C0E] text-[#707070] uppercase text-xs border-b border-[#22262E] sticky top-0 z-10">
                   <tr>
                     <th className="p-2 border-r border-[#22262E] w-20">Version</th>
                     <th className="p-2 border-r border-[#22262E] w-36">Date</th>
@@ -947,7 +947,7 @@ export function SingleProductDeepReader({
                   : '📖 2. COMPLETE 9-SECTION USER MANUAL & SCREEN LOGIC (ISO/IEC/IEEE 26514:2022)'}
               </span>
             </div>
-            <span className="font-mono text-[10px] text-[#707070]">
+            <span className="font-mono text-xs text-[#707070]">
               {featureManuals.length} {isId ? 'Modul Terdokumentasi' : 'Modules Documented'}
             </span>
           </div>
@@ -955,7 +955,7 @@ export function SingleProductDeepReader({
           {/* Module Selector Bar — every discovered module stays visible & 1-click reachable */}
           {featureManuals.length > 0 && (
             <div className="p-2 bg-[#0B0C0E] border border-[#22262E] rounded-[3px] space-y-1.5">
-              <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[10px]">
+              <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-xs">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className="text-[#707070] uppercase font-bold tracking-wide">
                     {isId ? 'Bilah Pemilih Modul' : 'Module Selector Bar'}
@@ -967,7 +967,7 @@ export function SingleProductDeepReader({
                 <button
                   type="button"
                   onClick={() => setViewAllModules(!viewAllModules)}
-                  className={`px-2 py-1 rounded-[2px] text-[10.5px] font-bold cursor-pointer transition-colors border flex items-center gap-1.5 ${
+                  className={`px-2 py-1 rounded-[2px] text-xs font-bold cursor-pointer transition-colors border flex items-center gap-1.5 ${
                     viewAllModules
                       ? 'bg-[#059669]/20 text-[#10B981] border-[#059669]'
                       : 'bg-[#16191F] text-[#EDEDED] border-[#22262E] hover:border-[#10B981] hover:text-[#10B981]'
@@ -1000,11 +1000,11 @@ export function SingleProductDeepReader({
                           : 'bg-[#16191F] text-[#D4D4D8] border-[#22262E] hover:text-[#EDEDED] hover:border-[#3B82F6]'
                       }`}
                     >
-                      <span className="flex items-center gap-1.5 text-[10.5px]">
+                      <span className="flex items-center gap-1.5 text-xs">
                         <span className={`font-mono font-bold tabular-nums ${isActive ? 'text-[#0B0C0E]' : 'text-[#60A5FA]'}`}>{moduleCode}</span>
                         <span className="font-semibold truncate max-w-[190px]">{g.moduleName || `Module ${idx + 1}`}</span>
                       </span>
-                      <span className={`font-mono text-[9px] tabular-nums ${isActive ? 'text-[#0B0C0E]/80' : 'text-[#707070]'}`}>
+                      <span className={`font-mono text-xs tabular-nums ${isActive ? 'text-[#0B0C0E]/80' : 'text-[#707070]'}`}>
                         {g.routePath} · {buttonCount + filterCount} {isId ? 'kontrol' : 'controls'}
                       </span>
                     </button>
@@ -1072,7 +1072,7 @@ export function SingleProductDeepReader({
                       </h3>
                       <span className="text-[11px] font-mono text-[#3B82F6]">{m.routePath}</span>
                     </div>
-                    <span className="px-2 py-0.5 bg-[#059669]/20 text-[#10B981] font-mono text-[10px] font-bold rounded-[2px]">
+                    <span className="px-2 py-0.5 bg-[#059669]/20 text-[#10B981] font-mono text-xs font-bold rounded-[2px]">
                       {guide.featureHealthStatus}
                     </span>
                   </div>
@@ -1083,7 +1083,7 @@ export function SingleProductDeepReader({
                     <div className="lg:col-span-5 lg:sticky lg:top-4 self-start space-y-4">
                       {/* Screenshot with Numbered Callout Pins */}
                       <div className="bg-[#111317] border border-[#22262E] rounded-[3px] p-3 space-y-2">
-                        <div className="text-[10px] font-mono text-[#10B981] flex items-center gap-1.5 uppercase font-bold">
+                        <div className="text-xs font-mono text-[#10B981] flex items-center gap-1.5 uppercase font-bold">
                           <Camera className="h-3.5 w-3.5" />
                           <span>
                             {isId
@@ -1112,13 +1112,13 @@ export function SingleProductDeepReader({
                         </p>
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-2 text-[11px] font-mono">
                           <div className="p-2 bg-[#0B0C0E] border border-[#22262E] rounded-[2px]">
-                            <span className="text-[9.5px] uppercase font-bold text-[#60A5FA] block">
+                            <span className="text-xs uppercase font-bold text-[#60A5FA] block">
                               {isId ? 'Target Pengguna' : 'Target Users'}
                             </span>
                             <span className="text-[#D4D4D8]">{m.section1_OverviewAndPurpose.targetUsers}</span>
                           </div>
                           <div className="p-2 bg-[#0B0C0E] border border-[#22262E] rounded-[2px]">
-                            <span className="text-[9.5px] uppercase font-bold text-[#10B981] block">
+                            <span className="text-xs uppercase font-bold text-[#10B981] block">
                               {isId ? 'Data yang Ditampilkan' : 'Displayed Data'}
                             </span>
                             <span className="text-[#D4D4D8]">
@@ -1126,7 +1126,7 @@ export function SingleProductDeepReader({
                             </span>
                           </div>
                           <div className="p-2 bg-[#0B0C0E] border border-[#22262E] rounded-[2px]">
-                            <span className="text-[9.5px] uppercase font-bold text-[#F59E0B] block">
+                            <span className="text-xs uppercase font-bold text-[#F59E0B] block">
                               {isId ? 'Kapan Digunakan' : 'When to Use'}
                             </span>
                             <span className="text-[#D4D4D8]">{m.section1_OverviewAndPurpose.whenToUse}</span>
@@ -1152,7 +1152,7 @@ export function SingleProductDeepReader({
                                 {t.tabName}
                               </div>
                               <p className="text-[11px] text-[#A1A1A1]">{t.businessContent}</p>
-                              <span className="text-[9.5px] text-[#707070] font-mono block">
+                              <span className="text-xs text-[#707070] font-mono block">
                                 Aksi: {t.actionButtons}
                               </span>
                             </div>
@@ -1167,16 +1167,16 @@ export function SingleProductDeepReader({
                     <div className="space-y-4">
                       {/* Seksi 3: Buttons & Icons Dictionary */}
                       <div className="border border-[#22262E] rounded-[3px] overflow-hidden">
-                        <div className="px-3 py-1.5 bg-[#16191F] border-b border-[#22262E] font-mono text-[10.5px] font-bold text-[#10B981] uppercase flex items-center justify-between">
+                        <div className="px-3 py-1.5 bg-[#16191F] border-b border-[#22262E] font-mono text-xs font-bold text-[#10B981] uppercase flex items-center justify-between">
                           <span>
                             {m.section3_ButtonsAndIconsDictionary.heading} (
                             {m.section3_ButtonsAndIconsDictionary.buttons.length})
                           </span>
-                          <span className="text-[9.5px] text-[#707070]">ISO 26514 Clause 6.3</span>
+                          <span className="text-xs text-[#707070]">ISO 26514 Clause 6.3</span>
                         </div>
                         <div className="overflow-x-auto max-h-[360px] overflow-y-auto">
                           <table className="w-full text-left border-collapse text-[11px]">
-                            <thead className="bg-[#0B0C0E] text-[#707070] font-mono text-[9.5px] uppercase border-b border-[#22262E] sticky top-0 z-10">
+                            <thead className="bg-[#0B0C0E] text-[#707070] font-mono text-xs uppercase border-b border-[#22262E] sticky top-0 z-10">
                               <tr>
                                 <th className="p-2 border-r border-[#22262E] w-14 text-center">Pin</th>
                                 <th className="p-2 border-r border-[#22262E] w-48">
@@ -1196,14 +1196,14 @@ export function SingleProductDeepReader({
                                   </td>
                                   <td className="p-2 border-r border-[#22262E] font-mono font-bold text-[#EDEDED]">
                                     {b.buttonName}
-                                    {b.versionDeltaBadge && <span className="ml-1.5 px-1 py-0.2 bg-[#059669]/20 border border-[#059669]/50 text-[#10B981] text-[9px] font-mono font-bold rounded-[2px]">{b.versionDeltaBadge}</span>}
+                                    {b.versionDeltaBadge && <span className="ml-1.5 px-1 py-0.2 bg-[#059669]/20 border border-[#059669]/50 text-[#10B981] text-xs font-mono font-bold rounded-[2px]">{b.versionDeltaBadge}</span>}
                                     {activeDiff?.addedButtonsAndActions?.some((ab: string) => ab.toLowerCase().includes(b.buttonName.toLowerCase())) && (
-                                      <span className="ml-1.5 px-1 py-0.2 bg-[#059669]/20 border border-[#059669]/50 text-[#10B981] text-[9px] font-mono font-bold rounded-[2px]">
+                                      <span className="ml-1.5 px-1 py-0.2 bg-[#059669]/20 border border-[#059669]/50 text-[#10B981] text-xs font-mono font-bold rounded-[2px]">
                                         {isId ? `[BARU di ${activeDiff?.newVersion || 'v1.x'}]` : `[NEW in ${activeDiff?.newVersion || 'v1.x'}]`}
                                       </span>
                                     )}
                                   </td>
-                                  <td className="p-2 border-r border-[#22262E] text-[10.5px] text-[#A1A1A1]">
+                                  <td className="p-2 border-r border-[#22262E] text-xs text-[#A1A1A1]">
                                     {b.screenLocation}
                                   </td>
                                   <td className="p-2 text-[#D4D4D8]">
@@ -1218,16 +1218,16 @@ export function SingleProductDeepReader({
 
                       {/* Seksi 4: Search & Filters Dictionary */}
                       <div className="border border-[#22262E] rounded-[3px] overflow-hidden">
-                        <div className="px-3 py-1.5 bg-[#16191F] border-b border-[#22262E] font-mono text-[10.5px] font-bold text-[#F59E0B] uppercase flex items-center justify-between">
+                        <div className="px-3 py-1.5 bg-[#16191F] border-b border-[#22262E] font-mono text-xs font-bold text-[#F59E0B] uppercase flex items-center justify-between">
                           <span>
                             {m.section4_SearchAndFiltersDictionary.heading} (
                             {m.section4_SearchAndFiltersDictionary.filters.length})
                           </span>
-                          <span className="text-[9.5px] text-[#707070]">ISO 26514 Clause 6.4</span>
+                          <span className="text-xs text-[#707070]">ISO 26514 Clause 6.4</span>
                         </div>
                         <div className="overflow-x-auto max-h-[360px] overflow-y-auto">
                           <table className="w-full text-left border-collapse text-[11px]">
-                            <thead className="bg-[#0B0C0E] text-[#707070] font-mono text-[9.5px] uppercase border-b border-[#22262E] sticky top-0 z-10">
+                            <thead className="bg-[#0B0C0E] text-[#707070] font-mono text-xs uppercase border-b border-[#22262E] sticky top-0 z-10">
                               <tr>
                                 <th className="p-2 border-r border-[#22262E] w-14 text-center">Pin</th>
                                 <th className="p-2 border-r border-[#22262E] w-48">
@@ -1249,19 +1249,19 @@ export function SingleProductDeepReader({
                                   </td>
                                   <td className="p-2 border-r border-[#22262E] font-mono font-bold text-[#EDEDED]">
                                     {f.filterName}
-                                    {f.versionDeltaBadge && <span className="ml-1.5 px-1 py-0.2 bg-[#D97706]/20 border border-[#D97706]/50 text-[#FBBF24] text-[9px] font-mono font-bold rounded-[2px]">{f.versionDeltaBadge}</span>}
+                                    {f.versionDeltaBadge && <span className="ml-1.5 px-1 py-0.2 bg-[#D97706]/20 border border-[#D97706]/50 text-[#FBBF24] text-xs font-mono font-bold rounded-[2px]">{f.versionDeltaBadge}</span>}
                                     {activeDiff?.addedOrModifiedFiltersAndInputs?.some((fi: string) => fi.toLowerCase().includes(f.filterName.toLowerCase())) && (
-                                      <span className="ml-1.5 px-1 py-0.2 bg-[#F59E0B]/20 border border-[#F59E0B]/50 text-[#FBBF24] text-[9px] font-mono font-bold rounded-[2px]">
+                                      <span className="ml-1.5 px-1 py-0.2 bg-[#F59E0B]/20 border border-[#F59E0B]/50 text-[#FBBF24] text-xs font-mono font-bold rounded-[2px]">
                                         {isId ? `[BARU di ${activeDiff?.newVersion || 'v1.x'}]` : `[NEW in ${activeDiff?.newVersion || 'v1.x'}]`}
                                       </span>
                                     )}
                                   </td>
-                                  <td className="p-2 border-r border-[#22262E] font-mono text-[10px] text-[#3B82F6]">
+                                  <td className="p-2 border-r border-[#22262E] font-mono text-xs text-[#3B82F6]">
                                     {f.controlType}
                                   </td>
                                   <td className="p-2 text-[#D4D4D8]">
                                     {f.businessPurpose}{' '}
-                                    <span className="text-[#A1A1A1] font-mono text-[10px]">
+                                    <span className="text-[#A1A1A1] font-mono text-xs">
                                       ({f.sampleValues} · {f.validationRule})
                                     </span>
                                   </td>
@@ -1281,7 +1281,7 @@ export function SingleProductDeepReader({
                       <div className="space-y-2">
                         <div className="font-mono text-[11px] font-bold text-[#10B981] uppercase flex items-center justify-between">
                           <span>{m.section5_TaskOrientedSops.heading}</span>
-                          <span className="text-[9.5px] text-[#707070]">ISO 26514 Clause 6.5</span>
+                          <span className="text-xs text-[#707070]">ISO 26514 Clause 6.5</span>
                         </div>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                           {m.section5_TaskOrientedSops.sops.map((sop) => (
@@ -1298,7 +1298,7 @@ export function SingleProductDeepReader({
                                   <li key={sIdx}>{st}</li>
                                 ))}
                               </ol>
-                              <div className="text-[10.5px] text-[#10B981] pt-1 border-t border-[#22262E]">
+                              <div className="text-xs text-[#10B981] pt-1 border-t border-[#22262E]">
                                 <strong>{isId ? 'Hasil:' : 'Expected:'}</strong> {sop.expectedResult}
                               </div>
                             </div>
@@ -1332,7 +1332,7 @@ export function SingleProductDeepReader({
                           <span className="font-mono text-[11px] font-bold text-[#38BDF8] uppercase">
                             {m.section7_BusinessLogicAndStateRules.heading}
                           </span>
-                          <span className="px-2 py-0.5 bg-[#2563EB]/20 text-[#60A5FA] font-mono text-[9.5px] font-bold rounded-[2px]">
+                          <span className="px-2 py-0.5 bg-[#2563EB]/20 text-[#60A5FA] font-mono text-xs font-bold rounded-[2px]">
                             {m.section7_BusinessLogicAndStateRules.domainClassification.domainLabel}
                           </span>
                         </div>
@@ -1343,12 +1343,12 @@ export function SingleProductDeepReader({
 
                         {/* Core Business Rules Table */}
                         <div className="border border-[#22262E] rounded-[3px] overflow-hidden">
-                          <div className="px-3 py-1.5 bg-[#16191F] border-b border-[#22262E] font-mono text-[10px] font-bold text-[#707070] uppercase">
+                          <div className="px-3 py-1.5 bg-[#16191F] border-b border-[#22262E] font-mono text-xs font-bold text-[#707070] uppercase">
                             {isId ? 'Aturan Bisnis & Rumus Validasi Layar' : 'Business Rules & Validation Formulas'}
                           </div>
                           <div className="overflow-x-auto max-h-[320px] overflow-y-auto">
-                            <table className="w-full text-left font-mono text-[10.5px] border-collapse">
-                              <thead className="bg-[#0B0C0E] text-[#707070] uppercase text-[9.5px] border-b border-[#22262E] sticky top-0 z-10">
+                            <table className="w-full text-left font-mono text-xs border-collapse">
+                              <thead className="bg-[#0B0C0E] text-[#707070] uppercase text-xs border-b border-[#22262E] sticky top-0 z-10">
                                 <tr>
                                   <th className="p-2 border-r border-[#22262E] w-20">Code</th>
                                   <th className="p-2 border-r border-[#22262E] w-48">Rule Title</th>
@@ -1374,7 +1374,7 @@ export function SingleProductDeepReader({
                                     <td className="p-2 border-r border-[#22262E] text-[#A1A1A1] font-sans text-[11px]">
                                       {rule.logicExplanation}
                                     </td>
-                                    <td className="p-2 text-[#F87171] font-sans text-[10.5px]">
+                                    <td className="p-2 text-[#F87171] font-sans text-xs">
                                       {rule.failureImpact}
                                     </td>
                                   </tr>
@@ -1386,12 +1386,12 @@ export function SingleProductDeepReader({
 
                         {/* State Transition Lifecycle Table */}
                         <div className="border border-[#22262E] rounded-[3px] overflow-hidden">
-                          <div className="px-3 py-1.5 bg-[#16191F] border-b border-[#22262E] font-mono text-[10px] font-bold text-[#707070] uppercase">
+                          <div className="px-3 py-1.5 bg-[#16191F] border-b border-[#22262E] font-mono text-xs font-bold text-[#707070] uppercase">
                             {isId ? 'Siklus Transisi Status Layar (State Lifecycle)' : 'State Transition Lifecycle'}
                           </div>
                           <div className="overflow-x-auto max-h-[300px] overflow-y-auto">
-                            <table className="w-full text-left font-mono text-[10.5px] border-collapse">
-                              <thead className="bg-[#0B0C0E] text-[#707070] uppercase text-[9.5px] border-b border-[#22262E] sticky top-0 z-10">
+                            <table className="w-full text-left font-mono text-xs border-collapse">
+                              <thead className="bg-[#0B0C0E] text-[#707070] uppercase text-xs border-b border-[#22262E] sticky top-0 z-10">
                                 <tr>
                                   <th className="p-2 border-r border-[#22262E] w-44">From State</th>
                                   <th className="p-2 border-r border-[#22262E]">User Trigger &amp; Validation</th>
@@ -1407,12 +1407,12 @@ export function SingleProductDeepReader({
                                     </td>
                                     <td className="p-2 border-r border-[#22262E] text-[#EDEDED] font-sans text-[11px]">
                                       <span className="text-[#38BDF8] font-bold block">{st.userTrigger}</span>
-                                      <span className="text-[10px] text-[#707070] font-mono">{st.systemValidation}</span>
+                                      <span className="text-xs text-[#707070] font-mono">{st.systemValidation}</span>
                                     </td>
                                     <td className="p-2 border-r border-[#22262E] font-bold text-[#10B981]">
                                       {st.toState}
                                     </td>
-                                    <td className="p-2 text-[#D4D4D8] font-sans text-[10.5px]">
+                                    <td className="p-2 text-[#D4D4D8] font-sans text-xs">
                                       {st.visibleUiIndicator}
                                     </td>
                                   </tr>
@@ -1433,8 +1433,8 @@ export function SingleProductDeepReader({
 
                         <div className="border border-[#22262E] rounded-[3px] overflow-hidden">
                           <div className="overflow-x-auto max-h-[340px] overflow-y-auto">
-                            <table className="w-full text-left font-mono text-[10.5px] border-collapse">
-                              <thead className="bg-[#0B0C0E] text-[#707070] uppercase text-[9.5px] border-b border-[#22262E] sticky top-0 z-10">
+                            <table className="w-full text-left font-mono text-xs border-collapse">
+                              <thead className="bg-[#0B0C0E] text-[#707070] uppercase text-xs border-b border-[#22262E] sticky top-0 z-10">
                                 <tr>
                                   <th className="p-2 border-r border-[#22262E] w-44">UI Control / Action</th>
                                   <th className="p-2 border-r border-[#22262E] w-44">Triggered Endpoint</th>
@@ -1449,12 +1449,12 @@ export function SingleProductDeepReader({
                                   <tr key={`r8-${rIdx}`} className="hover:bg-[#16191F]/40 transition-colors">
                                     <td className="p-2 border-r border-[#22262E] font-bold text-[#EDEDED] font-sans">
                                       {it.uiControlOrAction}
-                                      {it.versionDeltaBadge && <span className="ml-1 px-1 py-0.5 text-[9px] bg-[#D97706]/20 text-[#FBBF24] border border-[#D97706]/50 rounded-[2px]">{it.versionDeltaBadge}</span>}
+                                      {it.versionDeltaBadge && <span className="ml-1 px-1 py-0.5 text-xs bg-[#D97706]/20 text-[#FBBF24] border border-[#D97706]/50 rounded-[2px]">{it.versionDeltaBadge}</span>}
                                     </td>
                                     <td className="p-2 border-r border-[#22262E] text-[#38BDF8]">
                                       <code>{it.triggeredEndpoint}</code>
                                     </td>
-                                    <td className="p-2 border-r border-[#22262E] text-[#A1A1A1] text-[10px]">
+                                    <td className="p-2 border-r border-[#22262E] text-[#A1A1A1] text-xs">
                                       <code>{it.requestPayloadSummary}</code>
                                     </td>
                                     <td className="p-2 border-r border-[#22262E] text-[#10B981] font-sans text-[11px]">
@@ -1474,8 +1474,8 @@ export function SingleProductDeepReader({
                         </div>
                       </div>
                       <section className="border border-[#22262E] bg-[#0B0C0E] p-3 overflow-x-auto">
-                        <h4 className="font-mono text-[10px] font-bold text-[#EDEDED]">{m.section9_DomainGlossaryAndAcronyms.heading}</h4>
-                        <div className="grid md:grid-cols-2 gap-2 mt-2">{m.section9_DomainGlossaryAndAcronyms.terms.map((term) => <div key={`${term.termOrAcronym}-${term.whereUsedInModule}`} className="border border-[#22262E] p-2"><b className="text-[#60A5FA] font-mono text-[10px]">{term.termOrAcronym}</b><p className="text-[#A1A1A1] text-[10px]">{term.plainDefinition}</p></div>)}</div>
+                        <h4 className="font-mono text-xs font-bold text-[#EDEDED]">{m.section9_DomainGlossaryAndAcronyms.heading}</h4>
+                        <div className="grid md:grid-cols-2 gap-2 mt-2">{m.section9_DomainGlossaryAndAcronyms.terms.map((term) => <div key={`${term.termOrAcronym}-${term.whereUsedInModule}`} className="border border-[#22262E] p-2"><b className="text-[#60A5FA] font-mono text-xs">{term.termOrAcronym}</b><p className="text-[#A1A1A1] text-xs">{term.plainDefinition}</p></div>)}</div>
                       </section>
                     </div>
                   )}
@@ -1523,7 +1523,7 @@ export function SingleProductDeepReader({
                   : '🔌 3. EXHAUSTIVE OPENAPI 3.1 CONTRACT ENCYCLOPEDIA & LIVE API RESPONSE SIMULATOR'}
               </span>
             </div>
-            <span className="font-mono text-[10px] text-[#707070]">
+            <span className="font-mono text-xs text-[#707070]">
               {filteredContracts.length} / {contracts.length} {isId ? 'Kontrak Terverifikasi' : 'Contracts Verified'}
             </span>
           </div>
@@ -1538,7 +1538,7 @@ export function SingleProductDeepReader({
                     key={m}
                     type="button"
                     onClick={() => setApiMethodFilter(m)}
-                    className={`px-2 py-0.5 rounded-[2px] font-bold text-[10px] cursor-pointer transition-colors ${
+                    className={`px-2 py-0.5 rounded-[2px] font-bold text-xs cursor-pointer transition-colors ${
                       apiMethodFilter === m
                         ? 'bg-[#2563EB] text-white'
                         : 'text-[#A1A1A1] hover:text-[#EDEDED] hover:bg-[#16191F]'
@@ -1557,12 +1557,12 @@ export function SingleProductDeepReader({
                   value={apiSearchQuery}
                   onChange={(e) => setApiSearchQuery(e.target.value)}
                   placeholder={isId ? 'Cari path endpoint...' : 'Filter endpoint path...'}
-                  className="bg-transparent text-[#EDEDED] text-[10.5px] font-mono outline-none w-44 placeholder:text-[#555]"
+                  className="bg-transparent text-[#EDEDED] text-xs font-mono outline-none w-44 placeholder:text-[#555]"
                 />
               </div>
             </div>
 
-            <div className="flex items-center gap-1 text-[10px]">
+            <div className="flex items-center gap-1 text-xs">
               <button
                 type="button"
                 onClick={handleExpandAllContracts}
@@ -1598,7 +1598,7 @@ export function SingleProductDeepReader({
                   >
                     <div className="flex flex-wrap items-center gap-2.5 font-mono text-[11px]">
                       <span
-                        className={`px-2 py-0.5 rounded-[2px] font-bold text-[10px] ${
+                        className={`px-2 py-0.5 rounded-[2px] font-bold text-xs ${
                           contract.method === 'GET'
                             ? 'bg-[#2563EB]/20 text-[#60A5FA] border border-[#2563EB]/40'
                             : contract.method === 'POST'
@@ -1613,19 +1613,19 @@ export function SingleProductDeepReader({
                       <span className="font-bold text-[#EDEDED]">{contract.endpoint}</span>
                       {(activeDiff?.newApisAdded?.some((a: string) => a.toLowerCase().includes(contract.endpoint.toLowerCase())) ||
                         activeDiff?.modifiedApiContracts?.some((m: any) => m.endpoint.toLowerCase().includes(contract.endpoint.toLowerCase()))) && (
-                        <span className="px-1.5 py-0.2 bg-[#059669]/20 border border-[#059669]/50 text-[#10B981] font-mono text-[9px] font-bold rounded-[2px]">
+                        <span className="px-1.5 py-0.2 bg-[#059669]/20 border border-[#059669]/50 text-[#10B981] font-mono text-xs font-bold rounded-[2px]">
                           {isId ? `[BARU di ${activeDiff?.newVersion || 'v1.x'}]` : `[NEW in ${activeDiff?.newVersion || 'v1.x'}]`}
                         </span>
                       )}
                       <span className="text-[#707070]">·</span>
                       <span className="text-[#A1A1A1]">{contract.moduleName}</span>
-                      <span className="px-1.5 py-0.2 bg-[#16191F] border border-[#22262E] text-[#8B5CF6] text-[9.5px] rounded-[2px]">
+                      <span className="px-1.5 py-0.2 bg-[#16191F] border border-[#22262E] text-[#8B5CF6] text-xs rounded-[2px]">
                         {contract.authMethod}
                       </span>
                     </div>
 
                     <div className="flex items-center gap-2">
-                      <span className="text-[10px] font-mono text-[#707070] hidden md:inline">
+                      <span className="text-xs font-mono text-[#707070] hidden md:inline">
                         {contract.blastRadiusImpact?.split(':')[0] || 'BOUNDED'}
                       </span>
                       {isExpanded ? (
@@ -1642,10 +1642,10 @@ export function SingleProductDeepReader({
                       {/* Request Specifications */}
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-3 font-mono text-[11px]">
                         <div className="p-3 bg-[#0B0C0E] border border-[#22262E] rounded-[3px] space-y-2">
-                          <span className="text-[10px] text-[#707070] uppercase font-bold block">
+                          <span className="text-xs text-[#707070] uppercase font-bold block">
                             Headers &amp; Parameters
                           </span>
-                          <div className="space-y-1 text-[10.5px]">
+                          <div className="space-y-1 text-xs">
                             {contract.headersContract && contract.headersContract.length > 0 && (
                               <div>
                                 <span className="text-[#60A5FA]">Headers:</span>{' '}
@@ -1670,10 +1670,10 @@ export function SingleProductDeepReader({
                         </div>
 
                         <div className="p-3 bg-[#0B0C0E] border border-[#22262E] rounded-[3px] space-y-2">
-                          <span className="text-[10px] text-[#707070] uppercase font-bold block">
+                          <span className="text-xs text-[#707070] uppercase font-bold block">
                             Auth &amp; Security Blast Radius
                           </span>
-                          <div className="space-y-1 text-[10.5px]">
+                          <div className="space-y-1 text-xs">
                             <div>
                               <span className="text-[#707070]">Auth:</span>{' '}
                               <span className="text-[#A78BFA]">{contract.authMethod}</span>
@@ -1689,10 +1689,10 @@ export function SingleProductDeepReader({
                       {/* Request Schema Sample */}
                       {contract.requestBodyContract?.jsonExample && (
                         <div className="space-y-1">
-                          <span className="font-mono text-[10px] text-[#707070] uppercase font-bold block">
+                          <span className="font-mono text-xs text-[#707070] uppercase font-bold block">
                             Request Payload Sample ({contract.requestBodyContract.contentType || 'application/json'})
                           </span>
-                          <pre className="p-2.5 bg-[#0B0C0E] border border-[#22262E] text-[#38BDF8] font-mono text-[10.5px] rounded-[3px] overflow-x-auto max-h-[160px] overflow-y-auto">
+                          <pre className="p-2.5 bg-[#0B0C0E] border border-[#22262E] text-[#38BDF8] font-mono text-xs rounded-[3px] overflow-x-auto max-h-[160px] overflow-y-auto">
                             {contract.requestBodyContract.jsonExample}
                           </pre>
                         </div>
@@ -1705,7 +1705,7 @@ export function SingleProductDeepReader({
                             <Play className="h-3 w-3 text-[#3B82F6]" />
                             <span>{isId ? 'Simulator Respons API Seketika' : 'Live In-Memory API Simulator'}</span>
                           </div>
-                          <div className="flex items-center gap-1.5 text-[10px]">
+                          <div className="flex items-center gap-1.5 text-xs">
                             <span className="text-[#707070] mr-1">{isId ? 'Picu Kode:' : 'Inject Code:'}</span>
                             <button
                               type="button"
@@ -1744,7 +1744,7 @@ export function SingleProductDeepReader({
 
                         {/* Simulated Output Output Box */}
                         {sim && (
-                          <div className="p-2.5 bg-[#111317] border border-[#22262E] rounded-[2px] space-y-2 text-[10.5px]">
+                          <div className="p-2.5 bg-[#111317] border border-[#22262E] rounded-[2px] space-y-2 text-xs">
                             <div className="flex flex-wrap items-center justify-between gap-2 pb-1 border-b border-[#22262E]">
                               <div className="flex items-center gap-2">
                                 <span
@@ -1758,11 +1758,11 @@ export function SingleProductDeepReader({
                                 </span>
                                 <span className="text-[#707070] tabular-nums">Latency: {sim.latencyMs}ms</span>
                               </div>
-                              <span className="text-[#60A5FA] text-[9.5px]">Trace: {sim.headers['x-request-id']}</span>
+                              <span className="text-[#60A5FA] text-xs">Trace: {sim.headers['x-request-id']}</span>
                             </div>
 
                             <div>
-                              <span className="text-[9.5px] uppercase text-[#707070] font-bold block mb-0.5">
+                              <span className="text-xs uppercase text-[#707070] font-bold block mb-0.5">
                                 Response Body (JSON)
                               </span>
                               <pre className="p-2 bg-[#0B0C0E] text-[#D4D4D8] rounded-[2px] overflow-x-auto max-h-[140px] overflow-y-auto">
@@ -1770,7 +1770,7 @@ export function SingleProductDeepReader({
                               </pre>
                             </div>
 
-                            <div className="text-[10px] text-[#A1A1A1] font-sans pt-1 border-t border-[#22262E]">
+                            <div className="text-xs text-[#A1A1A1] font-sans pt-1 border-t border-[#22262E]">
                               <strong className="text-[#60A5FA] font-mono font-bold mr-1">UI Reaction:</strong>
                               {sim.uiReaction}
                             </div>
@@ -1821,7 +1821,7 @@ export function SingleProductDeepReader({
                   : '📐 4. 4-LAYER ARCHITECTURE, BPMN, DFD & MASTER DATA DICTIONARY (ISO 42010 & 29148)'}
               </span>
             </div>
-            <span className="font-mono text-[10px] text-[#707070]">
+            <span className="font-mono text-xs text-[#707070]">
               {lib.book2BusinessAnalyst.masterDataDictionary.length} {isId ? 'Kolom Database' : 'Database Columns'}
             </span>
           </div>
@@ -1862,7 +1862,7 @@ export function SingleProductDeepReader({
                   value={dictionarySearchQuery}
                   onChange={(e) => setDictionarySearchQuery(e.target.value)}
                   placeholder={isId ? 'Filter tabel / kolom...' : 'Filter table / field...'}
-                  className="bg-transparent text-[#EDEDED] text-[10.5px] font-mono outline-none w-44 placeholder:text-[#555]"
+                  className="bg-transparent text-[#EDEDED] text-xs font-mono outline-none w-44 placeholder:text-[#555]"
                 />
               </div>
             )}
@@ -1871,7 +1871,7 @@ export function SingleProductDeepReader({
           {/* SUB-VIEW 1: ARCHITECTURE MAP */}
           {archSubTab === 'MAP' && (
             <div className="space-y-2">
-              <span className="text-[10px] font-mono text-[#707070] uppercase font-bold block">
+              <span className="text-xs font-mono text-[#707070] uppercase font-bold block">
                 Verified 9-Gate Architecture Map
               </span>
               <VerifiedArchitectureMapCanvas architecture={resolvedArch} />
@@ -1890,7 +1890,7 @@ export function SingleProductDeepReader({
                   <div className="text-[12px] font-bold text-[#EDEDED] font-sans">
                     {isId ? layer.layerName : layer.layerNameEn}
                   </div>
-                  <div className="text-[10.5px] text-[#38BDF8]">{layer.techDetected}</div>
+                  <div className="text-xs text-[#38BDF8]">{layer.techDetected}</div>
                   <p className="text-[11px] text-[#A1A1A1] font-sans leading-relaxed">
                     {isId ? layer.plainSummary : layer.plainSummaryEn}
                   </p>
@@ -1899,11 +1899,11 @@ export function SingleProductDeepReader({
             </div>
             <section className="border border-[#22262E] bg-[#0B0C0E] p-3 overflow-x-auto">
               <h3 className="text-[11px] font-bold text-[#EDEDED] mb-2">ARCHITECTURE DECISION RECORDS</h3>
-              <table className="w-full text-left text-[10px] font-mono"><tbody>{resolvedArch.adrCatalog.map((adr) => <tr key={adr.adrId} className="border-t border-[#22262E]"><td className="p-2 text-[#60A5FA]">{adr.adrId}</td><td className="p-2 text-[#EDEDED]">{adr.title}<div className="text-[#A1A1A1]">{adr.decision}</div></td><td className="p-2 text-[#A1A1A1]">{adr.consequences}</td></tr>)}</tbody></table>
+              <table className="w-full text-left text-xs font-mono"><tbody>{resolvedArch.adrCatalog.map((adr) => <tr key={adr.adrId} className="border-t border-[#22262E]"><td className="p-2 text-[#60A5FA]">{adr.adrId}</td><td className="p-2 text-[#EDEDED]">{adr.title}<div className="text-[#A1A1A1]">{adr.decision}</div></td><td className="p-2 text-[#A1A1A1]">{adr.consequences}</td></tr>)}</tbody></table>
             </section>
             <section className="border border-[#22262E] bg-[#0B0C0E] p-3 overflow-x-auto">
               <h3 className="text-[11px] font-bold text-[#EDEDED] mb-2">ARCHITECTURAL FITNESS FUNCTIONS</h3>
-              <table className="w-full text-left text-[10px] font-mono"><tbody>{resolvedArch.fitnessFunctions.map((fit) => <tr key={fit.functionId} className="border-t border-[#22262E]"><td className="p-2 text-[#60A5FA]">{fit.functionId}</td><td className="p-2 text-[#EDEDED]">{fit.name}<div className="text-[#A1A1A1]">{fit.metric}</div></td><td className="p-2 text-[#A1A1A1]">{fit.measuredValue || 'Not measured'} / {fit.threshold}</td><td className="p-2">{fit.status}</td></tr>)}</tbody></table>
+              <table className="w-full text-left text-xs font-mono"><tbody>{resolvedArch.fitnessFunctions.map((fit) => <tr key={fit.functionId} className="border-t border-[#22262E]"><td className="p-2 text-[#60A5FA]">{fit.functionId}</td><td className="p-2 text-[#EDEDED]">{fit.name}<div className="text-[#A1A1A1]">{fit.metric}</div></td><td className="p-2 text-[#A1A1A1]">{fit.measuredValue || 'Not measured'} / {fit.threshold}</td><td className="p-2">{fit.status}</td></tr>)}</tbody></table>
             </section>
             </div>
           )}
@@ -1911,15 +1911,15 @@ export function SingleProductDeepReader({
           {/* SUB-VIEW 3: MASTER DATA DICTIONARY */}
           {archSubTab === 'DICTIONARY' && (
             <div className="border border-[#22262E] rounded-[3px] overflow-hidden">
-              <div className="px-3 py-1.5 bg-[#16191F] border-b border-[#22262E] font-mono text-[10px] font-bold text-[#707070] uppercase flex items-center justify-between">
+              <div className="px-3 py-1.5 bg-[#16191F] border-b border-[#22262E] font-mono text-xs font-bold text-[#707070] uppercase flex items-center justify-between">
                 <span>Master Data Dictionary &amp; Schema Entity Registry</span>
                 <span className="text-[#A1A1A1] tabular-nums">
                   {filteredDataDictionary.length} / {lib.book2BusinessAnalyst.masterDataDictionary.length} Columns
                 </span>
               </div>
               <div className="overflow-x-auto max-h-[460px] overflow-y-auto">
-                <table className="w-full text-left font-mono text-[10.5px] border-collapse">
-                  <thead className="bg-[#0B0C0E] text-[#707070] uppercase text-[9.5px] border-b border-[#22262E] sticky top-0 z-10">
+                <table className="w-full text-left font-mono text-xs border-collapse">
+                  <thead className="bg-[#0B0C0E] text-[#707070] uppercase text-xs border-b border-[#22262E] sticky top-0 z-10">
                     <tr>
                       <th className="p-2 border-r border-[#22262E] w-36">Table</th>
                       <th className="p-2 border-r border-[#22262E] w-36">Column</th>
@@ -1985,7 +1985,7 @@ export function SingleProductDeepReader({
                   : '🧪 5. QA SCENARIO MATRIX, TEST REPORT & FMEA CHAOS RESILIENCE (ISO 29119 & 31000)'}
               </span>
             </div>
-            <span className="font-mono text-[10px] text-[#10B981] font-bold tabular-nums">
+            <span className="font-mono text-xs text-[#10B981] font-bold tabular-nums">
               {lib.book4QaAndCompliance.passedTests}/{lib.book4QaAndCompliance.totalTests} Passed ({lib.book4QaAndCompliance.passRatePercent}%)
             </span>
           </div>
@@ -2020,7 +2020,7 @@ export function SingleProductDeepReader({
             </div>
 
             {qaSubTab === 'TEST_CASES' && (
-              <div className="flex items-center gap-1 text-[10px]">
+              <div className="flex items-center gap-1 text-xs">
                 {(['ALL', 'PASSED', 'FAILED'] as const).map((v) => (
                   <button
                     key={v}
@@ -2042,13 +2042,13 @@ export function SingleProductDeepReader({
           {/* SUB-VIEW 1: TEST CASES TABLE */}
           {qaSubTab === 'TEST_CASES' && (
             <div className="border border-[#22262E] rounded-[3px] overflow-hidden">
-              <div className="px-3 py-1.5 bg-[#16191F] border-b border-[#22262E] font-mono text-[10px] font-bold text-[#707070] uppercase flex items-center justify-between">
+              <div className="px-3 py-1.5 bg-[#16191F] border-b border-[#22262E] font-mono text-xs font-bold text-[#707070] uppercase flex items-center justify-between">
                 <span>Feature-Grouped Verification Scenarios &amp; Results</span>
                 <span className="text-[#38BDF8] tabular-nums">{filteredTestCases.length} Scenarios</span>
               </div>
               <div className="overflow-x-auto max-h-[460px] overflow-y-auto">
-                <table className="w-full text-left font-mono text-[10.5px] border-collapse">
-                  <thead className="bg-[#0B0C0E] text-[#707070] uppercase text-[9.5px] border-b border-[#22262E] sticky top-0 z-10">
+                <table className="w-full text-left font-mono text-xs border-collapse">
+                  <thead className="bg-[#0B0C0E] text-[#707070] uppercase text-xs border-b border-[#22262E] sticky top-0 z-10">
                     <tr>
                       <th className="p-2 border-r border-[#22262E] w-24">TC ID</th>
                       <th className="p-2 border-r border-[#22262E] w-36">Module</th>
@@ -2064,7 +2064,7 @@ export function SingleProductDeepReader({
                         <td className="p-2 border-r border-[#22262E] text-[#EDEDED]">{tc.moduleName || 'Core'}</td>
                         <td className="p-2 border-r border-[#22262E] font-sans text-[#D4D4D8]">
                           <strong className="block text-[#EDEDED]">{tc.testTitle}</strong>
-                          <span className="text-[10.5px] text-[#A1A1A1]">{tc.expectedOutcome}</span>
+                          <span className="text-xs text-[#A1A1A1]">{tc.expectedOutcome}</span>
                         </td>
                         <td className="p-2 border-r border-[#22262E] font-sans text-[11px] text-[#10B981]">
                           {tc.actualObservedResult || tc.expectedOutcome}
@@ -2092,7 +2092,7 @@ export function SingleProductDeepReader({
                   type="button"
                   disabled={chaosSimRunning}
                   onClick={runChaosResilienceSimulation}
-                  className="h-7 px-3 bg-[#EF4444]/20 hover:bg-[#EF4444]/40 border border-[#EF4444] text-[#F87171] font-bold text-[10px] rounded-[3px] cursor-pointer flex items-center gap-1.5"
+                  className="h-7 px-3 bg-[#EF4444]/20 hover:bg-[#EF4444]/40 border border-[#EF4444] text-[#F87171] font-bold text-xs rounded-[3px] cursor-pointer flex items-center gap-1.5"
                 >
                   <RefreshCw className={`h-3 w-3 ${chaosSimRunning ? 'animate-spin' : ''}`} />
                   <span>{chaosSimRunning ? 'Running Injections...' : '⚡ Run In-Memory Chaos Injection Test'}</span>
@@ -2102,14 +2102,14 @@ export function SingleProductDeepReader({
               {chaosSimComplete && (
                 <div className="p-2.5 bg-[#064E3B]/30 border border-[#10B981] rounded-[2px] text-[11px] text-[#34D399] flex items-center justify-between">
                   <span>✓ 5/5 In-Memory Failure Injections Passed: All services degraded gracefully with zero data corruption.</span>
-                  <span className="text-[#A1A1A1] text-[10px]">MTTR: 0.12ms (Circuit Breaker OK)</span>
+                  <span className="text-[#A1A1A1] text-xs">MTTR: 0.12ms (Circuit Breaker OK)</span>
                 </div>
               )}
 
               <div className="border border-[#22262E] rounded-[3px] overflow-hidden">
                 <div className="overflow-x-auto max-h-[460px] overflow-y-auto">
-                  <table className="w-full text-left text-[10.5px] border-collapse">
-                    <thead className="bg-[#16191F] text-[#707070] uppercase text-[9.5px] border-b border-[#22262E] sticky top-0 z-10">
+                  <table className="w-full text-left text-xs border-collapse">
+                    <thead className="bg-[#16191F] text-[#707070] uppercase text-xs border-b border-[#22262E] sticky top-0 z-10">
                       <tr>
                         <th className="p-2 border-r border-[#22262E] w-20">Code</th>
                         <th className="p-2 border-r border-[#22262E] w-48">Failure Scenario &amp; Target</th>
@@ -2127,7 +2127,7 @@ export function SingleProductDeepReader({
                           <td className="p-2 border-r border-[#22262E] font-bold text-[#F59E0B]">{fmea.code}</td>
                           <td className="p-2 border-r border-[#22262E] font-sans text-[#EDEDED] font-bold text-[11px]">
                             {fmea.scenario}
-                            <span className="text-[9.5px] text-[#707070] font-mono block">{fmea.component}</span>
+                            <span className="text-xs text-[#707070] font-mono block">{fmea.component}</span>
                           </td>
                           <td className="p-2 border-r border-[#22262E] text-center text-[#EF4444] font-bold">{fmea.severity}</td>
                           <td className="p-2 border-r border-[#22262E] text-center text-[#F59E0B]">{fmea.occurrence}</td>
@@ -2137,10 +2137,10 @@ export function SingleProductDeepReader({
                               {fmea.rpn}
                             </span>
                           </td>
-                          <td className="p-2 border-r border-[#22262E] font-sans text-[#D4D4D8] text-[10.5px]">
+                          <td className="p-2 border-r border-[#22262E] font-sans text-[#D4D4D8] text-xs">
                             {fmea.fallback}
                           </td>
-                          <td className="p-2 text-[#38BDF8] text-[10px]">
+                          <td className="p-2 text-[#38BDF8] text-xs">
                             <code>{fmea.chaosTest}</code>
                           </td>
                         </tr>
@@ -2189,7 +2189,7 @@ export function SingleProductDeepReader({
                   : '💻 6. DEVELOPER INTEGRATION CODE KIT (AUTO-GENERATED TYPESCRIPT + ZOD SDK & CURL)'}
               </span>
             </div>
-            <div className="flex items-center gap-2 font-mono text-[10.5px]">
+            <div className="flex items-center gap-2 font-mono text-xs">
               <button
                 type="button"
                 onClick={() => handleCopyText(generatedSdkCode, 'full-sdk')}
@@ -2246,7 +2246,7 @@ export function SingleProductDeepReader({
           {/* Code Viewer Container */}
           {sdkSubTab === 'TYPESCRIPT_SDK' && (
             <div className="bg-[#0B0C0E] border border-[#22262E] rounded-[3px] overflow-hidden">
-              <div className="px-3 py-1.5 bg-[#16191F] border-b border-[#22262E] font-mono text-[10px] text-[#707070] flex items-center justify-between">
+              <div className="px-3 py-1.5 bg-[#16191F] border-b border-[#22262E] font-mono text-xs text-[#707070] flex items-center justify-between">
                 <span>{record.projectName.toLowerCase().replace(/[^a-z0-9]/g, '-')}-integration-sdk.ts</span>
                 <span>TypeScript + Zod 4.6</span>
               </div>
@@ -2265,7 +2265,7 @@ export function SingleProductDeepReader({
               <div className="space-y-2 max-h-[460px] overflow-y-auto pr-1">
                 {contracts.slice(0, 10).map((c) => (
                   <div key={c.contractId} className="p-2 bg-[#111317] border border-[#22262E] rounded-[2px] space-y-1 font-mono">
-                    <div className="flex items-center justify-between text-[10px]">
+                    <div className="flex items-center justify-between text-xs">
                       <span className="text-[#38BDF8] font-bold">{c.contractId}: {c.method} {c.endpoint}</span>
                       <button
                         type="button"
@@ -2276,7 +2276,7 @@ export function SingleProductDeepReader({
                         <span>{copiedKey === `curl-${c.contractId}` ? 'Copied' : 'Copy cURL'}</span>
                       </button>
                     </div>
-                    <pre className="p-2 bg-[#0B0C0E] text-[#A1A1A1] text-[10px] rounded-[2px] overflow-x-auto">
+                    <pre className="p-2 bg-[#0B0C0E] text-[#A1A1A1] text-xs rounded-[2px] overflow-x-auto">
                       {c.sampleCurl}
                     </pre>
                   </div>
@@ -2360,7 +2360,7 @@ export function SingleProductDeepReader({
                   ))}
                 </select>
               </div>
-              <div className="text-[10px] text-[#707070]">
+              <div className="text-xs text-[#707070]">
                 {isId ? 'Diff otomatis dihitung 1:1 per tombol, kontrol form, dan endpoint API' : '1:1 granular diff computed across buttons, form controls & APIs'}
               </div>
             </div>
@@ -2377,19 +2377,19 @@ export function SingleProductDeepReader({
               <div className="space-y-1.5 max-h-[160px] overflow-y-auto">
                 {activeDiff?.addedButtonsAndActions && activeDiff.addedButtonsAndActions.length > 0 ? (
                   activeDiff.addedButtonsAndActions.map((btn: string, idx: number) => (
-                    <div key={idx} className="flex items-center justify-between p-1 bg-[#16191F] rounded-[2px] text-[10px]">
+                    <div key={idx} className="flex items-center justify-between p-1 bg-[#16191F] rounded-[2px] text-xs">
                       <span className="text-[#38BDF8] truncate max-w-[200px]">{btn}</span>
-                      <span className="px-1 bg-[#059669]/20 text-[#10B981] font-bold text-[9px] rounded">[+ BARU]</span>
+                      <span className="px-1 bg-[#059669]/20 text-[#10B981] font-bold text-xs rounded">[+ BARU]</span>
                     </div>
                   ))
                 ) : (
-                  <div className="text-[#707070] italic text-[10px]">{isId ? 'Tidak ada penambahan tombol' : 'No new buttons'}</div>
+                  <div className="text-[#707070] italic text-xs">{isId ? 'Tidak ada penambahan tombol' : 'No new buttons'}</div>
                 )}
                 {activeDiff?.removedButtonsAndActions && activeDiff.removedButtonsAndActions.length > 0 && (
                   activeDiff.removedButtonsAndActions.map((btn: string, idx: number) => (
-                    <div key={`rem-${idx}`} className="flex items-center justify-between p-1 bg-[#16191F] rounded-[2px] text-[10px]">
+                    <div key={`rem-${idx}`} className="flex items-center justify-between p-1 bg-[#16191F] rounded-[2px] text-xs">
                       <span className="text-[#EF4444] line-through truncate max-w-[200px]">{btn}</span>
-                      <span className="px-1 bg-[#EF4444]/20 text-[#EF4444] font-bold text-[9px] rounded">[- HAPUS]</span>
+                      <span className="px-1 bg-[#EF4444]/20 text-[#EF4444] font-bold text-xs rounded">[- HAPUS]</span>
                     </div>
                   ))
                 )}
@@ -2406,20 +2406,20 @@ export function SingleProductDeepReader({
               </div>
               <div className="space-y-1.5 max-h-[160px] overflow-y-auto">
                 {activeDiff?.addedSubTabs?.map((tab: string, idx: number) => (
-                  <div key={`st-${idx}`} className="flex items-center justify-between p-1 bg-[#16191F] rounded-[2px] text-[10px]">
+                  <div key={`st-${idx}`} className="flex items-center justify-between p-1 bg-[#16191F] rounded-[2px] text-xs">
                     <span className="text-[#A78BFA] truncate max-w-[200px]">{tab}</span>
-                    <span className="px-1 bg-[#8B5CF6]/20 text-[#A78BFA] font-bold text-[9px] rounded">[SUB-TAB]</span>
+                    <span className="px-1 bg-[#8B5CF6]/20 text-[#A78BFA] font-bold text-xs rounded">[SUB-TAB]</span>
                   </div>
                 ))}
                 {activeDiff?.addedOrModifiedFiltersAndInputs && activeDiff.addedOrModifiedFiltersAndInputs.length > 0 ? (
                   activeDiff.addedOrModifiedFiltersAndInputs.map((inp: string, idx: number) => (
-                    <div key={`inp-${idx}`} className="flex items-center justify-between p-1 bg-[#16191F] rounded-[2px] text-[10px]">
+                    <div key={`inp-${idx}`} className="flex items-center justify-between p-1 bg-[#16191F] rounded-[2px] text-xs">
                       <span className="text-[#FBBF24] truncate max-w-[200px]">{inp}</span>
-                      <span className="px-1 bg-[#F59E0B]/20 text-[#FBBF24] font-bold text-[9px] rounded">[INPUT/FILTER]</span>
+                      <span className="px-1 bg-[#F59E0B]/20 text-[#FBBF24] font-bold text-xs rounded">[INPUT/FILTER]</span>
                     </div>
                   ))
                 ) : !activeDiff?.addedSubTabs?.length ? (
-                  <div className="text-[#707070] italic text-[10px]">{isId ? 'Tidak ada mutasi form/filter' : 'No form/filter mutations'}</div>
+                  <div className="text-[#707070] italic text-xs">{isId ? 'Tidak ada mutasi form/filter' : 'No form/filter mutations'}</div>
                 ) : null}
               </div>
             </div>
@@ -2433,23 +2433,23 @@ export function SingleProductDeepReader({
               <div className="space-y-1.5 max-h-[160px] overflow-y-auto">
                 {activeDiff?.modifiedApiContracts && activeDiff.modifiedApiContracts.length > 0 ? (
                   activeDiff.modifiedApiContracts.map((api: any, idx: number) => (
-                    <div key={`api-${idx}`} className="p-1 bg-[#16191F] rounded-[2px] text-[10px] space-y-0.5">
+                    <div key={`api-${idx}`} className="p-1 bg-[#16191F] rounded-[2px] text-xs space-y-0.5">
                       <div className="flex items-center justify-between">
                         <span className="text-[#38BDF8] font-bold truncate max-w-[190px]">{api.endpoint}</span>
-                        <span className="px-1 bg-[#2563EB]/20 text-[#60A5FA] text-[8.5px] rounded">{api.changeType}</span>
+                        <span className="px-1 bg-[#2563EB]/20 text-[#60A5FA] text-xs rounded">{api.changeType}</span>
                       </div>
-                      <div className="text-[9px] text-[#A1A1A1] truncate">{api.impactNote}</div>
+                      <div className="text-xs text-[#A1A1A1] truncate">{api.impactNote}</div>
                     </div>
                   ))
                 ) : activeDiff?.newApisAdded && activeDiff.newApisAdded.length > 0 ? (
                   activeDiff.newApisAdded.map((ep: string, idx: number) => (
-                    <div key={`new-ep-${idx}`} className="flex items-center justify-between p-1 bg-[#16191F] rounded-[2px] text-[10px]">
+                    <div key={`new-ep-${idx}`} className="flex items-center justify-between p-1 bg-[#16191F] rounded-[2px] text-xs">
                       <span className="text-[#38BDF8] truncate max-w-[200px]">{ep}</span>
-                      <span className="px-1 bg-[#059669]/20 text-[#10B981] font-bold text-[9px] rounded">[BARU]</span>
+                      <span className="px-1 bg-[#059669]/20 text-[#10B981] font-bold text-xs rounded">[BARU]</span>
                     </div>
                   ))
                 ) : (
-                  <div className="text-[#707070] italic text-[10px]">{isId ? 'Kontrak API stabil (0 mutasi)' : 'API contracts stable (0 mutations)'}</div>
+                  <div className="text-[#707070] italic text-xs">{isId ? 'Kontrak API stabil (0 mutasi)' : 'API contracts stable (0 mutations)'}</div>
                 )}
               </div>
             </div>
@@ -2463,15 +2463,15 @@ export function SingleProductDeepReader({
               <div className="space-y-1.5 max-h-[160px] overflow-y-auto">
                 {activeDiff?.modifiedValidationAndErrorRules && activeDiff.modifiedValidationAndErrorRules.length > 0 ? (
                   activeDiff.modifiedValidationAndErrorRules.map((vr: string, idx: number) => (
-                    <div key={`vr-${idx}`} className="p-1 bg-[#16191F] rounded-[2px] text-[10px] text-[#FBBF24]">
+                    <div key={`vr-${idx}`} className="p-1 bg-[#16191F] rounded-[2px] text-xs text-[#FBBF24]">
                       {vr}
                     </div>
                   ))
                 ) : (
-                  <div className="text-[#707070] italic text-[10px]">{isId ? 'Aturan validasi konsisten' : 'Validation rules consistent'}</div>
+                  <div className="text-[#707070] italic text-xs">{isId ? 'Aturan validasi konsisten' : 'Validation rules consistent'}</div>
                 )}
                 {activeDiff?.bugsResolved && activeDiff.bugsResolved.length > 0 && (
-                  <div className="text-[#10B981] text-[10px]">
+                  <div className="text-[#10B981] text-xs">
                     ✓ {activeDiff.bugsResolved.length} defect diselesaikan
                   </div>
                 )}
@@ -2487,13 +2487,13 @@ export function SingleProductDeepReader({
               <div className="space-y-1.5 max-h-[160px] overflow-y-auto">
                 {activeDiff?.modifiedUserManualSops && activeDiff.modifiedUserManualSops.length > 0 ? (
                   activeDiff.modifiedUserManualSops.map((sop: string, idx: number) => (
-                    <div key={`sop-${idx}`} className="flex items-center gap-1.5 p-1 bg-[#16191F] rounded-[2px] text-[10px] text-[#A1A1A1]">
+                    <div key={`sop-${idx}`} className="flex items-center gap-1.5 p-1 bg-[#16191F] rounded-[2px] text-xs text-[#A1A1A1]">
                       <span className="text-[#10B981]">✓</span>
                       <span className="truncate">{sop}</span>
                     </div>
                   ))
                 ) : (
-                  <div className="text-[#707070] italic text-[10px]">{isId ? 'SOP sinkron dengan UI terkini' : 'SOPs synchronized with active UI'}</div>
+                  <div className="text-[#707070] italic text-xs">{isId ? 'SOP sinkron dengan UI terkini' : 'SOPs synchronized with active UI'}</div>
                 )}
               </div>
             </div>
@@ -2506,7 +2506,7 @@ export function SingleProductDeepReader({
                   {activeDiff && activeDiff.passRateDelta >= 0 ? `+${activeDiff.passRateDelta}%` : `${activeDiff?.passRateDelta || 0}%`}
                 </span>
               </div>
-              <div className="space-y-1.5 max-h-[160px] overflow-y-auto text-[10px]">
+              <div className="space-y-1.5 max-h-[160px] overflow-y-auto text-xs">
                 <div className="p-1 bg-[#16191F] rounded-[2px] flex items-center justify-between text-[#EDEDED]">
                   <span>{isId ? 'Regresi Lulus Delta' : 'Regression Pass Delta'}:</span>
                   <span className="font-bold text-[#10B981] tabular-nums">
@@ -2526,7 +2526,7 @@ export function SingleProductDeepReader({
           <div className="p-3 bg-[#0B0C0E] border border-[#22262E] rounded-[3px] space-y-2 font-mono">
             <div className="flex items-center justify-between text-[11px] font-bold text-[#EDEDED]">
               <span>📋 {isId ? 'Narasi Audit Administratif ISO 9001 Clause 7.5 / ITIL Change Management' : 'ISO 9001 Clause 7.5 / ITIL Administrative Audit Narrative'}</span>
-              <span className="text-[10px] text-[#707070]">CR-ID: {activeDiff?.autoChangeRequestId || 'CR-AUTO-001'}</span>
+              <span className="text-xs text-[#707070]">CR-ID: {activeDiff?.autoChangeRequestId || 'CR-AUTO-001'}</span>
             </div>
             <p className="text-[11px] text-[#A1A1A1] leading-relaxed whitespace-pre-wrap">
               {isId ? activeDiff?.administrativeAuditNarrativeId : activeDiff?.administrativeAuditNarrativeEn}

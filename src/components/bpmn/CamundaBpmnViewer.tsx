@@ -482,13 +482,13 @@ export function CamundaBpmnViewer({
         <div className="flex items-center gap-2 min-w-0">
           <Activity className="h-4 w-4 text-[#3B82F6] shrink-0" />
           <span className="text-[#EDEDED] font-bold whitespace-nowrap">Camunda Modeler</span>
-          <span className="hidden xl:inline badge-tag px-1.5 py-0.2 bg-[#3B82F6]/20 text-[#3B82F6] font-bold text-[9px] whitespace-nowrap">
+          <span className="hidden xl:inline badge-tag px-1.5 py-0.2 bg-[#3B82F6]/20 text-[#3B82F6] font-bold text-xs whitespace-nowrap">
             Camunda 8 / 7
           </span>
 
           {simulationVerdict !== 'IDLE' && (
             <span
-              className={`badge-tag px-2 py-0.5 rounded-[2px] font-bold text-[10px] flex items-center gap-1 whitespace-nowrap ${
+              className={`badge-tag px-2 py-0.5 rounded-[2px] font-bold text-xs flex items-center gap-1 whitespace-nowrap ${
                 simulationVerdict === 'SUCCESS'
                   ? 'bg-[#059669]/20 text-[#10B981] border border-[#10B981]'
                   : simulationVerdict === 'REJECTED'
@@ -543,7 +543,7 @@ export function CamundaBpmnViewer({
           <div className="h-4 w-px bg-[#22262E] mx-1" />
 
           {/* Zoom controls */}
-          <span className="text-[10px] text-[#707070] mr-0.5 tabular-nums hidden lg:inline">
+          <span className="text-xs text-[#707070] mr-0.5 tabular-nums hidden lg:inline">
             {Math.round(zoomLevel * 100)}%
           </span>
           <button
@@ -592,7 +592,7 @@ export function CamundaBpmnViewer({
         <div className="flex-1 flex flex-col items-center justify-center p-6 text-center text-xs font-mono text-[#DC2626]">
           <AlertTriangle className="h-6 w-6 mb-2" />
           <div className="font-bold">Failed to render BPMN 2.0 XML Schema</div>
-          <div className="text-[10px] text-[#707070] mt-1">{error}</div>
+          <div className="text-xs text-[#707070] mt-1">{error}</div>
         </div>
       ) : (
         <div
