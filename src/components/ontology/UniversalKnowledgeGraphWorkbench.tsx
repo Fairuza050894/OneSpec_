@@ -37,6 +37,7 @@ import {
 } from 'lucide-react';
 import { loadLocalUserProfile, saveLocalUserProfile, type LocalUserProfile } from '@/lib/userProfile';
 import { CURRENT_ENGINE_BUILD_ID } from '@/lib/workspaceCache';
+import { GateBanner } from '@/components/ui/GateBanner';
 import {
   sdlcKnowledgeGraphService,
   type KnowledgeGraphSummary,
@@ -941,6 +942,12 @@ export function UniversalKnowledgeGraphWorkbench({
                   <span className="px-2 py-0.5 bg-[#1F2937] border border-[#374151] text-[#9CA3AF] text-xs font-mono rounded-[2px]">
                     Session: <strong className="text-[#EDEDED]">{operatorSessionId}</strong>
                   </span>
+                  <GateBanner
+                    verdict={gateVerdict}
+                    compact={true}
+                    locale={locale}
+                    isStale={isStale}
+                  />
                   {compiledState?.releaseSignOff && (
                     <span className="px-2 py-0.5 bg-[#059669]/20 border border-[#059669]/50 text-[#10B981] font-bold rounded-[2px] text-xs">
                       {compiledState.releaseSignOff.status || compiledState.releaseSignOff.releaseGateStatus} · {new Date(compiledState.releaseSignOff.signedAt || compiledState.releaseSignOff.approvedAt || Date.now()).toLocaleString()}
@@ -1246,26 +1253,34 @@ export function UniversalKnowledgeGraphWorkbench({
 
                 {/* Sign-Off Action Bar */}
                 <div className="pt-2 flex flex-wrap items-center justify-between gap-3 border-t border-[#22262E]">
-                  <div className="text-xs text-[#707070]">
-                    {isGateBlocked ? (
-                      <span className="text-rose-400 font-semibold">
-                        {locale === 'id'
-                          ? 'Gate NO GO: Persetujuan reguler ditutup. Memerlukan alur pengecualian (Exception Approval).'
-                          : 'Gate NO GO: Regular approval closed. Requires formal exception workflow.'}
-                      </span>
-                    ) : isConditional ? (
-                      <span className="text-amber-400">
-                        {locale === 'id'
-                          ? 'Gate CONDITIONAL GO: Diizinkan dengan catatan justifikasi tertulis minimal 20 karakter.'
-                          : 'Gate CONDITIONAL GO: Allowed with justification note of at least 20 characters.'}
-                      </span>
-                    ) : (
-                      <span className="text-emerald-400 font-semibold">
-                        {locale === 'id'
-                          ? 'Gate GO: Seluruh prasyarat terpenuhi. Siap dikunci untuk rilis produksi.'
-                          : 'Gate GO: All prerequisites satisfied. Ready to lock for production release.'}
-                      </span>
-                    )}
+                  <div className="flex items-center gap-2.5">
+                    <GateBanner
+                      verdict={gateVerdict}
+                      compact={true}
+                      locale={locale}
+                      isStale={isStale}
+                    />
+                    <div className="text-xs text-[#707070]">
+                      {isGateBlocked ? (
+                        <span className="text-rose-400 font-semibold">
+                          {locale === 'id'
+                            ? 'Persetujuan reguler ditutup. Memerlukan alur pengecualian.'
+                            : 'Regular approval closed. Requires formal exception workflow.'}
+                        </span>
+                      ) : isConditional ? (
+                        <span className="text-amber-400">
+                          {locale === 'id'
+                            ? 'Diizinkan dengan catatan justifikasi tertulis minimal 20 karakter.'
+                            : 'Allowed with justification note of at least 20 characters.'}
+                        </span>
+                      ) : (
+                        <span className="text-emerald-400 font-semibold">
+                          {locale === 'id'
+                            ? 'Seluruh prasyarat terpenuhi. Siap dikunci untuk rilis produksi.'
+                            : 'All prerequisites satisfied. Ready to lock for production release.'}
+                        </span>
+                      )}
+                    </div>
                   </div>
 
                   <div className="flex items-center gap-2">

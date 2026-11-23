@@ -7,6 +7,7 @@ import type { LiveRunnerWorkbenchProps } from '@/components/runner/LiveRunnerWor
 import { computeUnifiedQualityMetrics } from '@/services/sdlcCompiler';
 import { ShieldCheck, Activity, Gauge, AlertTriangle, AlertOctagon } from 'lucide-react';
 import { EvidenceChip } from '@/components/ui/EvidenceChip';
+import { GateBanner } from '@/components/ui/GateBanner';
 
 const LiveRunnerWorkbench = dynamic(
   () => import('@/components/runner/LiveRunnerWorkbench').then((m) => m.LiveRunnerWorkbench),
@@ -89,29 +90,11 @@ export function Step07ExecutionRunner({
             </div>
             <span className="text-[#333A44]">|</span>
             <div className="flex items-center gap-1.5 text-xs">
-              {metrics.releaseGateStatus === 'PRODUCTION_GO' && (
-                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[3px] bg-[#059669]/20 text-[#10B981] font-bold">
-                  <ShieldCheck className="w-3 h-3" />
-                  {isId ? 'SIAP RILIS (GO)' : 'PRODUCTION GO'}
-                </span>
-              )}
-              {metrics.releaseGateStatus === 'CONDITIONAL_GO' && (
-                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[3px] bg-[#D97706]/20 text-[#F59E0B] font-bold">
-                  <AlertTriangle className="w-3 h-3" />
-                  {isId ? 'STAGING BERSYARAT' : 'CONDITIONAL STAGING'}
-                </span>
-              )}
-              {metrics.releaseGateStatus === 'NO_GO' && (
-                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[3px] bg-[#EF4444]/20 text-[#EF4444] font-bold">
-                  <AlertOctagon className="w-3 h-3" />
-                  {isId ? 'RILIS DITAHAN (NO GO)' : 'RELEASE BLOCKED'}
-                </span>
-              )}
-              {metrics.releaseGateStatus === 'NOT_EXECUTED' && (
-                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[3px] bg-[#333A44] text-[#94A3B8] font-medium">
-                  {isId ? 'BELUM DIEKSEKUSI' : 'NOT EXECUTED'}
-                </span>
-              )}
+              <GateBanner
+                verdict={metrics.releaseGateStatus}
+                compact={true}
+                locale={locale}
+              />
             </div>
           </div>
         )}

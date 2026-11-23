@@ -271,6 +271,14 @@ Format tiap tiket: **Tujuan · File · Perubahan tepat · Kriteria terima · Tes
   5. Bar atas disederhanakan: hanya memuat Project, Mode Switcher, Bahasa (ID|EN), Export, Tombol Log, dan Cari (⌘K). Tombol Mask PII, Seed Data, dan Snapshot History dipindahkan ke popover dropdown menu `⋯` (`header-more-actions-btn`).
 - **Kriteria terima:** Test otomatis memverifikasi status `Basi` bila `isStale`; mode Executive menyembunyikan tab teknis dan merender 5 pilar eksekutif; 48 unit test otomatis lulus tanpa error type checking.
 #### T-24 — Pustaka komponen inti (F-14, U-05)
+- **Status:** SELESAI (`fix(T-24)`)
+- **File:** `src/components/ui/GateBanner.tsx`, `src/components/ui/StatusPill.tsx`, `src/components/ui/EmptyState.tsx`, `src/components/ui/EvidenceChip.tsx`, `src/components/ui/MetricValue.tsx`, `src/components/Step07ExecutionRunner.tsx`, `src/components/runner/LiveRunnerWorkbench.tsx`, `src/components/ontology/UniversalKnowledgeGraphWorkbench.tsx`, `src/components/executive/ExecutiveOverviewCanvas.tsx`
+- **Perubahan:**
+  1. Dibuat komponen `GateBanner.tsx` sebagai satu-satunya sumber tampilan release gate ISO 29119-3 di seluruh sistem (`PRODUCTION_GO`, `CONDITIONAL_GO`, `NO_GO`, `STALE`, `NOT_RUN`). Mengintegrasikan deteksi data stale otomatis sehingga data basi tidak pernah tampil sebagai GO hijau palsu (menyelesaikan U-05).
+  2. Dibuat komponen `StatusPill.tsx` untuk rendering badge status terstandardisasi (ikon + teks) pada `COMPLETED`, `BLOCKED`, `WARN`, `STALE`, `RUNNING`, `NOT_RUN`.
+  3. Menggantikan seluruh duplikasi markup dan logika gate di Step 07 (`Step07ExecutionRunner.tsx`, `LiveRunnerWorkbench.tsx`), Step 12 (`UniversalKnowledgeGraphWorkbench.tsx`), dan Ringkasan Eksekutif (`ExecutiveOverviewCanvas.tsx`) dengan `GateBanner`.
+  4. Komponen `EvidenceChip.tsx`, `MetricValue.tsx`, dan `EmptyState.tsx` diverifikasi memenuhi standar aksesibilitas dan provenance model Bagian 3 (menyelesaikan F-14).
+- **Kriteria terima:** Semua komponen inti UI terverifikasi; grep menunjukkan step 07 dan 12 memakai GateBanner tanpa duplikasi logika gate terpisah; 49 unit test otomatis lulus tanpa error type checking.
 #### T-25 — Viewer BPMN yang terbaca (U-04)
 #### T-26 — Kelengkapan i18n (U-08)
 

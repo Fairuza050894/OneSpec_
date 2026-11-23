@@ -18,6 +18,7 @@ import {
 import type { CompiledSdlcState } from '@/services/sdlcCompiler';
 import { computeUnifiedQualityMetrics } from '@/services/sdlcCompiler';
 import { EvidenceChip } from '@/components/ui/EvidenceChip';
+import { GateBanner } from '@/components/ui/GateBanner';
 import { ExportBundleDropdown } from '@/components/shared/ExportBundleDropdown';
 import { useStudioLocale } from '@/lib/i18n';
 
@@ -207,82 +208,17 @@ export function ExecutiveOverviewCanvas({
       {/* Grid: 1. Release Gate Verdict & 2. Requirement Coverage */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {/* 1. Release Gate Verdict Card */}
-        <div
-          data-testid="executive-gate-card"
-          className="p-4 bg-[#101217] border border-white/[0.08] rounded-lg flex flex-col justify-between space-y-3"
-        >
-          <div className="flex items-start justify-between gap-2">
-            <div>
-              <div className="text-xs font-mono text-zinc-400 uppercase font-semibold">
-                {copy.executiveView.gateTitle}
-              </div>
-              <div className="flex items-center gap-2 mt-2">
-                <div
-                  className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-md text-sm font-bold border ${
-                    isGateGo
-                      ? 'bg-emerald-950/60 border-emerald-600/70 text-emerald-400'
-                      : isGateConditional
-                      ? 'bg-amber-950/60 border-amber-600/70 text-amber-400'
-                      : isGateBlocked
-                      ? 'bg-rose-950/60 border-rose-600/70 text-rose-400'
-                      : 'bg-zinc-900 border-zinc-700 text-zinc-300'
-                  }`}
-                >
-                  {isGateGo && <ShieldCheck className="w-4 h-4" />}
-                  {isGateConditional && <AlertTriangle className="w-4 h-4" />}
-                  {isGateBlocked && <AlertOctagon className="w-4 h-4" />}
-                  <span>
-                    {metrics?.releaseGateStatus
-                      ? metrics.releaseGateStatus.replace(/_/g, ' ')
-                      : 'NOT EXECUTED'}
-                  </span>
-                </div>
-                {metrics && <EvidenceChip provenance={metrics.provenance} />}
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => onNavigateToStep?.(7)}
-              className="text-xs text-blue-400 hover:text-blue-300 flex items-center gap-1 cursor-pointer font-medium"
-            >
-              <span>{isId ? 'Buka Runner' : 'View Runner'}</span>
-              <ArrowRight className="w-3 h-3" />
-            </button>
-          </div>
-
-          <div className="grid grid-cols-3 gap-2 pt-2 border-t border-white/[0.05] text-xs">
-            <div>
-              <div className="text-zinc-500 font-medium">{isId ? 'Tingkat Lulus' : 'Pass Rate'}</div>
-              <div className="text-base font-bold text-white font-mono mt-0.5">
-                {metrics?.passRatePercent ?? 0}%
-              </div>
-              <div className="text-zinc-500 text-xs font-mono">
-                {metrics?.passedCases ?? 0}/{metrics?.totalCases ?? 0} {isId ? 'kasus' : 'cases'}
-              </div>
-            </div>
-            <div>
-              <div className="text-zinc-500 font-medium">P95 Latency</div>
-              <div className="text-base font-bold text-white font-mono mt-0.5">
-                {metrics?.p95LatencyMs ?? 0}ms
-              </div>
-              <div className="text-zinc-500 text-xs font-mono">k6 / HTTP Probe</div>
-            </div>
-            <div>
-              <div className="text-zinc-500 font-medium">{isId ? 'Kesiapan Rilis' : 'Release Posture'}</div>
-              <div
-                className={`text-base font-bold font-mono mt-0.5 ${
-                  isGateBlocked
-                    ? 'text-rose-400'
-                    : isGateConditional
-                    ? 'text-amber-400'
-                    : 'text-emerald-400'
-                }`}
-              >
-                {isGateBlocked ? 'BLOCKED' : isGateConditional ? 'CONDITIONAL' : 'READY'}
-              </div>
-              <div className="text-zinc-500 text-xs font-mono">ISO 29119-3</div>
-            </div>
-          </div>
+        <div data-testid="executive-gate-card" className="flex flex-col justify-between">
+          <GateBanner
+            verdict={metrics?.releaseGateStatus}
+            provenance={metrics?.provenance}
+            passRatePercent={metrics?.passRatePercent}
+            passedCases={metrics?.passedCases}
+            totalCases={metrics?.totalCases}
+            p95LatencyMs={metrics?.p95LatencyMs}
+            isStale={isStale}
+            locale={locale}
+          />
         </div>
 
         {/* 2. Requirement Coverage Card */}

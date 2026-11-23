@@ -1055,3 +1055,79 @@ test('T-23: Navigation Simplification, 5 Stages, Step Status & Executive Overvie
     'Terminal drawer must only render when isTerminalExpanded is explicitly toggled open'
   );
 });
+
+test('T-24: Core UI Component Library (F-14, U-05)', async () => {
+  const fs = await import('fs');
+  const path = await import('path');
+  const { normalizeGateVerdict } = await import('@/components/ui/GateBanner');
+
+  // 1. Acceptance Criterion: normalizeGateVerdict handles all cases and enforces STALE
+  assert.strictEqual(normalizeGateVerdict('GO'), 'PRODUCTION_GO');
+  assert.strictEqual(normalizeGateVerdict('PRODUCTION_GO'), 'PRODUCTION_GO');
+  assert.strictEqual(normalizeGateVerdict('APPROVED_FOR_PRODUCTION'), 'PRODUCTION_GO');
+  assert.strictEqual(normalizeGateVerdict('CONDITIONAL_GO'), 'CONDITIONAL_GO');
+  assert.strictEqual(normalizeGateVerdict('CONDITIONAL_APPROVAL'), 'CONDITIONAL_GO');
+  assert.strictEqual(normalizeGateVerdict('NO_GO'), 'NO_GO');
+  assert.strictEqual(normalizeGateVerdict('FAILED'), 'NO_GO');
+  assert.strictEqual(normalizeGateVerdict('NOT_RUN'), 'NOT_RUN');
+  assert.strictEqual(normalizeGateVerdict(null), 'NOT_RUN');
+
+  // Stale flag always overrides verdict to STALE (preventing false green claims U-05)
+  assert.strictEqual(normalizeGateVerdict('PRODUCTION_GO', true), 'STALE');
+  assert.strictEqual(normalizeGateVerdict('CONDITIONAL_GO', true), 'STALE');
+  assert.strictEqual(normalizeGateVerdict('NO_GO', true), 'STALE');
+
+  // 2. All 5 core UI components exist in src/components/ui/
+  const uiDir = path.resolve(process.cwd(), 'src/components/ui');
+  const requiredComponents = [
+    'EvidenceChip.tsx',
+    'MetricValue.tsx',
+    'GateBanner.tsx',
+    'EmptyState.tsx',
+    'StatusPill.tsx',
+  ];
+
+  for (const comp of requiredComponents) {
+    const compPath = path.join(uiDir, comp);
+    assert.ok(fs.existsSync(compPath), `${comp} must exist in src/components/ui/`);
+  }
+
+  // 3. Step 07 and Step 12 use GateBanner (Acceptance Criterion: grep shows GateBanner usage, zero duplication)
+  const step07RunnerPath = path.resolve(process.cwd(), 'src/components/Step07ExecutionRunner.tsx');
+  const liveRunnerPath = path.resolve(process.cwd(), 'src/components/runner/LiveRunnerWorkbench.tsx');
+  const step12Path = path.resolve(process.cwd(), 'src/components/ontology/UniversalKnowledgeGraphWorkbench.tsx');
+  const execCanvasPath = path.resolve(process.cwd(), 'src/components/executive/ExecutiveOverviewCanvas.tsx');
+
+  const step07Code = fs.readFileSync(step07RunnerPath, 'utf-8');
+  const liveRunnerCode = fs.readFileSync(liveRunnerPath, 'utf-8');
+  const step12Code = fs.readFileSync(step12Path, 'utf-8');
+  const execCanvasCode = fs.readFileSync(execCanvasPath, 'utf-8');
+
+  assert.ok(
+    step07Code.includes('<GateBanner'),
+    'Step07ExecutionRunner must use GateBanner component'
+  );
+  assert.ok(
+    liveRunnerCode.includes('<GateBanner'),
+    'LiveRunnerWorkbench must use GateBanner component'
+  );
+  assert.ok(
+    step12Code.includes('<GateBanner'),
+    'Step 12 UniversalKnowledgeGraphWorkbench must use GateBanner component'
+  );
+  assert.ok(
+    execCanvasCode.includes('<GateBanner'),
+    'ExecutiveOverviewCanvas must use GateBanner component'
+  );
+
+  // 4. StatusPill & EmptyState specifications
+  const statusPillCode = fs.readFileSync(path.join(uiDir, 'StatusPill.tsx'), 'utf-8');
+  assert.ok(statusPillCode.includes('COMPLETED'), 'StatusPill must handle COMPLETED');
+  assert.ok(statusPillCode.includes('BLOCKED'), 'StatusPill must handle BLOCKED');
+  assert.ok(statusPillCode.includes('STALE'), 'StatusPill must handle STALE');
+  assert.ok(statusPillCode.includes('NOT_RUN'), 'StatusPill must handle NOT_RUN');
+
+  const emptyStateCode = fs.readFileSync(path.join(uiDir, 'EmptyState.tsx'), 'utf-8');
+  assert.ok(emptyStateCode.includes('data-testid="empty-state"'), 'EmptyState must have test ID');
+  assert.ok(emptyStateCode.includes('role="region"'), 'EmptyState must have role region for accessibility');
+});

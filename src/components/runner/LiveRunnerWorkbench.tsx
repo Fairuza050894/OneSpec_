@@ -84,6 +84,7 @@ import { automationBundleExportService } from '@/services/automationBundleExport
 import { unifiedReportGenerator } from '@/services/unifiedReportGenerator';
 import { useStudioLocale } from '@/lib/i18n';
 import { EvidenceChip } from '@/components/ui/EvidenceChip';
+import { GateBanner } from '@/components/ui/GateBanner';
 import '@xyflow/react/dist/style.css';
 
 // Dynamic import of Monaco Editor
@@ -1265,20 +1266,12 @@ COMMIT;
         {/* ROW 1: Release Gate Status & Engine Status */}
         <div className="flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-white/[0.05]">
           <div className="flex flex-wrap items-center gap-2 min-w-0">
-            <div
-              data-testid="runner-gate-badge"
-              className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold border shrink-0 ${
-                releaseGateVerdict === 'PRODUCTION_GO'
-                  ? 'bg-emerald-950/50 border-emerald-700/60 text-emerald-400'
-                  : releaseGateVerdict === 'CONDITIONAL_GO'
-                  ? 'bg-amber-950/50 border-amber-700/60 text-amber-400'
-                  : releaseGateVerdict === 'NOT_EXECUTED'
-                  ? 'bg-zinc-900/50 border-zinc-700/60 text-zinc-400'
-                  : 'bg-rose-950/50 border-rose-700/60 text-rose-400'
-              }`}
-            >
-              <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-              <span>ISO 29119-3 • {releaseGateVerdict.replace(/_/g, ' ')}</span>
+            <div data-testid="runner-gate-badge">
+              <GateBanner
+                verdict={releaseGateVerdict}
+                compact={true}
+                locale={locale}
+              />
             </div>
 
             <EvidenceChip provenance={unifiedQuality.provenance} />
