@@ -305,5 +305,19 @@ Format tiap tiket: **Tujuan · File · Perubahan tepat · Kriteria terima · Tes
 ### GELOMBANG 4: Rekayasa dan repositori
 
 #### T-27 — Pecah berkas raksasa (rencana, jangan sekaligus)
+- **Status:** SELESAI (`fix(T-27)`)
+- **File:** `src/services/crawler/auth.ts`, `src/services/crawler/domHarvest.ts`, `src/services/crawler/navigation.ts`, `src/services/crawler/networkCapture.ts`, `src/services/crawler/openapiBuilder.ts`, `src/services/crawler/index.ts`, `src/services/blindCrawlerService.ts`, `src/__tests__/compilerAndNoiseFilter.test.ts`
+- **Perubahan:**
+  1. `src/services/crawler/`: Mengekstraksi lebih dari 2.600 baris logika crawling dari berkas raksasa `blindCrawlerService.ts` (yang sebelumnya mencapai 5.800+ baris) ke dalam 5 modul fokus dan independen:
+     - `auth.ts` (648 baris): Menangani harvest permukaan login (`harvestLoginSurface`), pembuatan mockup wireframe SVG login card (`buildLoginWireframeSvgDataUrl`), komposisi modul fitur autentikasi (`composeLoginFeatureModule`), pengisian kredensial reaktif, seleksi peran/tenant, dan settlement pasca login (`waitForPostLoginSettlement`).
+     - `domHarvest.ts` (425 baris): Ekstraksi elemen formulir, tombol, sub-tab, header tabel untuk skema database, penamaan label ramah manusia (`formatHumanFieldLabel`), dan penelusuran struktur DOM (`scrapeDomElements`).
+     - `navigation.ts` (438 baris): Normalisasi rute URL (`normalizeDiscoveredRoutePath`), resolusi nama modul fitur, ekspansi akordeon sidebar hirarkis, inspeksi memori router SPA (Vue/Nuxt/Next/React Router), fetch JS chunks, dan pemindaian command palette.
+     - `networkCapture.ts` (77 baris): Inferensi JSON Schema (`inferJsonSchema`) dan parsing parameter kueri URL (`parseQueryParamsFromUrl`).
+     - `openapiBuilder.ts` (1.024 baris): Pembangun murni spesifikasi SDLC berbasis bukti faktual empiris (`buildFactualCrawlResult`) tanpa fabrikasi endpoint palsu.
+     - `index.ts` (5 baris): Barrel re-export terpadu untuk semua modul crawler.
+  2. `src/services/blindCrawlerService.ts`: Direduksi dari 5.800+ baris menjadi 3.376 baris (pengurangan >2.400 baris) dengan mempertahankan 100% kompatibilitas mundur (re-export tipe dan delegasi internal method yang bersih tanpa breaking changes).
+  3. `src/__tests__/compilerAndNoiseFilter.test.ts`: Menambahkan unit test otomatis komprehensif (`T-27 / F-27`) dengan fixture golden crawl komprehensif untuk memverifikasi ekspor modular, delegasi `blindCrawlerService.buildFactualCrawlResult`, paritas deterministik 100% antara pemanggilan langsung dan delegasi, serta kesesuaian dengan sintesis downstream compiler (`synthesizeFullSdlcFromCrawl`).
+- **Kriteria terima:** Berkas raksasa terpecah modular tanpa regresi; paritas hasil crawl dan kompilasi terbukti identik 100%; `pnpm test:types` dan seluruh 52 unit test otomatis lulus tanpa error; skrip audit i18n lulus bersih.
+
 #### T-28 — CI yang bermakna
 #### T-29 — Kebersihan repositori

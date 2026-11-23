@@ -16,6 +16,8 @@ import {
   domainLogicBrainService,
 } from '../services/domainLogicBrainService';
 import { owaspDastService } from '../services/owaspDastService';
+import { blindCrawlerService } from '../services/blindCrawlerService';
+import * as crawlerModule from '../services/crawler';
 import type {
   FeatureModuleSurface,
   BlindCrawlResult,
@@ -1297,4 +1299,192 @@ test('T-26 / U-08: Complete bilingual i18n coverage, locale change notice, and c
     rtmSource.includes("isId ? 'Hasil yang Diharapkan' : 'Expected Result'"),
     'RTM Grid must render bilingual column header for Expected Result'
   );
+});
+
+test('T-27 / F-27: Modular Crawler Architecture, Clean Delegation, & Golden Fixture Parity', () => {
+  // 1. Acceptance Criterion 1: Verify modular exports exist in crawlerModule
+  assert.strictEqual(typeof crawlerModule.formatHumanFieldLabel, 'function');
+  assert.strictEqual(typeof crawlerModule.scrapeDomElements, 'function');
+  assert.strictEqual(typeof crawlerModule.inferJsonSchema, 'function');
+  assert.strictEqual(typeof crawlerModule.parseQueryParamsFromUrl, 'function');
+  assert.strictEqual(typeof crawlerModule.expandSidebarMenus, 'function');
+  assert.strictEqual(typeof crawlerModule.normalizeDiscoveredRoutePath, 'function');
+  assert.strictEqual(typeof crawlerModule.resolveFeatureModuleName, 'function');
+  assert.strictEqual(typeof crawlerModule.fetchJsChunksForRoutesAndApis, 'function');
+  assert.strictEqual(typeof crawlerModule.extractAllSpaRoutes, 'function');
+  assert.strictEqual(typeof crawlerModule.expandAllSidebarMenusAndHarvestLinks, 'function');
+  assert.strictEqual(typeof crawlerModule.harvestCommandPaletteRoutes, 'function');
+  assert.strictEqual(typeof crawlerModule.harvestLoginSurface, 'function');
+  assert.strictEqual(typeof crawlerModule.buildLoginWireframeSvgDataUrl, 'function');
+  assert.strictEqual(typeof crawlerModule.composeLoginFeatureModule, 'function');
+  assert.strictEqual(typeof crawlerModule.selectAccessRoleOrTenant, 'function');
+  assert.strictEqual(typeof crawlerModule.fillReactiveCredentials, 'function');
+  assert.strictEqual(typeof crawlerModule.waitForPostLoginSettlement, 'function');
+  assert.strictEqual(typeof crawlerModule.buildFactualCrawlResult, 'function');
+
+  // 2. Acceptance Criterion 2: Golden Crawl Result Fixture Verification
+  const goldenParams: crawlerModule.BuildFactualCrawlResultParams = {
+    targetUrl: 'https://erp.enterprise-cloud.test',
+    finalUrl: 'https://erp.enterprise-cloud.test/dashboard',
+    pageTitle: 'Enterprise Cloud ERP',
+    startTime: 1700000000000,
+    discoveredPages: ['/dashboard', '/orders', '/inventory', '/customers'],
+    scrapedInputs: [
+      {
+        name: 'customer_name',
+        id: 'cust-name-input',
+        type: 'text',
+        placeholder: 'Masukkan nama pelanggan',
+        labelText: 'Nama Pelanggan',
+        required: true,
+        minLength: 3,
+        maxLength: 80,
+        selector: 'input[name="customer_name"]',
+        pagePath: '/customers',
+        moduleName: 'Customer Management',
+      },
+      {
+        name: 'credit_limit',
+        id: 'credit-limit-input',
+        type: 'number',
+        placeholder: 'Nominal batas kredit',
+        labelText: 'Batas Kredit',
+        required: true,
+        selector: 'input[name="credit_limit"]',
+        pagePath: '/customers',
+        moduleName: 'Customer Management',
+      },
+      {
+        name: 'item_code',
+        id: 'item-code-input',
+        type: 'text',
+        placeholder: 'Kode barang (SKU)',
+        labelText: 'Kode Barang',
+        required: true,
+        pattern: '^[A-Z0-9-]+$',
+        selector: 'input[name="item_code"]',
+        pagePath: '/inventory',
+        moduleName: 'Inventory & Stock',
+      },
+    ],
+    scrapedButtons: [
+      { text: 'Simpan Pelanggan', selector: 'button:has-text("Simpan Pelanggan")', type: 'submit', pagePath: '/customers', moduleName: 'Customer Management' },
+      { text: 'Tambah Stok', selector: 'button:has-text("Tambah Stok")', type: 'button', pagePath: '/inventory', moduleName: 'Inventory & Stock' },
+    ],
+    scrapedTabs: [
+      { text: 'Data Umum', selector: '[role="tab"]:has-text("Data Umum")', pagePath: '/customers', moduleName: 'Customer Management' },
+      { text: 'Riwayat Transaksi', selector: '[role="tab"]:has-text("Riwayat Transaksi")', pagePath: '/customers', moduleName: 'Customer Management' },
+    ],
+    discoveredForms: [
+      {
+        formId: 'customer-create-form',
+        action: '/api/v1/customers',
+        method: 'POST',
+        inputs: [
+          { name: 'customer_name', selector: 'input[name="customer_name"]', type: 'text', required: true, validationAttrs: { minlength: '3', maxlength: '80' } },
+          { name: 'credit_limit', selector: 'input[name="credit_limit"]', type: 'number', required: true },
+        ],
+        submitSelector: 'button[type="submit"]',
+      },
+    ],
+    scrapedTableHeaders: [
+      { tableName: 'CustomersTable', columns: ['ID', 'Nama Pelanggan', 'Batas Kredit', 'Status'], pagePath: '/customers', moduleName: 'Customer Management' },
+      { tableName: 'InventoryTable', columns: ['SKU', 'Nama Barang', 'Stok Tersedia', 'Harga'], pagePath: '/inventory', moduleName: 'Inventory & Stock' },
+    ],
+    scrapedHeadings: ['Dashboard Utama', 'Manajemen Pelanggan', 'Inventaris & Pergudangan'],
+    moduleMap: new Map(),
+    capturedNetwork: [
+      {
+        method: 'GET',
+        url: 'https://erp.enterprise-cloud.test/api/v1/customers?page=1&limit=20',
+        path: '/api/v1/customers',
+        status: 200,
+        contentType: 'application/json',
+        queryParams: { page: '1', limit: '20' },
+        responseJson: [{ id: 'CUST-001', name: 'PT Global Niaga', limit: 50000000, status: 'ACTIVE' }],
+        featureModule: 'Customer Management',
+      },
+      {
+        method: 'POST',
+        url: 'https://erp.enterprise-cloud.test/api/v1/customers',
+        path: '/api/v1/customers',
+        status: 201,
+        contentType: 'application/json',
+        requestBodyJson: { customer_name: 'PT Maju Bersama', credit_limit: 25000000 },
+        responseJson: { success: true, id: 'CUST-002' },
+        featureModule: 'Customer Management',
+      },
+      {
+        method: 'GET',
+        url: 'https://erp.enterprise-cloud.test/api/v1/inventory/items',
+        path: '/api/v1/inventory/items',
+        status: 200,
+        contentType: 'application/json',
+        responseJson: [{ sku: 'SKU-001', name: 'Server Rack 42U', stock: 12, price: 15000000 }],
+        featureModule: 'Inventory & Stock',
+      },
+    ],
+    discoveredJsChunks: ['https://erp.enterprise-cloud.test/assets/app.chunk.js'],
+    rawJsSnippets: [{ chunkUrl: 'https://erp.enterprise-cloud.test/assets/app.chunk.js', jsCode: 'const routes = ["/dashboard", "/customers", "/inventory"];' }],
+    discoveredJsApis: [{ path: '/api/v1/reports/summary', sourceChunk: 'https://erp.enterprise-cloud.test/assets/app.chunk.js' }],
+  };
+
+  // Test delegation: blindCrawlerService delegates to crawlerModule.buildFactualCrawlResult
+  const delegatedResult = blindCrawlerService.buildFactualCrawlResult(goldenParams);
+  const directResult = crawlerModule.buildFactualCrawlResult(goldenParams);
+
+  // Assert targetUrl & appName
+  assert.strictEqual(delegatedResult.targetUrl, 'https://erp.enterprise-cloud.test');
+  assert.strictEqual(delegatedResult.appName, 'Enterprise Cloud ERP');
+  assert.deepStrictEqual(delegatedResult.discoveredPages, goldenParams.discoveredPages);
+
+  // Assert extracted APIs matches network requests
+  assert.ok(delegatedResult.extractedApis.length >= 3, 'Must capture at least 3 network endpoints');
+  const getCustomers = delegatedResult.extractedApis.find((a) => a.path === '/api/v1/customers' && a.method === 'GET');
+  assert.ok(getCustomers, 'Must discover GET /api/v1/customers');
+
+  const postCustomer = delegatedResult.extractedApis.find((a) => a.path === '/api/v1/customers' && a.method === 'POST');
+  assert.ok(postCustomer, 'Must discover POST /api/v1/customers');
+
+  // Assert database tables derived from scrapedTableHeaders
+  assert.ok(delegatedResult.databaseTables.length >= 2, 'Must infer at least 2 database tables');
+  const custTable = delegatedResult.databaseTables.find((t) => t.tableName === 'CustomersTable');
+  assert.ok(custTable, 'Must discover CustomersTable');
+  assert.ok(custTable?.columns.some((c) => c.name === 'Nama_Pelanggan'), 'CustomersTable must contain Nama_Pelanggan column');
+
+  // Assert validation contracts inferred from inputs
+  assert.ok(delegatedResult.inferredValidationContracts.length >= 2, 'Must infer validation contracts for required inputs');
+  assert.ok(
+    delegatedResult.inferredValidationContracts.some((v) => v.fieldName === 'customer_name'),
+    'Must have validation rule for customer_name'
+  );
+
+  // Assert feature module ordering and BPMN XML generation
+  const modules = delegatedResult.discoveredFeatureModules || [];
+  assert.ok(modules.length > 0, 'Must have discovered feature modules');
+  assert.strictEqual(modules[0].moduleId, 'MOD-01', 'First module must have ID MOD-01');
+  assert.ok(delegatedResult.bpmnXml.includes('<bpmn:definitions'), 'Must generate valid canonical BPMN 2.0 XML');
+
+  // 3. Acceptance Criterion 3: 100% Deterministic Parity between delegated and direct methods
+  assert.deepStrictEqual(
+    delegatedResult.extractedApis,
+    directResult.extractedApis,
+    'Delegated API extraction must match direct crawler module output'
+  );
+  assert.deepStrictEqual(
+    delegatedResult.databaseTables,
+    directResult.databaseTables,
+    'Delegated database table extraction must match direct crawler module output'
+  );
+  assert.deepStrictEqual(
+    delegatedResult.inferredValidationContracts,
+    directResult.inferredValidationContracts,
+    'Delegated validation contracts must match direct crawler module output'
+  );
+
+  // 4. Acceptance Criterion 4: Downstream SDLC Compiler synthesis compatibility
+  const compiledState = synthesizeFullSdlcFromCrawl(delegatedResult);
+  assert.strictEqual(compiledState.appName, 'Enterprise Cloud ERP');
+  assert.ok(compiledState.brdMatrixRows.length > 0, 'Compiled state must have BRD matrix rows');
+  assert.ok(compiledState.rtmRows.length > 0, 'Compiled state must produce RTM rows');
 });
