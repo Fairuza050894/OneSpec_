@@ -883,3 +883,76 @@ test('T-21: Design Tokens, Minimum Typography (>=12px), & Sub-12px Font Eliminat
   assert.ok(globalsCss.includes('font-family: var(--font-ui)'));
   assert.ok(globalsCss.includes('font-family: var(--font-mono)'));
 });
+
+test('T-22: Runner Header & Consolidated Toolbar Ergonomics (U-01)', async () => {
+  const fs = await import('fs');
+  const path = await import('path');
+
+  const runnerWorkbenchPath = path.resolve(process.cwd(), 'src/components/runner/LiveRunnerWorkbench.tsx');
+  const step07Path = path.resolve(process.cwd(), 'src/components/Step07ExecutionRunner.tsx');
+
+  assert.ok(fs.existsSync(runnerWorkbenchPath), 'LiveRunnerWorkbench.tsx must exist');
+  assert.ok(fs.existsSync(step07Path), 'Step07ExecutionRunner.tsx must exist');
+
+  const runnerCode = fs.readFileSync(runnerWorkbenchPath, 'utf-8');
+  const step07Code = fs.readFileSync(step07Path, 'utf-8');
+
+  // 1. Two-row layout structure to eliminate truncation/collision
+  assert.ok(
+    runnerCode.includes('CONSOLIDATED MASTER COMMAND TOOLBAR (Two-row responsive design T-22 / U-01)'),
+    'Toolbar must have the two-row responsive design implementation'
+  );
+  assert.ok(
+    runnerCode.includes('ROW 1: Release Gate Status & Engine Status'),
+    'Row 1 must contain gate banner and engine status'
+  );
+  assert.ok(
+    runnerCode.includes('ROW 2: Workload Profile, Logs, Actions Menu, and Main Action'),
+    'Row 2 must contain workload controls, logs, actions menu, and execute button'
+  );
+
+  // 2. Relocation of SQL Remediation into Actions menu popover to resolve U-01 toolbar collision
+  assert.ok(
+    runnerCode.includes('isActionsOpen'),
+    'Must manage state for Actions dropdown popover'
+  );
+  assert.ok(
+    runnerCode.includes('MoreHorizontal'),
+    'Must import and use MoreHorizontal icon for actions menu'
+  );
+  assert.ok(
+    runnerCode.includes('SQL Remediation'),
+    'SQL Remediation must be available in the runner'
+  );
+  // Verify SQL Remediation is guarded inside isActionsOpen popover
+  const actionsMenuIdx = runnerCode.indexOf('{isActionsOpen &&');
+  const sqlButtonIdx = runnerCode.indexOf('<div className="font-medium">SQL Remediation</div>');
+  assert.ok(
+    actionsMenuIdx !== -1 && sqlButtonIdx > actionsMenuIdx,
+    'SQL Remediation must be positioned inside the Actions dropdown popover to prevent toolbar collision'
+  );
+
+  // 3. Quality & Gate indicator in toolbar
+  assert.ok(
+    runnerCode.includes('data-testid="runner-gate-badge"'),
+    'Release gate verdict badge must have runner-gate-badge test ID'
+  );
+  assert.ok(
+    runnerCode.includes('EvidenceChip'),
+    'Provenance must be rendered via EvidenceChip'
+  );
+
+  // 4. Responsive wrapping and no fixed sub-12px styles in runner header/toolbar
+  assert.ok(
+    runnerCode.includes('flex flex-wrap'),
+    'Toolbar rows must wrap responsively to accommodate viewports <= 1440px'
+  );
+  assert.ok(
+    !step07Code.includes('text-[11px]'),
+    'Step07ExecutionRunner must not use sub-12px text-[11px]'
+  );
+  assert.ok(
+    !step07Code.includes('text-[11.5px]'),
+    'Step07ExecutionRunner must not use sub-12px text-[11.5px]'
+  );
+});

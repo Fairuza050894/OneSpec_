@@ -13,7 +13,7 @@ const LiveRunnerWorkbench = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="w-full h-full flex items-center justify-center font-mono text-[12px] text-[#94A3B8] bg-[#0E1015]">
+      <div className="w-full h-full flex items-center justify-center font-mono text-xs text-[#94A3B8] bg-[#0E1015]">
         Initializing Playwright Synthesizer &amp; @xyflow/react Live Runner...
       </div>
     ),
@@ -62,10 +62,10 @@ export function Step07ExecutionRunner({
       {/* Canvas Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-2 pb-1 border-b border-[#22262E] shrink-0">
         <div>
-          <h1 className="text-[17px] font-bold text-[#EDEDED] tracking-tight">
+          <h1 className="text-lg font-bold text-[#EDEDED] tracking-tight">
             {title || copy.step07.title}
           </h1>
-          <p className="text-[11.5px] text-[#94A3B8] mt-0.5">
+          <p className="text-xs text-[#94A3B8] mt-0.5">
             {subtitle || copy.step07.subtitle}
           </p>
         </div>
@@ -73,7 +73,7 @@ export function Step07ExecutionRunner({
         {/* Executive Mode Overview Ribbon */}
         {displayMode === 'EXECUTIVE' && metrics && (
           <div className="flex items-center gap-2 bg-[#16191F] border border-[#22262E] px-3 py-1.5 rounded-[4px] shrink-0">
-            <div className="flex items-center gap-1.5 text-[11px] text-[#CBD5E1]">
+            <div className="flex items-center gap-1.5 text-xs text-[#CBD5E1]">
               <Gauge className="w-3.5 h-3.5 text-[#3B82F6]" />
               <span className="text-[#94A3B8]">{isId ? 'Tingkat Kelulusan:' : 'Pass Rate:'}</span>
               <span className="font-mono font-bold text-[#10B981]">{metrics.passRatePercent}%</span>
@@ -81,7 +81,7 @@ export function Step07ExecutionRunner({
               <EvidenceChip provenance={metrics.passRate.provenance} />
             </div>
             <span className="text-[#333A44]">|</span>
-            <div className="flex items-center gap-1.5 text-[11px] text-[#CBD5E1]">
+            <div className="flex items-center gap-1.5 text-xs text-[#CBD5E1]">
               <Activity className="w-3.5 h-3.5 text-[#38BDF8]" />
               <span className="text-[#94A3B8]">P95:</span>
               <span className="font-mono font-bold text-[#EDEDED]">{metrics.p95LatencyMs}ms</span>

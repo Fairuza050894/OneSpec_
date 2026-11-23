@@ -251,6 +251,15 @@ Format tiap tiket: **Tujuan · File · Perubahan tepat · Kriteria terima · Tes
 - **Kriteria terima:** `grep -rn "text-\[9px\]\|text-\[10px\]" src/components` kosong (0 hasil).
 
 #### T-22 — Perbaiki header dan toolbar runner (U-01)
+- **Status:** SELESAI (`fix(T-22)`)
+- **File:** `src/components/runner/LiveRunnerWorkbench.tsx`, `src/components/Step07ExecutionRunner.tsx`
+- **Perubahan:**
+  1. Restrukturisasi master command toolbar runner menjadi tata letak 2 baris responsif (`flex flex-col gap-2 p-2.5`):
+     - **Baris 1:** Banner status rilis (`ISO 29119-3 • ${releaseGateVerdict}`), `EvidenceChip` provenance, badge kesiapan mesin (`4/4 Mesin Siap`), dan target URL.
+     - **Baris 2:** Kontrol profil beban kerja (VUs: 10, 50, 100 & Durasi: 15s, 30s, 60s), tombol toggle stream logs (`Logs (${liveStreamLogs.length})`), menu popover dropdown Aksi (`Aksi ⋯`), dan tombol utama eksekusi suite yang di-anchor di sisi kanan.
+  2. Memindahkan tombol "SQL Remediation" ke dalam menu dropdown popover Aksi (`isActionsOpen`), menghilangkan tabrakan / pemotongan teks toolbar pada viewport $\le 1440\text{px}$.
+  3. Mengganti semua pemakaian ukuran font sub-12px (`text-[11px]`, `text-[12px]`) di header runner dan workbench dengan design token tipografi minimum 12px (`text-xs`).
+- **Kriteria terima:** Toolbar bebas tumpang tindih pada 1280px/1440px/1920px; menu Aksi menampung remediasi SQL; 47 unit test otomatis lulus tanpa error type checking.
 #### T-23 — Penyederhanaan navigasi dan status per step (U-03, U-06, U-07, U-09)
 #### T-24 — Pustaka komponen inti (F-14, U-05)
 #### T-25 — Viewer BPMN yang terbaca (U-04)

@@ -59,6 +59,7 @@ import {
   Eye,
   ListFilter,
   CheckCheck,
+  MoreHorizontal,
 } from 'lucide-react';
 import type {
   ExecutionPipelineStage,
@@ -89,7 +90,7 @@ import '@xyflow/react/dist/style.css';
 const MonacoEditor = dynamic(() => import('@monaco-editor/react'), {
   ssr: false,
   loading: () => (
-    <div className="w-full h-full flex items-center justify-center font-mono text-[11px] text-[#707070] bg-[#0E1015]">
+    <div className="w-full h-full flex items-center justify-center font-mono text-xs text-[#707070] bg-[#0E1015]">
       Initializing Monaco Suite View...
     </div>
   ),
@@ -309,6 +310,7 @@ export function LiveRunnerWorkbench({
   // Load Profile States
   const [selectedVus, setSelectedVus] = useState<number>(50);
   const [selectedDuration, setSelectedDuration] = useState<number>(30);
+  const [isActionsOpen, setIsActionsOpen] = useState<boolean>(false);
 
   // Execution States
   const [isRunningAll, setIsRunningAll] = useState<boolean>(false);
@@ -1250,118 +1252,151 @@ COMMIT;
   }, [liveStreamLogs, streamFilter]);
 
   return (
-    <div className="h-full flex flex-col space-y-2 overflow-hidden font-mono text-[11px] @container">
+    <div className="h-full flex flex-col space-y-2 overflow-hidden font-mono text-xs @container">
       {/* =========================================================================
        * CONSOLIDATED MASTER COMMAND TOOLBAR (ISO 29119-3, Load Profile & Execution)
        * ========================================================================= */}
-      <div className="flex items-center justify-between gap-2 px-3 py-1.5 bg-[#101217] border border-white/[0.07] rounded-lg shrink-0 min-h-[40px]">
-        {/* Left: Release Gate Status & Engine Status */}
-        <div className="flex items-center gap-2 min-w-0">
-          <div
-            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold border shrink-0 ${
-              releaseGateVerdict === 'PRODUCTION_GO'
-                ? 'bg-emerald-950/50 border-emerald-700/60 text-emerald-400'
-                : releaseGateVerdict === 'CONDITIONAL_GO'
-                ? 'bg-amber-950/50 border-amber-700/60 text-amber-400'
-                : releaseGateVerdict === 'NOT_EXECUTED'
-                ? 'bg-zinc-900/50 border-zinc-700/60 text-zinc-400'
-                : 'bg-rose-950/50 border-rose-700/60 text-rose-400'
-            }`}
-          >
-            <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-            <span>ISO 29119-3 • {releaseGateVerdict.replace(/_/g, ' ')}</span>
+      {/* =========================================================================
+       * CONSOLIDATED MASTER COMMAND TOOLBAR (Two-row responsive design T-22 / U-01)
+       * Row 1: Gate Banner & Engine Status
+       * Row 2: VUs, Duration, Logs, Actions Menu (with SQL Remediation), and Run Suite
+       * ========================================================================= */}
+      <div className="flex flex-col gap-2 p-2.5 bg-[#101217] border border-white/[0.07] rounded-lg shrink-0">
+        {/* ROW 1: Release Gate Status & Engine Status */}
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-white/[0.05]">
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
+            <div
+              data-testid="runner-gate-badge"
+              className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold border shrink-0 ${
+                releaseGateVerdict === 'PRODUCTION_GO'
+                  ? 'bg-emerald-950/50 border-emerald-700/60 text-emerald-400'
+                  : releaseGateVerdict === 'CONDITIONAL_GO'
+                  ? 'bg-amber-950/50 border-amber-700/60 text-amber-400'
+                  : releaseGateVerdict === 'NOT_EXECUTED'
+                  ? 'bg-zinc-900/50 border-zinc-700/60 text-zinc-400'
+                  : 'bg-rose-950/50 border-rose-700/60 text-rose-400'
+              }`}
+            >
+              <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+              <span>ISO 29119-3 • {releaseGateVerdict.replace(/_/g, ' ')}</span>
+            </div>
+
+            <EvidenceChip provenance={unifiedQuality.provenance} />
+
+            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-zinc-800/80 border border-zinc-700/60 text-zinc-300 text-xs font-mono shrink-0">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+              {liveQaReport ? `${Math.min(liveQaReport.summary.enginesPassed, 4)}/4` : '4/4'} {isId ? 'Mesin Siap' : 'Engines Ready'}
+            </span>
           </div>
 
-          <span className="px-1.5 py-0.5 rounded bg-zinc-800/80 border border-zinc-700/60 text-zinc-400 text-xs font-mono shrink-0">
-            {unifiedQuality.provenance}
-          </span>
-
-          <span className="hidden sm:inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-zinc-800/80 border border-zinc-700/60 text-zinc-300 text-[11px] font-mono shrink-0">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-            {liveQaReport ? `${Math.min(liveQaReport.summary.enginesPassed, 4)}/4` : '4/4'} {isId ? 'Mesin Siap' : 'Engines Ready'}
-          </span>
-
-          {!isReleaseGatePassed && (
-            <button
-              type="button"
-              onClick={handleDownloadMigrationSql}
-              className="h-6 px-2 bg-blue-600/30 border border-blue-500 text-blue-300 hover:bg-blue-600 hover:text-white rounded text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap flex items-center gap-1 shrink-0"
-              title="Download verified SQL migration script to resolve DB lock contention"
-            >
-              <Download className="w-2.5 h-2.5" />
-              <span>SQL Remediation</span>
-            </button>
-          )}
+          <div className="text-xs text-zinc-400 font-mono hidden lg:flex items-center gap-2">
+            <span>Target:</span>
+            <span className="text-zinc-200 font-semibold truncate max-w-[260px]">{effectiveTargetUrl}</span>
+          </div>
         </div>
 
-        {/* Right: Workload VUs & Dur + Export Group + Main Action */}
-        <div className="flex items-center gap-2 shrink-0">
-          {/* Workload Profile (VUs & DUR) */}
-          <div className="hidden md:flex items-center bg-zinc-900 border border-zinc-800 px-2 py-0.5 rounded-md gap-1.5 text-[11px] shrink-0">
-            <span className="text-zinc-400 flex items-center gap-1 font-medium">
-              <Users className="w-3 h-3 text-sky-400" />
-              <span>VUs:</span>
-            </span>
-            {[10, 50, 100].map((v) => (
-              <button
-                key={v}
-                type="button"
-                onClick={() => setSelectedVus(v)}
-                className={`px-1.5 py-0.5 rounded text-[11px] transition-colors cursor-pointer tabular-nums font-semibold ${
-                  selectedVus === v
-                    ? 'bg-blue-600 text-white shadow-sm'
-                    : 'text-zinc-400 hover:text-zinc-200'
-                }`}
-              >
-                {v}
-              </button>
-            ))}
+        {/* ROW 2: Workload Profile, Logs, Actions Menu, and Main Action */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {/* Left: VUs, Duration, Logs, and Actions Menu */}
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Workload Profile (VUs & DUR) */}
+            <div className="flex items-center bg-zinc-900 border border-zinc-800 px-2 py-1 rounded-md gap-2 text-xs shrink-0">
+              <span className="text-zinc-400 flex items-center gap-1 font-medium">
+                <Users className="w-3 h-3 text-sky-400" />
+                <span>VUs:</span>
+              </span>
+              {[10, 50, 100].map((v) => (
+                <button
+                  key={v}
+                  type="button"
+                  onClick={() => setSelectedVus(v)}
+                  className={`px-1.5 py-0.5 rounded text-xs transition-colors cursor-pointer tabular-nums font-semibold ${
+                    selectedVus === v
+                      ? 'bg-blue-600 text-white shadow-sm'
+                      : 'text-zinc-400 hover:text-zinc-200'
+                  }`}
+                >
+                  {v}
+                </button>
+              ))}
 
-            <span className="text-zinc-700">|</span>
+              <span className="text-zinc-700">|</span>
 
-            <span className="text-zinc-400 flex items-center gap-1 font-medium">
-              <Clock className="w-3 h-3 text-amber-400" />
-              <span>Dur:</span>
-            </span>
-            {[15, 30, 60].map((d) => (
+              <span className="text-zinc-400 flex items-center gap-1 font-medium">
+                <Clock className="w-3 h-3 text-amber-400" />
+                <span>{isId ? 'Durasi:' : 'Dur:'}</span>
+              </span>
+              {[15, 30, 60].map((d) => (
+                <button
+                  key={d}
+                  type="button"
+                  onClick={() => setSelectedDuration(d)}
+                  className={`px-1.5 py-0.5 rounded text-xs transition-colors cursor-pointer tabular-nums font-semibold ${
+                    selectedDuration === d
+                      ? 'bg-blue-600 text-white shadow-sm'
+                      : 'text-zinc-400 hover:text-zinc-200'
+                  }`}
+                >
+                  {d}s
+                </button>
+              ))}
+            </div>
+
+            {/* Stream Logs Toggle */}
+            <button
+              type="button"
+              onClick={() => setIsStreamExpanded(!isStreamExpanded)}
+              className={`h-7 px-2.5 border rounded-md text-xs font-medium flex items-center gap-1.5 cursor-pointer transition-colors shrink-0 ${
+                isStreamExpanded
+                  ? 'bg-zinc-800 border-zinc-600 text-sky-300'
+                  : 'bg-zinc-900 hover:bg-zinc-800 border-white/[0.07] text-zinc-400 hover:text-zinc-200'
+              }`}
+              title="Toggle Live Stream Execution Logs"
+            >
+              <Terminal className="w-3 h-3 text-sky-400" />
+              <span>Logs</span>
+              <span className="font-mono text-xs text-zinc-500">({liveStreamLogs.length})</span>
+              {isStreamExpanded ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+            </button>
+
+            {/* Actions Menu (SQL Remediation relocated here to prevent toolbar collision U-01) */}
+            <div className="relative">
               <button
-                key={d}
                 type="button"
-                onClick={() => setSelectedDuration(d)}
-                className={`px-1.5 py-0.5 rounded text-[11px] transition-colors cursor-pointer tabular-nums font-semibold ${
-                  selectedDuration === d
-                    ? 'bg-blue-600 text-white shadow-sm'
-                    : 'text-zinc-400 hover:text-zinc-200'
-                }`}
+                onClick={() => setIsActionsOpen(!isActionsOpen)}
+                className="h-7 px-2.5 bg-zinc-900 hover:bg-zinc-800 border border-white/[0.07] text-zinc-300 hover:text-white rounded-md text-xs font-medium flex items-center gap-1.5 cursor-pointer transition-colors shrink-0"
+                title={isId ? 'Menu Aksi Tambahan' : 'Actions Menu'}
               >
-                {d}s
+                <MoreHorizontal className="w-3.5 h-3.5 text-zinc-400" />
+                <span>{isId ? 'Aksi ⋯' : 'Actions ⋯'}</span>
               </button>
-            ))}
+              {isActionsOpen && (
+                <div className="absolute left-0 top-full mt-1 z-30 w-56 bg-[#16181E] border border-[#262B36] rounded-md shadow-xl p-1 font-sans text-xs space-y-0.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleDownloadMigrationSql();
+                      setIsActionsOpen(false);
+                    }}
+                    className="w-full text-left px-2.5 py-1.5 rounded hover:bg-zinc-800 text-zinc-200 hover:text-white flex items-center gap-2 cursor-pointer transition-colors"
+                  >
+                    <Download className="w-3.5 h-3.5 text-blue-400 shrink-0" />
+                    <div className="truncate">
+                      <div className="font-medium">SQL Remediation</div>
+                      <div className="text-xs text-zinc-400">Download migration patch</div>
+                    </div>
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
 
-          {/* Stream Logs Toggle */}
-          <button
-            type="button"
-            onClick={() => setIsStreamExpanded(!isStreamExpanded)}
-            className={`h-7 px-2.5 border rounded-md text-[11px] font-medium flex items-center gap-1.5 cursor-pointer transition-colors shrink-0 ${
-              isStreamExpanded
-                ? 'bg-zinc-800 border-zinc-600 text-sky-300'
-                : 'bg-zinc-900 hover:bg-zinc-800 border-white/[0.07] text-zinc-400 hover:text-zinc-200'
-            }`}
-            title="Toggle Live Stream Execution Logs"
-          >
-            <Terminal className="w-3 h-3 text-sky-400" />
-            <span className="hidden sm:inline">Logs</span>
-            <span className="font-mono text-xs text-zinc-500">({liveStreamLogs.length})</span>
-            {isStreamExpanded ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
-          </button>
-
-          {/* Main Action Button */}
+          {/* Right: Main Action Button */}
           <button
             type="button"
             onClick={handleExecuteFullSuite}
             disabled={isRunningAll}
-            className="h-7 px-3.5 bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold rounded-md flex items-center gap-1.5 disabled:opacity-50 transition-all cursor-pointer whitespace-nowrap shadow-sm active:scale-98 shrink-0"
+            className="h-7 px-3.5 bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold rounded-md flex items-center gap-1.5 disabled:opacity-50 transition-all cursor-pointer whitespace-nowrap shadow-sm active:scale-98 shrink-0 ml-auto"
             title="Execute Full E2E, 3-Point BVA, k6 Load and 8 AI QA Pillars"
           >
             {isRunningAll ? (
@@ -1386,7 +1421,7 @@ COMMIT;
        * Displayed when actively running or when user expands logs
        * ========================================================================= */}
       {(isRunningAll || isStreamExpanded) && (
-        <div className="bg-[#0B0D12] border border-white/[0.05] rounded-md h-6.5 px-2.5 flex items-center justify-between gap-3 text-[11px] font-mono shrink-0">
+        <div className="bg-[#0B0D12] border border-white/[0.05] rounded-md h-6.5 px-2.5 flex items-center justify-between gap-3 text-xs font-mono shrink-0">
           <div className="flex items-center gap-2 min-w-0">
             <span
               className={`px-1.5 py-0.2 rounded text-xs font-semibold flex items-center gap-1 shrink-0 ${
@@ -1529,7 +1564,7 @@ COMMIT;
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-px bg-white/[0.07] border border-white/[0.07] rounded-lg overflow-hidden shrink-0 max-h-[64px]">
             {/* KPI 1: E2E & API ASSERTIONS */}
             <div className="py-2.5 px-3.5 bg-[#101217] flex flex-col justify-center min-h-[56px] max-h-[64px]">
-              <div className="flex items-center justify-between text-[11px] font-medium text-zinc-400">
+              <div className="flex items-center justify-between text-xs font-medium text-zinc-400">
                 <span>{isId ? 'Asersi Lulus' : 'Assertions Passed'}</span>
                 <EvidenceChip provenance={functionalResults.length > 0 ? 'MEASURED_PLAYWRIGHT' : 'STATIC_ANALYSIS'} />
               </div>
@@ -1549,7 +1584,7 @@ COMMIT;
 
             {/* KPI 2: K6 VIRTUAL USERS / CONCURRENCY PROBE (T-07) */}
             <div className="py-2.5 px-3.5 bg-[#101217] flex flex-col justify-center min-h-[56px] max-h-[64px]">
-              <div className="flex items-center justify-between text-[11px] font-medium text-zinc-400">
+              <div className="flex items-center justify-between text-xs font-medium text-zinc-400">
                 <span className="truncate pr-1">
                   {isK6Probe
                     ? 'Probe Konkurensi HTTP (bukan beban k6)'
@@ -1581,7 +1616,7 @@ COMMIT;
 
             {/* KPI 3: THROUGHPUT (RPS) */}
             <div className="py-2.5 px-3.5 bg-[#101217] flex flex-col justify-center min-h-[56px] max-h-[64px]">
-              <div className="flex items-center justify-between text-[11px] font-medium text-zinc-400">
+              <div className="flex items-center justify-between text-xs font-medium text-zinc-400">
                 <span>Throughput</span>
                 <EvidenceChip provenance={k6Metrics?.provenance || 'NOT_RUN'} />
               </div>
@@ -1592,7 +1627,7 @@ COMMIT;
 
             {/* KPI 4: LATENCY P(95) (T-07: Probe is informational, no SLO pass) */}
             <div className="py-2.5 px-3.5 bg-[#101217] flex flex-col justify-center min-h-[56px] max-h-[64px]">
-              <div className="flex items-center justify-between text-[11px] font-medium text-zinc-400">
+              <div className="flex items-center justify-between text-xs font-medium text-zinc-400">
                 <span>p95 Latency</span>
                 <EvidenceChip provenance={k6Metrics?.provenance || 'NOT_RUN'} />
               </div>
@@ -1616,7 +1651,7 @@ COMMIT;
 
             {/* KPI 5: ERROR RATE */}
             <div className="py-2.5 px-3.5 bg-[#101217] flex flex-col justify-center min-h-[56px] max-h-[64px]">
-              <div className="flex items-center justify-between text-[11px] font-medium text-zinc-400">
+              <div className="flex items-center justify-between text-xs font-medium text-zinc-400">
                 <span>Error Rate</span>
                 <EvidenceChip provenance={k6Metrics?.provenance || 'NOT_RUN'} />
               </div>
@@ -1942,7 +1977,7 @@ COMMIT;
               <div className="p-2 bg-[#161922] border-b border-[#22262E] flex flex-wrap items-center justify-between gap-2 shrink-0">
                 <div className="flex items-center gap-1.5">
                   <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
-                  <span className="font-bold text-[#EDEDED] text-[11px]">
+                  <span className="font-bold text-[#EDEDED] text-xs">
                     Test Case Assertions ({filteredFunctionalResults.length})
                   </span>
                 </div>
@@ -2045,7 +2080,7 @@ COMMIT;
                               {getModuleBadge(t.moduleName)}
                             </span>
                           )}
-                          <span className="text-[#A1A1A1] truncate text-[11px]">{cleanTitle}</span>
+                          <span className="text-[#A1A1A1] truncate text-xs">{cleanTitle}</span>
                         </div>
 
                         <div className="flex items-center gap-2 shrink-0">
@@ -2208,7 +2243,7 @@ COMMIT;
                 >
                   {/* Header: Title + Status + Run Pillar Button */}
                   <div className="flex items-center justify-between gap-1 border-b border-white/[0.06] pb-2 mb-2">
-                    <span className="text-[11px] font-semibold text-zinc-400 uppercase tracking-wide">
+                    <span className="text-xs font-semibold text-zinc-400 uppercase tracking-wide">
                       {pillar.number}. {pillar.name}
                     </span>
                     <div className="flex items-center gap-1.5 shrink-0">
@@ -2541,7 +2576,7 @@ COMMIT;
             <div className="flex items-center gap-2">
               <Layers className="h-4 w-4 text-[#38BDF8]" />
               <div>
-                <span className="font-bold text-[11px] text-[#EDEDED] block">
+                <span className="font-bold text-xs text-[#EDEDED] block">
                   {isId ? '16 Alat Otomasi & Ekosistem CI/CD' : '16 Automation Tools & CI/CD Ecosystem'}
                 </span>
                 <span className="text-xs text-[#8B9BB4]">
