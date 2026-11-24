@@ -36,6 +36,22 @@ const BLOCKED_LOCAL_HOSTNAMES = new Set([
   '[::1]',
 ]);
 
+const FORBIDDEN_PORTS = new Set([
+  '21',   // FTP
+  '22',   // SSH
+  '23',   // Telnet
+  '25',   // SMTP
+  '110',  // POP3
+  '135',  // RPC
+  '139',  // NetBIOS
+  '143',  // IMAP
+  '445',  // SMB
+  '3306', // MySQL
+  '5432', // PostgreSQL
+  '6379', // Redis
+  '27017',// MongoDB
+]);
+
 /**
  * Checks whether an IP or hostname belongs to cloud metadata services.
  * Under zero circumstances may metadata services be accessed.
@@ -126,6 +142,14 @@ export function validateUrlForSsrf(
     return {
       isValid: false,
       error: 'SSRF Blocked: Access to cloud metadata endpoints (169.254.169.254) is strictly forbidden.',
+    };
+  }
+
+  // Dangerous / non-HTTP infrastructure ports are strictly forbidden
+  if (parsed.port && FORBIDDEN_PORTS.has(parsed.port)) {
+    return {
+      isValid: false,
+      error: `SSRF Blocked: Connection to port ${parsed.port} is strictly forbidden for security.`,
     };
   }
 

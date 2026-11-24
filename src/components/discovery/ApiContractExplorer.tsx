@@ -100,6 +100,7 @@ export function ApiContractExplorer({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           targetUrl,
+          allowedTargetHost: targetUrl,
           method: activeEndpoint.method,
           endpointPath: activeEndpoint.path,
           queryString: sandboxQuery,

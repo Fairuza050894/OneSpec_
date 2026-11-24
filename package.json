@@ -22,7 +22,8 @@
     "test:product-knowledge": "tsx scripts/check-product-knowledge.ts",
     "test:screenshot-guard": "tsx scripts/check-screenshot-guard.ts",
     "check:i18n": "tsx scripts/check-i18n.ts",
-    "test:unit": "tsx --test src/__tests__/coreAudit.test.ts src/__tests__/rbacAndVault.test.ts src/__tests__/compilerAndNoiseFilter.test.ts src/__tests__/workspaceCache.test.ts src/__tests__/isoClaims.test.ts"
+    "release:archive": "git archive --format=zip --output=onespec-clean-release.zip HEAD",
+    "test:unit": "tsx --test src/__tests__/coreAudit.test.ts src/__tests__/rbacAndVault.test.ts src/__tests__/compilerAndNoiseFilter.test.ts src/__tests__/workspaceCache.test.ts src/__tests__/isoClaims.test.ts src/__tests__/apiRoutesSecurity.test.ts"
   },
   "keywords": [],
   "author": "Fairuza Restu Chabita",
@@ -70,5 +71,13 @@
     "tailwindcss": "^4.3.3",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2"
+  },
+  "pnpm": {
+    "overrides": {
+      "dompurify": ">=3.4.17",
+      "zod": "4.6.7",
+      "deepmerge-ts": ">=8.0.0",
+      "effect": "^3.22.5"
+    }
   }
 }

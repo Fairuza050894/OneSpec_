@@ -52,7 +52,8 @@ export async function POST(req: NextRequest) {
     }
 
     // 2. Strict SSRF Validation: Protocol check & private/metadata IP defense
-    const ssrfCheck = validateUrlForSsrf(fullUrl, [body.allowedTargetHost || '', baseUrl]);
+    const allowedHosts = body.allowedTargetHost ? [body.allowedTargetHost] : [];
+    const ssrfCheck = validateUrlForSsrf(fullUrl, allowedHosts);
     if (!ssrfCheck.isValid) {
       return NextResponse.json(
         {
@@ -156,14 +157,17 @@ export async function POST(req: NextRequest) {
     });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : String(err);
-    return NextResponse.json({
-      success: false,
-      status: 502,
-      statusText: 'Bad Gateway / Connection Error',
-      latencyMs: 0,
-      error: message,
-      responseBody: `Request failed: ${message}`,
-      schemaDrift: { hasDrift: false, missingKeys: [] },
-    });
+    return NextResponse.json(
+      {
+        success: false,
+        status: 502,
+        statusText: 'Bad Gateway / Connection Error',
+        latencyMs: 0,
+        error: message,
+        responseBody: `Request failed: ${message}`,
+        schemaDrift: { hasDrift: false, missingKeys: [] },
+      },
+      { status: 502 }
+    );
   }
 }
