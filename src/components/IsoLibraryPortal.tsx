@@ -199,49 +199,49 @@ export function IsoLibraryPortal({
   }, [selectedRecord]);
 
   const selectedGraphSummary = useMemo(() => {
-    if (!selectedRecord) return null;
+    if (!selectedRecord?.latestState) return null;
     const st = selectedRecord.latestState;
     return sdlcKnowledgeGraphService.buildUniversalGraph({
-      appName: st.appName,
-      targetUrl: st.targetUrl,
+      appName: st.appName || selectedRecord.projectName || 'Application',
+      targetUrl: st.targetUrl || selectedRecord.targetUrl || '',
       locale,
-      apiEndpoints: st.discoveryResult.apiEndpoints,
-      databaseTables: st.discoveryResult.databaseTables,
-      validationRules: st.validationRules,
-      businessRules: st.brdMatrixRows,
-      rtmRows: st.rtmRows,
-      discoveredFeatureModules: st.discoveredFeatureModules,
-      discoveredModules: st.discoveredModules,
-      testScenarios: st.testScenarios,
-      bugReports: st.bugReports,
-      uatFlows: st.uatFlows,
+      apiEndpoints: st.discoveryResult?.apiEndpoints || (st as any).discoveredApiEndpoints || [],
+      databaseTables: st.databaseTables || st.discoveryResult?.databaseTables || [],
+      validationRules: st.validationRules || [],
+      businessRules: st.brdMatrixRows || [],
+      rtmRows: st.rtmRows || (st as any).synthesizedTestCases || [],
+      discoveredFeatureModules: st.discoveredFeatureModules || [],
+      discoveredModules: st.discoveredModules || [],
+      testScenarios: st.testScenarios || [],
+      bugReports: st.bugReports || (st as any).bugReportTickets || [],
+      uatFlows: st.uatFlows || (st as any).uatApprovals || [],
       gapAuditSummary: st.gapAuditSummary,
-      gapAuditItems: st.gapAuditItems,
+      gapAuditItems: st.gapAuditItems || [],
       owaspDastSummary: st.owaspDastSummary,
       complianceAssessment: st.complianceAssessment,
       isoRiskSummary: st.isoRiskSummary,
       smtVerificationSummary: st.smtVerificationSummary,
       delphiConsensusSummary: st.delphiConsensusSummary,
-      executionTraces: st.executionTraces,
+      executionTraces: st.executionTraces || [],
       deconstructedArchitecture: st.deconstructedArchitecture,
       regressionDiffSummary: selectedRecord.regressionDiffSummary,
     });
   }, [selectedRecord, locale]);
 
   const selectedResolvedArch = useMemo(() => {
-    if (!selectedRecord) return null;
+    if (!selectedRecord?.latestState) return null;
     const st = selectedRecord.latestState;
     const raw =
       st.deconstructedArchitecture ||
       architectureDeconstructorService.deconstruct({
-        appName: st.appName,
-        targetUrl: st.targetUrl,
-        apiEndpoints: st.discoveryResult.apiEndpoints,
-        databaseTables: st.discoveryResult.databaseTables,
-        domBindings: st.discoveryResult.domTraceability,
-        validationRules: st.validationRules,
-        businessRules: st.brdMatrixRows,
-        discoveredModules: st.discoveredModules,
+        appName: st.appName || selectedRecord.projectName || 'Application',
+        targetUrl: st.targetUrl || selectedRecord.targetUrl || '',
+        apiEndpoints: st.discoveryResult?.apiEndpoints || (st as any).discoveredApiEndpoints || [],
+        databaseTables: st.databaseTables || st.discoveryResult?.databaseTables || [],
+        domBindings: st.discoveryResult?.domTraceability || [],
+        validationRules: st.validationRules || [],
+        businessRules: st.brdMatrixRows || [],
+        discoveredModules: st.discoveredModules || [],
         regressionDiffSummary: selectedRecord.regressionDiffSummary,
       });
     return architectureDeconstructorService.normalizeArchitecture(raw);
@@ -280,6 +280,7 @@ export function IsoLibraryPortal({
   };
 
   const handleExportHtml = async (rec: SavedProjectRecord) => {
+    if (!rec?.latestState) return;
     const exportState = {
       ...rec.latestState,
       discoveredFeatureModules: await sanitizeFeatureModuleScreenshots(
@@ -303,9 +304,10 @@ export function IsoLibraryPortal({
   };
 
   const handleCopyBlueprint = (rec: SavedProjectRecord) => {
+    if (!rec?.latestState) return;
     const st = rec.latestState;
-    const apis = (st.discoveryResult?.apiEndpoints || []).slice(0, 8).map((a) => `- ${a.method} ${a.path}: ${a.summary}`).join('\n');
-    const tables = (st.discoveryResult?.databaseTables || []).slice(0, 6).map((t) => `- ${t.tableName} (${t.columns.map((c) => c.name).join(', ')})`).join('\n');
+    const apis = (st.discoveryResult?.apiEndpoints || (st as any).discoveredApiEndpoints || []).slice(0, 8).map((a: any) => `- ${a.method || 'GET'} ${a.path || a.endpoint}: ${a.summary || a.action || ''}`).join('\n');
+    const tables = (st.discoveryResult?.databaseTables || st.databaseTables || []).slice(0, 6).map((t: any) => `- ${t.tableName} (${(t.columns || []).map((c: any) => c.name).join(', ')})`).join('\n');
     const blueprint = `# [REUSABLE ENTERPRISE INTEGRATION BLUEPRINT FROM: ${rec.projectName}]
 Target Upstream Host: ${rec.targetUrl}
 

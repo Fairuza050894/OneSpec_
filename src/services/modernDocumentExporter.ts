@@ -212,8 +212,8 @@ export class ModernDocumentExporterService {
     const summary = sdlcKnowledgeGraphService.buildUniversalGraph({
       appName: compiledState.appName,
       targetUrl: compiledState.targetUrl,
-      apiEndpoints: compiledState.discoveryResult.apiEndpoints,
-      databaseTables: compiledState.discoveryResult.databaseTables,
+      apiEndpoints: compiledState.discoveryResult?.apiEndpoints || (compiledState as any).discoveredApiEndpoints || [],
+      databaseTables: compiledState.databaseTables || compiledState.discoveryResult?.databaseTables || [],
       validationRules: compiledState.validationRules,
       businessRules: compiledState.brdMatrixRows,
       rtmRows: compiledState.rtmRows,
@@ -792,9 +792,9 @@ export class ModernDocumentExporterService {
       architectureDeconstructorService.deconstruct({
         appName: compiledState.appName,
         targetUrl: compiledState.targetUrl,
-        apiEndpoints: compiledState.discoveryResult.apiEndpoints,
-        databaseTables: compiledState.discoveryResult.databaseTables,
-        domBindings: compiledState.discoveryResult.domTraceability,
+        apiEndpoints: compiledState.discoveryResult?.apiEndpoints || (compiledState as any).discoveredApiEndpoints || [],
+        databaseTables: compiledState.databaseTables || compiledState.discoveryResult?.databaseTables || [],
+        domBindings: compiledState.discoveryResult?.domTraceability || [],
         validationRules: compiledState.validationRules,
         businessRules: compiledState.brdMatrixRows,
         discoveredModules: compiledState.discoveredModules,

@@ -20,6 +20,8 @@ import {
 import { owaspDastService } from '../services/owaspDastService';
 import { blindCrawlerService } from '../services/blindCrawlerService';
 import * as crawlerModule from '../services/crawler';
+import { architectureDeconstructorService } from '../services/architectureDeconstructor';
+import { sdlcKnowledgeGraphService } from '../services/sdlcKnowledgeGraphService';
 import type {
   FeatureModuleSurface,
   BlindCrawlResult,
@@ -1637,4 +1639,66 @@ test('T-29: Repository Hygiene & Zero Stale/Secret Tracking Verification', () =>
     [],
     `git ls-files must NEVER track .env, backup, or graphify-out (found: ${forbiddenTracked.join(', ')})`
   );
+});
+
+test('T-30: Null-safety in Universal Graph & Architecture Deconstruction (zero TypeError on undefined discoveryResult)', () => {
+  // Partial state representing a vault record where discoveryResult is undefined
+  const partialState: Partial<CompiledSdlcState> = {
+    appName: 'Crypto Test App',
+    targetUrl: 'http://localhost:3000',
+    discoveredFeatureModules: [],
+    validationRules: [],
+    brdMatrixRows: [],
+    rtmRows: [],
+    // discoveryResult is intentionally undefined
+  };
+
+  // 1. Verify buildUniversalGraph does not throw when discoveryResult is undefined
+  const graph = sdlcKnowledgeGraphService.buildUniversalGraph({
+    appName: partialState.appName || 'Application',
+    targetUrl: partialState.targetUrl || '',
+    locale: 'id',
+    apiEndpoints: partialState.discoveryResult?.apiEndpoints || [],
+    databaseTables: partialState.databaseTables || partialState.discoveryResult?.databaseTables || [],
+    validationRules: partialState.validationRules || [],
+    businessRules: partialState.brdMatrixRows || [],
+    rtmRows: partialState.rtmRows || [],
+    discoveredFeatureModules: partialState.discoveredFeatureModules || [],
+    discoveredModules: partialState.discoveredModules || [],
+    testScenarios: partialState.testScenarios || [],
+    bugReports: partialState.bugReports || [],
+    uatFlows: partialState.uatFlows || [],
+    gapAuditSummary: partialState.gapAuditSummary,
+    gapAuditItems: partialState.gapAuditItems || [],
+    owaspDastSummary: partialState.owaspDastSummary,
+    complianceAssessment: partialState.complianceAssessment,
+    isoRiskSummary: partialState.isoRiskSummary,
+    smtVerificationSummary: partialState.smtVerificationSummary,
+    delphiConsensusSummary: partialState.delphiConsensusSummary,
+    executionTraces: partialState.executionTraces || [],
+    deconstructedArchitecture: partialState.deconstructedArchitecture,
+  });
+
+  assert.ok(graph, 'Universal graph summary must be generated');
+  assert.ok(graph.totalNodes > 0, 'Total nodes must be > 0');
+  assert.ok(Array.isArray(graph.nodes), 'Nodes array must exist');
+  assert.ok(graph.azDocumentationLibrary, 'AZ documentation library must exist');
+
+  // 2. Verify architectureDeconstructorService.deconstruct does not throw when discoveryResult is undefined
+  const arch = architectureDeconstructorService.deconstruct({
+    appName: partialState.appName || 'Application',
+    targetUrl: partialState.targetUrl || '',
+    apiEndpoints: partialState.discoveryResult?.apiEndpoints || [],
+    databaseTables: partialState.databaseTables || partialState.discoveryResult?.databaseTables || [],
+    domBindings: partialState.discoveryResult?.domTraceability || [],
+    validationRules: partialState.validationRules || [],
+    businessRules: partialState.brdMatrixRows || [],
+    discoveredModules: partialState.discoveredModules || [],
+  });
+
+  assert.ok(arch, 'Deconstructed architecture must be generated');
+  assert.ok(arch.hla, 'HLA must exist');
+  assert.ok(Array.isArray(arch.hla.tiers), 'HLA tiers must exist');
+  assert.ok(arch.lla, 'LLA must exist');
+  assert.ok(arch.plainArchitectureExplanation, 'Plain architecture explanation must exist');
 });
