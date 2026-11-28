@@ -559,75 +559,52 @@ export const discoveryRoutes: FastifyPluginAsync = async (fastify) => {
 
       const primaryEp = apiEndpoints[0]?.path || '/';
       const primaryMethod = apiEndpoints[0]?.method || 'GET';
-      const domSel = domBindings[0]?.domSelector || 'input, button';
+      const controllerRef = apiEndpoints[0]?.controllerPath || '—';
 
-      const pipelineStages = [
-        {
-          id: 'STAGE-1-UI',
-          label: '1. Playwright UI Action',
-          stageNumber: 1,
-          stageType: 'UI_ACTION',
-          componentSource: `page.locator('${domSel}')`,
-          latencyMs: 24,
-          status: 'NOMINAL',
-          inputPayload: `DOM Event: dispatched against ${domSel}`,
-          outputPayload: 'DOM Render Completed',
-        },
-        {
-          id: 'STAGE-2-API',
-          label: '2. API Gateway / Route AST',
-          stageNumber: 2,
-          stageType: 'API_GATEWAY',
-          componentSource: `${primaryMethod} ${primaryEp}`,
-          latencyMs: liveLatency,
-          status: isSlow ? 'ELEVATED' : 'NOMINAL',
-          inputPayload: `Probe dispatched to ${targetUrl}`,
-          outputPayload: `HTTP ${targetStatus} (TTFB: ${liveLatency}ms)`,
-        },
-        {
-          id: 'STAGE-3-SVC',
-          label: '3. Service / Controller Logic (morluto/rea)',
-          stageNumber: 3,
-          stageType: 'SERVICE_LOGIC',
-          componentSource: 'src/services/handler.ts:42',
-          latencyMs: 16,
-          status: 'NOMINAL',
-          inputPayload: 'evaluateInvariants()',
-          outputPayload: 'Contracts verified',
-        },
-        {
-          id: 'STAGE-4-DB',
-          label: '4. Database Query Execution',
-          stageNumber: 4,
-          stageType: 'DATABASE_QUERY',
-          componentSource: 'SELECT * FROM "Records" WHERE "id" = $1',
-          latencyMs: isSlow ? liveLatency : 20,
-          status: isSlow ? 'BOTTLENECK' : 'NOMINAL',
-          inputPayload: `SELECT * FROM "Records" LIMIT 1`,
-          outputPayload: isSlow ? `Warning: ${liveLatency}ms execution latency` : 'Indexed execution nominal (< 30ms)',
-        },
-      ];
+      const pipelineStages = targetReachable
+        ? [
+            {
+              id: 'STAGE-2-API',
+              label: '2. API Gateway / Route Probe',
+              stageNumber: 2,
+              stageType: 'API_GATEWAY',
+              componentSource: `${primaryMethod} ${primaryEp}`,
+              latencyMs: liveLatency,
+              status: isSlow ? 'ELEVATED' : 'NOMINAL',
+              inputPayload: `Probe dispatched to ${targetUrl}`,
+              outputPayload: `HTTP ${targetStatus} (TTFB: ${liveLatency}ms)`,
+            },
+            ...(controllerRef !== '—'
+              ? [
+                  {
+                    id: 'STAGE-3-SVC',
+                    label: '3. Backend Controller Reference',
+                    stageNumber: 3,
+                    stageType: 'SERVICE_LOGIC',
+                    componentSource: controllerRef,
+                    latencyMs: 0,
+                    status: 'NOT_RUN',
+                    inputPayload: 'Static route source reference',
+                    outputPayload: 'No runtime APM probe attached',
+                  },
+                ]
+              : []),
+          ]
+        : [];
 
-      const executionTraces = [
-        {
-          testId: 'TC-001',
-          testTitle: 'Happy Path Ingress Verification',
-          scenarioType: 'POSITIVE',
-          ruleRef: 'VR-01 / BR-01',
-          totalDurationMs: 24 + liveLatency + 16 + 20,
-          overallVerdict: 'PASSED',
-          stages: pipelineStages,
-        },
-        {
-          testId: 'TC-008',
-          testTitle: 'High-Concurrency Conformance Verification',
-          scenarioType: 'CONCURRENCY_RACE',
-          ruleRef: 'VR-03 / BR-02',
-          totalDurationMs: isSlow ? liveLatency + 50 : 86,
-          overallVerdict: isSlow ? 'BOTTLENECK_DETECTED' : 'ALL_PASSED',
-          stages: pipelineStages,
-        },
-      ];
+      const executionTraces = targetReachable
+        ? [
+            {
+              testId: 'TC-001',
+              testTitle: 'Primary Target Ingress Probe',
+              scenarioType: 'POSITIVE',
+              ruleRef: '—',
+              totalDurationMs: liveLatency,
+              overallVerdict: isSlow ? 'BOTTLENECK_DETECTED' : 'PASSED',
+              stages: pipelineStages,
+            },
+          ]
+        : [];
 
       const functionalResults = (rtmRows.length > 0 ? rtmRows : [{ testId: 'TC-001', testTitle: 'Ingress Contract' }]).map((r: any, idx: number) => ({
         testId: r.testId || `TC-${String(idx + 1).padStart(3, '0')}`,

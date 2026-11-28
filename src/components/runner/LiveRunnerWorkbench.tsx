@@ -269,13 +269,13 @@ export function LiveRunnerWorkbench({
   const [selectedTestId, setSelectedTestId] = useState<string>('TC-008');
 
   const activeTrace = useMemo(() => {
-    return liveTraces.find((t) => t.testId === selectedTestId) || liveTraces[0];
+    return liveTraces.find((t) => t.testId === selectedTestId) || liveTraces[0] || null;
   }, [liveTraces, selectedTestId]);
 
-  // Live k6 Metrics & Functional Assertions
+  // Live k6 Metrics & Functional Assertions (unexecuted NOT_RUN defaults — never 86ms / 3 req/s)
   const initialK6Metrics = useMemo(() => {
-    return automationSynthesizerService.getK6MetricSummary(selectedVus, selectedDuration);
-  }, [selectedVus, selectedDuration]);
+    return automationSynthesizerService.getK6MetricSummary(0, 0);
+  }, []);
 
   const [k6Metrics, setK6Metrics] = useState<K6MetricSummary>(initialK6Metrics);
   const isK6Probe = k6Metrics?.provenance === 'MEASURED_HTTP_PROBE' || (k6Metrics?.provenance as string) === 'HTTP_CONCURRENCY_PROBE';
@@ -314,9 +314,9 @@ export function LiveRunnerWorkbench({
   const negCount = Math.round(totalCases * 0.25);
   const bvaCount = totalCases - posCount - negCount; // Guarantees posCount + negCount + bvaCount === totalCases
 
-  const epCount = discoveryResult?.apiEndpoints?.length || 12;
-  const e3ShiftedPins = e3?.visualCalloutPinsShifted || 0;
-  const visualParityPercent = e3ShiftedPins === 0 ? 100 : (e3?.visualParityPercent || 100);
+  const epCount = discoveryResult?.apiEndpoints?.length ?? 0;
+  const e3ShiftedPins = e3 ? e3.visualCalloutPinsShifted : null;
+  const visualParityPercent = e3 ? e3.visualParityPercent : null;
 
   // Live Stream Logs
   const [liveStreamLogs, setLiveStreamLogs] = useState<LiveStreamLogEntry[]>(DEFAULT_STREAM_LOGS);
@@ -327,11 +327,11 @@ export function LiveRunnerWorkbench({
 
   // Live Empirical Statuses for 16 Tools (T-07: Real status only; file exports labeled (tidak terhubung))
   const [toolStatuses, setToolStatuses] = useState<Record<string, { status: 'IDLE' | 'RUNNING' | 'VERIFIED' | 'NOT_RUN' | 'FILE_EXPORT'; latencyMs: number; liveEvidence: string }>>(() =>
-    getDefaultToolStatuses(functionalResults.length, passedCount, totalCases, epCount, k6Metrics, isK6Probe, selectedVus)
+    getDefaultToolStatuses(functionalResults.length, passedCount, totalCases, epCount, k6Metrics, isK6Probe, selectedVus, executedCount)
   );
 
   // Live Statuses & Traces for 8 AI QA Pillars
-  const [pillarStatuses, setPillarStatuses] = useState<Record<string, { status: 'IDLE' | 'RUNNING' | 'VERIFIED'; latencyMs: number; liveTrace: string }>>(
+  const [pillarStatuses, setPillarStatuses] = useState<Record<string, { status: 'IDLE' | 'RUNNING' | 'VERIFIED' | 'NOT_RUN'; latencyMs: number; liveTrace: string }>>(
     DEFAULT_PILLAR_STATUSES
   );
 
@@ -357,7 +357,9 @@ export function LiveRunnerWorkbench({
     (toolKey: string, fallbackEvidence?: string): string => {
       switch (toolKey) {
         case 'playwright':
-          return `${passedCount}/${totalCases} E2E assertions passed • 12ms DOM load • 0 console err`;
+          return executedCount > 0
+            ? `${passedCount}/${executedCount} asersi tereksekusi lulus (total ${totalCases})`
+            : 'Belum dijalankan (tidak ada trace Playwright)';
         case 'k6': {
           const isProbe = k6Metrics.provenance === 'MEASURED_HTTP_PROBE' || (k6Metrics.provenance as string) === 'HTTP_CONCURRENCY_PROBE';
           if (isProbe) {
@@ -369,7 +371,7 @@ export function LiveRunnerWorkbench({
           return 'Belum dijalankan (k6 tidak terpasang atau belum diuji)';
         }
         case 'postman':
-          return `${epCount}/${epCount} Verified • ${Math.max(epCount * 3, 36)} BVA & RBAC Probes`;
+          return fallbackEvidence || 'Belum dijalankan';
         case 'jira':
         case 'zephyr':
         case 'testrail':
@@ -380,10 +382,10 @@ export function LiveRunnerWorkbench({
         case 'git-patch':
           return fallbackEvidence || 'Ekspor berkas (tidak terhubung)';
         default:
-          return fallbackEvidence || 'Verified & synchronized with project telemetry';
+          return fallbackEvidence || 'Belum dijalankan';
       }
     },
-    [passedCount, totalCases, selectedVus, k6Metrics, epCount]
+    [passedCount, executedCount, totalCases, selectedVus, k6Metrics]
   );
 
   // Single Tool Live Probe Trigger
@@ -429,9 +431,10 @@ export function LiveRunnerWorkbench({
     [appendStreamLog, effectiveCompiledState]
   );
 
-  // Single Pillar Live Re-Test Trigger
+  // Single Pillar Live Re-Test Trigger (calls real live-qa-executor endpoint; measures actual elapsed ms)
   const handleRunSinglePillar = useCallback(
     async (pillarId: string, pillarName: string) => {
+      const t0 = performance.now();
       setPillarStatuses((prev) => ({
         ...prev,
         [pillarId]: { ...prev[pillarId], status: 'RUNNING' },
@@ -440,20 +443,35 @@ export function LiveRunnerWorkbench({
       appendStreamLog({
         engineOrTool: pillarName.toUpperCase(),
         category: 'AI_PILLAR',
-        message: `Running real-time evaluation probe for ${pillarName}...`,
+        message: `Running live evaluation probe for ${pillarName}...`,
         latencyMs: 0,
         status: 'RUNNING',
       });
 
-      await delay(220);
+      let qaSuccess = false;
+      try {
+        const res = await fetch('/api/sdlc/live-qa-executor', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ compiledState: effectiveCompiledState, projectId: activeVaultProjectId }),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (data?.summary) {
+            setLiveQaReport(data);
+            qaSuccess = true;
+          }
+        }
+      } catch {}
 
-      const lat = 24; // non-security: deterministic nominal step latency
+      const measuredMs = Math.max(1, Math.round(performance.now() - t0));
       setPillarStatuses((prev) => ({
         ...prev,
         [pillarId]: {
           ...prev[pillarId],
-          status: 'VERIFIED',
-          latencyMs: lat,
+          status: qaSuccess ? 'VERIFIED' : 'NOT_RUN',
+          latencyMs: qaSuccess ? measuredMs : 0,
+          liveTrace: qaSuccess ? `Live QA evaluation completed in ${measuredMs}ms` : 'Belum dijalankan',
         },
       }));
       setActiveRunningItem(null);
@@ -461,12 +479,12 @@ export function LiveRunnerWorkbench({
       appendStreamLog({
         engineOrTool: pillarName.toUpperCase(),
         category: 'AI_PILLAR',
-        message: `${pillarStatuses[pillarId]?.liveTrace || 'Live verification complete'} • PASS (${lat}ms)`,
-        latencyMs: lat,
-        status: 'PASS',
+        message: qaSuccess ? `Evaluation completed (${measuredMs}ms)` : 'Evaluation probe did not return telemetry.',
+        latencyMs: qaSuccess ? measuredMs : 0,
+        status: qaSuccess ? 'PASS' : 'WARN',
       });
     },
-    [appendStreamLog, pillarStatuses]
+    [appendStreamLog, effectiveCompiledState, activeVaultProjectId]
   );
 
   // Run All 16 Tools Live Sequence
@@ -564,9 +582,8 @@ export function LiveRunnerWorkbench({
         .then((r) => (r.ok ? r.json() : null))
         .catch(() => null);
 
-      // Streaming sequence for 8 AI Pillars
+      // Checkpoints while real API calls execute (do not fabricate fake 24ms VERIFIED latencies)
       const pillars = RUNNER_8_PILLAR_SPECS(totalCases);
-
       for (const [id, label, msg] of pillars) {
         setPillarStatuses((prev) => ({
           ...prev,
@@ -580,49 +597,38 @@ export function LiveRunnerWorkbench({
           latencyMs: 0,
           status: 'RUNNING',
         });
-        await delay(110);
-
-        const lat = 24; // non-security: deterministic nominal step latency
-        setPillarStatuses((prev) => ({
-          ...prev,
-          [id]: { ...prev[id], status: 'VERIFIED', latencyMs: lat },
-        }));
-        appendStreamLog({
-          engineOrTool: label,
-          category: 'AI_PILLAR',
-          message: `${pillarStatuses[id]?.liveTrace || 'Telemetry verified'} • PASS (${lat}ms)`,
-          latencyMs: lat,
-          status: 'PASS',
-        });
       }
 
-      // Staged phase progression
       setActiveRunningStageIndex(1);
       setRunningPhase('K6_LOAD');
       appendStreamLog({
         engineOrTool: 'K6 LOAD PROBE',
         category: 'E2E_K6',
-        message: `Injecting ${selectedVus} VUs load profile over ${selectedDuration}s duration...`,
-        latencyMs: 42,
+        message: `Dispatching ${selectedVus} VUs load profile over ${selectedDuration}s duration...`,
+        latencyMs: 0,
         status: 'RUNNING',
       });
-      await delay(250);
 
       setActiveRunningStageIndex(2);
       setRunningPhase('AST_BOTTLENECK');
-      appendStreamLog({
-        engineOrTool: 'AST GATE CORRELATOR',
-        category: 'E2E_K6',
-        message: 'Correlating query execution plan with AST database foreign key indexes...',
-        latencyMs: 38,
-        status: 'RUNNING',
-      });
-      await delay(250);
-      setActiveRunningStageIndex(3);
 
       const [runnerJson, qaJson] = await Promise.all([runnerPromise, qaPromise]);
+      const qaDurationMs = qaJson?.summary?.durationMs || 0;
+      const qaReady = Boolean(qaJson?.summary);
 
-      if (qaJson && qaJson.summary) {
+      for (const [id] of pillars) {
+        setPillarStatuses((prev) => ({
+          ...prev,
+          [id]: {
+            ...prev[id],
+            status: qaReady ? 'VERIFIED' : 'NOT_RUN',
+            latencyMs: qaReady ? qaDurationMs : 0,
+            liveTrace: qaReady ? `Evaluated in ${qaDurationMs}ms` : 'Belum dijalankan',
+          },
+        }));
+      }
+
+      if (qaReady) {
         setLiveQaReport(qaJson);
       }
 
@@ -738,6 +744,19 @@ export function LiveRunnerWorkbench({
     return unifiedQuality.releaseGateStatus;
   }, [functionalResults, unifiedQuality.releaseGateStatus]);
 
+  const fallbackTrace: TestSuiteExecutionTrace = useMemo(
+    () => ({
+      testId: 'NOT_RUN',
+      testTitle: copy.step07.noTraceRecorded,
+      scenarioType: 'NONE',
+      ruleRef: '—',
+      totalDurationMs: 0,
+      overallVerdict: 'NOT_RUN',
+      stages: [],
+    }),
+    [copy.step07.noTraceRecorded]
+  );
+
   const reportContext = useMemo(
     () => ({
       effectiveProjectName,
@@ -746,7 +765,7 @@ export function LiveRunnerWorkbench({
       discoveryResult,
       functionalResults,
       k6Metrics,
-      activeTrace,
+      activeTrace: activeTrace || fallbackTrace,
       testScenarios,
       bugReports,
       uatFlows,
@@ -760,6 +779,7 @@ export function LiveRunnerWorkbench({
       functionalResults,
       k6Metrics,
       activeTrace,
+      fallbackTrace,
       testScenarios,
       bugReports,
       uatFlows,
@@ -768,12 +788,13 @@ export function LiveRunnerWorkbench({
   );
 
   const handleDownloadMigrationSql = () => {
-    exportMigrationSql(effectiveProjectName, effectiveTargetUrl, onAppendLog);
+    const dbStage = activeTrace?.stages?.find((s) => s.stageType === 'DATABASE_QUERY' && s.rootCause);
+    exportMigrationSql(effectiveProjectName, effectiveTargetUrl, onAppendLog, dbStage?.rootCause);
     appendStreamLog({
-      engineOrTool: 'MIGRATION EXPORT',
+      engineOrTool: 'SUGGESTION EXPORT',
       category: 'E2E_K6',
-      message: 'Exported verified SQL remediation script V2__remediation.sql (Index & Constraint DDL).',
-      latencyMs: 12,
+      message: `${copy.step07.suggestionNotAppliedBadge}: exported query suggestion (.md).`,
+      latencyMs: 0,
       status: 'PASS',
     });
   };
@@ -789,14 +810,14 @@ export function LiveRunnerWorkbench({
   onSelectStageRef.current = onSelectStage;
 
   useEffect(() => {
-    if (activeTrace.stages.length > 0) {
+    if (activeTrace && activeTrace.stages.length > 0) {
       const bottleneckStage = activeTrace.stages.find((s) => s.status === 'BOTTLENECK');
       const initialStage = bottleneckStage || activeTrace.stages[0];
       if (initialStage.id !== selectedStageId) {
         onSelectStageRef.current(initialStage, activeTrace);
       }
     }
-  }, [activeTrace.testId, selectedStageId]);
+  }, [activeTrace, selectedStageId]);
 
   const handleDownloadHtml = () => exportUnifiedHtml(reportContext);
   const handleDownloadMarkdown = () => exportUnifiedMarkdown(reportContext);
@@ -829,8 +850,8 @@ export function LiveRunnerWorkbench({
             <EvidenceChip provenance={isOfflineReplayActive ? 'RECORDED_REPLAY_FIXTURE' : unifiedQuality.provenance} />
 
             <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-zinc-800/80 border border-zinc-700/60 text-zinc-300 text-xs font-mono shrink-0">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-              {liveQaReport ? `${Math.min(liveQaReport.summary.enginesPassed, 4)}/4` : '4/4'} {isId ? 'Mesin Siap' : 'Engines Ready'}
+              <span className={`w-1.5 h-1.5 rounded-full ${liveQaReport ? 'bg-emerald-400 animate-pulse' : 'bg-zinc-500'}`} />
+              {liveQaReport ? `${Math.min(liveQaReport.summary.enginesPassed, 4)}/4` : '—'} {liveQaReport ? (isId ? 'Mesin Teruji' : 'Engines Tested') : copy.step07.notRunLabel}
             </span>
           </div>
 
@@ -959,7 +980,7 @@ export function LiveRunnerWorkbench({
                     <AlertTriangle className="w-3.5 h-3.5 text-amber-400 shrink-0" />
                     <div>
                       <div className="font-medium">SQL Remediation</div>
-                      <div className="text-xs text-zinc-400">Download migration patch</div>
+                      <div className="text-xs text-zinc-400">{copy.step07.suggestionNotAppliedBadge}</div>
                     </div>
                   </button>
 
@@ -1116,6 +1137,7 @@ export function LiveRunnerWorkbench({
           e1={e1}
           e2={e2}
           e3={e3}
+          g5={liveQaReport?.engine5AiGuardrailsAudit}
           epCount={epCount}
           visualParityPercent={visualParityPercent}
           e3ShiftedPins={e3ShiftedPins}
@@ -1137,10 +1159,13 @@ export function LiveRunnerWorkbench({
           posCount={posCount}
           negCount={negCount}
           bvaCount={bvaCount}
+          executedCount={executedCount}
+          failedCount={failedCount}
           visualParityPercent={visualParityPercent}
           e3ShiftedPins={e3ShiftedPins}
           k6Metrics={k6Metrics}
           selectedVus={selectedVus}
+          liveQaReport={liveQaReport}
           pillarStatuses={pillarStatuses}
           handleRunSinglePillar={handleRunSinglePillar}
         />

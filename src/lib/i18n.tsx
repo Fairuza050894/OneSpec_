@@ -321,6 +321,19 @@ export interface StudioCopy {
     filterBottleneck: string;
     smokeOnlyNote: string;
     smokeActualDefault: string;
+    notRunLabel: string;
+    suggestionNotAppliedBadge: string;
+    downloadSuggestionMd: string;
+    noTraceRecorded: string;
+    noQueryPlanRecorded: string;
+    noClustersRecorded: string;
+    noGuardrailsExecuted: string;
+    ruleGroundingLabel: string;
+    secretScanLabel: string;
+    layoutDiffLabel: string;
+    viewportDesktop: string;
+    viewportTablet: string;
+    viewportMobile: string;
   };
   step08: {
     title: string;
@@ -749,6 +762,19 @@ export const EN_COPY: StudioCopy = {
     filterBottleneck: 'Bottleneck',
     smokeOnlyNote: 'Smoke only',
     smokeActualDefault: 'Page loaded (HTTP 200, no JS error). Business behavior not yet verified.',
+    notRunLabel: 'Not executed',
+    suggestionNotAppliedBadge: 'Suggestion only (not applied)',
+    downloadSuggestionMd: 'Download Suggestion (.md · not applied)',
+    noTraceRecorded: 'No live execution trace recorded yet. Run the suite to capture measured telemetry.',
+    noQueryPlanRecorded: 'No real database query plan observed.',
+    noClustersRecorded: 'No live anomaly clusters recorded yet.',
+    noGuardrailsExecuted: 'Guardrail verification has not been executed yet.',
+    ruleGroundingLabel: 'Rule Grounding',
+    secretScanLabel: 'Secret Redaction Scan',
+    layoutDiffLabel: 'Visual DOM Consistency',
+    viewportDesktop: 'Desktop',
+    viewportTablet: 'Tablet',
+    viewportMobile: 'Mobile',
   },
   step08: {
     title: '08. Enterprise GRC, Risk Register & Merkle Audit Vault',
@@ -1177,6 +1203,19 @@ export const ID_COPY: StudioCopy = {
     filterBottleneck: 'Bottleneck',
     smokeOnlyNote: 'Hanya Smoke',
     smokeActualDefault: 'Halaman termuat (HTTP 200, tanpa error JS). Perilaku bisnis belum diverifikasi.',
+    notRunLabel: 'Belum dijalankan',
+    suggestionNotAppliedBadge: 'Saran, belum diterapkan',
+    downloadSuggestionMd: 'Unduh Saran (.md · belum diterapkan)',
+    noTraceRecorded: 'Belum ada jejak eksekusi nyata. Jalankan suite untuk merekam telemetri terukur.',
+    noQueryPlanRecorded: 'Belum ada query plan database nyata yang teramati.',
+    noClustersRecorded: 'Belum ada klaster anomali nyata yang terekam.',
+    noGuardrailsExecuted: 'Verifikasi guardrail belum dijalankan.',
+    ruleGroundingLabel: 'Keterlacakan Aturan',
+    secretScanLabel: 'Pemindaian Kebocoran Rahasia',
+    layoutDiffLabel: 'Konsistensi Visual DOM',
+    viewportDesktop: 'Desktop',
+    viewportTablet: 'Tablet',
+    viewportMobile: 'Seluler',
   },
   step08: {
     title: '08. Tata Kelola Enterprise, Daftar Risiko & Brankas Merkle',

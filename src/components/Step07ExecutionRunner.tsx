@@ -96,7 +96,9 @@ export function Step07ExecutionRunner({
             <div className="flex items-center gap-1.5 text-xs text-[#CBD5E1]">
               <Activity className="w-3.5 h-3.5 text-[#38BDF8]" />
               <span className="text-[#94A3B8]">P95:</span>
-              <span className="font-mono font-bold text-[#EDEDED]">{metrics.p95LatencyMs}ms</span>
+              <span className="font-mono font-bold text-[#EDEDED]">
+                {metrics.p95Latency.value !== null ? `${metrics.p95Latency.value}ms` : '—'}
+              </span>
               <EvidenceChip provenance={metrics.p95Latency.provenance} />
             </div>
             <span className="text-[#333A44]">|</span>

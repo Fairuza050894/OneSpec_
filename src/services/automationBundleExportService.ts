@@ -642,7 +642,7 @@ ${modules
       - type: javascript
         value: "output.length > 50 && !output.includes('undefined')"
       - type: llm-rubric
-        value: "The response must enforce Zero Hallucination, cite exact UI routes, and separate static checks from empirical measurements."`
+        value: "The response must reject ungrounded assertions, cite exact UI routes, and separate static checks from empirical measurements."`
   )
   .join('\n')}
 

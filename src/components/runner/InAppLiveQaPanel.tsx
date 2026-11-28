@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import type { CompiledSdlcState } from '@/services/sdlcCompiler';
 import type { InAppLiveQaExecutionReport } from '@/services/liveMultiToolExecutorService';
+import { useStudioLocale } from '@/lib/i18n';
 
 export interface InAppLiveQaPanelProps {
   compiledState: CompiledSdlcState | null;
@@ -37,6 +38,7 @@ export function InAppLiveQaPanel({
   className = '',
   onExecutionCompleted,
 }: InAppLiveQaPanelProps) {
+  const { copy } = useStudioLocale();
   const [isRunning, setIsRunning] = useState(false);
   const [report, setReport] = useState<InAppLiveQaExecutionReport | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -281,7 +283,7 @@ export function InAppLiveQaPanel({
                   </span>
                 </div>
                 <span className="text-xs text-[#64748B] truncate">
-                  Zero Hallucination
+                  {copy.step07.ruleGroundingLabel}
                 </span>
               </div>
             </div>
@@ -378,9 +380,9 @@ export function InAppLiveQaPanel({
                 </div>
                 <div className="flex flex-col gap-1 text-xs">
                   <div className="flex justify-between text-[#94A3B8]">
-                    <span>Visual Parity Rate:</span>
+                    <span>{copy.step07.layoutDiffLabel}:</span>
                     <span className="text-emerald-400 font-semibold">
-                      {e3?.visualParityPercent || 100}% Parity
+                      {e3?.visualParityPercent !== undefined ? `${e3.visualParityPercent}%` : '—'}
                     </span>
                   </div>
                   <div className="flex justify-between text-[#94A3B8]">
@@ -421,21 +423,25 @@ export function InAppLiveQaPanel({
                 </div>
                 <div className="flex flex-col gap-1 text-xs">
                   <div className="flex justify-between text-[#94A3B8]">
-                    <span>Zero Hallucination:</span>
+                    <span>{copy.step07.ruleGroundingLabel}:</span>
                     <span className="text-emerald-400 font-semibold">
-                      {g5?.zeroHallucinatedTests?.groundingScorePercent || 100}% Grounded
+                      {g5?.zeroHallucinatedTests?.groundingScorePercent !== undefined
+                        ? `${g5.zeroHallucinatedTests.groundingScorePercent}% Grounded`
+                        : '—'}
                     </span>
                   </div>
                   <div className="flex justify-between text-[#94A3B8]">
                     <span>Zero False Confidence:</span>
                     <span className="text-emerald-400 font-semibold">
-                      {g5?.zeroFalseConfidence?.liveEmpiricalCount || 0} Live vs {g5?.zeroFalseConfidence?.staticAstCount || 0} AST
+                      {g5?.zeroFalseConfidence?.liveEmpiricalCount ?? '—'} Live vs {g5?.zeroFalseConfidence?.staticAstCount ?? '—'} AST
                     </span>
                   </div>
                   <div className="flex justify-between text-[#94A3B8]">
-                    <span>Zero PII / Data Leakage:</span>
+                    <span>{copy.step07.secretScanLabel}:</span>
                     <span className="text-emerald-400 font-semibold">
-                      {g5?.zeroDataLeakage?.unmaskedSecretsFound || 0} Exposed Secrets
+                      {g5?.zeroDataLeakage?.unmaskedSecretsFound !== undefined
+                        ? `${g5.zeroDataLeakage.unmaskedSecretsFound} Secrets`
+                        : '—'}
                     </span>
                   </div>
                 </div>

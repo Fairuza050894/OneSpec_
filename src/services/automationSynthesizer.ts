@@ -460,34 +460,39 @@ ${list
     const targetTrace =
       trace ||
       (typeof stateOrProjectName === 'object' && stateOrProjectName.executionTraces?.[0]) ||
-      this.getBenchmarkExecutionTraces(typeof stateOrProjectName === 'object' ? stateOrProjectName : undefined)[0];
+      null;
 
     const allureResult = {
       uuid: 'd89c2f10-' + Date.now().toString(16),
       historyId: `${projectName.toLowerCase().replace(/[^a-z0-9]/g, '_')}_allure`,
-      name: targetTrace.testTitle || `${projectName} Execution Suite`,
-      status: targetTrace.overallVerdict === 'PASSED' ? 'passed' : 'broken',
+      name: targetTrace?.testTitle || `${projectName} Execution Suite`,
+      status: !targetTrace || targetTrace.overallVerdict === 'NOT_RUN'
+        ? 'skipped'
+        : targetTrace.overallVerdict === 'PASSED'
+        ? 'passed'
+        : 'broken',
       statusDetails: {
-        message:
-          targetTrace.overallVerdict === 'PASSED'
-            ? 'All execution stages within SLO thresholds'
-            : 'Performance Bottleneck SLA Violation',
+        message: !targetTrace || targetTrace.overallVerdict === 'NOT_RUN'
+          ? 'Suite belum dijalankan (NOT_RUN)'
+          : targetTrace.overallVerdict === 'PASSED'
+          ? 'All executed stages within thresholds'
+          : 'Latency threshold breach or execution failure observed',
         trace:
-          targetTrace.stages?.find((s) => s.status === 'BOTTLENECK')?.rootCause?.summary || 'Execution completed',
+          targetTrace?.stages?.find((s) => s.status === 'BOTTLENECK')?.rootCause?.summary || '—',
       },
       stage: 'finished',
       steps:
-        targetTrace.stages?.map((stage, i) => ({
+        targetTrace?.stages?.map((stage, i) => ({
           name: stage.label,
-          status: stage.status === 'NOMINAL' ? 'passed' : 'failed',
-          start: Date.now() - (targetTrace.totalDurationMs - i * 30),
-          stop: Date.now() - (targetTrace.totalDurationMs - (i + 1) * 30),
+          status: stage.status === 'NOT_RUN' ? 'skipped' : stage.status === 'NOMINAL' ? 'passed' : 'failed',
+          start: Date.now() - Math.max(0, (targetTrace.totalDurationMs || 0) - i * 30),
+          stop: Date.now() - Math.max(0, (targetTrace.totalDurationMs || 0) - (i + 1) * 30),
         })) || [],
       labels: [
         { name: 'parentSuite', value: projectName },
         { name: 'suite', value: 'Unified Automation Engine' },
-        { name: 'subSuite', value: 'Phase 2: Live Runner & Bottleneck Detector' },
-        { name: 'framework', value: 'Playwright + morluto/rea' },
+        { name: 'subSuite', value: 'Execution Telemetry' },
+        { name: 'framework', value: 'Playwright' },
         { name: 'standard', value: 'ISO/IEC/IEEE 29119-3:2022' },
       ],
     };
@@ -496,133 +501,16 @@ ${list
   }
 
   /**
-   * 5. Generate Benchmark Execution Traces for the 4-Stage Horizontal Pipeline
+   * 5. Generate Execution Traces only from real captured trace state (no fake demo traces)
    */
   public getBenchmarkExecutionTraces(state?: AutomationSynthesisState): TestSuiteExecutionTrace[] {
-    const appName = state?.appName || 'Target Application';
-    const targetUrl = state?.targetUrl || 'http://localhost:3000';
-    const endpoints = state?.apiEndpoints || [];
-    const primaryEp = endpoints[0]?.path || '/api';
-    const rtmRows = state?.rtmRows || [];
-    const domBindings = state?.domBindings || [];
-
-    const firstSelector = domBindings[0]?.domSelector || 'input[type="text"]';
-    const primaryTable = `${appName.replace(/[^a-zA-Z0-9]/g, '') || 'Application'}Records`;
-
-    const tc001Title = rtmRows[0]?.testTitle || `Valid Transaction Ingress on ${primaryEp}`;
-    const tc008Title = rtmRows.find((r) => r.scenarioType === 'CONCURRENCY_RACE')?.testTitle ||
-      `High-Concurrency Invariant & Query Performance on ${primaryEp}`;
-
-    return [
-      {
-        testId: 'TC-001',
-        testTitle: tc001Title,
-        scenarioType: 'POSITIVE',
-        ruleRef: 'VR-01 / BR-01',
-        totalDurationMs: 82,
-        overallVerdict: 'PASSED',
-        stages: [
-          {
-            id: 'STAGE-1-UI',
-            label: '1. Playwright UI Action',
-            stageNumber: 1,
-            stageType: 'UI_ACTION',
-            componentSource: `page.locator('${firstSelector}')`,
-            latencyMs: 32,
-            status: 'NOMINAL',
-            inputPayload: `fill("valid_payload") -> click("submit")`,
-            outputPayload: 'DOM Event: submit dispatched',
-          },
-          {
-            id: 'STAGE-2-API',
-            label: '2. API Gateway / Route AST',
-            stageNumber: 2,
-            stageType: 'API_GATEWAY',
-            componentSource: `POST ${primaryEp}`,
-            latencyMs: 14,
-            status: 'NOMINAL',
-            inputPayload: `{"status": "dispatch", "target": "${targetUrl}"}`,
-            outputPayload: 'HTTP 200 OK (Content-Type: application/json)',
-          },
-          {
-            id: 'STAGE-3-SVC',
-            label: '3. Service / Controller Logic (morluto/rea)',
-            stageNumber: 3,
-            stageType: 'SERVICE_LOGIC',
-            componentSource: 'src/services/handler.ts:42',
-            latencyMs: 18,
-            status: 'NOMINAL',
-            inputPayload: 'validateInputPayload()',
-            outputPayload: 'Invariants verified successfully',
-          },
-          {
-            id: 'STAGE-4-DB',
-            label: '4. Database Query Execution',
-            stageNumber: 4,
-            stageType: 'DATABASE_QUERY',
-            componentSource: `prisma.${primaryTable.toLowerCase()}.findUnique()`,
-            latencyMs: 18,
-            status: 'NOMINAL',
-            inputPayload: `SELECT * FROM "${primaryTable}" LIMIT 1`,
-            outputPayload: 'Indexed B-Tree Scan [0.42ms]',
-          },
-        ],
-      },
-      {
-        testId: 'TC-008',
-        testTitle: tc008Title,
-        scenarioType: 'CONCURRENCY_RACE',
-        ruleRef: 'VR-03 / BR-02',
-        totalDurationMs: 96,
-        overallVerdict: 'PASSED',
-        stages: [
-          {
-            id: 'STAGE-1-UI',
-            label: '1. Playwright UI Action',
-            stageNumber: 1,
-            stageType: 'UI_ACTION',
-            componentSource: `page.locator('${firstSelector}')`,
-            latencyMs: 24,
-            status: 'NOMINAL',
-            inputPayload: 'Concurrent burst dispatched (50 VUs)',
-            outputPayload: 'DOM Event: 50 requests in flight',
-          },
-          {
-            id: 'STAGE-2-API',
-            label: '2. API Gateway / Route AST',
-            stageNumber: 2,
-            stageType: 'API_GATEWAY',
-            componentSource: `POST ${primaryEp}`,
-            latencyMs: 28,
-            status: 'NOMINAL',
-            inputPayload: '50 concurrent TCP connections',
-            outputPayload: 'HTTP 200 OK (28ms)',
-          },
-          {
-            id: 'STAGE-3-SVC',
-            label: '3. Service / Controller Logic (morluto/rea)',
-            stageNumber: 3,
-            stageType: 'SERVICE_LOGIC',
-            componentSource: 'src/services/handler.ts:88',
-            latencyMs: 16,
-            status: 'NOMINAL',
-            inputPayload: 'acquireLock()',
-            outputPayload: 'Transaction isolation evaluated',
-          },
-          {
-            id: 'STAGE-4-DB',
-            label: '4. Database Query Execution',
-            stageNumber: 4,
-            stageType: 'DATABASE_QUERY',
-            componentSource: `SELECT * FROM "${primaryTable}" WHERE "id" = $1`,
-            latencyMs: 28,
-            status: 'NOMINAL',
-            inputPayload: `SELECT * FROM "${primaryTable}" WHERE "id" = 'record_001'`,
-            outputPayload: 'Indexed execution nominal (< 30ms)',
-          },
-        ],
-      },
-    ];
+    if (state?.executionTraces && state.executionTraces.length > 0) {
+      return state.executionTraces;
+    }
+    if (state?.executionTrace) {
+      return [state.executionTrace];
+    }
+    return [];
   }
 
   /**
@@ -831,35 +719,32 @@ export default function () {
   }
 
   /**
-   * 8. Generate k6 Telemetry Metrics Summary
+   * 8. Return honest NOT_RUN k6 Telemetry Metrics Summary before execution (zero synthetic demo defaults)
    */
-  public getK6MetricSummary(vus: number = 50, duration: number = 30): K6MetricSummary {
-    const totalRequests = vus * 2;
-    const throughputRps = Math.round(totalRequests / Math.max(duration, 1));
-
+  public getK6MetricSummary(vus: number = 0, duration: number = 0): K6MetricSummary {
     return {
       vus,
       durationSeconds: duration,
       requested: { vus, durationSeconds: duration },
-      effective: { vus, durationSeconds: duration },
-      totalRequests,
-      throughputRps,
+      effective: { vus: 0, durationSeconds: 0 },
+      totalRequests: 0,
+      throughputRps: 0,
       errorRatePercent: 0,
-      provenance: 'ESTIMATED',
+      provenance: 'NOT_RUN',
       latency: {
-        min: 12,
-        avg: 38,
-        med: 32,
-        p90: 68,
-        p95: 86,
-        p99: 120,
-        max: 148,
+        min: 0,
+        avg: 0,
+        med: 0,
+        p90: 0,
+        p95: 0,
+        p99: 0,
+        max: 0,
       },
       thresholds: {
-        httpReqFailedPass: true,
-        httpReqDurationP95Pass: true,
+        httpReqFailedPass: false,
+        httpReqDurationP95Pass: false,
         p95ThresholdMs: 500,
-        p95ActualMs: 86,
+        p95ActualMs: 0,
       },
     };
   }
@@ -873,7 +758,7 @@ export default function () {
   ): UnifiedRunnerExecutionSummary {
     const isState = typeof stateOrVus === 'object' && stateOrVus !== null;
     const state = isState ? (stateOrVus as AutomationSynthesisState) : undefined;
-    const vus = isState ? state?.k6Summary?.vus || 50 : (stateOrVus as number) || 50;
+    const vus = isState ? state?.k6Summary?.vus || 0 : (stateOrVus as number) || 0;
     const effectiveDuration = isState ? state?.k6Summary?.durationSeconds || duration : duration;
 
     const functionalResults =
@@ -884,6 +769,15 @@ export default function () {
     const releaseGateStatus = evaluateReleaseGate(functionalResults);
 
     const traces = this.getBenchmarkExecutionTraces(state);
+    const emptyTrace: TestSuiteExecutionTrace = {
+      testId: 'NOT_RUN',
+      testTitle: 'Belum ada eksekusi pipeline nyata',
+      scenarioType: 'NONE',
+      ruleRef: '—',
+      totalDurationMs: 0,
+      overallVerdict: 'NOT_RUN',
+      stages: [],
+    };
 
     return {
       runId: 'RUN-' + Date.now().toString(36).toUpperCase(),
@@ -912,7 +806,7 @@ export default function () {
       },
       k6Summary: state?.k6Summary || this.getK6MetricSummary(vus, effectiveDuration),
       functionalResults,
-      executionTrace: state?.executionTrace || traces[1] || traces[0],
+      executionTrace: state?.executionTrace || traces[1] || traces[0] || emptyTrace,
       testScenarios: state?.testScenarios,
       bugReports: state?.bugReports,
       uatFlows: state?.uatFlows,

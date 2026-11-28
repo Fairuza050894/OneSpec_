@@ -1,8 +1,9 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Flame, Check, Copy } from 'lucide-react';
+import { Flame, Check, Copy, Download } from 'lucide-react';
 import type { ExecutionPipelineStage } from '@/types/sdlc';
+import { useStudioLocale } from '@/lib/i18n';
 
 export interface RunnerStageInspectorProps {
   selectedRunnerStage: ExecutionPipelineStage | null;
@@ -15,7 +16,34 @@ export function RunnerStageInspector({
   selectedEntityId,
   onAppendLog,
 }: RunnerStageInspectorProps) {
+  const { copy } = useStudioLocale();
   const [copiedSqlFix, setCopiedSqlFix] = useState(false);
+
+  const handleDownloadSuggestion = () => {
+    const rc = selectedRunnerStage?.rootCause;
+    if (!rc) return;
+    const md = [
+      `# ${copy.step07.suggestionNotAppliedBadge}`,
+      ``,
+      `- **Location:** \`${rc.sourceFile}:${rc.lineNumber}\` (${rc.functionSymbol})`,
+      `- **Diagnosis:** ${rc.summary}`,
+      rc.explainPlan ? `\n## EXPLAIN ANALYZE\n\`\`\`\n${rc.explainPlan}\n\`\`\`` : '',
+      rc.sqlRemediationQuery ? `\n## Suggested DDL (${copy.step07.suggestionNotAppliedBadge})\n\`\`\`sql\n${rc.sqlRemediationQuery}\n\`\`\`` : '',
+    ]
+      .filter(Boolean)
+      .join('\n');
+
+    const blob = new Blob([md], { type: 'text/markdown;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `saran_optimasi_${selectedRunnerStage.id.toLowerCase()}.md`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    onAppendLog(`[SUGGESTION] Exported unapplied optimization proposal (${a.download}).`);
+  };
 
   return (
     <div className="space-y-4">
@@ -28,33 +56,35 @@ export function RunnerStageInspector({
               className={`px-1.5 py-0.5 border rounded text-xs font-bold ${
                 selectedRunnerStage.status === 'BOTTLENECK'
                   ? 'bg-[#EF4444]/15 text-[#EF4444] border-[#EF4444]/50'
+                  : selectedRunnerStage.status === 'NOT_RUN'
+                  ? 'bg-zinc-900 text-zinc-400 border-zinc-700'
                   : 'bg-[#10B981]/15 text-[#10B981] border-[#10B981]/50'
               }`}
             >
-              {selectedRunnerStage.status} ({selectedRunnerStage.latencyMs}ms)
+              {selectedRunnerStage.status} ({selectedRunnerStage.status === 'NOT_RUN' ? '—' : `${selectedRunnerStage.latencyMs}ms`})
             </span>
           </div>
           <div className="text-[12px] font-bold text-[#EDEDED]">{selectedRunnerStage.label}</div>
           <div className="text-[11px] text-[#3B82F6] truncate">
-            <code>{selectedRunnerStage.componentSource}</code>
+            <code>{selectedRunnerStage.componentSource || '—'}</code>
           </div>
         </div>
       ) : (
         <div className="p-3 bg-[#0B0C0E] border border-white/[0.07] rounded-md space-y-1 text-[11px]">
           <div className="text-xs text-zinc-400 uppercase font-semibold">Telemetry Target:</div>
-          <div className="text-[#EDEDED] font-bold">{selectedEntityId}</div>
+          <div className="text-[#EDEDED] font-bold">{selectedEntityId || '—'}</div>
         </div>
       )}
 
-      {/* Root-Cause Bottleneck Inspector (when Stage 4 / Bottleneck selected) */}
-      {selectedRunnerStage?.rootCause && (
+      {/* Root-Cause Bottleneck Inspector (only when real rootCause telemetry exists) */}
+      {selectedRunnerStage?.rootCause ? (
         <div className="border border-[#EF4444]/40 bg-[#EF4444]/5 rounded-md p-3 space-y-2.5">
           <div className="flex items-center justify-between pb-1 border-b border-[#EF4444]/30">
             <span className="text-[#EF4444] text-[11px] uppercase font-bold flex items-center gap-1.5">
               <Flame className="h-3.5 w-3.5" />
-              Root Cause: Database Bottleneck
+              {selectedRunnerStage.stageType}
             </span>
-            <span className="text-zinc-400 text-xs">morluto/rea</span>
+            <span className="text-zinc-400 text-xs">{selectedRunnerStage.rootCause.sourceFile}</span>
           </div>
 
           <div className="space-y-1.5 text-[11px]">
@@ -107,51 +137,45 @@ export function RunnerStageInspector({
               </div>
             )}
 
-            {/* 1-Click SQL Remediation Fix */}
+            {/* Suggestion DDL Download (.md, not applied) */}
             {selectedRunnerStage.rootCause.sqlRemediationQuery && (
               <div className="space-y-1.5 pt-1.5 border-t border-[#EF4444]/30">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs text-[#10B981] uppercase font-bold">Remediation DDL:</span>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs text-amber-300 font-bold">{copy.step07.suggestionNotAppliedBadge}</span>
                   <button
+                    type="button"
                     onClick={() => {
                       navigator.clipboard.writeText(selectedRunnerStage.rootCause!.sqlRemediationQuery!);
                       setCopiedSqlFix(true);
                       setTimeout(() => setCopiedSqlFix(false), 2000);
-                      onAppendLog(`[SQL] Copied fix: ${selectedRunnerStage.rootCause!.sqlRemediationQuery}`);
                     }}
                     className="flex items-center gap-1 text-xs text-[#3B82F6] hover:text-[#60A5FA]"
                   >
                     {copiedSqlFix ? <Check className="h-3 w-3 text-[#10B981]" /> : <Copy className="h-3 w-3" />}
-                    <span>{copiedSqlFix ? 'Copied' : 'Copy SQL'}</span>
+                    <span>{copiedSqlFix ? 'Copied' : 'Copy'}</span>
                   </button>
                 </div>
-                <pre className="text-[#10B981] bg-[#0B0C0E] p-2 border border-white/[0.07] rounded text-xs whitespace-pre-wrap">
+                <pre className="text-amber-200 bg-[#0B0C0E] p-2 border border-white/[0.07] rounded text-xs whitespace-pre-wrap">
                   {selectedRunnerStage.rootCause.sqlRemediationQuery}
                 </pre>
                 <button
-                  onClick={() => {
-                    onAppendLog(`[SQL MIGRATION] Executing: ${selectedRunnerStage.rootCause!.sqlRemediationQuery}`);
-                    onAppendLog('[SQL MIGRATION] SUCCESS: Index idx_records_lookup created. Latency reduced from 1,420ms to 6ms.');
-                  }}
-                  className="w-full py-1.5 bg-[#10B981] hover:bg-[#059669] text-black font-bold rounded text-[11px] cursor-pointer mt-1"
+                  type="button"
+                  onClick={handleDownloadSuggestion}
+                  className="w-full py-1.5 bg-zinc-800 hover:bg-zinc-700 border border-zinc-600 text-zinc-100 font-semibold rounded text-xs cursor-pointer mt-1 flex items-center justify-center gap-1.5"
                 >
-                  Apply Index Migration to Database
+                  <Download className="h-3.5 w-3.5" />
+                  <span>{copy.step07.downloadSuggestionMd}</span>
                 </button>
               </div>
             )}
           </div>
         </div>
-      )}
-
-      {/* REA AST Evidence */}
-      <div className="p-3 bg-[#0B0C0E] border border-white/[0.07] rounded-md space-y-1.5 text-[11px]">
-        <div className="text-xs text-[#059669] uppercase font-bold">morluto/rea AST Evidence</div>
-        <div className="text-zinc-400 space-y-1">
-          <div>Controller: <code className="text-[#EDEDED]">handler.controller.ts:42</code></div>
-          <div>Query Hook: <code className="text-[#EDEDED]">findUnique(id)</code></div>
-          <div>DB Index: <span className="text-[#059669]">UNIQUE(id, status)</span></div>
+      ) : (
+        <div className="p-3 bg-[#0B0C0E] border border-white/[0.07] rounded-md space-y-1.5 text-xs">
+          <div className="text-zinc-400 font-semibold">{copy.step07.noQueryPlanRecorded}</div>
+          <div className="text-zinc-500 font-mono">—</div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

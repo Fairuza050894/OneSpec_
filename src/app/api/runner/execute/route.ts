@@ -680,91 +680,75 @@ export async function POST(req: NextRequest) {
     };
   }
 
-  // 6. Pipeline Telemetry Stages
-  const domSelector = domBindings[0]?.domSelector || 'input, button';
-  const isTargetSlow = primaryLatencyMs > 500;
-  const pipelineStages: ExecutionPipelineStage[] = [
-    {
-      id: 'STAGE-1-UI',
-      label: '1. Playwright UI Action',
-      stageNumber: 1,
-      stageType: 'UI_ACTION',
-      componentSource: `page.locator('${domSelector}')`,
-      latencyMs: 24,
-      status: 'NOMINAL',
-      inputPayload: `DOM Event: dispatched against ${domSelector}`,
-      outputPayload: 'DOM Render Completed',
-    },
-    {
-      id: 'STAGE-2-API',
-      label: '2. API Gateway / Route AST',
-      stageNumber: 2,
-      stageType: 'API_GATEWAY',
-      componentSource: `${primaryMethod} ${primaryEndpoint}`,
-      latencyMs: primaryLatencyMs,
-      status: isTargetSlow ? 'ELEVATED' : 'NOMINAL',
-      inputPayload: `Probe dispatched to ${primaryProbeUrl}`,
-      outputPayload: `HTTP ${primaryStatus} (TTFB: ${primaryLatencyMs}ms)`,
-    },
-    {
-      id: 'STAGE-3-SVC',
-      label: '3. Service / Controller Logic (morluto/rea)',
-      stageNumber: 3,
-      stageType: 'SERVICE_LOGIC',
-      componentSource: 'src/services/handler.ts:42',
-      latencyMs: 16,
-      status: 'NOMINAL',
-      inputPayload: 'evaluateInvariants()',
-      outputPayload: 'Contracts verified',
-    },
-    {
-      id: 'STAGE-4-DB',
-      label: '4. Database Query Execution',
-      stageNumber: 4,
-      stageType: 'DATABASE_QUERY',
-      componentSource: 'SELECT * FROM "Records" WHERE "id" = $1',
-      latencyMs: isTargetSlow ? primaryLatencyMs : 22,
-      status: isTargetSlow ? 'BOTTLENECK' : 'NOMINAL',
-      inputPayload: `SELECT * FROM "Records" WHERE "status" = 'ACTIVE'`,
-      outputPayload: isTargetSlow
-        ? `Warning: ${primaryLatencyMs}ms execution latency detected`
-        : 'Query executed within nominal threshold (< 30ms)',
-      rootCause: isTargetSlow
-        ? {
-            summary: `Sequential Scan or network delay caused ${primaryLatencyMs}ms latency under load.`,
-            sourceFile: 'src/services/handler.ts',
-            lineNumber: 94,
-            functionSymbol: 'verifyTransactionLock',
-            sqlQuery: `SELECT * FROM "Records" WHERE "status" = 'ACTIVE'`,
-            explainPlan: `EXPLAIN ANALYZE: time=${primaryLatencyMs}ms`,
-            harMetrics: { dnsMs: 1, connectMs: 3, ttfbMs: primaryLatencyMs, downloadMs: 1 },
-            recommendedFix: 'Add composite B-Tree index on (id, status) in database schema.',
-            sqlRemediationQuery: 'CREATE INDEX CONCURRENTLY idx_records_status ON "Records"("status");',
-          }
-        : undefined,
-    },
-  ];
+  // 6. Pipeline Telemetry Stages (strictly measured; no synthetic handler.ts or template query plan)
+  const domSelector = domBindings[0]?.domSelector || '—';
+  const controllerSourceRef = apiEndpoints[0]?.controllerPath || '—';
+  const isTargetSlow = targetReachable && primaryLatencyMs > 500;
+  const firstUiDuration = functionalResults.find((r) => r.durationMs !== null)?.durationMs ?? null;
+  const pipelineStages: ExecutionPipelineStage[] = targetReachable
+    ? [
+        {
+          id: 'STAGE-1-UI',
+          label: '1. Playwright UI Action',
+          stageNumber: 1,
+          stageType: 'UI_ACTION',
+          componentSource: domSelector !== '—' ? `page.locator('${domSelector}')` : 'page.goto(targetUrl)',
+          latencyMs: firstUiDuration ?? 0,
+          status: firstUiDuration !== null ? (firstUiDuration > 500 ? 'BOTTLENECK' : 'NOMINAL') : 'NOT_RUN',
+          inputPayload: domSelector !== '—' ? `DOM selector: ${domSelector}` : `Navigate: ${probeBaseUrl}`,
+          outputPayload: firstUiDuration !== null ? `Measured in ${firstUiDuration}ms` : 'NOT_RUN',
+        },
+        {
+          id: 'STAGE-2-API',
+          label: '2. API Gateway / Route Probe',
+          stageNumber: 2,
+          stageType: 'API_GATEWAY',
+          componentSource: `${primaryMethod} ${primaryEndpoint}`,
+          latencyMs: primaryLatencyMs,
+          status: isTargetSlow ? 'ELEVATED' : 'NOMINAL',
+          inputPayload: `Probe dispatched to ${primaryProbeUrl}`,
+          outputPayload: `HTTP ${primaryStatus} (TTFB: ${primaryLatencyMs}ms)`,
+        },
+        ...(controllerSourceRef !== '—'
+          ? [
+              {
+                id: 'STAGE-3-SVC' as const,
+                label: '3. Backend Controller Reference',
+                stageNumber: 3 as const,
+                stageType: 'SERVICE_LOGIC' as const,
+                componentSource: controllerSourceRef,
+                latencyMs: 0,
+                status: 'NOT_RUN' as const,
+                inputPayload: 'Static route source reference',
+                outputPayload: 'No runtime APM probe attached',
+              },
+            ]
+          : []),
+      ]
+    : [];
 
-  const executionTraces: TestSuiteExecutionTrace[] = [
-    {
-      testId: 'TC-001',
-      testTitle: functionalResults[0]?.title || 'Happy Path Ingress Verification',
-      scenarioType: 'POSITIVE',
-      ruleRef: 'VR-01 / BR-01',
-      totalDurationMs: 24 + primaryLatencyMs + 16 + 22,
-      overallVerdict: 'PASSED',
-      stages: pipelineStages,
-    },
-    {
-      testId: 'TC-008',
-      testTitle: functionalResults.find((r) => r.testId === 'TC-008')?.title || 'High-Concurrency Conformance Verification',
-      scenarioType: 'CONCURRENCY_RACE',
-      ruleRef: 'VR-03 / BR-02',
-      totalDurationMs: isTargetSlow ? primaryLatencyMs + 50 : 86,
-      overallVerdict: isTargetSlow ? 'BOTTLENECK_DETECTED' : 'PASSED',
-      stages: pipelineStages,
-    },
-  ];
+  const measuredCounts = computeExecutionCounts(functionalResults);
+  const measuredTraceVerdict: TestSuiteExecutionTrace['overallVerdict'] = !targetReachable || measuredCounts.executedCount === 0
+    ? 'NOT_RUN'
+    : measuredCounts.failedCount > 0
+    ? 'FAILED'
+    : isTargetSlow || measuredCounts.bottleneckCount > 0
+    ? 'BOTTLENECK_DETECTED'
+    : 'PASSED';
+
+  const executionTraces: TestSuiteExecutionTrace[] = targetReachable
+    ? [
+        {
+          testId: functionalResults[0]?.testId || 'TC-001',
+          testTitle: functionalResults[0]?.title || 'Primary Target Ingress Probe',
+          scenarioType: 'POSITIVE',
+          ruleRef: functionalResults[0]?.ruleRef || '—',
+          totalDurationMs: (firstUiDuration ?? 0) + primaryLatencyMs,
+          overallVerdict: measuredTraceVerdict,
+          stages: pipelineStages,
+        },
+      ]
+    : [];
 
   // 6. Stateful API Chaining & Deterministic Vector Testing (Pillar 5)
   const apiVectors: ApiVectorExecutionResult[] = [];

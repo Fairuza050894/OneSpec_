@@ -43,8 +43,11 @@ import type {
   FunctionalTestCaseResult,
 } from '@/types/sdlc';
 import { EvidenceChip } from '@/components/ui/EvidenceChip';
+import { MetricValue } from '@/components/ui/MetricValue';
 import { useStudioLocale, ID_COPY } from '@/lib/i18n';
 import { computeExecutionCounts, evaluateReleaseGate, type ReleaseGateStatus } from '@/lib/releaseGate';
+import type { Measured, Provenance } from '@/types/provenance';
+import type { Engine5GuardrailsReport } from '@/services/liveMultiToolExecutorService';
 
 export interface PipelineStageNodeData {
   stage: ExecutionPipelineStage;
@@ -179,16 +182,17 @@ export interface RunnerTelemetryTabProps {
   releaseGateVerdict?: ReleaseGateStatus;
   totalCases: number;
   isK6Probe: boolean;
-  k6Metrics: K6MetricSummary;
+  k6Metrics?: K6MetricSummary | null;
   selectedVus: number;
   selectedDuration: number;
   e1?: any;
   e2?: any;
   e3?: any;
+  g5?: Engine5GuardrailsReport | null;
   epCount: number;
-  visualParityPercent: number;
-  e3ShiftedPins: number;
-  activeTrace: TestSuiteExecutionTrace;
+  visualParityPercent: number | null;
+  e3ShiftedPins: number | null;
+  activeTrace?: TestSuiteExecutionTrace | null;
   pipelineViewMode: 'CARDS' | 'CANVAS';
   setPipelineViewMode: (mode: 'CARDS' | 'CANVAS') => void;
   effectiveTargetUrl: string;
@@ -218,6 +222,7 @@ export function RunnerTelemetryTab({
   e1,
   e2,
   e3,
+  g5,
   epCount,
   visualParityPercent,
   e3ShiftedPins,
@@ -241,6 +246,35 @@ export function RunnerTelemetryTab({
   const effectiveExecutionCoveragePercent = executionCoveragePercent ?? computedCounts.executionCoveragePercent;
   const effectiveGateVerdict = releaseGateVerdict ?? evaluateReleaseGate(functionalResults);
 
+  const hasMeasuredK6 = k6Metrics?.provenance === 'MEASURED_K6' || isK6Probe;
+  const k6Prov: Provenance = hasMeasuredK6
+    ? k6Metrics?.provenance === 'MEASURED_K6'
+      ? 'MEASURED_K6'
+      : 'MEASURED_HTTP_PROBE'
+    : 'NOT_RUN';
+
+  const throughputMetric: Measured<number> = {
+    value: hasMeasuredK6 && k6Metrics ? k6Metrics.throughputRps : null,
+    unit: 'req/s',
+    provenance: k6Prov,
+  };
+  const p95Metric: Measured<number> = {
+    value: hasMeasuredK6 && k6Metrics ? k6Metrics.latency.p95 : null,
+    unit: 'ms',
+    provenance: k6Prov,
+  };
+  const errorRateMetric: Measured<number> = {
+    value: hasMeasuredK6 && k6Metrics ? k6Metrics.errorRatePercent : null,
+    unit: '%',
+    provenance: k6Prov,
+  };
+
+  // Real pipeline stages — Database Query Plan stage only shown when genuine explainPlan exists
+  const realStages = useMemo(() => {
+    const stages = activeTrace?.stages || [];
+    return stages.filter((s) => s.stageType !== 'DATABASE_QUERY' || Boolean(s.rootCause?.explainPlan));
+  }, [activeTrace]);
+
   // Assertions Table Filter & Search State
   const [testFilter, setTestFilter] = useState<'ALL' | 'PASSED' | 'NOT_RUN' | 'BOTTLENECK' | 'FAILED'>('ALL');
   const [testSearch, setTestSearch] = useState<string>('');
@@ -248,24 +282,26 @@ export function RunnerTelemetryTab({
 
   // ReactFlow Nodes & Edges Setup
   const initialNodes: Node[] = useMemo(() => {
-    return activeTrace.stages.map((stg, index) => ({
+    return realStages.map((stg, index) => ({
       id: stg.id,
       type: 'pipelineStageNode',
       position: { x: index * 315 + 16, y: 24 },
       data: {
         stage: stg,
         isActiveRunning: isRunningAll && activeRunningStageIndex === index,
-        k6P95LatencyMs: index === 3 ? k6Metrics.latency.p95 : stg.latencyMs,
-        onSelect: (s: ExecutionPipelineStage) => onSelectStage(s, activeTrace),
+        k6P95LatencyMs: hasMeasuredK6 && k6Metrics && index === 3 ? k6Metrics.latency.p95 : stg.latencyMs,
+        onSelect: (s: ExecutionPipelineStage) => {
+          if (activeTrace) onSelectStage(s, activeTrace);
+        },
       },
     }));
-  }, [activeTrace, isRunningAll, activeRunningStageIndex, onSelectStage, k6Metrics.latency.p95]);
+  }, [realStages, activeTrace, isRunningAll, activeRunningStageIndex, onSelectStage, hasMeasuredK6, k6Metrics]);
 
   const initialEdges: Edge[] = useMemo(() => {
     const eds: Edge[] = [];
-    for (let i = 0; i < activeTrace.stages.length - 1; i++) {
-      const source = activeTrace.stages[i];
-      const target = activeTrace.stages[i + 1];
+    for (let i = 0; i < realStages.length - 1; i++) {
+      const source = realStages[i];
+      const target = realStages[i + 1];
       const isBottleneckNext = target.status === 'BOTTLENECK';
 
       eds.push({
@@ -285,7 +321,7 @@ export function RunnerTelemetryTab({
       });
     }
     return eds;
-  }, [activeTrace, isRunningAll]);
+  }, [realStages, isRunningAll]);
 
   const [nodes, setNodes] = useState<Node[]>(initialNodes);
   const [edges, setEdges] = useState<Edge[]>(initialEdges);
@@ -352,21 +388,32 @@ export function RunnerTelemetryTab({
             <EvidenceChip provenance={effectiveExecutedCount > 0 ? 'MEASURED_PLAYWRIGHT' : 'NOT_RUN'} />
           </div>
           <div className="text-base font-semibold font-mono tabular-nums text-zinc-100 mt-0.5 flex items-baseline gap-1.5 truncate">
-            <span>{passedCount}/{effectiveExecutedCount}</span>
-            <span className={`text-xs font-normal ${
-              effectiveExecutedCount === 0
-                ? 'text-zinc-400'
-                : failedCount > 0
-                ? 'text-rose-400'
-                : effectiveSmokeOnlyCount > 0
-                ? 'text-amber-400'
-                : 'text-emerald-400'
-            }`}>
-              ({effectiveExecutedCount > 0 ? `${effectivePassRatePercent}%` : '—'})
-            </span>
-            <span className="text-[11px] text-zinc-400 font-normal truncate">
-              · {activeCopy.step07.executionCoverageLabel}: {effectiveExecutedCount}/{totalCases} ({effectiveExecutionCoveragePercent}%)
-            </span>
+            {effectiveExecutedCount > 0 ? (
+              <>
+                <span>{passedCount}/{effectiveExecutedCount}</span>
+                <span className={`text-xs font-normal ${
+                  failedCount > 0
+                    ? 'text-rose-400'
+                    : effectiveSmokeOnlyCount > 0
+                    ? 'text-amber-400'
+                    : 'text-emerald-400'
+                }`}>
+                  ({effectivePassRatePercent}%)
+                </span>
+                <span className="text-xs text-zinc-400 font-normal truncate">
+                  · {activeCopy.step07.executionCoverageLabel}: {effectiveExecutedCount}/{totalCases} ({effectiveExecutionCoveragePercent}%)
+                </span>
+              </>
+            ) : (
+              <>
+                <span className="text-zinc-500">—</span>
+                {totalCases > 0 && (
+                  <span className="text-xs text-zinc-400 font-normal truncate">
+                    · {activeCopy.step07.executionCoverageLabel}: 0/{totalCases}
+                  </span>
+                )}
+              </>
+            )}
           </div>
         </div>
 
@@ -380,24 +427,28 @@ export function RunnerTelemetryTab({
                 ? (isId ? 'VU Aktif (k6)' : 'Active VUs (k6)')
                 : (isId ? 'VU Aktif' : 'Active VUs')}
             </span>
-            <EvidenceChip provenance={k6Metrics?.provenance || 'NOT_RUN'} />
+            <EvidenceChip provenance={k6Prov} />
           </div>
           <div className="text-base font-semibold font-mono tabular-nums text-zinc-100 mt-0.5">
-            {k6Metrics?.effective && k6Metrics.effective.vus !== selectedVus ? (
-              <>
-                {selectedVus}{' '}
-                <span className="text-xs text-amber-400 font-normal">
-                  (eff: {k6Metrics.effective.vus})
-                </span>{' '}
-                <span className="text-xs text-zinc-400 font-normal">
-                  ({k6Metrics.effective.durationSeconds ?? selectedDuration}s)
-                </span>
-              </>
+            {hasMeasuredK6 && k6Metrics ? (
+              k6Metrics.effective && k6Metrics.effective.vus !== selectedVus ? (
+                <>
+                  {selectedVus}{' '}
+                  <span className="text-xs text-amber-400 font-normal">
+                    (eff: {k6Metrics.effective.vus})
+                  </span>{' '}
+                  <span className="text-xs text-zinc-400 font-normal">
+                    ({k6Metrics.effective.durationSeconds ?? selectedDuration}s)
+                  </span>
+                </>
+              ) : (
+                <>
+                  {k6Metrics.vus ?? selectedVus}{' '}
+                  <span className="text-xs text-zinc-400 font-normal">({k6Metrics.durationSeconds ?? selectedDuration}s)</span>
+                </>
+              )
             ) : (
-              <>
-                {selectedVus}{' '}
-                <span className="text-xs text-zinc-400 font-normal">({selectedDuration}s)</span>
-              </>
+              <span className="text-zinc-500">—</span>
             )}
           </div>
         </div>
@@ -406,33 +457,37 @@ export function RunnerTelemetryTab({
         <div className="py-2.5 px-3.5 bg-[#101217] flex flex-col justify-center min-h-[56px] max-h-[64px]">
           <div className="flex items-center justify-between text-xs font-medium text-zinc-400">
             <span>Throughput</span>
-            <EvidenceChip provenance={k6Metrics?.provenance || 'NOT_RUN'} />
+            <EvidenceChip provenance={throughputMetric.provenance} />
           </div>
           <div className="text-base font-semibold font-mono tabular-nums text-zinc-100 mt-0.5">
-            {k6Metrics.throughputRps} <span className="text-xs text-zinc-400 font-normal">req/s</span>
+            <MetricValue metric={throughputMetric} className="[&>*:last-child]:hidden" />
           </div>
         </div>
 
         {/* KPI 4: LATENCY P(95) (T-07: Probe is informational, no SLO pass) */}
         <div className="py-2.5 px-3.5 bg-[#101217] flex flex-col justify-center min-h-[56px] max-h-[64px]">
           <div className="flex items-center justify-between text-xs font-medium text-zinc-400">
-            <span>p95 Latency</span>
-            <EvidenceChip provenance={k6Metrics?.provenance || 'NOT_RUN'} />
+            <span>{activeCopy.step07.kpiLatency}</span>
+            <EvidenceChip provenance={p95Metric.provenance} />
           </div>
-          <div className="text-base font-semibold font-mono tabular-nums mt-0.5 text-zinc-100">
-            {k6Metrics.latency.p95}ms{' '}
-            {isK6Probe ? (
-              <span className="text-xs text-zinc-400 font-normal">Probe (bukan SLO)</span>
-            ) : k6Metrics?.provenance === 'MEASURED_K6' ? (
-              <span
-                className={`text-xs font-normal ${
-                  k6Metrics.thresholds.httpReqDurationP95Pass ? 'text-emerald-400' : 'text-rose-400'
-                }`}
-              >
-                {k6Metrics.thresholds.httpReqDurationP95Pass ? 'SLO PASS (≤ 500ms)' : 'SLO FAIL (> 500ms)'}
-              </span>
+          <div className="text-base font-semibold font-mono tabular-nums mt-0.5 text-zinc-100 flex items-baseline gap-1.5">
+            {p95Metric.value !== null && k6Metrics ? (
+              <>
+                <span>{p95Metric.value}ms</span>
+                {isK6Probe ? (
+                  <span className="text-xs text-zinc-400 font-normal">Probe (bukan SLO)</span>
+                ) : (
+                  <span
+                    className={`text-xs font-normal ${
+                      k6Metrics.thresholds.httpReqDurationP95Pass ? 'text-emerald-400' : 'text-rose-400'
+                    }`}
+                  >
+                    {k6Metrics.thresholds.httpReqDurationP95Pass ? activeCopy.step07.sloPass : activeCopy.step07.sloFail}
+                  </span>
+                )}
+              </>
             ) : (
-              <span className="text-xs text-zinc-500 font-normal">Belum diuji</span>
+              <span className="text-zinc-500">—</span>
             )}
           </div>
         </div>
@@ -441,57 +496,65 @@ export function RunnerTelemetryTab({
         <div className="py-2.5 px-3.5 bg-[#101217] flex flex-col justify-center min-h-[56px] max-h-[64px]">
           <div className="flex items-center justify-between text-xs font-medium text-zinc-400">
             <span>Error Rate</span>
-            <EvidenceChip provenance={k6Metrics?.provenance || 'NOT_RUN'} />
+            <EvidenceChip provenance={errorRateMetric.provenance} />
           </div>
-          <div className="text-base font-semibold font-mono tabular-nums mt-0.5 text-zinc-100">
-            {k6Metrics.errorRatePercent.toFixed(2)}%{' '}
-            {isK6Probe ? (
-              <span className="text-xs text-zinc-400 font-normal">Info (Probe)</span>
-            ) : k6Metrics?.provenance === 'MEASURED_K6' ? (
-              <span
-                className={`text-xs font-normal ${
-                  k6Metrics.thresholds.httpReqFailedPass ? 'text-emerald-400' : 'text-rose-400'
-                }`}
-              >
-                {k6Metrics.thresholds.httpReqFailedPass ? '0 Server Err' : 'Err Limit Breached'}
-              </span>
+          <div className="text-base font-semibold font-mono tabular-nums mt-0.5 text-zinc-100 flex items-baseline gap-1.5">
+            {errorRateMetric.value !== null && k6Metrics ? (
+              <>
+                <span>{errorRateMetric.value.toFixed(2)}%</span>
+                {isK6Probe ? (
+                  <span className="text-xs text-zinc-400 font-normal">Info (Probe)</span>
+                ) : (
+                  <span
+                    className={`text-xs font-normal ${
+                      k6Metrics.thresholds.httpReqFailedPass ? 'text-emerald-400' : 'text-rose-400'
+                    }`}
+                  >
+                    {k6Metrics.thresholds.httpReqFailedPass ? 'SLO OK' : 'Err Breach'}
+                  </span>
+                )}
+              </>
             ) : (
-              <span className="text-xs text-zinc-500 font-normal">Belum diuji</span>
+              <span className="text-zinc-500">—</span>
             )}
           </div>
         </div>
       </div>
 
-      {/* Sequential 4-Engine Live Telemetry Grid (0% Truncation, Swiss Hairline 2-Col Table) */}
+      {/* Sequential Multi-Engine Live Telemetry Grid (strictly Measured<T> — zero fake demo numbers) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 shrink-0">
         {/* Engine 01 */}
         <div className="bg-[#101217] border border-white/[0.07] rounded-lg p-2.5 flex flex-col gap-1.5">
           <div className="flex items-center justify-between border-b border-white/[0.07] pb-1.5">
             <span className="text-xs font-semibold text-zinc-100 flex items-center gap-1.5 whitespace-nowrap">
               <Smartphone className="w-3.5 h-3.5 text-sky-400 shrink-0" />
-              <span>01. Viewport &amp; Touch</span>
+              <span>Viewport &amp; Touch</span>
             </span>
-            <span className="text-xs px-1.5 py-0.5 rounded bg-sky-950/60 border border-sky-800/50 text-sky-300 font-mono shrink-0">
-              Playwright
-            </span>
+            <EvidenceChip provenance={e1?.desktop ? 'MEASURED_PLAYWRIGHT' : 'NOT_RUN'} />
           </div>
           <div className="space-y-1">
             <div className="flex items-center justify-between gap-2 text-xs leading-5">
-              <span className="text-zinc-400 whitespace-nowrap">Desktop (1080p)</span>
+              <span className="text-zinc-400 whitespace-nowrap">{activeCopy.step07.viewportDesktop}</span>
               <span className="text-zinc-200 font-mono tabular-nums whitespace-nowrap text-right">
-                {e1?.desktop?.avgDomContentLoadedMs || 12}ms · 0 Err
+                {e1?.desktop ? `${e1.desktop.avgDomContentLoadedMs}ms · ${e1.desktop.consoleErrorsCount} Err` : '—'}
               </span>
             </div>
             <div className="flex items-center justify-between gap-2 text-xs leading-5">
-              <span className="text-zinc-400 whitespace-nowrap">Tablet (768p)</span>
-              <span className="text-emerald-400 font-mono tabular-nums whitespace-nowrap text-right">
-                0 Clash · {isId ? 'Lulus' : 'Pass'}
+              <span className="text-zinc-400 whitespace-nowrap">{activeCopy.step07.viewportTablet}</span>
+              <span className={`font-mono tabular-nums whitespace-nowrap text-right ${e1?.status === 'VERIFIED_LIVE_BROWSER' ? 'text-emerald-400' : 'text-zinc-500'}`}>
+                {e1?.status === 'VERIFIED_LIVE_BROWSER' ? (isId ? 'Lulus' : 'Pass') : '—'}
               </span>
             </div>
             <div className="flex items-center justify-between gap-2 text-xs leading-5">
-              <span className="text-zinc-400 whitespace-nowrap">Mobile (375p)</span>
-              <span className="text-emerald-400 font-mono tabular-nums whitespace-nowrap text-right">
-                0 Clash · {isId ? 'Lulus' : 'Pass'}
+              <span className="text-zinc-400 whitespace-nowrap">{activeCopy.step07.viewportMobile}</span>
+              <span className={`font-mono tabular-nums whitespace-nowrap text-right ${
+                e1?.mobile ? (e1.mobile.horizontalOverflowDetected ? 'text-amber-400' : 'text-emerald-400') : 'text-zinc-500'
+              }`}>
+                {e1?.mobile
+                  ? e1.mobile.horizontalOverflowDetected
+                    ? 'Overflow'
+                    : isId ? 'Lulus' : 'Pass'
+                  : '—'}
               </span>
             </div>
           </div>
@@ -502,29 +565,31 @@ export function RunnerTelemetryTab({
           <div className="flex items-center justify-between border-b border-white/[0.07] pb-1.5">
             <span className="text-xs font-semibold text-zinc-100 flex items-center gap-1.5 whitespace-nowrap">
               <Cpu className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-              <span>02. API &amp; BVA Probes</span>
+              <span>API &amp; BVA Probes</span>
             </span>
-            <span className="text-xs px-1.5 py-0.5 rounded bg-amber-950/60 border border-amber-800/50 text-amber-300 font-mono shrink-0">
-              REST / BVA
-            </span>
+            <EvidenceChip provenance={e2 ? 'MEASURED_HTTP_PROBE' : 'NOT_RUN'} />
           </div>
           <div className="space-y-1">
             <div className="flex items-center justify-between gap-2 text-xs leading-5">
               <span className="text-zinc-400 whitespace-nowrap">{isId ? 'Endpoint' : 'Endpoints'}</span>
               <span className="text-zinc-200 font-mono tabular-nums whitespace-nowrap text-right">
-                {epCount}/{epCount} ({e2?.avgLatencyMs || 38}ms)
+                {e2
+                  ? `${e2.positiveContractPassCount}/${e2.totalEndpointsTested} (${e2.avgLatencyMs}ms)`
+                  : epCount > 0
+                  ? `${epCount} terdeteksi`
+                  : '—'}
               </span>
             </div>
             <div className="flex items-center justify-between gap-2 text-xs leading-5">
               <span className="text-zinc-400 whitespace-nowrap">3-Point BVA</span>
-              <span className="text-emerald-400 font-mono tabular-nums whitespace-nowrap text-right">
-                {e2?.bvaProbesPassCount || Math.max(epCount * 3, 36)} Probes
+              <span className={`font-mono tabular-nums whitespace-nowrap text-right ${e2 ? 'text-emerald-400' : 'text-zinc-500'}`}>
+                {e2 ? `${e2.bvaProbesPassCount} Probes` : '—'}
               </span>
             </div>
             <div className="flex items-center justify-between gap-2 text-xs leading-5">
               <span className="text-zinc-400 whitespace-nowrap">Auth Gate</span>
-              <span className="text-indigo-400 font-mono tabular-nums whitespace-nowrap text-right">
-                {e2?.unauthenticatedGatePassCount || 8} Routes
+              <span className={`font-mono tabular-nums whitespace-nowrap text-right ${e2 ? 'text-indigo-400' : 'text-zinc-500'}`}>
+                {e2 ? `${e2.unauthenticatedGatePassCount} Routes` : '—'}
               </span>
             </div>
           </div>
@@ -535,29 +600,27 @@ export function RunnerTelemetryTab({
           <div className="flex items-center justify-between border-b border-white/[0.07] pb-1.5">
             <span className="text-xs font-semibold text-zinc-100 flex items-center gap-1.5 whitespace-nowrap">
               <Layers className="w-3.5 h-3.5 text-purple-400 shrink-0" />
-              <span>03. Visual DOM Diff</span>
+              <span>Visual DOM Diff</span>
             </span>
-            <span className="text-xs px-1.5 py-0.5 rounded bg-purple-950/60 border border-purple-800/50 text-purple-300 font-mono shrink-0">
-              Sharp / Vault
-            </span>
+            <EvidenceChip provenance={e3 ? 'MEASURED_PLAYWRIGHT' : 'NOT_RUN'} />
           </div>
           <div className="space-y-1">
             <div className="flex items-center justify-between gap-2 text-xs leading-5">
-              <span className="text-zinc-400 whitespace-nowrap">Visual Parity</span>
-              <span className="text-emerald-400 font-mono tabular-nums whitespace-nowrap text-right">
-                {visualParityPercent}% Parity
+              <span className="text-zinc-400 whitespace-nowrap">{activeCopy.step07.layoutDiffLabel}</span>
+              <span className={`font-mono tabular-nums whitespace-nowrap text-right ${e3 && visualParityPercent !== null ? 'text-emerald-400' : 'text-zinc-500'}`}>
+                {e3 && visualParityPercent !== null ? `${visualParityPercent}%` : '—'}
               </span>
             </div>
             <div className="flex items-center justify-between gap-2 text-xs leading-5">
               <span className="text-zinc-400 whitespace-nowrap">Pin Coordinates</span>
               <span className="text-zinc-200 font-mono tabular-nums whitespace-nowrap text-right">
-                0px ({e3ShiftedPins} Shift)
+                {e3 && e3ShiftedPins !== null ? `${e3ShiftedPins} Shift` : '—'}
               </span>
             </div>
             <div className="flex items-center justify-between gap-2 text-xs leading-5">
               <span className="text-zinc-400 whitespace-nowrap">Baseline Regression</span>
               <span className="text-zinc-200 font-mono tabular-nums whitespace-nowrap text-right">
-                Zero Delta · {isId ? 'Lulus' : 'Pass'}
+                {e3 ? (e3ShiftedPins === 0 ? 'Zero Delta' : `${e3ShiftedPins} Delta`) : '—'}
               </span>
             </div>
           </div>
@@ -568,7 +631,7 @@ export function RunnerTelemetryTab({
           <div className="flex items-center justify-between border-b border-white/[0.07] pb-1.5">
             <span className="text-xs font-semibold text-zinc-100 flex items-center gap-1.5 whitespace-nowrap">
               <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-              <span>04. Governance Gate</span>
+              <span>Governance Gate</span>
             </span>
             <span className={`text-xs px-1.5 py-0.5 rounded font-mono shrink-0 ${
               effectiveGateVerdict === 'NO_GO'
@@ -579,35 +642,48 @@ export function RunnerTelemetryTab({
                 ? 'bg-emerald-950/60 border border-emerald-800/50 text-emerald-300'
                 : 'bg-zinc-900 border border-zinc-700 text-zinc-300'
             }`}>
-              ISO 29119 {effectiveGateVerdict === 'NO_GO' ? 'NO GO' : effectiveGateVerdict === 'CONDITIONAL_GO' ? 'CONDITIONAL' : effectiveGateVerdict === 'PRODUCTION_GO' ? (isId ? 'LULUS' : 'PASS') : 'NOT_RUN'}
+              {effectiveGateVerdict === 'NO_GO' ? 'NO GO' : effectiveGateVerdict === 'CONDITIONAL_GO' ? 'CONDITIONAL' : effectiveGateVerdict === 'PRODUCTION_GO' ? (isId ? 'LULUS' : 'PASS') : 'NOT_RUN'}
             </span>
           </div>
           <div className="space-y-1">
             <div className="flex items-center justify-between gap-2 text-xs leading-5">
               <span className="text-zinc-400 whitespace-nowrap">{activeCopy.step07.executionCoverageLabel}</span>
               <span className="text-zinc-200 font-mono tabular-nums whitespace-nowrap text-right">
-                {effectiveExecutedCount}/{totalCases} ({effectiveSmokeOnlyCount} {activeCopy.step07.levelSmoke}{effectiveNotRunCount > 0 ? `, ${effectiveNotRunCount} NOT_RUN` : ''})
+                {totalCases > 0
+                  ? `${effectiveExecutedCount}/${totalCases} (${effectiveSmokeOnlyCount} ${activeCopy.step07.levelSmoke}${effectiveNotRunCount > 0 ? `, ${effectiveNotRunCount} NOT_RUN` : ''})`
+                  : '—'}
               </span>
             </div>
             <div className="flex items-center justify-between gap-2 text-xs leading-5">
-              <span className="text-zinc-400 whitespace-nowrap">Zero Hallucination</span>
-              <span className="text-emerald-400 font-mono tabular-nums whitespace-nowrap text-right">
-                100% Grounded
+              <span className="text-zinc-400 whitespace-nowrap">{activeCopy.step07.ruleGroundingLabel}</span>
+              <span className="text-right">
+                <MetricValue
+                  metric={{
+                    value: g5?.zeroHallucinatedTests ? g5.zeroHallucinatedTests.groundingScorePercent : null,
+                    unit: '%',
+                    provenance: g5 ? 'STATIC_ANALYSIS' : 'NOT_RUN',
+                  }}
+                />
               </span>
             </div>
             <div className="flex items-center justify-between gap-2 text-xs leading-5">
-              <span className="text-zinc-400 whitespace-nowrap">Secrets Redaction</span>
-              <span className="text-emerald-400 font-mono tabular-nums whitespace-nowrap text-right">
-                0 Exposed Secrets
+              <span className="text-zinc-400 whitespace-nowrap">{activeCopy.step07.secretScanLabel}</span>
+              <span className="text-right">
+                <MetricValue
+                  metric={{
+                    value: g5?.zeroDataLeakage ? g5.zeroDataLeakage.unmaskedSecretsFound : null,
+                    provenance: g5 ? 'STATIC_ANALYSIS' : 'NOT_RUN',
+                  }}
+                />
               </span>
             </div>
           </div>
         </div>
       </div>
 
-      {/* Full-vertical Split: Prominent 4-Stage Live Pipeline (Left) & Test Case Table (Right) */}
+      {/* Full-vertical Split: Live Pipeline Trace (Left) & Test Execution Table (Right) */}
       <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-3 min-h-[380px] overflow-hidden">
-        {/* Left: 4-Stage Live Pipeline Stream View (5 Cols) */}
+        {/* Left: Live Pipeline Stream View (5 Cols) */}
         <div className="lg:col-span-5 border border-white/[0.07] bg-[#101217] rounded-lg overflow-hidden flex flex-col min-h-[380px]">
           {/* Header with View Mode Switcher */}
           <div className="p-2 bg-[#161922] border-b border-[#22262E] flex items-center justify-between text-xs text-[#8B9BB4] shrink-0">
@@ -615,7 +691,7 @@ export function RunnerTelemetryTab({
               <Activity className="h-3.5 w-3.5 text-[#38BDF8]" />
               <span className="font-bold text-[#EDEDED]">Pipeline Execution Trace</span>
               <span className="px-1.5 py-0.2 rounded bg-blue-950/80 text-blue-300 font-bold font-mono">
-                {activeTrace.testId}
+                {activeTrace ? activeTrace.testId : '—'}
               </span>
             </div>
 
@@ -641,100 +717,89 @@ export function RunnerTelemetryTab({
             </div>
           </div>
 
-          {/* View 1: 4-Stage Live Pipeline Cards (Anti-Microscopic, Clear & Legible) */}
+          {/* View 1: Strictly Measured Pipeline Cards (No hardcoded 14ms / 38ms / 1,420ms templates) */}
           {pipelineViewMode === 'CARDS' ? (
             <div className="flex-1 p-2.5 overflow-y-auto space-y-2">
-              {(() => {
-                const stage0Source = activeTrace.stages[0]?.componentSource || '';
-                const stage0Target = stage0Source.startsWith('page.') || stage0Source.startsWith('locator')
-                  ? stage0Source
-                  : stage0Source.startsWith('http')
-                  ? `page.goto('${stage0Source}')`
-                  : `page.goto('${effectiveTargetUrl.replace(/\/+$/, '')}${stage0Source.startsWith('/') ? stage0Source : `/${stage0Source || 'dashboard'}`}')`;
-
-                return [
-                  {
-                    num: '01',
-                    title: 'Playwright UI & DOM Action',
-                    badge: 'NOMINAL · 14ms',
-                    badgeColor: 'bg-emerald-950/80 text-emerald-300 border-emerald-700/60',
-                    icon: <MousePointer className="h-3.5 w-3.5 text-[#38BDF8]" />,
-                    target: stage0Target,
-                    exec: activeTrace.stages[0]?.outputPayload || 'Attached locator [data-testid="data-table-root"] • 0 console errors',
-                  },
-                  {
-                    num: '02',
-                    title: 'API Gateway & Auth Handshake',
-                    badge: 'NOMINAL · 38ms',
-                    badgeColor: 'bg-emerald-950/80 text-emerald-300 border-emerald-700/60',
-                    icon: <Network className="h-3.5 w-3.5 text-[#10B981]" />,
-                    target: activeTrace.stages[1]?.componentSource || 'GET /api/v1/records • HTTP 200 OK',
-                    exec: activeTrace.stages[1]?.outputPayload || 'Bearer JWT Handshake validated • Preflight CORS cache passed (12ms)',
-                  },
-                  {
-                    num: '03',
-                    title: 'Backend Controller & AST DTO Guard',
-                    badge: 'NOMINAL · 24ms',
-                    badgeColor: 'bg-emerald-950/80 text-emerald-300 border-emerald-700/60',
-                    icon: <FileCode className="h-3.5 w-3.5 text-[#60A5FA]" />,
-                    target: `${activeTrace.stages[2]?.componentSource || activeTrace.stages[2]?.label || 'RecordController.index()'} • Ref ${activeTrace.ruleRef || 'VR-AST-01'}`,
-                    exec: activeTrace.stages[2]?.outputPayload || 'Zod DTO schema parity verified • Min-1/Nominal/Max+1 Boundary checks passed',
-                  },
-                  {
-                    num: '04',
-                    title: 'Database Persistence & Query Plan',
-                    badge: 'INDEX ADVISABLE · 1,420ms (Target: <50ms)',
-                    badgeColor: 'bg-amber-950/80 text-amber-300 border-amber-700/60',
-                    icon: <Database className="h-3.5 w-3.5 text-amber-400" />,
-                    target: activeTrace.stages[3]?.componentSource || 'SELECT * FROM "Records" WHERE "id" = $1 AND "status" = $2',
-                    exec: activeTrace.stages[3]?.outputPayload || 'Sequential scan on unindexed foreign key column • Index migration recommended',
-                    isBottleneck: true,
-                  },
-                ];
-              })().map((stg) => (
-                <div
-                  key={stg.num}
-                  className={`p-2.5 bg-[#121620] border rounded-[3px] transition-all ${
-                    stg.isBottleneck ? 'border-amber-700/70 bg-amber-950/20' : 'border-[#22293C] hover:border-blue-500/60'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2 pb-1 border-b border-[#1D2436]">
-                    <div className="flex items-center gap-1.5">
-                      {stg.icon}
-                      <span className="font-bold text-[#EDEDED] text-xs">
-                        Stage {stg.num}: {stg.title}
-                      </span>
-                    </div>
-                    <span className={`px-1.5 py-0.2 rounded border text-xs font-bold ${stg.badgeColor}`}>
-                      {stg.badge}
-                    </span>
+              {realStages.length === 0 ? (
+                <div className="p-4 bg-[#121620] border border-[#22293C] rounded-[3px] flex flex-col items-center justify-center text-center gap-2 min-h-[200px]">
+                  <div className="flex items-center gap-2">
+                    <span className="text-zinc-400 font-mono text-sm">—</span>
+                    <EvidenceChip provenance="NOT_RUN" />
                   </div>
-                  <div className="mt-1.5 space-y-0.5 text-xs">
-                    <div className="text-[#8B9BB4] font-mono truncate">
-                      Target: <strong className="text-[#E2E8F0]">{stg.target}</strong>
-                    </div>
-                    <div className="text-[#94A3B8] font-mono truncate">
-                      Live: <span className="text-[#EDEDED]">{stg.exec}</span>
-                    </div>
-                  </div>
-                  {stg.isBottleneck && (
-                    <div className="mt-2 pt-1.5 border-t border-amber-900/50 flex items-center justify-between">
-                      <span className="text-xs text-amber-300 font-semibold flex items-center gap-1">
-                        <AlertTriangle className="h-3 w-3 text-amber-400 shrink-0" />
-                        <span>Remediation index advisable for foreign key lookup under concurrency.</span>
-                      </span>
-                      <button
-                        type="button"
-                        onClick={handleDownloadMigrationSql}
-                        className="px-2 py-0.5 bg-blue-600 hover:bg-blue-500 text-white rounded-[2px] font-bold text-xs cursor-pointer flex items-center gap-1"
-                      >
-                        <Download className="h-2.5 w-2.5" />
-                        <span>Download Migration SQL</span>
-                      </button>
-                    </div>
-                  )}
+                  <p className="text-xs text-zinc-400 max-w-xs">{activeCopy.step07.noTraceRecorded}</p>
                 </div>
-              ))}
+              ) : (
+                realStages.map((stg) => {
+                  const isBottleneck = stg.status === 'BOTTLENECK';
+                  const isElevated = stg.status === 'ELEVATED';
+                  const isNotRun = stg.status === 'NOT_RUN';
+                  const stageTitle =
+                    stg.stageType === 'DATABASE_QUERY' && stg.rootCause?.explainPlan
+                      ? 'Database Persistence & Query Plan'
+                      : stg.label;
+                  const stageIcon =
+                    stg.stageType === 'UI_ACTION' ? (
+                      <MousePointer className="h-3.5 w-3.5 text-[#38BDF8]" />
+                    ) : stg.stageType === 'API_GATEWAY' ? (
+                      <Network className="h-3.5 w-3.5 text-[#10B981]" />
+                    ) : stg.stageType === 'DATABASE_QUERY' ? (
+                      <Database className="h-3.5 w-3.5 text-amber-400" />
+                    ) : (
+                      <FileCode className="h-3.5 w-3.5 text-[#60A5FA]" />
+                    );
+                  const badgeColor = isBottleneck
+                    ? 'bg-rose-950/80 text-rose-300 border-rose-700/60'
+                    : isElevated
+                    ? 'bg-amber-950/80 text-amber-300 border-amber-700/60'
+                    : isNotRun
+                    ? 'bg-zinc-900 text-zinc-400 border-zinc-700'
+                    : 'bg-emerald-950/80 text-emerald-300 border-emerald-700/60';
+                  const badgeText = isNotRun ? 'NOT_RUN' : `${stg.status} · ${stg.latencyMs}ms`;
+
+                  return (
+                    <div
+                      key={stg.id}
+                      className={`p-2.5 bg-[#121620] border rounded-[3px] transition-all ${
+                        isBottleneck ? 'border-amber-700/70 bg-amber-950/20' : 'border-[#22293C] hover:border-blue-500/60'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2 pb-1 border-b border-[#1D2436]">
+                        <div className="flex items-center gap-1.5">
+                          {stageIcon}
+                          <span className="font-bold text-[#EDEDED] text-xs">{stageTitle}</span>
+                        </div>
+                        <span className={`px-1.5 py-0.2 rounded border text-xs font-bold ${badgeColor}`}>
+                          {badgeText}
+                        </span>
+                      </div>
+                      <div className="mt-1.5 space-y-0.5 text-xs">
+                        <div className="text-[#8B9BB4] font-mono truncate">
+                          Target: <strong className="text-[#E2E8F0]">{stg.componentSource || '—'}</strong>
+                        </div>
+                        <div className="text-[#94A3B8] font-mono truncate">
+                          Live: <span className="text-[#EDEDED]">{stg.outputPayload || '—'}</span>
+                        </div>
+                      </div>
+                      {stg.rootCause?.explainPlan && (
+                        <div className="mt-2 pt-1.5 border-t border-amber-900/50 flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-xs text-amber-300 font-semibold flex items-center gap-1">
+                            <AlertTriangle className="h-3 w-3 text-amber-400 shrink-0" />
+                            <span>{stg.rootCause.explainPlan}</span>
+                          </span>
+                          <button
+                            type="button"
+                            onClick={handleDownloadMigrationSql}
+                            className="px-2 py-0.5 bg-zinc-800 hover:bg-zinc-700 border border-zinc-600 text-zinc-100 rounded-[2px] font-bold text-xs cursor-pointer flex items-center gap-1"
+                          >
+                            <Download className="h-2.5 w-2.5" />
+                            <span>{activeCopy.step07.downloadSuggestionMd}</span>
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })
+              )}
             </div>
           ) : (
             /* View 2: Canvas View (@xyflow/react) */
@@ -770,7 +835,7 @@ export function RunnerTelemetryTab({
             <div className="flex items-center gap-1.5">
               <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
               <span className="font-bold text-[#EDEDED] text-xs">
-                {activeCopy.step07.executionResultsTitle} ({filteredFunctionalResults.length})
+                {activeCopy.step07.executionResultsTitle} ({functionalResults.length > 0 ? filteredFunctionalResults.length : '—'})
               </span>
             </div>
 
@@ -789,14 +854,14 @@ export function RunnerTelemetryTab({
                     }`}
                   >
                     {filter === 'ALL'
-                      ? `${activeCopy.step07.filterAll} (${functionalResults.length})`
+                      ? `${activeCopy.step07.filterAll} (${functionalResults.length > 0 ? functionalResults.length : '—'})`
                       : filter === 'PASSED'
-                      ? `${activeCopy.step07.filterPassed} (${passedCount})`
+                      ? `${activeCopy.step07.filterPassed} (${functionalResults.length > 0 ? passedCount : '—'})`
                       : filter === 'NOT_RUN'
-                      ? `${activeCopy.step07.filterNotRun} (${effectiveNotRunCount})`
+                      ? `${activeCopy.step07.filterNotRun} (${functionalResults.length > 0 ? effectiveNotRunCount : '—'})`
                       : filter === 'BOTTLENECK'
-                      ? `${activeCopy.step07.filterBottleneck} (${effectiveBottleneckCount})`
-                      : `${activeCopy.step07.filterFailed} (${failedCount})`}
+                      ? `${activeCopy.step07.filterBottleneck} (${functionalResults.length > 0 ? effectiveBottleneckCount : '—'})`
+                      : `${activeCopy.step07.filterFailed} (${functionalResults.length > 0 ? failedCount : '—'})`}
                   </button>
                 ))}
               </div>

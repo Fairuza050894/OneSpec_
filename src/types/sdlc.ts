@@ -904,7 +904,8 @@ export type StagePerformanceStatus =
   | 'RUNNING'
   | 'NOMINAL' // < 200ms
   | 'ELEVATED' // 200 - 500ms
-  | 'BOTTLENECK'; // > 500ms or failure
+  | 'BOTTLENECK' // > 500ms or failure
+  | 'NOT_RUN';
 
 export interface PipelineStageRootCause {
   summary: string;
@@ -942,7 +943,7 @@ export interface TestSuiteExecutionTrace {
   scenarioType: string;
   ruleRef: string;
   totalDurationMs: number;
-  overallVerdict: 'PASSED' | 'FAILED' | 'BOTTLENECK_DETECTED';
+  overallVerdict: 'PASSED' | 'FAILED' | 'BOTTLENECK_DETECTED' | 'NOT_RUN';
   stages: ExecutionPipelineStage[];
 }
 
