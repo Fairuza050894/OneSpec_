@@ -1039,6 +1039,14 @@ export interface FunctionalStepAssertion {
   status: 'PASSED' | 'FAILED' | 'NOT_RUN';
 }
 
+export interface FunctionalTestCaseEvidence {
+  screenshotDataUrl?: string;
+  httpStatus?: number | null;
+  messageExcerpt?: string;
+  finalUrl?: string;
+  attemptsMade?: number;
+}
+
 export interface FunctionalTestCaseResult {
   testId: string; // e.g. "TC-001" or "UAT-E2E-001"
   title: string;
@@ -1048,12 +1056,14 @@ export interface FunctionalTestCaseResult {
   pagePath?: string;
   scenarioType: 'POSITIVE' | 'BOUNDARY' | 'NEGATIVE' | 'CONCURRENCY';
   executionPriorityTier?: 'P0_CRITICAL_SMOKE' | 'P1_CORE_REGRESSION' | 'P2_EDGE_AND_BVA';
-  verdict: 'PASSED' | 'FAILED' | 'BOTTLENECK' | 'NOT_RUN';
+  verdict: 'PASSED' | 'FAILED' | 'BOTTLENECK' | 'NOT_RUN' | 'OBSERVED_NO_LIMIT';
   assertionLevel: AssertionLevel;
+  findingSeverity?: 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
   durationMs: number | null;
   httpStatus: number | null;
   expectedHttpStatus: number;
   steps: FunctionalStepAssertion[];
+  evidence?: FunctionalTestCaseEvidence;
   errorPayload?: Record<string, unknown> | null;
   diagnostics?: string;
 }

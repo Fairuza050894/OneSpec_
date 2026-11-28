@@ -832,6 +832,7 @@ export function RunnerTelemetryTab({
               const isExpanded = expandedTestId === t.testId;
               const isPassed = t.verdict === 'PASSED';
               const isNotRun = t.verdict === 'NOT_RUN';
+              const isObservedNoLimit = t.verdict === 'OBSERVED_NO_LIMIT';
               const isBottleneck = t.verdict === 'BOTTLENECK';
               const levelLabel =
                 t.assertionLevel === 'FUNCTIONAL'
@@ -862,7 +863,7 @@ export function RunnerTelemetryTab({
                       ? 'border-[#22262E] hover:border-blue-500/50 bg-[#0B0C0E]'
                       : isNotRun
                       ? 'border-zinc-700/60 bg-zinc-900/30'
-                      : isBottleneck
+                      : isBottleneck || isObservedNoLimit
                       ? 'border-amber-500/40 bg-amber-950/10'
                       : 'border-rose-500/60 bg-rose-950/10'
                   }`}
@@ -914,7 +915,7 @@ export function RunnerTelemetryTab({
                             ? 'bg-emerald-950/70 text-emerald-300 border border-emerald-700/60'
                             : isNotRun
                             ? 'bg-zinc-900 text-zinc-400 border border-zinc-700'
-                            : isBottleneck
+                            : isObservedNoLimit || isBottleneck
                             ? 'bg-amber-950/70 text-amber-300 border border-amber-700/60'
                             : 'bg-rose-950/70 text-rose-300 border border-rose-700/60'
                         }`}
@@ -923,6 +924,8 @@ export function RunnerTelemetryTab({
                           ? (isId ? 'LULUS' : 'PASS')
                           : isNotRun
                           ? 'NOT_RUN'
+                          : isObservedNoLimit
+                          ? 'OBSERVED_NO_LIMIT'
                           : isBottleneck
                           ? 'BOTTLENECK'
                           : (isId ? 'GAGAL' : 'FAIL')}

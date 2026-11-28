@@ -11,6 +11,7 @@ import * as path from 'path';
 import * as os from 'os';
 import { execSync, execFileSync } from 'child_process';
 import { computeExecutionCounts, evaluateReleaseGate } from '@/services/sdlcCompiler';
+import { authFlowRunner, type AuthFlowSelectors } from '@/services/testing/authFlowRunner';
 import type {
   FunctionalTestCaseResult,
   K6MetricSummary,
@@ -36,6 +37,15 @@ interface RunnerExecuteRequestBody {
   domBindings?: DomTraceabilityBinding[];
   vus?: number;
   durationSeconds?: number;
+  authProfile?: {
+    loginPath?: string;
+    username?: string;
+    password?: string;
+    rateLimitUsername?: string;
+    rateLimitPassword?: string;
+    allowLockoutTests?: boolean;
+    selectors?: AuthFlowSelectors;
+  };
 }
 
 export async function POST(req: NextRequest) {
@@ -93,19 +103,19 @@ export async function POST(req: NextRequest) {
 
   let targetReachable = false;
   let primaryStatus = 200;
-  let primaryLatencyMs = 38;
+  let primaryLatencyMs = 0;
   let primarySnippet = '';
   const capturedResponseHeaders: Record<string, string> = {};
 
+  const primaryT0 = performance.now();
   try {
-    const t0 = performance.now();
     const probeRes = await guardedFetch(primaryProbeUrl, {
       method: primaryMethod,
       headers: defaultHeaders,
       signal: AbortSignal.timeout(6000),
       allowedHosts: [primaryProbeUrl, 'http://127.0.0.1:3000'],
     });
-    primaryLatencyMs = Math.max(1, Math.round(performance.now() - t0));
+    primaryLatencyMs = Math.max(1, Math.round(performance.now() - primaryT0));
     primaryStatus = probeRes.status;
     targetReachable = true;
 
@@ -132,23 +142,10 @@ export async function POST(req: NextRequest) {
     }
   } catch (probeErr: unknown) {
     const msg = probeErr instanceof Error ? probeErr.message : String(probeErr);
-    // If external target is unreachable in isolated local sandbox, probe local server
-    try {
-      const t0 = performance.now();
-      const localRes = await guardedFetch('http://127.0.0.1:3000/', {
-        signal: AbortSignal.timeout(3000),
-        allowedHosts: ['http://127.0.0.1:3000'],
-      });
-      primaryLatencyMs = Math.max(1, Math.round(performance.now() - t0));
-      primaryStatus = localRes.status;
-      targetReachable = true;
-      primarySnippet = 'Local workbench server reachable';
-    } catch {
-      targetReachable = false;
-      primaryStatus = 504;
-      primaryLatencyMs = 620;
-      primarySnippet = `Gateway unreachable: ${msg}`;
-    }
+    targetReachable = false;
+    primaryStatus = 504;
+    primaryLatencyMs = Math.max(1, Math.round(performance.now() - primaryT0));
+    primarySnippet = `Gateway unreachable: ${msg}`;
   }
 
   // 3. Execute Real HTTP Probes for Distinct Endpoints
@@ -483,6 +480,11 @@ export async function POST(req: NextRequest) {
           status: isBrowserFail ? ('FAILED' as const) : ('PASSED' as const),
         },
       ],
+      evidence: {
+        screenshotDataUrl: pwCheck.screenshotDataUrl,
+        httpStatus: pwCheck.httpStatus,
+        messageExcerpt: pwCheck.actual,
+      },
       diagnostics: isBrowserFail
         ? pwCheck.actual
         : isSlow
@@ -490,6 +492,40 @@ export async function POST(req: NextRequest) {
         : undefined,
     });
   });
+
+  // 4B. Real Functional Auth Tests (AUTH-01..AUTH-04) when login surface is detected
+  let authFlowDetected = false;
+  let authLoginUrl: string | null = null;
+  if (targetReachable && probeBaseUrl.startsWith('http')) {
+    try {
+      const authSuite = await authFlowRunner.runAuthFlowSuite({
+        targetUrl: probeBaseUrl,
+        loginPath: body.authProfile?.loginPath,
+        credentials: {
+          username: body.authProfile?.username,
+          password: body.authProfile?.password,
+          rateLimitUsername: body.authProfile?.rateLimitUsername,
+          rateLimitPassword: body.authProfile?.rateLimitPassword,
+        },
+        selectors: body.authProfile?.selectors,
+        allowLockoutTests: body.authProfile?.allowLockoutTests === true,
+      });
+      authFlowDetected = authSuite.loginDetected;
+      authLoginUrl = authSuite.loginUrl;
+      if (authSuite.loginDetected && authSuite.functionalResults.length > 0) {
+        const existingIds = new Set(functionalResults.map((r) => r.testId));
+        for (const authRes of authSuite.functionalResults) {
+          if (!existingIds.has(authRes.testId)) {
+            functionalResults.push(authRes);
+            existingIds.add(authRes.testId);
+          }
+        }
+        newlyDiscoveredBugs.push(...authSuite.newlyDiscoveredBugs);
+      }
+    } catch {
+      // Non-fatal if browser auth suite could not execute
+    }
+  }
   // 5. Real Load Probe Execution: Check for k6 binary on system first (Supply-Chain Verified)
   let k6Binary: string | null = null;
   const possibleK6Paths = ['/opt/homebrew/bin/k6', '/usr/local/bin/k6', '/usr/bin/k6'];
@@ -821,6 +857,8 @@ export async function POST(req: NextRequest) {
     apiChains,
     newlyDiscoveredBugs,
     playwrightExecutedCount: browserVerdicts.size,
+    authFlowDetected,
+    authLoginUrl,
     owaspDastSummary,
     e2eSummary: {
       total: execCounts.total,

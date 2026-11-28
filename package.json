@@ -22,8 +22,12 @@
     "test:product-knowledge": "tsx scripts/check-product-knowledge.ts",
     "test:screenshot-guard": "tsx scripts/check-screenshot-guard.ts",
     "check:i18n": "tsx scripts/check-i18n.ts",
+    "onespec:audit": "tsx scripts/onespec-cli.ts",
+    "sandbox:record": "tsx scripts/record-sandbox.ts",
+    "setup:browsers": "playwright install chromium",
     "release:archive": "git archive --format=zip --output=onespec-clean-release.zip HEAD",
-    "test:unit": "tsx --test src/__tests__/coreAudit.test.ts src/__tests__/rbacAndVault.test.ts src/__tests__/compilerAndNoiseFilter.test.ts src/__tests__/workspaceCache.test.ts src/__tests__/isoClaims.test.ts src/__tests__/apiRoutesSecurity.test.ts"
+    "test:unit": "tsx --test src/__tests__/coreAudit.test.ts src/__tests__/rbacAndVault.test.ts src/__tests__/compilerAndNoiseFilter.test.ts src/__tests__/workspaceCache.test.ts src/__tests__/isoClaims.test.ts src/__tests__/apiRoutesSecurity.test.ts src/__tests__/systemIrAndCrawler.test.ts src/__tests__/astAndDbIntrospector.test.ts src/__tests__/architectureProjection.test.ts src/__tests__/apiContractAndChain.test.ts src/__tests__/documentQualityGate.test.ts src/__tests__/assetStore.test.ts src/__tests__/offlineReplay.test.ts src/__tests__/cliAudit.test.ts src/__tests__/sandboxMirror.test.ts src/__tests__/authFlowRunner.test.ts",
+    "test:e2e": "playwright test"
   },
   "keywords": [],
   "author": "Fairuza Restu Chabita",
@@ -59,6 +63,8 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.64.1",
     "@tailwindcss/postcss": "^4.3.4",
     "@types/node": "^26.6.6",
     "@types/react": "^19.3.0",

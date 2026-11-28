@@ -15,8 +15,8 @@ import type { AssertionLevel } from '@/types/sdlc';
 export type ReleaseGateStatus = 'NOT_EXECUTED' | 'NO_GO' | 'CONDITIONAL_GO' | 'PRODUCTION_GO';
 
 export interface GateInputRow {
-  verdict?: 'PASSED' | 'FAILED' | 'BOTTLENECK' | 'WARNING' | 'NOT_RUN' | null;
-  executionVerdict?: 'PASSED' | 'FAILED' | 'BOTTLENECK' | 'WARNING' | 'NOT_RUN' | null;
+  verdict?: 'PASSED' | 'FAILED' | 'BOTTLENECK' | 'WARNING' | 'NOT_RUN' | 'OBSERVED_NO_LIMIT' | null;
+  executionVerdict?: 'PASSED' | 'FAILED' | 'BOTTLENECK' | 'WARNING' | 'NOT_RUN' | 'OBSERVED_NO_LIMIT' | null;
   assertionLevel?: AssertionLevel | null;
   executionPriorityTier?: 'P0_CRITICAL_SMOKE' | 'P1_CORE_REGRESSION' | 'P2_EDGE_AND_BVA' | string | null;
 }
@@ -57,7 +57,7 @@ export function computeExecutionCounts(rows: ReadonlyArray<GateInputRow>): Execu
     if (verdict === 'PASSED') passedCount += 1;
     else if (verdict === 'FAILED') failedCount += 1;
     else if (verdict === 'BOTTLENECK') bottleneckCount += 1;
-    else if (verdict === 'WARNING') warningCount += 1;
+    else if (verdict === 'WARNING' || verdict === 'OBSERVED_NO_LIMIT') warningCount += 1;
   }
 
   const executedCount = total - notRunCount;

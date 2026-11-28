@@ -1023,7 +1023,7 @@ Attendees: Head of Product, Lead QA Architect, Senior Backend Engineer, Security
     (payload: {
       functionalResults: Array<{
         testId: string;
-        verdict: 'PASSED' | 'FAILED' | 'BOTTLENECK' | 'NOT_RUN' | 'SKIPPED' | 'WARNING';
+        verdict: 'PASSED' | 'FAILED' | 'BOTTLENECK' | 'NOT_RUN' | 'OBSERVED_NO_LIMIT' | 'SKIPPED' | 'WARNING';
         assertionLevel?: import('@/types/sdlc').AssertionLevel;
         diagnostics?: string;
         durationMs: number | null;
