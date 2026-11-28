@@ -4,6 +4,8 @@ import * as fs from 'fs';
 import * as path from 'path';
 import {
   computeUnifiedQualityMetrics,
+  evaluateReleaseGate,
+  computeExecutionCounts,
   isNoiseUiControlOrInternalId,
   sanitizeStatementText,
   detectGlobalChromeLabels,
@@ -31,23 +33,28 @@ import type {
 } from '../types/sdlc';
 
 test('Quality Metrics: calculates exact ISO 29119-3 release gate verdicts and pass rates', () => {
-  // Scenario A: 100% Pass -> PRODUCTION_GO
+  // Scenario A: 100% Pass with FUNCTIONAL assertionLevel -> PRODUCTION_GO
   const passRows = Array.from({ length: 57 }, (_, i) => ({
     id: `tc-${i}`,
     executionVerdict: 'PASSED' as const,
+    assertionLevel: 'FUNCTIONAL' as const,
+    executionPriorityTier: 'P0_CRITICAL_SMOKE' as const,
   }));
   const passMetrics = computeUnifiedQualityMetrics({ rtmRows: passRows } as unknown as CompiledSdlcState);
   assert.equal(passMetrics.totalCases, 57);
+  assert.equal(passMetrics.executedCount, 57);
+  assert.equal(passMetrics.notRunCount, 0);
   assert.equal(passMetrics.passedCases, 57);
   assert.equal(passMetrics.failedCases, 0);
   assert.equal(passMetrics.warningCases, 0);
   assert.equal(passMetrics.passRatePercent, 100);
+  assert.equal(passMetrics.executionCoveragePercent, 100);
   assert.equal(passMetrics.releaseGateStatus, 'PRODUCTION_GO');
 
   // Scenario B: 49 Passed + 8 Warnings -> CONDITIONAL_GO (86%)
   const conditionalRows = [
-    ...Array.from({ length: 49 }, (_, i) => ({ id: `p-${i}`, executionVerdict: 'PASSED' as const })),
-    ...Array.from({ length: 8 }, (_, i) => ({ id: `w-${i}`, executionVerdict: 'WARNING' as const })),
+    ...Array.from({ length: 49 }, (_, i) => ({ id: `p-${i}`, executionVerdict: 'PASSED' as const, assertionLevel: 'FUNCTIONAL' as const })),
+    ...Array.from({ length: 8 }, (_, i) => ({ id: `w-${i}`, executionVerdict: 'WARNING' as const, assertionLevel: 'FUNCTIONAL' as const })),
   ];
   const condMetrics = computeUnifiedQualityMetrics({ rtmRows: conditionalRows } as unknown as CompiledSdlcState);
   assert.equal(condMetrics.totalCases, 57);
@@ -59,8 +66,8 @@ test('Quality Metrics: calculates exact ISO 29119-3 release gate verdicts and pa
 
   // Scenario C: Any Hard Failure -> NO_GO
   const failRows = [
-    { id: '1', executionVerdict: 'PASSED' as const },
-    { id: '2', executionVerdict: 'FAILED' as const },
+    { id: '1', executionVerdict: 'PASSED' as const, assertionLevel: 'FUNCTIONAL' as const },
+    { id: '2', executionVerdict: 'FAILED' as const, assertionLevel: 'FUNCTIONAL' as const },
   ];
   const failMetrics = computeUnifiedQualityMetrics({ rtmRows: failRows } as unknown as CompiledSdlcState);
   assert.equal(failMetrics.releaseGateStatus, 'NO_GO');
@@ -72,6 +79,177 @@ test('Quality Metrics: calculates exact ISO 29119-3 release gate verdicts and pa
   assert.equal(zeroMetrics.totalCases, 0);
   assert.equal(zeroMetrics.passRatePercent, 0);
   assert.equal(zeroMetrics.releaseGateStatus, 'NOT_EXECUTED');
+});
+
+test('V3-02: Honest verdicts, execution coverage, single gate rule, and RunnerTelemetryTab UI', async () => {
+  // 1. All SMOKE results must NEVER yield PRODUCTION_GO
+  const smokeOnlyRows = Array.from({ length: 5 }, (_, i) => ({
+    testId: `TC-${i + 1}`,
+    executionVerdict: 'PASSED' as const,
+    assertionLevel: 'SMOKE' as const,
+    executionPriorityTier: 'P0_CRITICAL_SMOKE' as const,
+  }));
+  const smokeMetrics = computeUnifiedQualityMetrics({ rtmRows: smokeOnlyRows } as unknown as CompiledSdlcState);
+  assert.equal(smokeMetrics.executedCount, 5);
+  assert.equal(smokeMetrics.smokeOnlyCount, 5);
+  assert.equal(smokeMetrics.passRatePercent, 100);
+  assert.equal(smokeMetrics.executionCoveragePercent, 100);
+  assert.equal(smokeMetrics.releaseGateStatus, 'CONDITIONAL_GO');
+  assert.notEqual(evaluateReleaseGate(smokeOnlyRows), 'PRODUCTION_GO');
+
+  // 2. Partial execution (1 PASSED FUNCTIONAL, 1 NOT_RUN) -> passRate = 100% (1/1), coverage = 50% (1/2), gate = CONDITIONAL_GO
+  const partialRows = [
+    { verdict: 'PASSED' as const, assertionLevel: 'FUNCTIONAL' as const, executionPriorityTier: 'P0_CRITICAL_SMOKE' },
+    { verdict: 'NOT_RUN' as const, assertionLevel: 'NONE' as const, executionPriorityTier: 'P1_CORE_REGRESSION' },
+  ];
+  const partialCounts = computeExecutionCounts(partialRows);
+  assert.equal(partialCounts.executedCount, 1);
+  assert.equal(partialCounts.notRunCount, 1);
+  assert.equal(partialCounts.passRatePercent, 100);
+  assert.equal(partialCounts.executionCoveragePercent, 50);
+  assert.equal(evaluateReleaseGate(partialRows), 'CONDITIONAL_GO');
+
+  // 3. All NOT_RUN -> NOT_EXECUTED and passRate.value === null
+  const allNotRun = [
+    { executionVerdict: 'NOT_RUN' as const, assertionLevel: 'NONE' as const },
+    { executionVerdict: 'NOT_RUN' as const, assertionLevel: 'NONE' as const },
+  ];
+  const notRunMetrics = computeUnifiedQualityMetrics({ rtmRows: allNotRun } as unknown as CompiledSdlcState);
+  assert.equal(notRunMetrics.executedCount, 0);
+  assert.equal(notRunMetrics.notRunCount, 2);
+  assert.equal(notRunMetrics.passRate.value, null);
+  assert.equal(notRunMetrics.releaseGateStatus, 'NOT_EXECUTED');
+
+  // 4. P0 SMOKE + P1 FUNCTIONAL -> CONDITIONAL_GO; P0 FUNCTIONAL + P1 SMOKE -> PRODUCTION_GO
+  assert.equal(
+    evaluateReleaseGate([
+      { verdict: 'PASSED', assertionLevel: 'SMOKE', executionPriorityTier: 'P0_CRITICAL_SMOKE' },
+      { verdict: 'PASSED', assertionLevel: 'FUNCTIONAL', executionPriorityTier: 'P1_CORE_REGRESSION' },
+    ]),
+    'CONDITIONAL_GO'
+  );
+  assert.equal(
+    evaluateReleaseGate([
+      { verdict: 'PASSED', assertionLevel: 'FUNCTIONAL', executionPriorityTier: 'P0_CRITICAL_SMOKE' },
+      { verdict: 'PASSED', assertionLevel: 'SMOKE', executionPriorityTier: 'P1_CORE_REGRESSION' },
+    ]),
+    'PRODUCTION_GO'
+  );
+
+  // 5. Render RunnerTelemetryTab and verify V3-02 UI requirements
+  const React = await import('react');
+  const { renderToStaticMarkup } = await import('react-dom/server');
+  const { RunnerTelemetryTab } = await import('../components/runner/RunnerTelemetryTab');
+  const html = renderToStaticMarkup(
+    React.createElement(RunnerTelemetryTab, {
+      isId: true,
+      functionalResults: [
+        {
+          testId: 'TC-008',
+          title: 'Login smoke verification',
+          ruleRef: 'VR-01 / BR-01',
+          userStoryRef: 'REQ-US-01',
+          scenarioType: 'POSITIVE',
+          verdict: 'PASSED',
+          assertionLevel: 'SMOKE',
+          durationMs: 42,
+          httpStatus: 200,
+          expectedHttpStatus: 200,
+          steps: [
+            {
+              stepNumber: 1,
+              action: 'Open /login',
+              expected: 'Login rendered',
+              actual: 'Halaman termuat (HTTP 200, tanpa error JS). Perilaku bisnis belum diverifikasi.',
+              status: 'PASSED',
+            },
+          ],
+        },
+        {
+          testId: 'TC-009',
+          title: 'Valid credentials auth',
+          ruleRef: 'VR-02 / BR-02',
+          userStoryRef: 'REQ-US-02',
+          scenarioType: 'POSITIVE',
+          verdict: 'PASSED',
+          assertionLevel: 'FUNCTIONAL',
+          durationMs: 95,
+          httpStatus: 200,
+          expectedHttpStatus: 200,
+          steps: [{ stepNumber: 1, action: 'Submit form', expected: 'Redirect', actual: 'Redirected', status: 'PASSED' }],
+        },
+        {
+          testId: 'TC-010',
+          title: 'Rate limit test',
+          ruleRef: 'VR-03 / BR-03',
+          userStoryRef: 'REQ-US-03',
+          scenarioType: 'NEGATIVE',
+          verdict: 'NOT_RUN',
+          assertionLevel: 'NONE',
+          durationMs: null,
+          httpStatus: null,
+          expectedHttpStatus: 429,
+          steps: [{ stepNumber: 1, action: 'Burst', expected: '429', actual: 'Belum dieksekusi (NOT_RUN)', status: 'NOT_RUN' }],
+        },
+      ],
+      passedCount: 2,
+      warningCount: 0,
+      failedCount: 0,
+      executedCount: 2,
+      notRunCount: 1,
+      smokeOnlyCount: 1,
+      passRatePercent: 100,
+      executionCoveragePercent: 67,
+      releaseGateVerdict: 'CONDITIONAL_GO',
+      totalCases: 3,
+      isK6Probe: true,
+      k6Metrics: {
+        vus: 10,
+        durationSeconds: 5,
+        totalRequests: 10,
+        throughputRps: 2,
+        errorRatePercent: 0,
+        provenance: 'MEASURED_HTTP_PROBE',
+        latency: { min: 10, avg: 20, med: 18, p90: 30, p95: 35, p99: 40, max: 45 },
+        thresholds: { httpReqFailedPass: true, httpReqDurationP95Pass: true, p95ThresholdMs: 500, p95ActualMs: 35 },
+      },
+      selectedVus: 10,
+      selectedDuration: 5,
+      epCount: 1,
+      visualParityPercent: 100,
+      e3ShiftedPins: 0,
+      activeTrace: {
+        testId: 'TC-008',
+        testTitle: 'Login smoke verification',
+        scenarioType: 'POSITIVE',
+        ruleRef: 'VR-01 / BR-01',
+        totalDurationMs: 42,
+        overallVerdict: 'PASSED',
+        stages: [],
+      },
+      pipelineViewMode: 'CARDS',
+      setPipelineViewMode: () => {},
+      effectiveTargetUrl: 'http://127.0.0.1:3000',
+      handleDownloadMigrationSql: () => {},
+      isRunningAll: false,
+      activeRunningStageIndex: -1,
+      onSelectStage: () => {},
+    })
+  );
+
+  assert.equal(html.includes('Hasil Eksekusi Tes (3)'), true, 'Panel title must be Hasil Eksekusi Tes (3)');
+  assert.equal(html.includes('Test Case Assertions'), false, 'Legacy panel title must be removed');
+  assert.equal(html.includes('Level'), true, 'Must display Level column');
+  assert.equal(html.includes('Smoke'), true, 'Must display Smoke level label');
+  assert.equal(html.includes('Fungsional'), true, 'Must display Fungsional level label');
+  assert.equal(html.includes('Cakupan eksekusi'), true, 'Must display execution coverage label');
+  assert.equal(html.includes('2/3 (67%)'), true, 'Must display executed/total coverage');
+  assert.equal(html.includes('nullms'), false, 'NOT_RUN null durationMs must never render nullms');
+  assert.equal(
+    html.includes('Halaman termuat (HTTP 200, tanpa error JS). Perilaku bisnis belum diverifikasi.'),
+    true,
+    'Expanded TC-008 must show honest smoke actual text'
+  );
 });
 
 test('Noise Filter: comprehensively purges framework IDs, chrome controls, and pagination artifacts', () => {

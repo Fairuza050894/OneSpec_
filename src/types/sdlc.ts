@@ -1029,12 +1029,14 @@ export interface K6MetricSummary {
   };
 }
 
+export type AssertionLevel = 'NONE' | 'SMOKE' | 'FUNCTIONAL';
+
 export interface FunctionalStepAssertion {
   stepNumber: number;
   action: string;
   expected: string;
   actual: string;
-  status: 'PASSED' | 'FAILED';
+  status: 'PASSED' | 'FAILED' | 'NOT_RUN';
 }
 
 export interface FunctionalTestCaseResult {
@@ -1045,9 +1047,11 @@ export interface FunctionalTestCaseResult {
   moduleName?: string;
   pagePath?: string;
   scenarioType: 'POSITIVE' | 'BOUNDARY' | 'NEGATIVE' | 'CONCURRENCY';
-  verdict: 'PASSED' | 'FAILED' | 'BOTTLENECK' | 'WARNING';
-  durationMs: number;
-  httpStatus: number;
+  executionPriorityTier?: 'P0_CRITICAL_SMOKE' | 'P1_CORE_REGRESSION' | 'P2_EDGE_AND_BVA';
+  verdict: 'PASSED' | 'FAILED' | 'BOTTLENECK' | 'NOT_RUN';
+  assertionLevel: AssertionLevel;
+  durationMs: number | null;
+  httpStatus: number | null;
   expectedHttpStatus: number;
   steps: FunctionalStepAssertion[];
   errorPayload?: Record<string, unknown> | null;
@@ -1060,10 +1064,15 @@ export interface UnifiedRunnerExecutionSummary {
   profile: K6LoadProfile;
   e2eSummary: {
     total: number;
+    executed?: number;
+    notRun?: number;
+    smokeOnly?: number;
     passed: number;
     failed: number;
     passRatePercent: number;
-    overallVerdict: 'ALL_PASSED' | 'HAS_FAILURES' | 'BOTTLENECK_DETECTED';
+    executionCoveragePercent?: number;
+    releaseGateStatus?: 'NOT_EXECUTED' | 'NO_GO' | 'CONDITIONAL_GO' | 'PRODUCTION_GO';
+    overallVerdict: 'ALL_PASSED' | 'HAS_FAILURES' | 'BOTTLENECK_DETECTED' | 'NOT_EXECUTED' | 'SMOKE_ONLY';
   };
   k6Summary: K6MetricSummary;
   functionalResults: FunctionalTestCaseResult[];

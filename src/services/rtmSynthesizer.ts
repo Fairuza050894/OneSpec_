@@ -17,6 +17,7 @@ import type {
   BugReportTicket,
   UatFeatureFlow,
   AuditDiscrepancyItem,
+  AssertionLevel,
 } from '@/types/sdlc';
 import { domainLogicBrainService } from './domainLogicBrainService';
 export type Iso29119Technique =
@@ -63,7 +64,8 @@ export interface SynthesizedRtmRow {
   testDataInput: string; // Key-value / JSON string
   expectedOutcome: string;
   actualObservedResult?: string;
-  executionVerdict?: 'PASSED' | 'FAILED' | 'WARNING';
+  executionVerdict?: 'PASSED' | 'FAILED' | 'WARNING' | 'BOTTLENECK' | 'NOT_RUN';
+  assertionLevel?: AssertionLevel;
   verificationLayers: Expected3LayerVerification;
   expected3LayerVerification?: Expected3LayerVerification;
   manualSteps: ManualTestStep[];

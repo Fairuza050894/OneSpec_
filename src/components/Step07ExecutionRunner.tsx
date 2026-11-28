@@ -73,12 +73,23 @@ export function Step07ExecutionRunner({
 
         {/* Executive Mode Overview Ribbon */}
         {displayMode === 'EXECUTIVE' && metrics && (
-          <div className="flex items-center gap-2 bg-[#16191F] border border-[#22262E] px-3 py-1.5 rounded-[4px] shrink-0">
+          <div className="flex flex-wrap items-center gap-2 bg-[#16191F] border border-[#22262E] px-3 py-1.5 rounded-[4px] shrink-0">
             <div className="flex items-center gap-1.5 text-xs text-[#CBD5E1]">
               <Gauge className="w-3.5 h-3.5 text-[#3B82F6]" />
               <span className="text-[#94A3B8]">{isId ? 'Tingkat Kelulusan:' : 'Pass Rate:'}</span>
-              <span className="font-mono font-bold text-[#10B981]">{metrics.passRatePercent}%</span>
-              <span className="text-[#64748B] text-xs">({metrics.passedCases}/{metrics.totalCases})</span>
+              <span className={`font-mono font-bold ${
+                metrics.executedCount === 0
+                  ? 'text-zinc-400'
+                  : metrics.failedCases > 0
+                  ? 'text-rose-400'
+                  : 'text-[#10B981]'
+              }`}>
+                {metrics.executedCount > 0 ? `${metrics.passRatePercent}%` : '—'}
+              </span>
+              <span className="text-[#94A3B8] text-xs">({metrics.passedCases}/{metrics.executedCount})</span>
+              <span className="text-[#64748B] text-xs">
+                · {copy.step07.executionCoverageLabel}: {metrics.executedCount}/{metrics.totalCases} ({metrics.executionCoveragePercent}%)
+              </span>
               <EvidenceChip provenance={metrics.passRate.provenance} />
             </div>
             <span className="text-[#333A44]">|</span>

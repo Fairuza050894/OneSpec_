@@ -128,6 +128,23 @@ export interface StudioCopy {
     safetyGuardLabel: string;
     safetySandbox: string;
     safetyProduction: string;
+    offlineReplayTitle: string;
+    offlineReplayDesc: string;
+    offlineReplayToggle: string;
+    offlineReplayActive: string;
+    offlineReplayEndpointsReady: string;
+    offlineReplayRecordedOn: string;
+    sandboxMirrorTitle: string;
+    sandboxMirrorSubtitle: string;
+    sandboxMirrorEmpty: string;
+    sandboxStartBtn: string;
+    sandboxStopBtn: string;
+    sandboxOpenBrowserBtn: string;
+    sandboxUseAsTargetBtn: string;
+    sandboxStatusRunning: string;
+    sandboxStatusStopped: string;
+    sandboxAssetsCount: string;
+    sandboxApisCount: string;
     momCardTitle: string;
     activeScopeLabel: string;
     entitiesCardTitle: string;
@@ -288,6 +305,22 @@ export interface StudioCopy {
     activeVusLabel: string;
     sloPass: string;
     sloFail: string;
+    executionResultsTitle: string;
+    executionCoverageLabel: string;
+    levelColumn: string;
+    levelSmoke: string;
+    levelFunctional: string;
+    levelNone: string;
+    durationColumn: string;
+    statusColumn: string;
+    scenarioColumn: string;
+    filterAll: string;
+    filterPassed: string;
+    filterNotRun: string;
+    filterFailed: string;
+    filterBottleneck: string;
+    smokeOnlyNote: string;
+    smokeActualDefault: string;
   };
   step08: {
     title: string;
@@ -523,6 +556,23 @@ export const EN_COPY: StudioCopy = {
     safetyGuardLabel: 'Safety Guard:',
     safetySandbox: 'SANDBOX / STAGING (Autonomous Robot Enabled)',
     safetyProduction: 'PRODUCTION DETECTED (Read-Only Safe Guard)',
+    offlineReplayTitle: 'Local Offline Replay Mode',
+    offlineReplayDesc: 'Recorded Staging Fixture available for remote offline testing without office Wi-Fi.',
+    offlineReplayToggle: 'Use Local Offline Replay',
+    offlineReplayActive: 'Offline Replay Mode Active (localhost)',
+    offlineReplayEndpointsReady: 'endpoints ready for offline testing',
+    offlineReplayRecordedOn: 'Recorded on',
+    sandboxMirrorTitle: 'Offline Web Sandbox Mirror',
+    sandboxMirrorSubtitle: 'Run full-fidelity local web mirrors on 127.0.0.1 with multi-origin fixture interception for remote offline SDLC testing.',
+    sandboxMirrorEmpty: 'No offline sandboxes recorded yet. Use Guided Browser Session or "pnpm run sandbox:record" to snapshot web targets.',
+    sandboxStartBtn: 'Start Mirror',
+    sandboxStopBtn: 'Stop Mirror',
+    sandboxOpenBrowserBtn: 'Open in Browser',
+    sandboxUseAsTargetBtn: 'Use as Target URL',
+    sandboxStatusRunning: 'Running',
+    sandboxStatusStopped: 'Stopped',
+    sandboxAssetsCount: 'assets',
+    sandboxApisCount: 'APIs',
     momCardTitle: 'Raw Stakeholder MoM & Notes',
     activeScopeLabel: 'Active Scope:',
     entitiesCardTitle: 'Extracted Entities, Actors & Business Constraints',
@@ -683,6 +733,22 @@ export const EN_COPY: StudioCopy = {
     activeVusLabel: 'Active VUs',
     sloPass: 'SLO PASS',
     sloFail: 'SLO FAIL',
+    executionResultsTitle: 'Test Execution Results',
+    executionCoverageLabel: 'Execution Coverage',
+    levelColumn: 'Level',
+    levelSmoke: 'Smoke',
+    levelFunctional: 'Functional',
+    levelNone: '—',
+    durationColumn: 'Duration',
+    statusColumn: 'Status',
+    scenarioColumn: 'ID & Scenario',
+    filterAll: 'All',
+    filterPassed: 'Passed',
+    filterNotRun: 'Not Run',
+    filterFailed: 'Failed',
+    filterBottleneck: 'Bottleneck',
+    smokeOnlyNote: 'Smoke only',
+    smokeActualDefault: 'Page loaded (HTTP 200, no JS error). Business behavior not yet verified.',
   },
   step08: {
     title: '08. Enterprise GRC, Risk Register & Merkle Audit Vault',
@@ -918,6 +984,23 @@ export const ID_COPY: StudioCopy = {
     safetyGuardLabel: 'Pengaman Lingkungan:',
     safetySandbox: 'SANDBOX / STAGING (Eksplorasi Otonom Diizinkan)',
     safetyProduction: 'PRODUKSI TERDETEKSI (Mode Baca-Saja Aktif)',
+    offlineReplayTitle: 'Mode Replay Offline Lokal',
+    offlineReplayDesc: 'Fixture Staging terekam tersedia untuk pengujian remote tanpa koneksi Wi-Fi kantor.',
+    offlineReplayToggle: 'Gunakan Replay Offline Lokal',
+    offlineReplayActive: 'Mode Replay Offline Aktif (localhost)',
+    offlineReplayEndpointsReady: 'endpoint siap diuji secara offline',
+    offlineReplayRecordedOn: 'Direkam pada',
+    sandboxMirrorTitle: 'Mirror Web Sandbox Offline',
+    sandboxMirrorSubtitle: 'Jalankan mirror web lokal utuh di 127.0.0.1 dengan intersepsi multi-origin untuk pengujian SDLC offline tanpa jaringan kantor.',
+    sandboxMirrorEmpty: 'Belum ada rekaman sandbox offline. Gunakan Guided Browser Session atau "pnpm run sandbox:record" untuk merekam snapshot target.',
+    sandboxStartBtn: 'Jalankan Mirror',
+    sandboxStopBtn: 'Hentikan Mirror',
+    sandboxOpenBrowserBtn: 'Buka di Browser',
+    sandboxUseAsTargetBtn: 'Gunakan sebagai Target URL',
+    sandboxStatusRunning: 'Berjalan',
+    sandboxStatusStopped: 'Berhenti',
+    sandboxAssetsCount: 'aset',
+    sandboxApisCount: 'API',
     momCardTitle: 'Catatan & Notulen Pemangku Kepentingan',
     activeScopeLabel: 'Cakupan Aktif:',
     entitiesCardTitle: 'Entitas, Aktor & Batasan Bisnis Terekstrak',
@@ -1078,6 +1161,22 @@ export const ID_COPY: StudioCopy = {
     activeVusLabel: 'VU Aktif',
     sloPass: 'SLO LULUS',
     sloFail: 'SLO GAGAL',
+    executionResultsTitle: 'Hasil Eksekusi Tes',
+    executionCoverageLabel: 'Cakupan eksekusi',
+    levelColumn: 'Level',
+    levelSmoke: 'Smoke',
+    levelFunctional: 'Fungsional',
+    levelNone: '—',
+    durationColumn: 'Durasi',
+    statusColumn: 'Status',
+    scenarioColumn: 'ID & Skenario',
+    filterAll: 'Semua',
+    filterPassed: 'Lulus',
+    filterNotRun: 'Belum Jalan',
+    filterFailed: 'Gagal',
+    filterBottleneck: 'Bottleneck',
+    smokeOnlyNote: 'Hanya Smoke',
+    smokeActualDefault: 'Halaman termuat (HTTP 200, tanpa error JS). Perilaku bisnis belum diverifikasi.',
   },
   step08: {
     title: '08. Tata Kelola Enterprise, Daftar Risiko & Brankas Merkle',

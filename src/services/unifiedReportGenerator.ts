@@ -18,10 +18,23 @@ import type { SynthesizedRtmRow } from './rtmSynthesizer';
 import type { DataDictionaryEntry } from './sdlcKnowledgeGraphService';
 import type { Iso26514ModuleManual } from './iso26514UserManualService';
 import type { IntegrationContractItem } from './architectureDeconstructor';
-import type { CompiledSdlcState } from './sdlcCompiler';
+import { computeUnifiedQualityMetrics, type CompiledSdlcState } from './sdlcCompiler';
+import { prepareCleanDocumentModel } from './docs/documentQualityGate';
 import type { RegressionDiffSummary } from './workspaceVaultService';
 import { productKnowledgeAndMonitoringService } from './productKnowledgeAndMonitoringService';
 import { buildXlsxWorkbook, type XlsxSheet } from '@/lib/xlsxWriter';
+
+function resolveAssetUrlToBase64(url?: string): string | undefined {
+  if (!url) return undefined;
+  if (url.startsWith('data:image/')) return url;
+  if (typeof window === 'undefined') {
+    try {
+      const store = eval('require')('./assetStoreService');
+      return store.resolveAssetToBase64(url);
+    } catch {}
+  }
+  return url;
+}
 export interface UnifiedReportData {
   projectName: string;
   projectMode: string;
@@ -59,10 +72,13 @@ export class UnifiedReportGenerator {
     }
     const featureMatrixRows = Array.from(moduleGroups.entries()).map(([modName, items]) => {
       const passed = items.filter((i) => i.verdict === 'PASSED').length;
-      const failed = items.length - passed;
-      const avgLatency = Math.round(items.reduce((acc, i) => acc + i.durationMs, 0) / Math.max(items.length, 1));
-      const statuses = Array.from(new Set(items.map((i) => i.httpStatus))).join(', ');
-      const signOff = failed === 0 ? 'PASS' : 'FAIL';
+      const failed = items.filter((i) => i.verdict === 'FAILED' || i.verdict === 'BOTTLENECK').length;
+      const timedItems = items.filter((i) => typeof i.durationMs === 'number');
+      const avgLatency = timedItems.length > 0
+        ? Math.round(timedItems.reduce((acc, i) => acc + (i.durationMs ?? 0), 0) / timedItems.length)
+        : 0;
+      const statuses = Array.from(new Set(items.map((i) => i.httpStatus ?? '—'))).join(', ');
+      const signOff = failed === 0 && passed > 0 ? 'PASS' : items.every((i) => i.verdict === 'NOT_RUN') ? 'NOT_RUN' : 'FAIL';
       return { modName, pagePath: items[0]?.pagePath || '/', total: items.length, passed, failed, avgLatency, statuses, signOff, testIds: items.map((i) => i.testId).join(', ') };
     });
     return `<!DOCTYPE html>
@@ -410,7 +426,7 @@ export class UnifiedReportGenerator {
             <div><strong style="color:var(--green-pass);">Exp:</strong> HTTP ${t.expectedHttpStatus}</div>
             <div><strong style="color:#60A5FA;">Act:</strong> ${t.steps[0]?.actual || `HTTP ${t.httpStatus}`}</div>
           </td>
-          <td class="tabular-nums font-mono">${t.httpStatus} · ${t.durationMs}ms</td>
+          <td class="tabular-nums font-mono">${t.httpStatus ?? '—'} · ${t.durationMs !== null ? `${t.durationMs}ms` : '—'}</td>
           <td>
             <span class="badge ${t.verdict === 'PASSED' ? 'badge-pass' : 'badge-fail'}">
               ${t.verdict}
@@ -569,10 +585,13 @@ export class UnifiedReportGenerator {
     }
     const featureMatrixRows = Array.from(moduleGroups.entries()).map(([modName, items]) => {
       const passed = items.filter((i) => i.verdict === 'PASSED').length;
-      const failed = items.length - passed;
-      const avgLatency = Math.round(items.reduce((acc, i) => acc + i.durationMs, 0) / Math.max(items.length, 1));
-      const statuses = Array.from(new Set(items.map((i) => i.httpStatus))).join(', ');
-      const signOff = failed === 0 ? 'PASS' : 'FAIL';
+      const failed = items.filter((i) => i.verdict === 'FAILED' || i.verdict === 'BOTTLENECK').length;
+      const timedItems = items.filter((i) => typeof i.durationMs === 'number');
+      const avgLatency = timedItems.length > 0
+        ? Math.round(timedItems.reduce((acc, i) => acc + (i.durationMs ?? 0), 0) / timedItems.length)
+        : 0;
+      const statuses = Array.from(new Set(items.map((i) => i.httpStatus ?? '—'))).join(', ');
+      const signOff = failed === 0 && passed > 0 ? 'PASS' : items.every((i) => i.verdict === 'NOT_RUN') ? 'NOT_RUN' : 'FAIL';
       return { modName, pagePath: items[0]?.pagePath || '/', total: items.length, passed, failed, avgLatency, statuses, signOff, testIds: items.map((i) => i.testId).join(', ') };
     });
 
@@ -627,7 +646,7 @@ ${(testScenarios.length > 0
 ${functionalResults
   .map(
     (t) =>
-      `| \`${t.testId}\` | ${t.moduleName || 'Core'} | \`${t.scenarioType}\` | ${t.title} | Exp: ${t.expectedHttpStatus} / Act: ${t.steps[0]?.actual || t.httpStatus} | \`${t.httpStatus}\` · \`${t.durationMs}ms\` | **${t.verdict}** |`
+      `| \`${t.testId}\` | ${t.moduleName || 'Core'} | \`${t.scenarioType}\` | ${t.title} | Exp: ${t.expectedHttpStatus} / Act: ${t.steps[0]?.actual || (t.httpStatus ?? '—')} | \`${t.httpStatus ?? '—'}\` · \`${t.durationMs !== null ? `${t.durationMs}ms` : '—'}\` | **${t.verdict}** |`
   )
   .join('\n')}
 
@@ -721,32 +740,42 @@ ${executionTrace.stages
     locale?: 'en' | 'id';
   }): Uint8Array {
     const isId = params.locale === 'id';
-    const manuals = params.userManuals || [];
-    const blueprint = params.compiledState
-      ? productKnowledgeAndMonitoringService.buildProductKnowledgeBlueprint(params.compiledState)
+    const cleanState = params.compiledState
+      ? prepareCleanDocumentModel(params.compiledState, params.locale || 'id').cleanState
       : null;
-    const board = params.compiledState
-      ? productKnowledgeAndMonitoringService.buildBugAndIssueMonitoringBoard(params.compiledState, params.regressionDiff)
+    const qm = computeUnifiedQualityMetrics(cleanState || params.compiledState);
+    const manuals = params.userManuals || [];
+    const blueprint = cleanState || params.compiledState
+      ? productKnowledgeAndMonitoringService.buildProductKnowledgeBlueprint((cleanState || params.compiledState)!)
+      : null;
+    const board = cleanState || params.compiledState
+      ? productKnowledgeAndMonitoringService.buildBugAndIssueMonitoringBoard((cleanState || params.compiledState)!, params.regressionDiff)
       : null;
     const sheets: XlsxSheet[] = [];
 
     sheets.push({
       name: isId ? 'Ringkasan' : 'Summary',
       rows: [
-        [isId ? 'Metrik' : 'Metric', isId ? 'Nilai' : 'Value', isId ? 'Keterangan' : 'Description'],
-        [isId ? 'Aplikasi' : 'Application', params.appName],
-        [isId ? 'Target' : 'Target', params.targetUrl],
-        [isId ? 'Dibuat' : 'Generated', new Date().toISOString()],
-        [isId ? 'Total Skenario' : 'Total Scenarios', params.testScenarios.length],
-        [isId ? 'Total Test Case' : 'Total Test Cases', params.rtmRows.length],
-        [isId ? 'Total Defect' : 'Total Defects', params.bugReports.length],
-        [isId ? 'Total UAT' : 'Total UAT Flows', params.uatFlows.length],
-        [isId ? 'Status Operasional' : 'Operational Status', board?.overallOperationalStatus ?? '-'],
-        [isId ? 'Modul' : 'Modules', board?.moduleHealthMonitor.length ?? 0],
-        [isId ? 'Endpoint API' : 'API Endpoints', params.compiledState?.discoveryResult?.apiEndpoints?.length ?? 0],
-        [isId ? 'Tabel DB' : 'DB Tables', params.compiledState?.discoveryResult?.databaseTables?.length ?? 0],
+        [isId ? 'Metrik / Metadata Kendali' : 'Metric / Control Metadata', isId ? 'Nilai Resmi' : 'Official Value', isId ? 'Keterangan Standar' : 'Standard Description'],
+        [isId ? 'Aplikasi' : 'Application', params.appName, 'Target Application Identity'],
+        [isId ? 'Versi SemVer' : 'SemVer Version', (cleanState as any)?.schemaVersion || '1.0.0', 'Document Schema Version'],
+        [isId ? 'Target Sistem' : 'Target System', params.targetUrl, 'Audited Environment URL'],
+        [isId ? 'Dibuat (Timestamp)' : 'Generated At', new Date().toISOString(), 'ISO 8601 Timestamp'],
+        [isId ? 'Status Gerbang Rilis' : 'Release Gate Status', qm.releaseGateStatus, 'ISO 29119-3 Gate Verdict'],
+        [isId ? 'Tingkat Kelulusan Kualitas' : 'Quality Pass Rate', `${qm.passRatePercent}%`, 'Pass Rate Percentage'],
+        [isId ? 'Total Kasus Uji (Passed / Failed)' : 'Test Cases (Passed / Failed)', `${qm.totalCases} (${qm.passedCases} Passed, ${qm.failedCases} Failed, ${qm.warningCases} Warning)`, 'RTM Aggregate'],
+        [isId ? 'Latensi Respons p95' : 'Latency p95', qm.p95LatencyMs > 0 ? `${qm.p95LatencyMs} ms` : 'N/A', 'p95 Latency Performance'],
+        [isId ? 'Model Provenance' : 'Provenance Model', `${qm.provenance} (Assertions: ${qm.assertions.provenance}, Concurrency: ${qm.p95Latency.provenance})`, 'Evidence Integrity'],
+        [isId ? 'Snapshot SHA-256 Hash' : 'State SHA-256 Seal', (cleanState as any)?.stateHash || (params.compiledState as any)?.stateHash || '-', 'Cryptographic Verification'],
+        [isId ? 'Total Skenario Uji' : 'Total Scenarios', params.testScenarios.length, 'ISO 29119 Scenario Catalog'],
+        [isId ? 'Total Laporan Cacat' : 'Total Defects', params.bugReports.length, 'Defect Tracking Register'],
+        [isId ? 'Total Alur UAT' : 'Total UAT Flows', params.uatFlows.length, 'User Acceptance Test Journeys'],
+        [isId ? 'Status Operasional' : 'Operational Status', board?.overallOperationalStatus ?? '-', 'SRE Operational Health'],
+        [isId ? 'Jumlah Modul Fitur' : 'Feature Modules', board?.moduleHealthMonitor.length ?? params.compiledState?.discoveredFeatureModules?.length ?? 0, 'Discovered UI Surface Modules'],
+        [isId ? 'Jumlah Endpoint API' : 'API Endpoints', params.compiledState?.discoveryResult?.apiEndpoints?.length ?? (params.compiledState as any)?.discoveredApiEndpoints?.length ?? 0, 'Discovered OpenAPI Endpoints'],
+        [isId ? 'Jumlah Tabel DB' : 'DB Tables', params.compiledState?.discoveryResult?.databaseTables?.length ?? params.compiledState?.databaseTables?.length ?? 0, 'Discovered Relational Entities'],
       ],
-      columnWidths: [28, 52, 42],
+      columnWidths: [32, 54, 38],
     });
 
     sheets.push({

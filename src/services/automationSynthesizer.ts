@@ -19,6 +19,7 @@ import type {
   UatFeatureFlow,
 } from '@/types/sdlc';
 import type { SynthesizedRtmRow } from './rtmSynthesizer';
+import { computeExecutionCounts, evaluateReleaseGate } from '@/lib/releaseGate';
 
 export interface AutomationSynthesisState {
   appName?: string;
@@ -736,25 +737,19 @@ export default function () {
     const appName = isState ? (stateOrProjectName as AutomationSynthesisState).appName || 'Target Application' : String(stateOrProjectName || 'Target');
 
     if (rtmRows.length > 0) {
-      const endpoints = isState ? (stateOrProjectName as AutomationSynthesisState).apiEndpoints || [] : [];
-      const hasSlowEp = endpoints.some((ep) => {
-        const m = ep.description?.match(/Latency:\s*(\d+)ms/i);
-        const l = m ? parseInt(m[1], 10) : 0;
-        return l > 500 || ep.description?.includes('Status: 5');
-      });
-
-      return rtmRows.map((tc, idx) => {
-        const isBottleneck = hasSlowEp && tc.scenarioType === 'CONCURRENCY_RACE' && idx >= 4;
+      return rtmRows.map((tc) => {
         const rawVerdict = tc.executionVerdict;
-        const verdict: 'PASSED' | 'FAILED' | 'WARNING' | 'BOTTLENECK' =
-          rawVerdict === 'FAILED'
-            ? 'FAILED'
-            : rawVerdict === 'WARNING'
-            ? 'WARNING'
-            : isBottleneck
-            ? 'BOTTLENECK'
-            : 'PASSED';
+        const isNotRun = !rawVerdict || rawVerdict === 'NOT_RUN';
+        const verdict: FunctionalTestCaseResult['verdict'] = isNotRun
+          ? 'NOT_RUN'
+          : rawVerdict === 'FAILED'
+          ? 'FAILED'
+          : rawVerdict === 'BOTTLENECK' || rawVerdict === 'WARNING'
+          ? 'BOTTLENECK'
+          : 'PASSED';
         const expectedStatus = tc.httpStatus || 200;
+        const assertionLevel = isNotRun ? 'NONE' : (tc.assertionLevel ?? 'SMOKE');
+        const smokeText = `Halaman termuat (HTTP ${expectedStatus}, tanpa error JS). Perilaku bisnis belum diverifikasi.`;
 
         return {
           testId: tc.testId,
@@ -771,33 +766,35 @@ export default function () {
               : tc.scenarioType === 'CONCURRENCY_RACE'
               ? 'CONCURRENCY'
               : 'NEGATIVE',
+          executionPriorityTier: tc.executionPriorityTier,
           verdict,
-          durationMs: isBottleneck ? 540 : 45 + ((idx * 13) % 40),
-          httpStatus: isBottleneck ? 504 : expectedStatus,
+          assertionLevel,
+          durationMs: null,
+          httpStatus: isNotRun ? null : expectedStatus,
           expectedHttpStatus: expectedStatus,
           steps: tc.manualSteps?.map((step) => ({
             stepNumber: step.stepNumber,
             action: step.action,
             expected: step.expectedResult,
-            actual: step.expectedResult,
-            status: 'PASSED' as const,
+            actual: isNotRun
+              ? 'Belum dieksekusi (NOT_RUN)'
+              : tc.actualObservedResult || (assertionLevel === 'SMOKE' ? smokeText : step.expectedResult),
+            status: isNotRun ? ('NOT_RUN' as const) : verdict === 'FAILED' ? ('FAILED' as const) : ('PASSED' as const),
           })) || [
             {
               stepNumber: 1,
               action: `Execute ${tc.scenarioType} test against ${tc.apiEndpoint || '/api'}`,
               expected: `Expected: ${tc.expectedOutcome}`,
-              actual: `Observed: ${tc.expectedOutcome}`,
-              status: 'PASSED' as const,
+              actual: isNotRun ? 'Belum dieksekusi (NOT_RUN)' : tc.actualObservedResult || smokeText,
+              status: isNotRun ? ('NOT_RUN' as const) : verdict === 'FAILED' ? ('FAILED' as const) : ('PASSED' as const),
             },
           ],
-          diagnostics: isBottleneck
-            ? 'Execution duration exceeds 500ms threshold under concurrency.'
-            : undefined,
+          diagnostics: isNotRun ? 'Belum dieksekusi oleh browser runner.' : undefined,
         };
       });
     }
 
-    // Default 8 standard assertions if rtmRows not yet synthesized
+    // Default 8 unexecuted test cases if rtmRows not yet synthesized
     const defaultTechniques: Array<{ id: string; type: 'POSITIVE' | 'BOUNDARY' | 'NEGATIVE' | 'CONCURRENCY'; title: string }> = [
       { id: 'TC-001', type: 'POSITIVE', title: `Valid Input Contract Fulfillment on ${appName}` },
       { id: 'TC-002', type: 'BOUNDARY', title: 'Boundary Limit Minimum Point Analysis' },
@@ -815,17 +812,19 @@ export default function () {
       ruleRef: `VR-0${(idx % 3) + 1} / BR-0${(idx % 3) + 1}`,
       userStoryRef: 'REQ-US-01',
       scenarioType: item.type,
-      verdict: 'PASSED',
-      durationMs: 38 + idx * 7,
-      httpStatus: idx === 2 || idx === 6 ? 422 : 200,
+      executionPriorityTier: idx === 0 ? 'P0_CRITICAL_SMOKE' : 'P1_CORE_REGRESSION',
+      verdict: 'NOT_RUN',
+      assertionLevel: 'NONE',
+      durationMs: null,
+      httpStatus: null,
       expectedHttpStatus: idx === 2 || idx === 6 ? 422 : 200,
       steps: [
         {
           stepNumber: 1,
           action: `Dispatch ${item.type} request to target`,
           expected: 'Contract invariants evaluated',
-          actual: 'Contract invariants verified',
-          status: 'PASSED',
+          actual: 'Belum dieksekusi (NOT_RUN)',
+          status: 'NOT_RUN',
         },
       ],
     }));
@@ -881,9 +880,8 @@ export default function () {
       state?.functionalResults && state.functionalResults.length > 0
         ? state.functionalResults
         : this.getFunctionalTestAssertions(state);
-    const passed = functionalResults.filter((r) => r.verdict === 'PASSED').length;
-    const failed = functionalResults.length - passed;
-    const passRate = functionalResults.length > 0 ? Math.round((passed / functionalResults.length) * 100) : 100;
+    const counts = computeExecutionCounts(functionalResults);
+    const releaseGateStatus = evaluateReleaseGate(functionalResults);
 
     const traces = this.getBenchmarkExecutionTraces(state);
 
@@ -892,11 +890,25 @@ export default function () {
       timestamp: new Date().toISOString(),
       profile: { vus, durationSeconds: effectiveDuration },
       e2eSummary: {
-        total: functionalResults.length,
-        passed,
-        failed,
-        passRatePercent: passRate,
-        overallVerdict: failed > 0 ? 'BOTTLENECK_DETECTED' : 'ALL_PASSED',
+        total: counts.total,
+        executed: counts.executedCount,
+        notRun: counts.notRunCount,
+        smokeOnly: counts.smokeOnlyCount,
+        passed: counts.passedCount,
+        failed: counts.failedCount,
+        passRatePercent: counts.passRatePercent,
+        executionCoveragePercent: counts.executionCoveragePercent,
+        releaseGateStatus,
+        overallVerdict:
+          counts.executedCount === 0
+            ? 'NOT_EXECUTED'
+            : counts.failedCount > 0
+            ? 'HAS_FAILURES'
+            : counts.bottleneckCount > 0
+            ? 'BOTTLENECK_DETECTED'
+            : counts.smokeOnlyCount === counts.executedCount
+            ? 'SMOKE_ONLY'
+            : 'ALL_PASSED',
       },
       k6Summary: state?.k6Summary || this.getK6MetricSummary(vus, effectiveDuration),
       functionalResults,

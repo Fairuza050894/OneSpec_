@@ -5,11 +5,12 @@ import { buildK6Script } from '@/lib/k6ScriptBuilder';
 export const maxDuration = 300;
 export const dynamic = 'force-dynamic';
 import { NextRequest, NextResponse } from 'next/server';
-import { chromium } from 'playwright';
+import { launchResilientChromium, sanitizeRuntimeErrorMessage } from '@/services/crawler';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
 import { execSync, execFileSync } from 'child_process';
+import { computeExecutionCounts, evaluateReleaseGate } from '@/services/sdlcCompiler';
 import type {
   FunctionalTestCaseResult,
   K6MetricSummary,
@@ -21,6 +22,11 @@ import type {
 import type { SynthesizedRtmRow } from '@/services/rtmSynthesizer';
 import type { BugReportTicket } from '@/types/sdlc';
 import { owaspDastService } from '@/services/owaspDastService';
+import {
+  ApiChainRunner,
+  type StatefulCrudChainResult,
+  type ApiVectorExecutionResult,
+} from '@/services/testing/apiChainRunner';
 
 interface RunnerExecuteRequestBody {
   targetUrl?: string;
@@ -259,13 +265,14 @@ export async function POST(req: NextRequest) {
     },
   ];
 
-  // Execute Real Headless Playwright Browser Checks on up to 6 key RTM test cases when targetUrl is reachable
+  // Execute Real Headless Playwright Browser Checks on key RTM test cases when targetUrl is reachable
   const browserVerdicts = new Map<
     string,
     {
       passed: boolean;
       actual: string;
       latencyMs: number;
+      httpStatus: number | null;
       screenshotDataUrl?: string;
       errorReason?: string;
     }
@@ -276,7 +283,7 @@ export async function POST(req: NextRequest) {
     const hasStorage = fs.existsSync(authStatePath);
     let browser = null;
     try {
-      browser = await chromium.launch({ headless: true });
+      browser = await launchResilientChromium({ headless: true });
       const context = await browser.newContext({
         viewport: { width: 1280, height: 800 },
         ...(hasStorage ? { storageState: authStatePath } : {}),
@@ -292,10 +299,10 @@ export async function POST(req: NextRequest) {
         page.on('pageerror', onErr);
 
         const t0 = performance.now();
-        let navStatus = 200;
+        let navStatus: number | null = null;
         try {
           const navResp = await page.goto(fullNavUrl, { waitUntil: 'domcontentloaded', timeout: 7000 });
-          navStatus = navResp?.status() || 200;
+          navStatus = navResp?.status() ?? null;
           await page.waitForTimeout(200);
 
           let parsedPayload: Record<string, unknown> = {};
@@ -320,20 +327,22 @@ export async function POST(req: NextRequest) {
           }
 
           const lat = Math.max(1, Math.round(performance.now() - t0));
-          const hasServerErr = navStatus >= 500;
+          const hasServerErr = navStatus !== null && navStatus >= 500;
           const hasRuntimeErr = pageErrors.length > 0;
-          const passed = !hasServerErr && !hasRuntimeErr;
+          const passed = navStatus !== null && !hasServerErr && !hasRuntimeErr;
           let screenshotDataUrl: string | undefined;
           if (!passed) {
             const shot = await page.screenshot({ type: 'jpeg', quality: 55, animations: 'disabled' }).catch(() => null);
             if (shot) screenshotDataUrl = `data:image/jpeg;base64,${shot.toString('base64')}`;
           }
+          const smokeActual = `Halaman termuat (HTTP ${navStatus ?? '—'}, tanpa error JS). Perilaku bisnis belum diverifikasi.`;
           browserVerdicts.set(tc.testId, {
             passed,
             actual: passed
-              ? `Playwright Chromium verified ${tcPagePath} (HTTP ${navStatus}, ${lat}ms, 0 pageerror)`
-              : `Playwright failure on ${tcPagePath}: HTTP ${navStatus}${hasRuntimeErr ? ` · JS Error: ${pageErrors[0]}` : ''}`,
+              ? smokeActual
+              : `Playwright failure on ${tcPagePath}: HTTP ${navStatus ?? 'N/A'}${hasRuntimeErr ? ` · JS Error: ${pageErrors[0]}` : ''}`,
             latencyMs: lat,
+            httpStatus: navStatus,
             screenshotDataUrl,
             errorReason: hasServerErr ? `HTTP ${navStatus}` : hasRuntimeErr ? pageErrors[0] : undefined,
           });
@@ -345,6 +354,7 @@ export async function POST(req: NextRequest) {
             passed: false,
             actual: `Playwright navigation exception: ${msg.slice(0, 140)}`,
             latencyMs: lat,
+            httpStatus: navStatus,
             screenshotDataUrl: shot ? `data:image/jpeg;base64,${shot.toString('base64')}` : undefined,
             errorReason: msg.slice(0, 140),
           });
@@ -353,7 +363,7 @@ export async function POST(req: NextRequest) {
         }
       }
     } catch {
-      // Fallback cleanly to HTTP probe results if browser launch unavailable
+      // Unexecuted test cases remain NOT_RUN when browser launch is unavailable
     } finally {
       if (browser) await browser.close().catch(() => {});
     }
@@ -361,17 +371,65 @@ export async function POST(req: NextRequest) {
 
   const newlyDiscoveredBugs: BugReportTicket[] = [];
 
-  testCasesToRun.forEach((tc, idx) => {
+  testCasesToRun.forEach((tc) => {
     const epPath = ('apiEndpoint' in tc && typeof (tc as any).apiEndpoint === 'string' ? (tc as any).apiEndpoint.split(' ')[1] : undefined) || primaryEndpoint;
-    const measuredEpLat = endpointLatencies.get(epPath) || primaryLatencyMs;
-    const measuredEpStatus = endpointStatuses.get(epPath) || primaryStatus;
     const pwCheck = browserVerdicts.get(tc.testId);
-    const duration = pwCheck ? pwCheck.latencyMs : Math.max(12, measuredEpLat + ((idx * 6) % 24));
-    const isBrowserFail = pwCheck ? !pwCheck.passed : false;
-    const isSlow = duration > 1500 || (!targetReachable && idx === 7);
-    const verdict: FunctionalTestCaseResult['verdict'] = isBrowserFail ? 'FAILED' : isSlow ? 'BOTTLENECK' : 'PASSED';
+    const priorityTier = 'executionPriorityTier' in tc ? (tc as { executionPriorityTier?: FunctionalTestCaseResult['executionPriorityTier'] }).executionPriorityTier : undefined;
 
-    if (isBrowserFail && pwCheck) {
+    if (!pwCheck) {
+      functionalResults.push({
+        testId: tc.testId,
+        title: tc.testTitle,
+        ruleRef: `${tc.validationRef} / ${tc.brdRef}`,
+        userStoryRef: tc.prdRef,
+        moduleName: (tc as any).moduleName,
+        pagePath: (tc as any).pagePath,
+        scenarioType:
+          tc.scenarioType === 'POSITIVE'
+            ? 'POSITIVE'
+            : tc.scenarioType === 'BOUNDARY_3PT'
+            ? 'BOUNDARY'
+            : tc.scenarioType === 'CONCURRENCY_RACE'
+            ? 'CONCURRENCY'
+            : 'NEGATIVE',
+        executionPriorityTier: priorityTier,
+        verdict: 'NOT_RUN',
+        assertionLevel: 'NONE',
+        durationMs: null,
+        httpStatus: null,
+        expectedHttpStatus: tc.httpStatus || 200,
+        steps: tc.manualSteps?.map((s) => ({
+          stepNumber: s.stepNumber,
+          action: s.action,
+          expected: s.expectedResult,
+          actual: 'Belum dieksekusi (NOT_RUN)',
+          status: 'NOT_RUN' as const,
+        })) || [
+          {
+            stepNumber: 1,
+            action: `Verify ${tc.testTitle}`,
+            expected: tc.expectedOutcome,
+            actual: 'Belum dieksekusi (NOT_RUN)',
+            status: 'NOT_RUN' as const,
+          },
+        ],
+        diagnostics: targetReachable
+          ? 'Tidak dieksekusi dalam batch browser runner.'
+          : 'Target tidak dapat dijangkau; kasus uji tidak dieksekusi (NOT_RUN).',
+      });
+      return;
+    }
+
+    const duration = pwCheck.latencyMs;
+    const isBrowserFail = !pwCheck.passed;
+    const isSlow = !isBrowserFail && duration > 1500;
+    const verdict: FunctionalTestCaseResult['verdict'] = isBrowserFail
+      ? 'FAILED'
+      : isSlow
+      ? 'BOTTLENECK'
+      : 'PASSED';
+
+    if (isBrowserFail) {
       newlyDiscoveredBugs.push({
         bugId: `BUG-RUN-${String(newlyDiscoveredBugs.length + 1).padStart(2, '0')}`,
         moduleId: ('moduleId' in tc && (tc as { moduleId?: string }).moduleId) || 'MOD-01',
@@ -404,31 +462,29 @@ export async function POST(req: NextRequest) {
           : tc.scenarioType === 'CONCURRENCY_RACE'
           ? 'CONCURRENCY'
           : 'NEGATIVE',
+      executionPriorityTier: priorityTier,
       verdict,
+      assertionLevel: 'SMOKE',
       durationMs: duration,
-      httpStatus: isBrowserFail ? 500 : isSlow ? 504 : targetReachable ? measuredEpStatus : 504,
+      httpStatus: pwCheck.httpStatus,
       expectedHttpStatus: tc.httpStatus || 200,
       steps: tc.manualSteps?.map((s) => ({
         stepNumber: s.stepNumber,
         action: s.action,
         expected: s.expectedResult,
-        actual: pwCheck
-          ? pwCheck.actual
-          : isSlow
-          ? `Observed: ${duration}ms latency exceeds SLA threshold`
-          : `Observed: HTTP ${measuredEpStatus} (${duration}ms latency)`,
+        actual: pwCheck.actual,
         status: isBrowserFail ? ('FAILED' as const) : ('PASSED' as const),
       })) || [
         {
           stepNumber: 1,
           action: `Verify ${tc.testTitle}`,
           expected: tc.expectedOutcome,
-          actual: pwCheck ? pwCheck.actual : `Observed: HTTP ${measuredEpStatus}`,
+          actual: pwCheck.actual,
           status: isBrowserFail ? ('FAILED' as const) : ('PASSED' as const),
         },
       ],
       diagnostics: isBrowserFail
-        ? pwCheck?.actual
+        ? pwCheck.actual
         : isSlow
         ? `Execution duration ${duration}ms exceeds SLA threshold.`
         : undefined,
@@ -674,8 +730,47 @@ export async function POST(req: NextRequest) {
     },
   ];
 
-  const passedCount = functionalResults.filter((r) => r.verdict === 'PASSED').length;
-  const failedCount = functionalResults.length - passedCount;
+  // 6. Stateful API Chaining & Deterministic Vector Testing (Pillar 5)
+  const apiVectors: ApiVectorExecutionResult[] = [];
+  const apiChains: StatefulCrudChainResult[] = [];
+
+  if (targetReachable && apiEndpoints.length > 0) {
+    try {
+      const apiChainRunner = new ApiChainRunner({
+        targetUrl: probeBaseUrl,
+        authContext: {
+          cookieHeader: authCookieHeader || undefined,
+        },
+      });
+
+      for (const ep of apiEndpoints.slice(0, 5)) {
+        const vectors = await apiChainRunner.executeEndpointVectors({
+          endpointId: ep.id,
+          method: ep.method,
+          path: ep.path,
+          rawUrls: [ep.path],
+          authRequired: Boolean(ep.authRequired),
+          statusCodes: [200, 201, 204],
+          provenance: 'EMPIRICAL_API_EXECUTION',
+        });
+        apiVectors.push(...vectors);
+      }
+
+      const postEndpoint = apiEndpoints.find(
+        (e) => e.method === 'POST' && !e.path.includes('auth') && !e.path.includes('login')
+      );
+      if (postEndpoint) {
+        const chainRes = await apiChainRunner.executeStatefulCrudChain(
+          postEndpoint.path,
+          (postEndpoint.requestBodySchema || undefined) as Record<string, unknown> | undefined
+        );
+        apiChains.push(chainRes);
+      }
+    } catch {}
+  }
+
+  const execCounts = computeExecutionCounts(functionalResults);
+  const releaseGateStatus = evaluateReleaseGate(functionalResults);
 
   // 7. Live OWASP DAST Audit using Real Captured Headers & Empirical Probe
   const owaspDastSummary = /^https?:\/\//i.test(targetUrl)
@@ -722,15 +817,31 @@ export async function POST(req: NextRequest) {
     pipelineStages,
     executionTraces,
     functionalResults,
+    apiVectors,
+    apiChains,
     newlyDiscoveredBugs,
     playwrightExecutedCount: browserVerdicts.size,
     owaspDastSummary,
     e2eSummary: {
-      total: functionalResults.length,
-      passed: passedCount,
-      failed: failedCount,
-      passRatePercent: Math.round((passedCount / functionalResults.length) * 100),
-      overallVerdict: failedCount > 0 ? 'BOTTLENECK_DETECTED' : 'ALL_PASSED',
+      total: execCounts.total,
+      executed: execCounts.executedCount,
+      notRun: execCounts.notRunCount,
+      smokeOnly: execCounts.smokeOnlyCount,
+      passed: execCounts.passedCount,
+      failed: execCounts.failedCount,
+      passRatePercent: execCounts.passRatePercent,
+      executionCoveragePercent: execCounts.executionCoveragePercent,
+      releaseGateStatus,
+      overallVerdict:
+        execCounts.executedCount === 0
+          ? 'NOT_EXECUTED'
+          : execCounts.failedCount > 0
+          ? 'HAS_FAILURES'
+          : execCounts.bottleneckCount > 0
+          ? 'BOTTLENECK_DETECTED'
+          : execCounts.smokeOnlyCount === execCounts.executedCount
+          ? 'SMOKE_ONLY'
+          : 'ALL_PASSED',
     },
   });
 }

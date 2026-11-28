@@ -139,6 +139,19 @@ test('Security API Suite 3: runner execute route returns honest fallback metrics
       vus: number;
       durationSeconds: number;
     };
+    functionalResults: Array<{
+      testId: string;
+      verdict: string;
+      assertionLevel: string;
+      durationMs: number | null;
+      httpStatus: number | null;
+    }>;
+    e2eSummary: {
+      total: number;
+      executed: number;
+      notRun: number;
+      releaseGateStatus: string;
+    };
   };
 
   assert.equal(data.success, true);
@@ -149,4 +162,16 @@ test('Security API Suite 3: runner execute route returns honest fallback metrics
   assert.notEqual(data.k6Metrics.throughputRps, 280);
   assert.equal(data.k6Metrics.totalRequests, 10);
   assert.equal(data.k6Metrics.throughputRps, Math.round(10 / 5));
+
+  // V3-02: Unexecuted TCs (no pwCheck on unreachable target) MUST be NOT_RUN with durationMs === null & httpStatus === null
+  assert.ok(data.functionalResults.length > 0);
+  for (const r of data.functionalResults) {
+    assert.equal(r.verdict, 'NOT_RUN');
+    assert.equal(r.assertionLevel, 'NONE');
+    assert.equal(r.durationMs, null);
+    assert.equal(r.httpStatus, null);
+  }
+  assert.equal(data.e2eSummary.executed, 0);
+  assert.equal(data.e2eSummary.notRun, data.functionalResults.length);
+  assert.equal(data.e2eSummary.releaseGateStatus, 'NOT_EXECUTED');
 });

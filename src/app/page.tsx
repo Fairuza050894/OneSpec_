@@ -2,7 +2,6 @@
 
 import React, { useEffect, useState, useMemo, useCallback, useRef } from 'react';
 import dynamic from 'next/dynamic';
-import { Command } from 'cmdk';
 import {
   Folder,
   FileCode,
@@ -85,15 +84,13 @@ import type {
 import { generateCanonicalBpmn2Xml } from '@/services/bpmnXmlGenerator';
 import { detectEnvironment } from '@/lib/environmentDetector';
 import { useStudioLocale } from '@/lib/i18n';
-import type { BpmnNodeClickEvent } from '@/components/bpmn/CamundaBpmnViewer';
-import { ContractWireframePreview, WireframeState } from '@/components/wireframe/ContractWireframePreview';
 import {
   synthesizeTestCasesFromValidations,
   synthesizeFourQaDeliverables,
   SynthesizedRtmRow,
   generateFeatureBundle,
 } from '@/services/rtmSynthesizer';
-import { RtmSpreadsheetGrid } from '@/components/rtm/RtmSpreadsheetGrid';
+import { Step04RtmWorkbench } from '@/components/rtm/Step04RtmWorkbench';
 import { TriModalDiscoveryToolbar, type StagingDiscoveryWithAuthConfig } from '@/components/discovery/TriModalDiscoveryToolbar';
 import { ApiContractExplorer } from '@/components/discovery/ApiContractExplorer';
 import { DomTraceabilityMap } from '@/components/discovery/DomTraceabilityMap';
@@ -107,14 +104,27 @@ import { architectureDeconstructorService, type UpstreamLinkedProjectInfo } from
 import type { ChangeImpactAnalysisReport } from '@/services/changeImpactService';
 import type { ProjectIndexEntry, SavedProjectRecord, ProjectHistoricalSnapshot, RegressionDiffSummary, VaultProjectType } from '@/services/workspaceVaultService';
 import { tsdSynthesizerService, type TsdMatrixRow } from '@/services/tsdSynthesizer';
-import { ArchitectureDeconstructorWorkbench } from '@/components/architecture/ArchitectureDeconstructorWorkbench';
+import { Step02ArchitectureWorkbench } from '@/components/architecture/Step02ArchitectureWorkbench';
 import { ComplianceBinderWorkbench } from '@/components/compliance/ComplianceBinderWorkbench';
 import { OwaspDastWorkbench } from '@/components/security/OwaspDastWorkbench';
 import { IsoRiskAuditWorkbench } from '@/components/compliance/IsoRiskAuditWorkbench';
-import { ReverseDfdWorkbench } from '@/components/architecture/ReverseDfdWorkbench';
 import { SmtFormalVerifierWorkbench } from '@/components/formal/SmtFormalVerifierWorkbench';
 import { DelphiConsensusWorkbench } from '@/components/consensus/DelphiConsensusWorkbench';
 import { Step01IngestionWorkbench, type ExtractedEntity } from '@/components/ingestion/Step01IngestionWorkbench';
+import { Step03NormativeSpecsWorkbench } from '@/components/specs/Step03NormativeSpecsWorkbench';
+import { Step05TechnicalDiscoveryWorkbench } from '@/components/discovery/Step05TechnicalDiscoveryWorkbench';
+import { BottomTerminalDrawer } from '@/components/terminal/BottomTerminalDrawer';
+import { CommandPaletteModal } from '@/components/cmdk/CommandPaletteModal';
+import {
+  DEFAULT_EXTRACTED_ENTITIES,
+  DEFAULT_BRD_MATRIX_ROWS,
+  DEFAULT_VALIDATION_RULES,
+  DEFAULT_RAW_MARKDOWN_SPEC,
+  DEFAULT_ENDPOINTS,
+  DEFAULT_DOM_TRACEABILITY,
+} from '@/components/specs/specDefaults';
+import { ContextualEntityInspectorDrawer } from '@/components/inspector/ContextualEntityInspectorDrawer';
+import { WorkspaceVaultModals } from '@/components/vault/WorkspaceVaultModals';
 import { Step12ExecutiveSummaryWorkbench } from '@/components/executive/Step12ExecutiveSummaryWorkbench';
 import { IsoLibraryPortal } from '@/components/IsoLibraryPortal';
 import { Step07ExecutionRunner } from '@/components/Step07ExecutionRunner';
@@ -148,7 +158,7 @@ const DatabaseErdCanvas = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="w-full h-full flex items-center justify-center font-mono text-[12px] text-[#707070] bg-[#0E1015]">
+      <div className="w-full h-full flex items-center justify-center font-mono text-[12px] text-[#94A3B8] bg-[#0E1015]">
         Loading @xyflow/react &amp; elkjs ERD canvas...
       </div>
     ),
@@ -159,7 +169,7 @@ const DatabaseErdCanvas = dynamic(
 const MonacoEditor = dynamic(() => import('@monaco-editor/react'), {
   ssr: false,
   loading: () => (
-    <div className="w-full h-full flex items-center justify-center font-mono text-[12px] text-[#707070] bg-[#0E1015]">
+    <div className="w-full h-full flex items-center justify-center font-mono text-[12px] text-[#94A3B8] bg-[#0E1015]">
       Loading Monaco Editor engine...
     </div>
   ),
@@ -168,7 +178,8 @@ const MonacoEditor = dynamic(() => import('@monaco-editor/react'), {
 function resolveModuleScreenshot(targetItem: any, state: CompiledSdlcState | null): string | undefined {
   if (!targetItem && !state) return undefined;
   const isCandidateValid = (val: unknown): val is string =>
-    typeof val === 'string' && val.startsWith('data:image/') && val.length > 2500;
+    typeof val === 'string' &&
+    (val.startsWith('/api/manual-assets/') || (val.startsWith('data:image/') && val.length > 2500));
   const direct = targetItem?.screenshotDataUrl || targetItem?.screenshotUrl || targetItem?.screenshot;
   if (isCandidateValid(direct)) return direct;
   const targetModId = (targetItem?.moduleId || '').toLowerCase().trim();
@@ -343,184 +354,19 @@ Attendees: Head of Product, Lead QA Architect, Senior Backend Engineer, Security
    - Database: Relational database with row-level transaction locking.`
   );
 
-  const [extractedEntities, setExtractedEntities] = useState<ExtractedEntity[]>([
-    {
-      id: 'ENT-01',
-      type: 'ACTOR',
-      identifier: 'ClientUser',
-      label: 'End-user / Client executing transactions against the portal',
-      sourceText: 'Web & mobile interactive client interfaces',
-      status: 'VALIDATED',
-    },
-    {
-      id: 'ENT-02',
-      type: 'BUSINESS_RULE',
-      identifier: 'BR-01',
-      label: 'Mandatory parameter validation and schema verification',
-      sourceText: 'System SHALL validate parameter format with strict regex',
-      status: 'VALIDATED',
-    },
-    {
-      id: 'ENT-03',
-      type: 'BUSINESS_RULE',
-      identifier: 'BR-02',
-      label: 'Single-use concurrency invariant preventing duplicate transactions',
-      sourceText: 'System MUST reject concurrent duplicate submissions with HTTP 409',
-      status: 'VALIDATED',
-    },
-    {
-      id: 'ENT-04',
-      type: 'CONSTRAINT',
-      identifier: 'VR-01',
-      label: 'Alphanumeric format regex constraint ^[A-Za-z0-9_.-]{3,30}$',
-      sourceText: 'validate parameter format with strict regex ^[A-Za-z0-9_.-]{3,30}$',
-      status: 'VALIDATED',
-    },
-    {
-      id: 'ENT-05',
-      type: 'KPI',
-      identifier: 'KPI-LATENCY',
-      label: 'P99 API response latency under 150ms',
-      sourceText: 'P99 API latency < 150ms, Error rate < 0.01%',
-      status: 'VALIDATED',
-    },
-  ]);
+  const [extractedEntities, setExtractedEntities] = useState<ExtractedEntity[]>(DEFAULT_EXTRACTED_ENTITIES);
   // Step 2: BRD Matrix & PRD Validation Contracts
-  const [brdMatrixRows, setBrdMatrixRows] = useState<BrdMatrixRow[]>([
-    {
-      ruleId: 'BR-01',
-      category: 'BUSINESS_LOGIC',
-      statement:
-        'The application subsystem SHALL validate client credentials and input payload format before state dispatch.',
-      targetKpi: 'Input Rejection Accuracy: 100.00%',
-      sourceMoMLine: 'MoM Section 1, Line 5',
-      priority: 'HIGH',
-    },
-    {
-      ruleId: 'BR-02',
-      category: 'FINANCIAL_INTEGRITY',
-      statement:
-        'The system SHALL NOT permit concurrent duplicate transactions across parallel user sessions.',
-      targetKpi: 'Duplicate Transactions: 0.00%',
-      sourceMoMLine: 'MoM Section 1, Line 6',
-      priority: 'HIGH',
-    },
-    {
-      ruleId: 'BR-03',
-      category: 'SECURITY_LIMIT',
-      statement:
-        'The system SHALL terminate unauthenticated ingress requests with HTTP 401 and maintain P95 latency under 500ms.',
-      targetKpi: 'Availability SLA > 99.90%',
-      sourceMoMLine: 'MoM Section 1, Line 7',
-      priority: 'HIGH',
-    },
-  ]);
-
-  const [validationRules, setValidationRules] = useState<ValidationRuleContract[]>([
-    {
-      ruleId: 'VR-01',
-      userStoryId: 'REQ-US-01',
-      fieldName: 'username',
-      dataType: 'string',
-      constraintExpression: '^[A-Za-z0-9_.-]{3,30}$',
-      errorCode: 'ERR_USERNAME_FORMAT_INVALID',
-      httpStatus: 422,
-      exactUiErrorString: 'Username format is invalid. Must be 3-30 alphanumeric characters.',
-    },
-    {
-      ruleId: 'VR-02',
-      userStoryId: 'REQ-US-01',
-      fieldName: 'transactionAmount',
-      dataType: 'number',
-      constraintExpression: 'value > 0',
-      errorCode: 'ERR_INVALID_AMOUNT',
-      httpStatus: 422,
-      exactUiErrorString: 'Transaction amount must be a positive non-zero value.',
-    },
-    {
-      ruleId: 'VR-03',
-      userStoryId: 'REQ-US-02',
-      fieldName: 'idempotencyKey',
-      dataType: 'string',
-      constraintExpression: 'UNIQUE(idempotency_key)',
-      errorCode: 'ERR_CONCURRENT_CLAIM',
-      httpStatus: 409,
-      exactUiErrorString: 'Transaction has already been processed or is currently in flight.',
-    },
-  ]);
+  const [brdMatrixRows, setBrdMatrixRows] = useState<BrdMatrixRow[]>(DEFAULT_BRD_MATRIX_ROWS);
+  const [validationRules, setValidationRules] = useState<ValidationRuleContract[]>(DEFAULT_VALIDATION_RULES);
 
   // Step 3: BPMN XML
   const [bpmnXml, setBpmnXml] = useState<string>(() => generateCanonicalBpmn2Xml());
 
-
   // Raw Markdown Spec
-  const [rawMarkdownSpec, setRawMarkdownSpec] = useState<string>(
-    `# ISO/IEC/IEEE 29148:2018 System Requirements Specification (SyRS)
-## Project: Target Application Architecture Engine
-**Standard Reference:** ISO/IEC/IEEE 29148:2018 Clause 5 & 8
-**Status:** NORMATIVE APPROVED
-**Generated By:** OneSpec Engineering Engine
-
----
-
-### 1. System Overview & Scope
-The system provides deterministic transaction processing, input validation, and concurrency-safe persistence for high-volume service operations.
-
-### 2. Normative Stakeholder Business Rules (StRS)
-- **BR-01 (Parameter Validation):** The application subsystem SHALL validate client credentials and input payload format before state dispatch.
-- **BR-02 (Single-Use Concurrency Invariant):** The persistence layer SHALL NOT permit concurrent duplicate transactions across parallel user sessions.
-- **BR-03 (Performance SLA):** All API routes SHALL respond with P95 latency under 500ms and zero unhandled server exceptions.
-
-### 3. SyRS Functional Validation Contracts (PRD)
-| Validation ID | Field Name | Type | Constraint | HTTP Error | Exact UI Error Copy |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| **VR-01** | username | String | \`^[A-Za-z0-9_.-]{3,30}$\` | 422 Unprocessable | "Username format is invalid. Must be 3-30 alphanumeric characters." |
-| **VR-02** | transactionAmount | Decimal | \`value > 0\` | 422 Unprocessable | "Transaction amount must be a positive non-zero value." |
-| **VR-03** | idempotencyKey | String | \`UNIQUE(idempotency_key)\` | 409 Conflict | "Transaction has already been processed or is currently in flight." |`
-  );
+  const [rawMarkdownSpec, setRawMarkdownSpec] = useState<string>(DEFAULT_RAW_MARKDOWN_SPEC);
 
   // Step 5: Auto-Discovery Default Endpoints & Result Data
-  const defaultEndpoints: DiscoveredApiEndpoint[] = useMemo(
-    () => [
-      {
-        id: 'EP-01',
-        method: 'POST',
-        path: '/api/v1/auth/login',
-        summary: 'Authenticates client and returns bearer JWT session',
-        controllerPath: 'src/controllers/authController.ts',
-        lineNumber: 24,
-        requestBodySchema: { username: 'string', password: 'string' },
-        responseSchemas: { 200: { token: 'string', userId: 'string' }, 401: { errorCode: 'UNAUTHORIZED' } },
-        linkedTestCaseIds: ['TC-001', 'TC-003'],
-        linkedRequirementId: 'REQ-US-01',
-      },
-      {
-        id: 'EP-02',
-        method: 'GET',
-        path: '/api/v1/user/profile',
-        summary: 'Retrieves authenticated user profile details',
-        controllerPath: 'src/controllers/userController.ts',
-        lineNumber: 48,
-        responseSchemas: { 200: { id: 'string', role: 'string' } },
-        linkedTestCaseIds: ['TC-004'],
-        linkedRequirementId: 'REQ-US-01',
-        authRequired: true,
-      },
-      {
-        id: 'EP-03',
-        method: 'POST',
-        path: '/api/v1/records/process',
-        summary: 'Executes transactional record update in atomic transaction',
-        controllerPath: 'src/controllers/recordController.ts',
-        lineNumber: 82,
-        requestBodySchema: { recordId: 'string', payload: 'object' },
-        responseSchemas: { 200: { success: true }, 409: { errorCode: 'CONFLICT' } },
-        linkedTestCaseIds: ['TC-005'],
-        linkedRequirementId: 'REQ-US-02',
-      },
-    ],
-    []
-  );
+  const defaultEndpoints: DiscoveredApiEndpoint[] = useMemo(() => DEFAULT_ENDPOINTS, []);
 
   const defaultDiscoveryData: TriModalDiscoveryResult = useMemo(
     () => ({
@@ -533,47 +379,7 @@ The system provides deterministic transaction processing, input validation, and 
       apiEndpoints: defaultEndpoints,
       openApiSpec: generateOpenApi31SpecClient(defaultEndpoints, 'http://localhost:8080'),
       databaseTables: getDefaultErdTables(),
-      domTraceability: [
-        {
-          bindingId: 'DOM-01',
-          userStoryId: 'REQ-US-01',
-          businessRuleId: 'BR-01',
-          testCaseId: 'TC-001',
-          componentName: 'UsernameInputField',
-          domSelector: 'input[name="username"], input[type="text"]',
-          ariaRole: 'textbox',
-          targetElement: "<input name='username' placeholder='Enter username' />",
-          apiEndpoint: 'POST /api/v1/auth/login',
-          dbTarget: 'SystemUser.email',
-          parityStatus: 'BOUND_AND_VERIFIED',
-        },
-        {
-          bindingId: 'DOM-02',
-          userStoryId: 'REQ-US-01',
-          businessRuleId: 'BR-01',
-          testCaseId: 'TC-002',
-          componentName: 'SubmitActionButton',
-          domSelector: 'button[type="submit"]',
-          ariaRole: 'button',
-          targetElement: '<button type="submit">Submit</button>',
-          apiEndpoint: 'POST /api/v1/auth/login',
-          dbTarget: 'AuditEvent.id',
-          parityStatus: 'BOUND_AND_VERIFIED',
-        },
-        {
-          bindingId: 'DOM-03',
-          userStoryId: 'REQ-US-02',
-          businessRuleId: 'BR-02',
-          testCaseId: 'TC-003',
-          componentName: 'ErrorBannerAlert',
-          domSelector: '[role="alert"]',
-          ariaRole: 'alert',
-          targetElement: '<div role="alert">Validation error</div>',
-          apiEndpoint: 'POST /api/v1/auth/login [422]',
-          dbTarget: 'None (UI Client State)',
-          parityStatus: 'SYNTHETIC_CANDIDATE',
-        },
-      ],
+      domTraceability: DEFAULT_DOM_TRACEABILITY,
     }),
     [defaultEndpoints]
   );
@@ -1215,7 +1021,13 @@ The system provides deterministic transaction processing, input validation, and 
   // Sync Step 07 Live Runner execution verdicts & newly discovered failures into Step 04 & Vault
   const handleSyncRunnerResults = useCallback(
     (payload: {
-      functionalResults: Array<{ testId: string; verdict: 'PASSED' | 'FAILED' | 'BOTTLENECK' | 'SKIPPED' | 'WARNING'; diagnostics?: string; durationMs: number }>;
+      functionalResults: Array<{
+        testId: string;
+        verdict: 'PASSED' | 'FAILED' | 'BOTTLENECK' | 'NOT_RUN' | 'SKIPPED' | 'WARNING';
+        assertionLevel?: import('@/types/sdlc').AssertionLevel;
+        diagnostics?: string;
+        durationMs: number | null;
+      }>;
       newlyDiscoveredBugs: BugReportTicket[];
       executionTraces: TestSuiteExecutionTrace[];
     }) => {
@@ -1226,8 +1038,20 @@ The system provides deterministic transaction processing, input validation, and 
         if (!hit) return row;
         return {
           ...row,
-          executionVerdict: hit.verdict === 'PASSED' ? ('PASSED' as const) : hit.verdict === 'FAILED' ? ('FAILED' as const) : ('WARNING' as const),
-          actualObservedResult: hit.diagnostics || `Live Runner verified (${hit.verdict}, ${hit.durationMs}ms).`,
+          executionVerdict:
+            hit.verdict === 'PASSED'
+              ? ('PASSED' as const)
+              : hit.verdict === 'FAILED'
+              ? ('FAILED' as const)
+              : hit.verdict === 'NOT_RUN' || hit.verdict === 'SKIPPED'
+              ? ('NOT_RUN' as const)
+              : ('WARNING' as const),
+          assertionLevel: hit.assertionLevel ?? row.assertionLevel,
+          actualObservedResult:
+            hit.diagnostics ||
+            (hit.verdict === 'NOT_RUN'
+              ? 'Belum dieksekusi (NOT_RUN).'
+              : `Live Runner verified (${hit.verdict}${hit.durationMs !== null ? `, ${hit.durationMs}ms` : ''}).`),
         };
       });
       const existingBugTitles = new Set((compiledSdlcState.bugReports || []).map((b) => b.title));
@@ -1457,94 +1281,7 @@ The system provides deterministic transaction processing, input validation, and 
     return cleanProjectDisplayName(candidate, currentTargetUrl);
   }, [compiledSdlcState?.appName, activeVaultProjectId, vaultProjects, activeWorkspace?.name, currentTargetUrl]);
 
-  // Step 3: TSD / TRD Technical Specification Document & Codebase Grep
-  const tsdRows = useMemo(() => {
-    return tsdSynthesizerService.synthesizeTsdRows({
-      appName: effectiveTargetAppName,
-      targetUrl: currentTargetUrl,
-      apiEndpoints: discoveryResult.apiEndpoints,
-      databaseTables: discoveryResult.databaseTables,
-      validationRules,
-      businessRules: brdMatrixRows,
-    });
-  }, [effectiveTargetAppName, currentTargetUrl, discoveryResult, validationRules, brdMatrixRows]);
-
-  const [liveTsdRows, setLiveTsdRows] = useState<TsdMatrixRow[]>([]);
   const [selectedTsdRow, setSelectedTsdRow] = useState<TsdMatrixRow | null>(null);
-  const [isGreppingCodebase, setIsGreppingCodebase] = useState<boolean>(false);
-
-  useEffect(() => {
-    setLiveTsdRows(tsdRows);
-  }, [tsdRows]);
-
-  const handleRunCodebaseGrep = async () => {
-    setIsGreppingCodebase(true);
-    appendTerminalLog('[TSD/TRD GREP] Executing live codebase regex search for technical specifications...');
-    try {
-      const res = await fetch('/api/discovery/grep-verify', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          dirPath: '.',
-          tsdRows: liveTsdRows,
-        }),
-      });
-      const json = await res.json();
-      if (json.success && json.updatedRows) {
-        setLiveTsdRows(json.updatedRows);
-        appendTerminalLog(
-          `[TSD/TRD GREP] SUCCESS: Verified ${json.matchedCount} technical contracts across ${json.totalScannedFiles} source files.`
-        );
-      }
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : String(err);
-      appendTerminalLog(`[TSD/TRD NOTICE] ${msg}`);
-    } finally {
-      setIsGreppingCodebase(false);
-    }
-  };
-
-  const handleDownloadTsdMarkdown = () => {
-    const md = tsdSynthesizerService.generateTsdMarkdown({
-      appName: activeWorkspace?.name || 'Target Application',
-      targetUrl: currentTargetUrl,
-      rows: liveTsdRows,
-    });
-    const blob = new Blob([md], { type: 'text/markdown;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `TSD_TRD_${(activeWorkspace?.name || 'Project').replace(/[^a-zA-Z0-9]/g, '_')}.md`;
-    link.click();
-    URL.revokeObjectURL(url);
-    appendTerminalLog('[TSD/TRD] Exported ISO/IEC/IEEE 29148 Section 8 & IEEE 1016 Technical Design Document.');
-  };
-
-  const brdGuard = evaluateBrdExportGuard({
-    hasSourceRequirements: compiledSdlcState?.hasSourceRequirements,
-    brdMatrixRows,
-  });
-
-  const handleDownloadBrdMarkdown = () => {
-    if (!brdGuard.canExport) return;
-    const brdMd = `# ISO/IEC/IEEE 29148:2018 Business Requirements Document (BRD)
-## Project: ${cleanProjectDisplayName(activeWorkspace?.name, currentTargetUrl)}
-Generated at: ${new Date().toISOString()}
-
-### Normative Stakeholder Business Rules
-| Rule ID | Category | Business Rule Statement | Target KPI | Source Reference |
-|---------|----------|-------------------------|------------|------------------|
-${brdMatrixRows.map((r) => `| ${r.ruleId} | ${r.category} | ${r.statement.replace(/\|/g, '\\|')} | ${r.targetKpi || '—'} | ${r.sourceQuote || r.sourceMoMLine} |`).join('\n')}
-`;
-    const blob = new Blob([brdMd], { type: 'text/markdown;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `ISO29148_BRD_${(activeWorkspace?.name || 'Project').replace(/[^a-zA-Z0-9]/g, '_')}.md`;
-    link.click();
-    URL.revokeObjectURL(url);
-    appendTerminalLog('[BRD] Exported ISO/IEC/IEEE 29148 Business Requirements Document (BRD).');
-  };
 
   // STEP 1: Probe Target URL Login Surface (Zero Hardcoded Fields)
   const handleProbeLoginSurface = async (overrideUrl?: string) => {
@@ -2129,6 +1866,7 @@ ${brdMatrixRows.map((r) => `| ${r.ruleId} | ${r.category} | ${r.statement.replac
           <div className="flex items-center bg-[#101217] border border-white/[0.07] p-0.5 rounded-[4px] gap-0.5 shrink-0 text-xs">
             <button
               type="button"
+              data-testid="mode-switcher-studio-btn"
               onClick={() => setWorkspaceMode('STUDIO')}
               className={`px-2.5 h-7 rounded-[3px] transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap font-medium ${
                 workspaceMode === 'STUDIO'
@@ -2142,6 +1880,7 @@ ${brdMatrixRows.map((r) => `| ${r.ruleId} | ${r.category} | ${r.statement.replac
             </button>
             <button
               type="button"
+              data-testid="mode-switcher-library-btn"
               onClick={() => setWorkspaceMode('ENTERPRISE_LIBRARY')}
               className={`px-2.5 h-7 rounded-[3px] transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap font-medium ${
                 workspaceMode === 'ENTERPRISE_LIBRARY'
@@ -2219,7 +1958,7 @@ ${brdMatrixRows.map((r) => `| ${r.ruleId} | ${r.category} | ${r.statement.replac
           >
             <Terminal className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">Log</span>
-            <span className="text-zinc-500 font-mono text-xs">({terminalLogs.length})</span>
+            <span className="text-zinc-400 font-mono text-xs">({terminalLogs.length})</span>
           </button>
 
           {/* Language Switcher: ID | EN */}
@@ -2231,6 +1970,7 @@ ${brdMatrixRows.map((r) => `| ${r.ruleId} | ${r.category} | ${r.statement.replac
           >
             <button
               type="button"
+              data-testid="locale-id-btn"
               onClick={() => setLocale('id')}
               className={`px-2 h-full rounded-[2px] font-medium transition-colors cursor-pointer ${
                 locale === 'id' ? 'bg-zinc-800 text-white' : 'text-zinc-400 hover:text-zinc-200'
@@ -2240,6 +1980,7 @@ ${brdMatrixRows.map((r) => `| ${r.ruleId} | ${r.category} | ${r.statement.replac
             </button>
             <button
               type="button"
+              data-testid="locale-en-btn"
               onClick={() => setLocale('en')}
               className={`px-2 h-full rounded-[2px] font-medium transition-colors cursor-pointer ${
                 locale === 'en' ? 'bg-zinc-800 text-white' : 'text-zinc-400 hover:text-zinc-200'
@@ -2281,6 +2022,7 @@ ${brdMatrixRows.map((r) => `| ${r.ruleId} | ${r.category} | ${r.statement.replac
                 {/* Mask PII */}
                 <button
                   type="button"
+                  data-testid="mask-pii-btn"
                   onClick={() => {
                     setIsMaskSensitiveData((prev) => !prev);
                     setIsTopMenuOpen(false);
@@ -2505,899 +2247,123 @@ ${brdMatrixRows.map((r) => `| ${r.ruleId} | ${r.category} | ${r.statement.replac
            * STEP 02: CAMUNDA BPMN 2.0 WORKFLOW & WIREFRAME ORCHESTRATOR (ISO/IEC 19510)
            * ========================================================================= */}
           {activeStep === 2 && (
-            <div className="h-full flex flex-col space-y-3 min-h-0 overflow-hidden">
-              {/* Canvas Header & Sub-View Switcher Pill */}
-              <div className="flex flex-col gap-2 pb-2.5 border-b border-[#22262E] shrink-0">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <h1 className="text-[17px] font-bold text-[#EDEDED] tracking-tight truncate">
-                      {copy.step02.title}
-                    </h1>
-                    <span className="badge-tag px-1.5 py-0.5 bg-[#2563EB]/20 text-[#3B82F6] font-mono text-[10px] font-bold whitespace-nowrap shrink-0">
-                      ISO/IEC 19510 · ISO 42010
-                    </span>
-                  </div>
-                  <div className="text-[11px] font-mono text-[#707070] hidden md:inline truncate">
-                    {copy.step02.subtitle}
-                  </div>
-                </div>
-                {/* Sub-View Switcher Pill & Step 02 Vault Integration Linker */}
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center bg-[#111317] border border-[#22262E] p-0.5 rounded-[3px] gap-1 text-[11px] font-mono overflow-x-auto">
-                    <button
-                      onClick={() => setStep2SubTab('SPLIT_ORCHESTRATOR')}
-                      className={`px-3 py-1 rounded-[2px] transition-colors cursor-pointer whitespace-nowrap ${
-                        step2SubTab === 'SPLIT_ORCHESTRATOR'
-                          ? 'bg-[#2563EB] text-white font-bold'
-                          : 'text-[#A1A1A1] hover:text-[#EDEDED]'
-                      }`}
-                    >
-                      {copy.step02.tabOrchestrator}
-                    </button>
-                    <button
-                      onClick={() => setStep2SubTab('ARCHITECTURE')}
-                      className={`px-3 py-1 rounded-[2px] transition-colors cursor-pointer whitespace-nowrap ${
-                        step2SubTab === 'ARCHITECTURE'
-                          ? 'bg-[#2563EB] text-white font-bold'
-                          : 'text-[#A1A1A1] hover:text-[#EDEDED]'
-                      }`}
-                    >
-                      {copy.step02.tabArchitecture}
-                    </button>
-                    <button
-                      onClick={() => setStep2SubTab('REVERSE_DFD')}
-                      className={`px-3 py-1 rounded-[2px] transition-colors cursor-pointer whitespace-nowrap ${
-                        step2SubTab === 'REVERSE_DFD'
-                          ? 'bg-[#2563EB] text-white font-bold'
-                          : 'text-[#A1A1A1] hover:text-[#EDEDED]'
-                      }`}
-                    >
-                      {copy.step02.tabDfd}
-                    </button>
-                  </div>
-
-                  <div className="flex items-center gap-1.5 font-mono text-[10.5px]">
-                    {linkedUpstreamProject && (
-                      <span className="px-2 py-1 bg-[#8B5CF6]/15 border border-[#8B5CF6]/40 text-[#A78BFA] rounded-[2px] font-bold whitespace-nowrap flex items-center gap-1">
-                        <Link2 className="h-3 w-3" />
-                        <span>Bridge: {linkedUpstreamProject.projectName}</span>
-                      </span>
-                    )}
-                    <select
-                      aria-label="Step 02 Link Integration Target from Vault"
-                      value={selectedIntegrationTargetId}
-                      onChange={(e) => setSelectedIntegrationTargetId(e.target.value)}
-                      className="h-7 px-2 bg-[#111317] border border-[#22262E] focus:border-[#8B5CF6] text-[#EDEDED] rounded-[2px] outline-none text-[10.5px] cursor-pointer max-w-[180px]"
-                    >
-                      <option value="">{locale === 'id' ? 'Integrasi Vault...' : 'Link Vault Target...'}</option>
-                      {vaultProjects
-                        .filter((p) => p.projectId !== activeVaultProjectId)
-                        .map((p) => (
-                          <option key={p.projectId} value={p.projectId}>
-                            {p.projectName}
-                          </option>
-                        ))}
-                    </select>
-                    <button
-                      type="button"
-                      onClick={() => handleLinkVaultIntegrationProject()}
-                      disabled={!selectedIntegrationTargetId || isLinkingIntegration}
-                      className="h-7 px-2.5 bg-[#8B5CF6] hover:bg-[#7C3AED] disabled:opacity-40 text-white font-bold rounded-[2px] flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap"
-                    >
-                      <Link2 className="h-3 w-3" />
-                      <span>{locale === 'id' ? 'Sambungkan' : 'Link'}</span>
-                    </button>
-                  </div>
-                </div>
-              </div>
-              {/* View 1: Split Orchestrator View (BPMN Left 56% + Wireframe Right 44%) */}
-              {step2SubTab === 'SPLIT_ORCHESTRATOR' && (
-                <div className="flex-1 grid grid-cols-12 gap-3 min-h-0 overflow-hidden">
-                  <div className="col-span-12 lg:col-span-7 flex flex-col min-h-0 bg-[#0E1015] border border-[#22262E] rounded-[4px] overflow-hidden">
-                    <CamundaBpmnViewer
-                      xml={bpmnXml}
-                      selectedNodeId={selectedNodeDetails?.id}
-                      onNodeSelect={(evt: BpmnNodeClickEvent) => {
-                        setSelectedNodeDetails({
-                          id: evt.id,
-                          type: evt.type,
-                          name: evt.name,
-                          businessRuleId: evt.businessRuleId,
-                          userStoryId: evt.userStoryId,
-                          validationRuleId: evt.validationRuleId,
-                        });
-                        setIsInspectorOpen(true);
-                        appendTerminalLog(`[BPMN ORCHESTRATOR] Selected Node: ${evt.name} (${evt.id})`);
-                      }}
-                      onSimulationStep={(stepName, nodeId) => {
-                        appendTerminalLog(`[WORKFLOW SIMULATION] Stage: ${stepName} (${nodeId})`);
-                      }}
-                    />
-                  </div>
-                  <div className="col-span-12 lg:col-span-5 flex flex-col min-h-0 overflow-y-auto">
-                    <ContractWireframePreview
-                      projectName={activeWorkspace?.name || 'Target Application'}
-                      targetUrl={currentTargetUrl}
-                      apiEndpoint={discoveryResult.apiEndpoints[0]?.path || '/api'}
-                      validationRules={validationRules}
-                      onStateChange={(state: WireframeState) => {
-                        appendTerminalLog(`[WIREFRAME SIMULATOR] State transitioned to ${state}`);
-                      }}
-                      onDispatchSuccess={(latency, status) => {
-                        appendTerminalLog(`[ORCHESTRATOR DISPATCH] Invariants verified · HTTP ${status} in ${latency}ms`);
-                      }}
-                    />
-                  </div>
-                </div>
-              )}
-
-              {/* View 2: System Architecture Deconstructor (HLA, LLA, and Blueprint) */}
-              {step2SubTab === 'ARCHITECTURE' && (
-                <div className="flex-1 overflow-hidden flex flex-col min-h-0">
-                  <ArchitectureDeconstructorWorkbench
-                    input={{
-                      appName: activeWorkspace?.name || 'Target Application',
-                      targetUrl: currentTargetUrl,
-                      apiEndpoints: discoveryResult.apiEndpoints,
-                      databaseTables: discoveryResult.databaseTables,
-                      domBindings: discoveryResult.domTraceability,
-                      validationRules,
-                      businessRules: brdMatrixRows,
-                      rawMoMNotes,
-                    }}
-                    initialMode="HLA"
-                    upstreamLinkedProject={linkedUpstreamProject}
-                  />
-                </div>
-              )}
-              {/* View 3: Reverse Data Flow Diagram (IEEE 1016 / Gane-Sarson & UU PDP) */}
-              {step2SubTab === 'REVERSE_DFD' && (
-                <div className="flex-1 overflow-hidden flex flex-col min-h-0">
-                  <ReverseDfdWorkbench
-                    appName={activeWorkspace?.name || 'Target Application'}
-                    targetUrl={currentTargetUrl}
-                    apiEndpoints={discoveryResult.apiEndpoints}
-                    databaseTables={discoveryResult.databaseTables}
-                    validationRules={validationRules}
-                    businessRules={brdMatrixRows}
-                    initialResult={compiledSdlcState?.reverseDfdResult}
-                    onAppendLog={appendTerminalLog}
-                  />
-                </div>
-              )}
-            </div>
+            <Step02ArchitectureWorkbench
+              copy={copy}
+              locale={locale}
+              step2SubTab={step2SubTab}
+              setStep2SubTab={setStep2SubTab}
+              linkedUpstreamProject={linkedUpstreamProject}
+              selectedIntegrationTargetId={selectedIntegrationTargetId}
+              setSelectedIntegrationTargetId={setSelectedIntegrationTargetId}
+              vaultProjects={vaultProjects}
+              activeVaultProjectId={activeVaultProjectId}
+              handleLinkVaultIntegrationProject={handleLinkVaultIntegrationProject}
+              isLinkingIntegration={isLinkingIntegration}
+              bpmnXml={bpmnXml}
+              selectedNodeDetails={selectedNodeDetails}
+              setSelectedNodeDetails={setSelectedNodeDetails}
+              setIsInspectorOpen={setIsInspectorOpen}
+              appendTerminalLog={appendTerminalLog}
+              activeWorkspace={activeWorkspace}
+              currentTargetUrl={currentTargetUrl}
+              discoveryResult={discoveryResult}
+              validationRules={validationRules}
+              brdMatrixRows={brdMatrixRows}
+              rawMoMNotes={rawMoMNotes}
+              compiledSdlcState={compiledSdlcState}
+            />
           )}
 
           {/* =========================================================================
            * STEP 03: BRD & PRD SPECIFICATION ENGINE (ISO/IEC/IEEE 29148)
            * ========================================================================= */}
           {activeStep === 3 && (
-            <div className="h-full flex flex-col space-y-3 min-h-0 overflow-hidden">
-              {/* Canvas Header & Sub-View Switcher Pill (Stacked cleanly so title never wraps vertically) */}
-              <div className="flex flex-col gap-2.5 pb-3 border-b border-[#22262E] shrink-0">
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <h1 className="text-[18px] font-bold text-[#EDEDED] tracking-tight">
-                    {copy.step03.title}
-                  </h1>
-                  <p className="text-[11.5px] text-[#707070] font-mono">
-                    {copy.step03.subtitle}
-                  </p>
-                </div>
-
-                <div className="flex flex-wrap items-center bg-[#111317] border border-[#22262E] p-0.5 rounded-[4px] gap-1 text-[11.5px] font-mono self-start max-w-full">
-                  <button
-                    onClick={() => setStep3SubTab('BRD_MATRIX')}
-                    className={`px-3 py-1 rounded-[3px] transition-colors cursor-pointer whitespace-nowrap ${
-                      step3SubTab === 'BRD_MATRIX'
-                        ? 'bg-[#2563EB] text-white font-semibold'
-                        : 'text-[#A1A1A1] hover:text-[#EDEDED]'
-                    }`}
-                  >
-                    {locale === 'id' ? brdGuard.tabTitleId : brdGuard.tabTitleEn}
-                  </button>
-                  <button
-                    onClick={() => setStep3SubTab('PRD_CONTRACT')}
-                    className={`px-3 py-1 rounded-[3px] transition-colors cursor-pointer whitespace-nowrap ${
-                      step3SubTab === 'PRD_CONTRACT'
-                        ? 'bg-[#2563EB] text-white font-semibold'
-                        : 'text-[#A1A1A1] hover:text-[#EDEDED]'
-                    }`}
-                  >
-                    {copy.step03.tabPrd}
-                  </button>
-                  <button
-                    onClick={() => setStep3SubTab('TSD_TRD')}
-                    className={`px-3 py-1 rounded-[3px] transition-colors cursor-pointer whitespace-nowrap ${
-                      step3SubTab === 'TSD_TRD'
-                        ? 'bg-[#2563EB] text-white font-semibold'
-                        : 'text-[#A1A1A1] hover:text-[#EDEDED]'
-                    }`}
-                  >
-                    {copy.step03.tabTsd}
-                  </button>
-                  <button
-                    onClick={() => setStep3SubTab('RAW_MARKDOWN')}
-                    className={`px-3 py-1 rounded-[3px] transition-colors cursor-pointer whitespace-nowrap ${
-                      step3SubTab === 'RAW_MARKDOWN'
-                        ? 'bg-[#2563EB] text-white font-semibold'
-                        : 'text-[#A1A1A1] hover:text-[#EDEDED]'
-                    }`}
-                  >
-                    {copy.step03.tabRawIso}
-                  </button>
-                  <button
-                    onClick={() => {
-                      setActiveStep(2);
-                      setStep2SubTab('SPLIT_ORCHESTRATOR');
-                    }}
-                    className="px-3 py-1 rounded-[3px] text-[#3B82F6] hover:bg-[#16191F] transition-colors cursor-pointer flex items-center gap-1 font-bold whitespace-nowrap"
-                  >
-                    <span>➔ {copy.step03.backToOrchestrator}</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* View 1: BRD Matrix Table & As-Built Separation (T-18 / F-27) */}
-              {step3SubTab === 'BRD_MATRIX' && (
-                <div className="flex-1 bg-[#111317] border border-[#22262E] rounded-[4px] flex flex-col overflow-hidden min-h-0">
-                  {/* BRD / As-Built Rules Control Bar */}
-                  <div className="min-h-[38px] py-1.5 bg-[#16191F] border-b border-[#22262E] px-4 flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] shrink-0">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span className="text-[#EDEDED] font-bold truncate">
-                        {brdGuard.canExport
-                          ? (locale === 'id' ? 'Aturan Bisnis Pemangku Kepentingan (BRD / StRS)' : 'Stakeholder Business Rules (BRD / StRS)')
-                          : (locale === 'id' ? 'Aturan As-Built (Hasil Discovery Otomatis)' : 'As-Built Rules (Autonomous Discovery Results)')}
-                      </span>
-                      <span className={`badge-tag px-2 py-0.5 font-bold text-[10px] shrink-0 tabular-nums ${
-                        brdGuard.canExport ? 'bg-[#059669]/20 text-[#10B981]' : 'bg-[#D97706]/20 text-[#F59E0B]'
-                      }`}>
-                        {brdGuard.canExport ? 'STAKEHOLDER SOURCE' : 'AS-BUILT DISCOVERED'}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center gap-2 shrink-0">
-                      {!brdGuard.canExport ? (
-                        <div
-                          className="flex items-center gap-1.5 px-2.5 py-1 bg-[#1F1608] border border-[#F59E0B]/30 text-[#FBBF24] rounded-[2px] text-[11px]"
-                          title={locale === 'id' ? 'Tambahkan notulen/PRD di Step 01' : 'Add stakeholder notes/PRD in Step 01'}
-                        >
-                          <AlertCircle className="h-3 w-3 text-[#F59E0B]" />
-                          <span>{copy.step03.brdExportDisabledNotice}</span>
-                        </div>
-                      ) : (
-                        <button
-                          onClick={handleDownloadBrdMarkdown}
-                          className="flex items-center gap-1 px-2.5 py-1 bg-[#0B0C0E] border border-[#22262E] hover:border-[#3B82F6] text-[#EDEDED] rounded-[2px] transition-colors cursor-pointer"
-                          title="Download ISO 29148 BRD Specification Markdown"
-                        >
-                          <Download className="h-3 w-3 text-[#3B82F6]" />
-                          <span>{copy.step03.exportBrdBtn}</span>
-                        </button>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="flex-1 overflow-auto min-h-0">
-                    <table className="w-full table-fixed border-collapse text-left text-[12.5px]">
-                      <thead className="bg-[#16191F] text-[#707070] border-b border-[#22262E] sticky top-0 font-mono text-[11px] uppercase z-10">
-                        <tr>
-                          <th className="py-2.5 px-3 w-[86px] border-r border-[#22262E]">{copy.step03.colRuleId}</th>
-                          <th className="py-2.5 px-3 w-[150px] border-r border-[#22262E]">{copy.step03.colCategory}</th>
-                          <th className="py-2.5 px-3 border-r border-[#22262E]">
-                            {copy.step03.colStatement}
-                          </th>
-                          <th className="py-2.5 px-3 w-[20%] border-r border-[#22262E]">{copy.step03.colKpi}</th>
-                          <th className="py-2.5 px-3 w-[20%]">{copy.step03.colSource}</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-[#22262E] bg-[#111317]">
-                        {brdMatrixRows.map((r) => (
-                          <tr
-                            key={r.ruleId}
-                            onClick={() => openInspectorForEntity(r.ruleId)}
-                            className="hover:bg-[#16191F] cursor-pointer transition-colors"
-                          >
-                            <td className="py-3 px-3 font-mono font-bold text-[#3B82F6] border-r border-[#22262E] whitespace-nowrap">
-                              <div className="flex items-center gap-1.5">
-                                <span>{r.ruleId}</span>
-                                {r.origin === 'STAKEHOLDER_SOURCE' ? (
-                                  <span className="badge-tag px-1 py-0.2 bg-[#059669]/20 text-[#10B981] font-mono text-[9px]">SRC</span>
-                                ) : (
-                                  <span className="badge-tag px-1 py-0.2 bg-[#D97706]/15 text-[#F59E0B] font-mono text-[9px]">DISC</span>
-                                )}
-                              </div>
-                            </td>
-                            <td className="py-3 px-3 font-mono text-[11px] text-[#A1A1A1] border-r border-[#22262E] whitespace-nowrap">
-                              <span className="badge-tag px-1.5 py-0.5 bg-[#16191F] border border-[#22262E] text-[#EDEDED]">
-                                {r.category}
-                              </span>
-                            </td>
-                            <td className="py-3 px-3 text-[#EDEDED] leading-relaxed border-r border-[#22262E] break-words">
-                              {r.statement}
-                            </td>
-                            <td className="py-3 px-3 font-mono text-[#059669] font-medium border-r border-[#22262E] break-words text-[12px]">
-                              {r.targetKpi || '—'}
-                            </td>
-                            <td className="py-3 px-3 text-[#707070] font-mono text-[11.5px] break-all">
-                              {r.sourceQuote ? (
-                                <div title={`Source Quote: ${r.sourceQuote}`}>
-                                  <span className="text-[#93C5FD]">{r.sourceMoMLine}</span>
-                                </div>
-                              ) : (
-                                r.sourceMoMLine
-                              )}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              )}
-
-              {/* View 2: PRD Validation Contract Table */}
-              {step3SubTab === 'PRD_CONTRACT' && (
-                <div className="flex-1 bg-[#111317] border border-[#22262E] rounded-[4px] flex flex-col overflow-hidden min-h-0">
-                  <div className="flex-1 overflow-auto min-h-0">
-                    <table className="w-full table-fixed border-collapse text-left text-[12.5px]">
-                      <thead className="bg-[#16191F] text-[#707070] border-b border-[#22262E] sticky top-0 font-mono text-[11px] uppercase z-10">
-                        <tr>
-                          <th className="py-2.5 px-3 w-[100px] border-r border-[#22262E]">{copy.step03.colValId}</th>
-                          <th className="py-2.5 px-3 w-[105px] border-r border-[#22262E]">{copy.step03.colStoryRef}</th>
-                          <th className="py-2.5 px-3 w-[16%] border-r border-[#22262E]">{copy.step03.colField}</th>
-                          <th className="py-2.5 px-3 w-[22%] border-r border-[#22262E]">{copy.step03.colConstraint}</th>
-                          <th className="py-2.5 px-3 w-[88px] border-r border-[#22262E]">{copy.step03.colHttpError}</th>
-                          <th className="py-2.5 px-3">{copy.step03.colUiError}</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-[#22262E] bg-[#111317]">
-                        {validationRules.map((v) => (
-                          <tr
-                            key={v.ruleId}
-                            onClick={() => openInspectorForEntity(v.ruleId)}
-                            className="hover:bg-[#16191F] cursor-pointer transition-colors"
-                          >
-                            <td className="py-3 px-3 font-mono font-bold text-[#D97706] border-r border-[#22262E] whitespace-nowrap">
-                              {v.ruleId}
-                            </td>
-                            <td className="py-3 px-3 font-mono font-bold text-[#3B82F6] border-r border-[#22262E] whitespace-nowrap">
-                              {v.userStoryId}
-                            </td>
-                            <td className="py-3 px-3 font-mono text-[#EDEDED] border-r border-[#22262E] break-all text-[12px]">
-                              {v.fieldName}
-                            </td>
-                            <td className="py-3 px-3 font-mono text-[#A1A1A1] text-[11.5px] border-r border-[#22262E] break-all">
-                              <code className="text-[#3B82F6]">{v.dataType}</code> · {v.constraintExpression}
-                            </td>
-                            <td className="py-3 px-3 font-mono font-bold text-[#DC2626] border-r border-[#22262E] whitespace-nowrap tabular-nums">
-                              {v.httpStatus}
-                            </td>
-                            <td className="py-3 px-3 text-[#EDEDED] font-mono text-[12px] break-words">
-                              {v.exactUiErrorString}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              )}
-              {/* View 3: TSD / TRD Matrix Table & Code Grep Inspector */}
-              {step3SubTab === 'TSD_TRD' && (
-                <div className="flex-1 bg-[#111317] border border-[#22262E] rounded-[4px] flex flex-col overflow-hidden min-h-0">
-                  {/* TSD / TRD Control Bar */}
-                  <div className="min-h-[38px] py-1.5 bg-[#16191F] border-b border-[#22262E] px-4 flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] shrink-0">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span className="text-[#EDEDED] font-bold truncate">
-                        ISO 29148 Section 8 &amp; IEEE 1016 Technical Specifications (TSD / TRD)
-                      </span>
-                      <span className="badge-tag px-2 py-0.5 bg-[#2563EB]/20 text-[#3B82F6] font-bold text-[10px] shrink-0 tabular-nums">
-                        {liveTsdRows.length} CONTRACTS
-                      </span>
-                    </div>
-
-                    <div className="flex items-center gap-2 shrink-0">
-                      <button
-                        onClick={handleRunCodebaseGrep}
-                        disabled={isGreppingCodebase}
-                        className="px-2.5 py-1 bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-50 text-white rounded-[2px] font-bold flex items-center gap-1.5 cursor-pointer transition-colors"
-                      >
-                        {isGreppingCodebase ? (
-                          <>
-                            <RotateCw className="h-3 w-3 animate-spin" />
-                            <span>Grepping Codebase...</span>
-                          </>
-                        ) : (
-                          <>
-                            <Search className="h-3 w-3" />
-                            <span>{copy.step03.scanCodebaseBtn}</span>
-                          </>
-                        )}
-                      </button>
-
-                      <button
-                        onClick={handleDownloadTsdMarkdown}
-                        className="flex items-center gap-1 px-2.5 py-1 bg-[#0B0C0E] border border-[#22262E] hover:border-[#3B82F6] text-[#EDEDED] rounded-[2px] transition-colors cursor-pointer"
-                        title="Download ISO 29148 Section 8 TSD/TRD Specification Markdown"
-                      >
-                        <Download className="h-3 w-3 text-[#3B82F6]" />
-                        <span>{copy.step03.exportTsdBtn}</span>
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* TSD Matrix Table */}
-                  <div className="flex-1 overflow-auto min-h-0">
-                    <table className="w-full table-fixed border-collapse text-left text-[12.5px]">
-                      <thead className="bg-[#16191F] text-[#707070] border-b border-[#22262E] sticky top-0 font-mono text-[11px] uppercase z-10">
-                        <tr>
-                          <th className="py-2.5 px-3 w-[88px] border-r border-[#22262E]">Spec ID</th>
-                          <th className="py-2.5 px-2.5 w-[180px] border-r border-[#22262E]">{locale === 'id' ? 'Lapisan Arsitektur' : 'Architecture Layer'}</th>
-                          <th className="py-2.5 px-3 border-r border-[#22262E]">
-                            {locale === 'id' ? 'Pernyataan Kebutuhan Teknis (RFC-2119)' : 'Technical Requirement Statement (RFC-2119)'}
-                          </th>
-                          <th className="py-2.5 px-3 w-[22%] border-r border-[#22262E]">{locale === 'id' ? 'Pola Grep Basis Kode' : 'Codebase Grep Pattern'}</th>
-                          <th className="py-2.5 px-3 w-[18%] border-r border-[#22262E]">{locale === 'id' ? 'Lokasi Berkas Cocok' : 'Matched File Location'}</th>
-                          <th className="py-2.5 px-3 w-[108px]">{locale === 'id' ? 'Status' : 'Status'}</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-[#22262E] bg-[#111317]">
-                        {liveTsdRows.map((t) => (
-                          <tr
-                            key={t.specId}
-                            onClick={() => {
-                              setSelectedTsdRow(t);
-                              openInspectorForEntity(t.specId);
-                            }}
-                            className={`hover:bg-[#16191F] cursor-pointer transition-colors ${
-                              selectedEntityId === t.specId ? 'bg-[#16191F]' : ''
-                            }`}
-                          >
-                            <td className="py-3 px-3 font-mono font-bold text-[#3B82F6] border-r border-[#22262E] whitespace-nowrap align-top">
-                              {t.specId}
-                            </td>
-                            <td className="py-3 px-2.5 font-mono text-[10.5px] text-[#A1A1A1] border-r border-[#22262E] whitespace-nowrap align-top">
-                              <span className="badge-tag px-1.5 py-0.5 bg-[#16191F] border border-[#22262E] text-[#EDEDED]">
-                                {t.layer}
-                              </span>
-                            </td>
-                            <td className="py-3 px-3 text-[#EDEDED] leading-relaxed border-r border-[#22262E] break-words align-top">
-                              {t.statement}
-                            </td>
-                            <td className="py-3 px-3 font-mono text-[10.5px] text-[#38BDF8] border-r border-[#22262E] align-top">
-                              <code className="bg-[#0B0C0E] px-1.5 py-0.5 rounded-[2px] block break-all whitespace-pre-wrap leading-snug">
-                                {t.grepPattern}
-                              </code>
-                            </td>
-                            <td className="py-3 px-3 font-mono text-[11px] text-[#10B981] border-r border-[#22262E] break-all align-top">
-                              {t.matchedFile || 'Pending Scan'}
-                            </td>
-                            <td className="py-3 px-3 whitespace-nowrap align-top">
-                              <span
-                                className={`badge-tag px-1.5 py-0.5 font-bold text-[9px] ${
-                                  t.verificationStatus === 'VERIFIED_IN_CODEBASE'
-                                    ? 'bg-[#059669]/20 text-[#10B981]'
-                                    : 'bg-[#2563EB]/20 text-[#3B82F6]'
-                                }`}
-                              >
-                                {t.verificationStatus === 'VERIFIED_IN_CODEBASE' ? 'VERIFIED' : 'AST MATCHED'}
-                              </span>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              )}
-
-              {/* View 4: Raw ISO Spec Monaco Editor */}
-              {step3SubTab === 'RAW_MARKDOWN' && (
-                <div className="flex-1 bg-[#111317] border border-[#22262E] rounded-[4px] flex flex-col overflow-hidden">
-                  <div className="h-[36px] bg-[#16191F] border-b border-[#22262E] px-4 flex items-center justify-between text-[11px] font-mono text-[#707070]">
-                    <span className="font-bold text-[#EDEDED]">ISO29148_Specification.md</span>
-                    <button
-                      onClick={() => {
-                        const blob = new Blob([rawMarkdownSpec], { type: 'text/markdown;charset=utf-8;' });
-                        const url = URL.createObjectURL(blob);
-                        const link = document.createElement('a');
-                        link.href = url;
-                        link.download = 'ISO29148_Specification.md';
-                        link.click();
-                        appendTerminalLog('[EXPORT] Downloaded ISO 29148 specification document.');
-                      }}
-                      className="flex items-center gap-1 px-2.5 py-1 bg-[#0B0C0E] border border-[#22262E] hover:border-[#3B82F6] text-[#EDEDED] rounded-[2px]"
-                    >
-                      <Download className="h-3 w-3 text-[#3B82F6]" />
-                      <span>Download .md</span>
-                    </button>
-                  </div>
-                  <div className="flex-1">
-                    <MonacoEditor
-                      height="100%"
-                      language="markdown"
-                      theme="vs-dark"
-                      value={rawMarkdownSpec}
-                      onChange={(val) => setRawMarkdownSpec(val || '')}
-                      options={{
-                        minimap: { enabled: false },
-                        fontSize: 13,
-                        fontFamily: 'JetBrains Mono, Menlo, monospace',
-                        lineHeight: 22,
-                        wordWrap: 'on',
-                        scrollBeyondLastLine: false,
-                      }}
-                    />
-                  </div>
-                </div>
-              )}
-            </div>
+            <Step03NormativeSpecsWorkbench
+              locale={locale}
+              copy={copy}
+              activeWorkspace={activeWorkspace}
+              currentTargetUrl={currentTargetUrl}
+              compiledSdlcState={compiledSdlcState}
+              brdMatrixRows={brdMatrixRows}
+              validationRules={validationRules}
+              discoveryResult={discoveryResult}
+              effectiveTargetAppName={effectiveTargetAppName}
+              rawMarkdownSpec={rawMarkdownSpec}
+              setRawMarkdownSpec={setRawMarkdownSpec}
+              openInspectorForEntity={openInspectorForEntity}
+              selectedEntityId={selectedEntityId}
+              selectedTsdRow={selectedTsdRow}
+              setSelectedTsdRow={setSelectedTsdRow}
+              setActiveStep={setActiveStep}
+              setStep2SubTab={setStep2SubTab}
+              appendTerminalLog={appendTerminalLog}
+            />
           )}
 
           {/* =========================================================================
            * STEP 04: ISO 29119 RTM & MANUAL TEST MATRIX (@tanstack/react-table)
            * ========================================================================= */}
           {activeStep === 4 && (
-            <div className="h-full flex flex-col space-y-4">
-              {/* Canvas Header */}
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-3 border-b border-[#22262E] shrink-0">
-                <div>
-                  <h1 className="text-[18px] font-bold text-[#EDEDED] tracking-tight">
-                    {copy.step04.title}
-                  </h1>
-                  <p className="text-[12px] text-[#707070] font-mono mt-0.5">
-                    {copy.step04.subtitle}
-                  </p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={handleRecaptureScreenshots}
-                    disabled={isRecapturingScreenshots}
-                    className="flex items-center gap-1.5 px-3 py-1.5 bg-[#171A21] hover:bg-[#1E232B] disabled:opacity-50 text-[#EDEDED] border border-[#2E3440] hover:border-[#388BFD] text-[11px] font-mono rounded transition-colors shadow-sm cursor-pointer"
-                    title={locale === 'id' ? 'Jalankan Playwright crawler untuk mengambil ulang screenshot modul beresolusi tinggi' : 'Re-run headless Playwright crawler to capture high-definition real screenshots for all discovered modules'}
-                  >
-                    <Camera className={`w-3.5 h-3.5 text-[#388BFD] ${isRecapturingScreenshots ? 'animate-pulse' : ''}`} />
-                    <span>{isRecapturingScreenshots ? (locale === 'id' ? 'Memotret Ulang...' : 'Re-Capturing...') : (locale === 'id' ? 'Potret Ulang Screenshot' : 'Re-Capture Screenshots')}</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* 100% Full-Width Spreadsheet Grid */}
-              <div className="flex-1 bg-[#111317] border border-[#22262E] rounded-[4px] overflow-hidden">
-                <RtmSpreadsheetGrid
-                  data={
-                    rtmScenarioFilter === 'ALL'
-                      ? rtmRows
-                      : rtmRows.filter((r) => r.scenarioType === rtmScenarioFilter)
-                  }
-                  testScenarios={qaWorkbook.testScenarios}
-                  bugReports={qaWorkbook.bugReports}
-                  uatFlows={qaWorkbook.uatFlows}
-                  featureModules={qaWorkbook.featureModules}
-                  dataDictionary={compiledSdlcState?.knowledgeGraphSummary?.azDocumentationLibrary?.book2BusinessAnalyst?.masterDataDictionary || []}
-                  appName={effectiveTargetAppName}
-                  targetUrl={currentTargetUrl}
-                  selectedRowId={selectedRtmRow?.testId}
-                  onRowSelect={(row) => {
-                    setSelectedRtmRow(row);
-                    openInspectorForEntity(row.testId);
-                    appendTerminalLog(`[RTM] Selected Test Case ${row.testId} [${row.scenarioType}]`);
-                  }}
-                  onUpdateBugStatus={handleUpdateBugStatus}
-                  onUpdateUat={handleUpdateUat}
-                  onSaveOverridesToVault={handleSaveQaOverridesToVault}
-                  hasUnsavedOverrides={hasUnsavedQaOverrides}
-                  compiledState={compiledSdlcState}
-                  onMergeChangeRequest={handleMergeChangeRequest}
-                />
-              </div>
-            </div>
+            <Step04RtmWorkbench
+              locale={locale}
+              copy={copy}
+              handleRecaptureScreenshots={handleRecaptureScreenshots}
+              isRecapturingScreenshots={isRecapturingScreenshots}
+              rtmScenarioFilter={rtmScenarioFilter}
+              rtmRows={rtmRows}
+              qaWorkbook={qaWorkbook}
+              compiledSdlcState={compiledSdlcState}
+              effectiveTargetAppName={effectiveTargetAppName}
+              currentTargetUrl={currentTargetUrl}
+              selectedRtmRow={selectedRtmRow}
+              setSelectedRtmRow={setSelectedRtmRow}
+              openInspectorForEntity={openInspectorForEntity}
+              appendTerminalLog={appendTerminalLog}
+              handleUpdateBugStatus={handleUpdateBugStatus}
+              handleUpdateUat={handleUpdateUat}
+              handleSaveQaOverridesToVault={handleSaveQaOverridesToVault}
+              hasUnsavedQaOverrides={hasUnsavedQaOverrides}
+              handleMergeChangeRequest={handleMergeChangeRequest}
+            />
           )}
 
           {/* =========================================================================
            * STEP 05: TRI-MODAL TECHNICAL AUTO-DISCOVERY (morluto/rea Engine)
            * ========================================================================= */}
           {activeStep === 5 && (
-            <div className="h-full flex flex-col space-y-4">
-              {/* Canvas Header & Sub-View Switcher Pill */}
-              <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-2.5 pb-3 border-b border-[#22262E]">
-                <div>
-                  <h1 className="text-[18px] font-bold text-[#EDEDED] tracking-tight">
-                    {copy.step05.title}
-                  </h1>
-                  <p className="text-[12px] text-[#707070] font-mono mt-0.5">
-                    {copy.step05.subtitle}
-                  </p>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2 self-start">
-                  <button
-                    type="button"
-                    onClick={handleRecaptureScreenshots}
-                    disabled={isRecapturingScreenshots}
-                    className="flex items-center gap-1.5 px-3 py-1 bg-[#171A21] hover:bg-[#1E232B] disabled:opacity-50 text-[#EDEDED] border border-[#2E3440] hover:border-[#388BFD] text-[11px] font-mono rounded transition-colors shadow-sm cursor-pointer"
-                    title={locale === 'id' ? 'Jalankan Playwright crawler untuk mengambil ulang screenshot modul beresolusi tinggi' : 'Re-run headless Playwright crawler to capture high-definition real screenshots for all discovered modules'}
-                  >
-                    <Camera className={`w-3.5 h-3.5 text-[#388BFD] ${isRecapturingScreenshots ? 'animate-pulse' : ''}`} />
-                    <span>{isRecapturingScreenshots ? (locale === 'id' ? 'Memotret Ulang...' : 'Re-Capturing...') : (locale === 'id' ? 'Potret Ulang Screenshot' : 'Re-Capture Screenshots')}</span>
-                  </button>
-
-                  <div className="flex flex-wrap items-center bg-[#111317] border border-[#22262E] p-0.5 rounded-[4px] gap-2 text-[11px] font-mono">
-                    <div className="flex items-center gap-0.5">
-                      <button
-                        type="button"
-                        onClick={() => setStep5SubTab('API_EXPLORER')}
-                        className={`px-2.5 py-1 rounded-[3px] transition-colors cursor-pointer whitespace-nowrap ${
-                          step5SubTab === 'API_EXPLORER'
-                            ? 'bg-[#2563EB] text-white font-semibold'
-                            : 'text-[#A1A1A1] hover:text-[#EDEDED]'
-                        }`}
-                      >
-                        {copy.step05.tabApi}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setStep5SubTab('ERD_CANVAS')}
-                        className={`px-2.5 py-1 rounded-[3px] transition-colors cursor-pointer whitespace-nowrap ${
-                          step5SubTab === 'ERD_CANVAS'
-                            ? 'bg-[#2563EB] text-white font-semibold'
-                            : 'text-[#A1A1A1] hover:text-[#EDEDED]'
-                        }`}
-                      >
-                        {copy.step05.tabErd}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setStep5SubTab('DOM_MAP')}
-                        className={`px-2.5 py-1 rounded-[3px] transition-colors cursor-pointer whitespace-nowrap ${
-                          step5SubTab === 'DOM_MAP'
-                            ? 'bg-[#2563EB] text-white font-semibold'
-                            : 'text-[#A1A1A1] hover:text-[#EDEDED]'
-                        }`}
-                      >
-                        {copy.step05.tabDom}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setStep5SubTab('BUNDLE_VAULT')}
-                        className={`px-2.5 py-1 rounded-[3px] transition-colors cursor-pointer whitespace-nowrap ${
-                          step5SubTab === 'BUNDLE_VAULT'
-                            ? 'bg-[#2563EB] text-white font-semibold'
-                            : 'text-[#A1A1A1] hover:text-[#EDEDED]'
-                        }`}
-                      >
-                        {copy.step05.tabVault}
-                      </button>
-                    </div>
-
-                    {/* Concise Telemetry Stats Badge */}
-                    <div className="flex items-center gap-1.5 text-[10.5px] px-2 py-0.5 bg-[#0B0C0E] border border-white/[0.06] rounded text-zinc-400 shrink-0">
-                      <span className="text-emerald-400 font-semibold tabular-nums">
-                        {discoveryResult.apiEndpoints?.length || 0} APIs
-                      </span>
-                      <span className="text-zinc-600">•</span>
-                      <span className="text-zinc-200 tabular-nums">
-                        {discoveryResult.databaseTables?.length || 0} {discoveryResult.branchOrDatabase === 'crawled:har' ? 'Table Inferred' : 'Tables'}
-                      </span>
-                      <span className="text-zinc-600">•</span>
-                      <span className="text-sky-400 tabular-nums">
-                        {discoveryResult.domTraceability?.length || 0} Selectors
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Interactive Session Live Status Panel in Step 5 */}
-              {/* Live Human Recording Status Panel in Step 5 */}
-              {interactiveSession.isRunning && (
-                <div className="bg-[#111317] border border-[#059669]/50 p-3 rounded-[4px] font-mono text-[11.5px] flex flex-col md:flex-row md:items-center justify-between gap-3 shrink-0">
-                  <div className="flex items-center gap-3">
-                    <div className="h-2.5 w-2.5 rounded-full bg-[#10B981] animate-ping shrink-0" />
-                    <div className="flex flex-col">
-                      <span className="font-bold text-[#34D399]">
-                        {copy.step01.liveSessionTitle} — Pages: <span className="tabular-nums">{interactiveSession.pagesCount}</span> | APIs: <span className="tabular-nums">{interactiveSession.apisCount}</span> | Controls: <span className="tabular-nums">{interactiveSession.inputsCount + interactiveSession.tablesCount}</span>
-                      </span>
-                      <span className="text-[10.5px] text-[#A1A1A1] mt-0.5">
-                        {interactiveSession.status === 'ROBOT_EXPLORING'
-                          ? copy.step01.liveSessionExploring
-                          : copy.step01.liveSessionPassive}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <button
-                      type="button"
-                      onClick={handleTriggerRobotExploration}
-                      disabled={interactiveSession.status === 'ROBOT_EXPLORING'}
-                      className="h-8 px-3 bg-[#1E293B] hover:bg-[#334155] disabled:opacity-50 text-[#F59E0B] border border-[#F59E0B]/40 rounded-[3px] font-bold text-[11px] flex items-center gap-1.5 cursor-pointer transition-colors"
-                    >
-                      <Cpu className="h-3.5 w-3.5" />
-                      <span>{copy.step01.autoTraverseBtn}</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={handleFinishInteractiveSession}
-                      className="h-8 px-3 bg-[#059669] hover:bg-[#047857] text-white rounded-[3px] font-bold text-[11px] flex items-center gap-1.5 cursor-pointer transition-colors"
-                    >
-                      <Check className="h-3.5 w-3.5" />
-                      <span>{copy.step01.finishCompileBtn}</span>
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {/* Ingestion Control Toolbar (Mode A: Git, Mode B: Local, Mode C: Staging) */}
-              <TriModalDiscoveryToolbar
-                onLaunchInteractiveLogin={handleStartHumanSession}
-                onDiscover={async (params) => {
-                  appendTerminalLog(`[DISCOVERY] Executing ${params.mode} scan...`);
-                  if (params.mode === 'MODE_A_GIT' && params.gitConfig) {
-                    appendTerminalLog(
-                      `[GIT CLONE] Cloning ${params.gitConfig.repositoryUrl} (${params.gitConfig.branch})...`
-                    );
-                    try {
-                      const res = await fetchWithTimeout(
-                        '/api/discovery/git-connect',
-                        {
-                          method: 'POST',
-                          headers: { 'Content-Type': 'application/json' },
-                          body: JSON.stringify({
-                            repositoryUrl: params.gitConfig.repositoryUrl,
-                            branchOrPr: params.gitConfig.branch,
-                            authToken: params.gitConfig.authToken,
-                          }),
-                        },
-                        45000
-                      );
-                      if (res.ok) {
-                        const json = await res.json();
-                        if (json.data) {
-                          if (json.data.compiledState) {
-                            applyCompiledSdlcState(json.data.compiledState);
-                          } else {
-                            setDiscoveryResult(json.data);
-                          }
-                          appendTerminalLog(
-                            `[DISCOVERY] SUCCESS: AST extracted ${json.data.apiEndpoints.length} routes, ${json.data.databaseTables.length} tables.`
-                          );
-                        }
-                      }
-                    } catch {
-                      appendTerminalLog(`[DISCOVERY] Local heuristic AST scan completed.`);
-                    }
-                  } else if (params.mode === 'MODE_B_LOCAL' && params.localConfig) {
-                    appendTerminalLog(`[LOCAL AST] Parsing directory ${params.localConfig.targetPath}...`);
-                  } else if (params.mode === 'MODE_C_STAGING' && params.stagingConfig) {
-                    const stg = params.stagingConfig as StagingDiscoveryWithAuthConfig;
-                    const target = (stg.stagingUrl || '').trim();
-                    if (!target) {
-                      appendTerminalLog('[DISCOVERY NOTICE] Staging URL tidak boleh kosong.');
-                      return;
-                    }
-                    setBlindTargetUrl(target);
-                    setIsBlindCrawling(true);
-                    try {
-                      const res = await fetchWithTimeout(
-                        '/api/discovery/blind-crawl',
-                        {
-                          method: 'POST',
-                          headers: { 'Content-Type': 'application/json' },
-                          body: JSON.stringify({
-                            targetUrl: target,
-                            authType:
-                              stg.username && stg.password && stg.authType !== 'BEARER_COOKIE'
-                                ? 'LOGIN_FORM'
-                                : stg.authType || 'NONE',
-                            username: stg.username,
-                            password: stg.password,
-                            accessRoleOrTenant: stg.accessRoleOrTenant,
-                            authHeaderOrCookie: stg.authHeaderOrCookie,
-                            crawlDepth: 'FULL_DOM_JS_AST',
-                            captureHar: true,
-                          }),
-                        },
-                        150000
-                      );
-                      const json = await res.json();
-                      if (res.ok && json.success && json.data) {
-                        setBlindCrawlResult(json.data);
-                        const compiled = synthesizeFullSdlcFromCrawl(json.data, rawMoMNotes);
-                        applyCompiledSdlcState(compiled);
-                        appendTerminalLog(
-                          `[DISCOVERY] SUCCESS: Harvested ${compiled.discoveryResult.apiEndpoints.length} routes from ${target}.`
-                        );
-                      } else {
-                        appendTerminalLog(`[DISCOVERY NOTICE] ${json.error || 'Staging crawl completed with partial telemetry.'}`);
-                      }
-                    } catch (err: unknown) {
-                      const msg = err instanceof Error ? err.message : String(err);
-                      appendTerminalLog(`[DISCOVERY NOTICE] ${msg}`);
-                    } finally {
-                      setIsBlindCrawling(false);
-                    }
-                  }
-                }}
-                onArchiveUploaded={(telemetry, result) => {
-                  const resExt = result as typeof result & { compiledState?: CompiledSdlcState };
-                  if (resExt?.compiledState) {
-                    applyCompiledSdlcState(resExt.compiledState);
-                  } else {
-                    setDiscoveryResult(result);
-                  }
-                  appendTerminalLog(
-                    `[ARCHIVE] Ingested ${telemetry.filename} (${telemetry.sizeFormatted}) — ${telemetry.extractedFilesCount} AST files parsed.`
-                  );
-                }}
-                isScanning={isBlindCrawling}
-                lastResult={discoveryResult}
-              />
-
-              {/* View 1: API Contract Explorer */}
-              {step5SubTab === 'API_EXPLORER' && (
-                <div className="flex-1 bg-[#111317] border border-[#22262E] rounded-[4px] overflow-hidden">
-                  <ApiContractExplorer
-                    endpoints={discoveryResult.apiEndpoints}
-                    openApiSpec={discoveryResult.openApiSpec}
-                    targetUrl={currentTargetUrl}
-                    onAppendLog={appendTerminalLog}
-                    selectedEndpointId={selectedDiscoveredEndpoint?.id}
-                    onEndpointSelect={(ep) => {
-                      setSelectedDiscoveredEndpoint(ep);
-                      openInspectorForEntity(ep.id);
-                      appendTerminalLog(`[API EXPLORER] Selected endpoint ${ep.method} ${ep.path}`);
-                    }}
-                  />
-                </div>
-              )}
-
-              {/* View 2: Database Schema ERD Canvas */}
-              {step5SubTab === 'ERD_CANVAS' && (
-                <div className="flex-1 bg-[#0E1015] border border-[#22262E] rounded-[4px] overflow-hidden">
-                  <DatabaseErdCanvas
-                    tables={discoveryResult.databaseTables}
-                    selectedTableId={selectedErdTable?.id}
-                    onTableSelect={(tbl) => {
-                      setSelectedErdTable(tbl);
-                      openInspectorForEntity(tbl.tableName);
-                      appendTerminalLog(`[ERD] Selected table schema ${tbl.tableName}`);
-                    }}
-                  />
-                </div>
-              )}
-
-              {/* View 3: DOM Traceability Map */}
-              {step5SubTab === 'DOM_MAP' && (
-                <div className="flex-1 bg-[#111317] border border-[#22262E] rounded-[4px] overflow-hidden">
-                  <DomTraceabilityMap
-                    bindings={discoveryResult.domTraceability}
-                    selectedBindingId={selectedDomBinding?.bindingId}
-                    onSelectBinding={(b) => {
-                      setSelectedDomBinding(b);
-                      openInspectorForEntity(b.bindingId);
-                      appendTerminalLog(`[DOM] Selected selector binding ${b.domSelector}`);
-                    }}
-                  />
-                </div>
-              )}
-
-              {/* View 4: Decompiled Client AST & Leaked Secret Vault */}
-              {step5SubTab === 'BUNDLE_VAULT' && (
-                <div className="flex-1 overflow-hidden min-h-0">
-                  <DecompiledBundleVault
-                    appName={effectiveTargetAppName}
-                    targetUrl={currentTargetUrl}
-                    discoveredJsChunks={blindCrawlResult?.discoveredJsChunks}
-                    extractedApis={discoveryResult.apiEndpoints}
-                    initialResult={compiledSdlcState?.deepUnpackResult}
-                    onAppendLog={appendTerminalLog}
-                  />
-                </div>
-              )}
-            </div>
+            <Step05TechnicalDiscoveryWorkbench
+              copy={copy}
+              locale={locale}
+              handleRecaptureScreenshots={handleRecaptureScreenshots}
+              isRecapturingScreenshots={isRecapturingScreenshots}
+              step5SubTab={step5SubTab}
+              setStep5SubTab={setStep5SubTab}
+              discoveryResult={discoveryResult}
+              interactiveSession={interactiveSession}
+              handleTriggerRobotExploration={handleTriggerRobotExploration}
+              handleFinishInteractiveSession={handleFinishInteractiveSession}
+              handleStartHumanSession={handleStartHumanSession}
+              appendTerminalLog={appendTerminalLog}
+              fetchWithTimeout={fetchWithTimeout}
+              applyCompiledSdlcState={applyCompiledSdlcState}
+              setDiscoveryResult={setDiscoveryResult}
+              setBlindTargetUrl={setBlindTargetUrl}
+              setIsBlindCrawling={setIsBlindCrawling}
+              isBlindCrawling={isBlindCrawling}
+              setBlindCrawlResult={setBlindCrawlResult}
+              blindCrawlResult={blindCrawlResult}
+              rawMoMNotes={rawMoMNotes}
+              currentTargetUrl={currentTargetUrl}
+              effectiveTargetAppName={effectiveTargetAppName}
+              selectedDiscoveredEndpoint={selectedDiscoveredEndpoint}
+              setSelectedDiscoveredEndpoint={setSelectedDiscoveredEndpoint}
+              selectedErdTable={selectedErdTable}
+              setSelectedErdTable={setSelectedErdTable}
+              selectedDomBinding={selectedDomBinding}
+              setSelectedDomBinding={setSelectedDomBinding}
+              openInspectorForEntity={openInspectorForEntity}
+              compiledSdlcState={compiledSdlcState}
+            />
           )}
 
           {/* =========================================================================
@@ -3411,7 +2377,7 @@ ${brdMatrixRows.map((r) => `| ${r.ruleId} | ${r.category} | ${r.statement.replac
                   <h1 className="text-[18px] font-bold text-[#EDEDED] tracking-tight">
                     {copy.step06.title}
                   </h1>
-                  <p className="text-[12px] text-[#707070] font-mono mt-0.5">
+                  <p className="text-[12px] text-[#94A3B8] font-mono mt-0.5">
                     {copy.step06.subtitle}
                   </p>
                 </div>
@@ -3422,7 +2388,7 @@ ${brdMatrixRows.map((r) => `| ${r.ruleId} | ${r.category} | ${r.statement.replac
                       <span className="badge-tag px-2 py-0.5 bg-[#707070]/15 text-[#A1A1A1] border border-[#707070] text-[11px] font-bold tabular-nums">
                         {auditResult.summary.baselineMatchCount ?? auditResult.summary.totalAudited} BASELINE
                       </span>
-                      <span className="badge-tag px-2 py-0.5 bg-[#707070]/10 text-[#707070] border border-[#707070]/40 text-[11px] font-mono">
+                      <span className="badge-tag px-2 py-0.5 bg-[#707070]/10 text-[#94A3B8] border border-[#707070]/40 text-[11px] font-mono">
                         Kepatuhan: N/A — tidak ada baseline requirement
                       </span>
                     </>
@@ -3506,7 +2472,7 @@ ${brdMatrixRows.map((r) => `| ${r.ruleId} | ${r.category} | ${r.statement.replac
                       <span>🩹</span>
                       <span>Contoh Patch (ilustratif)</span>
                     </a>
-                    <div className="text-[11px] font-mono text-[#707070] hidden 2xl:inline whitespace-nowrap">
+                    <div className="text-[11px] font-mono text-[#94A3B8] hidden 2xl:inline whitespace-nowrap">
                       {copy.step08.subtitle}
                     </div>
                   </div>
@@ -3598,7 +2564,7 @@ ${brdMatrixRows.map((r) => `| ${r.ruleId} | ${r.category} | ${r.statement.replac
                     <span>🩹</span>
                     <span>Contoh Patch (ilustratif)</span>
                   </a>
-                  <p className="text-[11.5px] text-[#707070] font-mono truncate hidden xl:inline">{copy.step09.subtitle}</p>
+                  <p className="text-[11.5px] text-[#94A3B8] font-mono truncate hidden xl:inline">{copy.step09.subtitle}</p>
                 </div>
               </div>
               <OwaspDastWorkbench
@@ -3627,7 +2593,7 @@ ${brdMatrixRows.map((r) => `| ${r.ruleId} | ${r.category} | ${r.statement.replac
                     ISO/IEC 29119-2 · SMT-LIB v2
                   </span>
                 </div>
-                <p className="text-[11.5px] text-[#707070] font-mono truncate">{copy.step10.subtitle}</p>
+                <p className="text-[11.5px] text-[#94A3B8] font-mono truncate">{copy.step10.subtitle}</p>
               </div>
               <SmtFormalVerifierWorkbench
                 appName={effectiveTargetAppName}
@@ -3656,7 +2622,7 @@ ${brdMatrixRows.map((r) => `| ${r.ruleId} | ${r.category} | ${r.statement.replac
                     ISO/IEC/IEEE 42010 ARB
                   </span>
                 </div>
-                <p className="text-[11.5px] text-[#707070] font-mono truncate">{copy.step11.subtitle}</p>
+                <p className="text-[11.5px] text-[#94A3B8] font-mono truncate">{copy.step11.subtitle}</p>
               </div>
               <DelphiConsensusWorkbench
                 appName={effectiveTargetAppName}
@@ -3722,290 +2688,23 @@ ${brdMatrixRows.map((r) => `| ${r.ruleId} | ${r.category} | ${r.statement.replac
         {/* =========================================================================
          * 3. CONTEXTUAL RIGHT INSPECTOR DRAWER (420px Width, Closed by Default)
          * ========================================================================= */}
-        {isInspectorOpen && (
-          <aside className="w-[420px] min-w-[420px] max-w-[420px] h-full bg-[#111317] border-l border-[#22262E] flex flex-col z-20 select-none shrink-0 shadow-2xl">
-            {/* Inspector Top Bar with Prominent [X] Close Button */}
-            <div className="h-[44px] min-h-[44px] px-4 bg-[#16191F] border-b border-[#22262E] flex items-center justify-between font-mono text-[12px]">
-              <div className="flex items-center gap-2">
-                <Sliders className="h-4 w-4 text-[#3B82F6]" />
-                <span className="font-bold text-[#EDEDED]">{copy.inspector.title}</span>
-                <span className="badge-tag px-1.5 py-0.5 bg-[#2563EB]/20 text-[#3B82F6] font-bold text-[10px]">
-                  {selectedEntityId}
-                </span>
-              </div>
-              <button
-                onClick={() => setIsInspectorOpen(false)}
-                className="p-1 hover:bg-[#22262E] rounded text-[#A1A1A1] hover:text-white transition-colors cursor-pointer"
-                title={copy.inspector.closeTitle}
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            {/* Inspector Body Content */}
-            <div className="flex-1 overflow-y-auto p-4 space-y-4 font-mono text-[12px]">
-              {/* Context 1: Steps 01–03 (Requirement Metadata & Validation Constraints ONLY) */}
-              {activeStep <= 3 && (
-                <div className="space-y-4">
-                  <div className="p-3 bg-[#0B0C0E] border border-[#22262E] rounded-[3px] space-y-2">
-                    <div className="text-[10px] text-[#707070] uppercase font-bold">Requirement Identity:</div>
-                    <div className="text-[13px] font-bold text-[#EDEDED]">{selectedEntityId}</div>
-                    <div className="text-[11.5px] text-[#A1A1A1] leading-relaxed">
-                      {brdMatrixRows.find((r) => r.ruleId === selectedEntityId)?.statement ||
-                        validationRules.find((v) => v.ruleId === selectedEntityId)?.exactUiErrorString ||
-                        extractedEntities.find((e) => e.identifier === selectedEntityId)?.label ||
-                        'System normative requirement definition'}
-                    </div>
-                  </div>
-
-                  {/* Validation Constraints (VR-xx) */}
-                  <div className="p-3 bg-[#0B0C0E] border border-[#22262E] rounded-[3px] space-y-2">
-                    <div className="text-[10px] text-[#D97706] uppercase font-bold">Validation Contract (VR):</div>
-                    <div className="space-y-1.5 text-[11.5px]">
-                      <div>
-                        <span className="text-[#707070]">Constraint: </span>
-                        <code className="text-[#3B82F6]">
-                          {validationRules.find((v) => v.ruleId === selectedEntityId)?.constraintExpression ||
-                            'value >= 50.00'}
-                        </code>
-                      </div>
-                      <div>
-                        <span className="text-[#707070]">HTTP Status: </span>
-                        <span className="text-[#DC2626] font-bold">
-                          {validationRules.find((v) => v.ruleId === selectedEntityId)?.httpStatus || 422} Unprocessable
-                        </span>
-                      </div>
-                      <div>
-                        <span className="text-[#707070]">Exact UI Copy: </span>
-                        <span className="text-[#EDEDED] italic">
-                          &ldquo;
-                          {validationRules.find((v) => v.ruleId === selectedEntityId)?.exactUiErrorString ||
-                            'Cart minimum spend of $50.00 required.'}
-                          &rdquo;
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Bi-Directional Traceability Links */}
-                  <div className="p-3 bg-[#0B0C0E] border border-[#22262E] rounded-[3px] space-y-1.5 text-[11px]">
-                    <div className="text-[10px] text-[#059669] uppercase font-bold">Traceability Chain:</div>
-                    <div className="text-[#EDEDED]">
-                      <span className="text-[#3B82F6]">BR-01</span> ➔{' '}
-                      <span className="text-[#059669]">US-01</span> ➔{' '}
-                      <span className="text-[#D97706]">VR-01</span> ➔{' '}
-                      <span className="text-[#8B5CF6]">TC-001</span>
-                    </div>
-                  </div>
-
-                  {/* TSD / TRD Code Grep Verification Inspector */}
-                  {selectedTsdRow && (
-                    <div className="p-3 bg-[#0B0C0E] border border-[#22262E] rounded-[3px] space-y-2">
-                      <div className="flex items-center justify-between">
-                        <span className="text-[10px] text-[#3B82F6] uppercase font-bold">TSD / TRD Code Grep Spec:</span>
-                        <span className="badge-tag px-1.5 py-0.2 bg-[#2563EB]/20 text-[#3B82F6] font-bold text-[9px]">
-                          {selectedTsdRow.specId}
-                        </span>
-                      </div>
-                      <div className="text-[11px] text-[#EDEDED] font-sans font-bold leading-snug">
-                        {selectedTsdRow.title}
-                      </div>
-                      <div className="text-[10.5px] text-[#A1A1A1] font-sans">
-                        {selectedTsdRow.statement}
-                      </div>
-                      <div className="pt-1 border-t border-[#22262E] space-y-1 text-[10.5px]">
-                        <span className="text-[#707070] text-[9.5px] uppercase font-bold block">AST Grep Pattern:</span>
-                        <code className="text-[#38BDF8] bg-[#16191F] px-1.5 py-0.5 rounded-[2px] block break-all">
-                          {selectedTsdRow.grepPattern}
-                        </code>
-                        <span className="text-[#707070] text-[9.5px] uppercase font-bold block pt-1">Matched Location:</span>
-                        <span className="text-[#10B981] font-bold block">
-                          {selectedTsdRow.matchedFile || 'Pending Codebase Grep Scan'}
-                        </span>
-                        {selectedTsdRow.matchedSnippet && (
-                          <pre className="text-[9.5px] text-[#EDEDED] bg-[#16191F] p-1.5 rounded-[2px] overflow-x-auto whitespace-pre-wrap">
-                            {selectedTsdRow.matchedSnippet}
-                          </pre>
-                        )}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {/* Context 2: Step 04 (ISO/IEC/IEEE 29119-4 Deep Manual Spec & Gherkin Inspector) */}
-              {activeStep === 4 && (
-                <div className="space-y-4 flex flex-col font-mono text-[11.5px]">
-                  {/* SECTION A: ISO 29119-4 Manual Test Specification Card */}
-                  <div className="space-y-3">
-                    <div className="p-3 bg-[#0B0C0E] border border-[#22262E] rounded-[3px] space-y-2">
-                      <div className="flex items-center justify-between">
-                        <span className="text-[10px] text-[#707070] uppercase font-bold">{copy.inspector.manualSpecHeader}</span>
-                        <span className="badge-tag px-1.5 py-0.5 bg-[#2563EB]/20 text-[#3B82F6] font-bold text-[10px]">
-                          {selectedRtmRow.testId}
-                        </span>
-                      </div>
-                      <div className="text-[12.5px] font-sans font-bold text-[#EDEDED] leading-snug">
-                        {selectedRtmRow.testTitle}
-                      </div>
-                      <div className="flex flex-wrap items-center gap-1.5 text-[10.5px]">
-                        <span className="text-[#707070]">Scenario:</span>
-                        <span className="px-1.5 py-0.2 bg-[#16191F] border border-[#22262E] text-[#EDEDED] rounded-[2px] font-bold">
-                          {selectedRtmRow.scenarioType}
-                        </span>
-                        <span className="text-[#707070]">Refs:</span>
-                        <span className="text-[#3B82F6] font-bold">{selectedRtmRow.brdRef}</span>
-                        <span className="text-[#707070]">/</span>
-                        <span className="text-[#D97706] font-bold">{selectedRtmRow.validationRef}</span>
-                      </div>
-                    </div>
-
-                    {/* Objective & Preconditions */}
-                    <div className="p-3 bg-[#0B0C0E] border border-[#22262E] rounded-[3px] space-y-2 text-[11px]">
-                      <div>
-                        <span className="text-[10px] text-[#707070] uppercase font-bold block">{copy.inspector.objective}</span>
-                        <p className="text-[#EDEDED] font-sans text-[11.5px] mt-0.5 leading-relaxed">
-                          {selectedRtmRow.objective || selectedRtmRow.testTitle}
-                        </p>
-                      </div>
-                      <div className="pt-1 border-t border-[#22262E]">
-                        <span className="text-[10px] text-[#707070] uppercase font-bold block">{copy.inspector.preconditions}</span>
-                        <p className="text-[#A1A1A1] font-sans text-[11px] mt-0.5">
-                          {selectedRtmRow.preconditions}
-                        </p>
-                      </div>
-                    </div>
-
-                    {/* Step-by-Step Numbered Execution Table */}
-                    {selectedRtmRow.manualSteps && selectedRtmRow.manualSteps.length > 0 && (
-                      <div className="p-3 bg-[#0B0C0E] border border-[#22262E] rounded-[3px] space-y-2">
-                        <div className="text-[10px] text-[#3B82F6] uppercase font-bold">
-                          {copy.inspector.executionSteps} ({selectedRtmRow.manualSteps.length}):
-                        </div>
-                        <div className="space-y-1.5">
-                          {selectedRtmRow.manualSteps.map((st) => (
-                            <div
-                              key={st.stepNumber}
-                              className="p-2 bg-[#111317] border border-[#22262E] rounded-[2px] text-[10.5px] space-y-1 font-sans"
-                            >
-                              <div className="flex items-center gap-1.5 font-mono text-[10px]">
-                                <span className="h-4 w-4 bg-[#2563EB] text-white rounded-full flex items-center justify-center font-bold">
-                                  {st.stepNumber}
-                                </span>
-                                <strong className="text-[#EDEDED]">{st.action}</strong>
-                              </div>
-                              <div className="font-mono text-[10px] text-[#38BDF8] break-all">
-                                Input: {st.testData}
-                              </div>
-                              <div className="text-[#A1A1A1] text-[10.5px]">
-                                Expected: {st.expectedResult}
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Expected 3-Layer Verification (UI, API, DB) */}
-                    <div className="p-3 bg-[#0B0C0E] border border-[#22262E] rounded-[3px] space-y-2">
-                      <div className="text-[10px] text-[#059669] uppercase font-bold">
-                        {copy.inspector.expected3Layer}
-                      </div>
-                      <div className="space-y-1.5 text-[10.5px]">
-                        <div className="p-1.5 bg-[#111317] border border-[#22262E] rounded-[2px]">
-                          <span className="text-[#3B82F6] font-bold block font-mono">1. UI Client Result:</span>
-                          <span className="text-[#EDEDED] font-sans">
-                            {selectedRtmRow.expected3LayerVerification?.uiResult || selectedRtmRow.expectedOutcome}
-                          </span>
-                        </div>
-                        <div className="p-1.5 bg-[#111317] border border-[#22262E] rounded-[2px]">
-                          <span className="text-[#D97706] font-bold block font-mono">2. HTTP API Contract:</span>
-                          <span className="text-[#EDEDED] font-sans">
-                            {selectedRtmRow.expected3LayerVerification?.apiResponse || 'Endpoint returns validated HTTP schema'}
-                          </span>
-                        </div>
-                        <div className="p-1.5 bg-[#111317] border border-[#22262E] rounded-[2px]">
-                          <span className="text-[#10B981] font-bold block font-mono">3. Database &amp; Concurrency:</span>
-                          <span className="text-[#EDEDED] font-sans">
-                            {selectedRtmRow.expected3LayerVerification?.databaseOutcome || 'Zero orphan locks, row-level transaction isolated'}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                    {selectedRtmRow.actualObservedResult && (
-                      <div className="p-3 bg-[#0B0C0E] border border-[#22262E] rounded-[3px] space-y-1.5">
-                        <div className="flex items-center justify-between">
-                          <span className="text-[10px] text-[#3B82F6] uppercase font-bold">
-                            {copy.inspector.actualLiveResult} ({selectedRtmRow.moduleName || 'Core'}):
-                          </span>
-                          {selectedRtmRow.executionVerdict && (
-                            <span
-                              className={`px-1.5 py-0.5 rounded-[2px] text-[9.5px] font-bold ${
-                                selectedRtmRow.executionVerdict === 'FAILED'
-                                  ? 'bg-[#DC2626]/20 text-[#EF4444]'
-                                  : selectedRtmRow.executionVerdict === 'WARNING'
-                                  ? 'bg-[#D97706]/20 text-[#F59E0B]'
-                                  : 'bg-[#059669]/20 text-[#10B981]'
-                              }`}
-                            >
-                              {selectedRtmRow.executionVerdict}
-                            </span>
-                          )}
-                        </div>
-                        <p className="text-[#EDEDED] font-sans text-[11px] leading-relaxed">
-                          {selectedRtmRow.actualObservedResult}
-                        </p>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* SECTION B: Cucumber Gherkin (.feature) Monaco Editor */}
-                  <div className="flex flex-col bg-[#0B0C0E] border border-[#22262E] rounded-[3px] overflow-hidden min-h-[220px]">
-                    <div className="h-[28px] bg-[#16191F] border-b border-[#22262E] px-3 flex items-center justify-between text-[10px] text-[#707070]">
-                      <span className="font-bold text-[#EDEDED]">{copy.inspector.gherkinTitle}</span>
-                      <button
-                        onClick={() => {
-                          navigator.clipboard.writeText(selectedRtmRow.gherkinSnippet);
-                          setIsCopiedGherkin(true);
-                          setTimeout(() => setIsCopiedGherkin(false), 2000);
-                        }}
-                        className="flex items-center gap-1 text-[#3B82F6] hover:text-[#60A5FA] cursor-pointer"
-                      >
-                        {isCopiedGherkin ? <Check className="h-3 w-3 text-[#059669]" /> : <Copy className="h-3 w-3" />}
-                        <span>{isCopiedGherkin ? copy.inspector.copied : copy.inspector.copyGherkin}</span>
-                      </button>
-                    </div>
-                    <div className="h-[180px]">
-                      <MonacoEditor
-                        height="100%"
-                        language="ini"
-                        theme="vs-dark"
-                        value={selectedRtmRow.gherkinSnippet}
-                        options={{
-                          readOnly: true,
-                          minimap: { enabled: false },
-                          fontSize: 11,
-                          fontFamily: 'JetBrains Mono, Menlo, monospace',
-                          lineNumbers: 'off',
-                          scrollBeyondLastLine: false,
-                        }}
-                      />
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* Context 3: Steps 05–07 (AST Source, Root-Cause Bottleneck & 1-Click SQL Remediation) */}
-              {activeStep >= 5 && (
-                <RunnerStageInspector
-                  selectedRunnerStage={selectedRunnerStage}
-                  selectedEntityId={selectedEntityId}
-                  onAppendLog={appendTerminalLog}
-                />
-              )}
-            </div>
-          </aside>
-        )}
+        <ContextualEntityInspectorDrawer
+          isInspectorOpen={isInspectorOpen}
+          setIsInspectorOpen={setIsInspectorOpen}
+          selectedEntityId={selectedEntityId}
+          copy={copy}
+          locale={locale}
+          activeStep={activeStep}
+          brdMatrixRows={brdMatrixRows}
+          validationRules={validationRules}
+          extractedEntities={extractedEntities}
+          selectedTsdRow={selectedTsdRow}
+          selectedRtmRow={selectedRtmRow}
+          isCopiedGherkin={isCopiedGherkin}
+          setIsCopiedGherkin={setIsCopiedGherkin}
+          selectedRunnerStage={selectedRunnerStage}
+          appendTerminalLog={appendTerminalLog}
+        />
           </>
         )}
       </div>
@@ -4014,511 +2713,57 @@ ${brdMatrixRows.map((r) => `| ${r.ruleId} | ${r.category} | ${r.statement.replac
        * (Hidden in Executive View Mode) (T-23 / U-09)
        * ========================================================================= */}
       {displayMode !== 'EXECUTIVE' && isTerminalExpanded && (
-        <div
-          data-testid="bottom-terminal-drawer"
-          className="h-[220px] min-h-[220px] bg-[#0E1015] border-t border-[#22262E] flex flex-col font-mono text-xs z-30 shrink-0"
-        >
-          {/* Expanded Terminal Header */}
-          <div className="h-[28px] bg-[#16191F] border-b border-[#22262E] px-4 flex items-center justify-between text-[#EDEDED] select-none">
-            <div className="flex items-center gap-3">
-              <Terminal className="h-3.5 w-3.5 text-[#3B82F6]" />
-              {[
-                { key: 'TERMINAL', label: copy.terminal.tabConsole },
-                { key: 'AST_OUTPUT', label: copy.terminal.tabAst },
-                { key: 'REA_STREAM', label: copy.terminal.tabStream },
-              ].map((tab) => (
-                <button
-                  key={tab.key}
-                  type="button"
-                  onClick={() => setActiveDrawerTab(tab.key as any)}
-                  className={`px-2.5 py-0.5 rounded-[2px] transition-colors cursor-pointer ${
-                    activeDrawerTab === tab.key
-                      ? 'bg-[#111317] text-[#EDEDED] font-bold border border-[#22262E]'
-                      : 'text-[#707070] hover:text-[#EDEDED]'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
-
-            <div className="flex items-center gap-3 text-[#707070]">
-              <span className="text-xs tabular-nums">ws://127.0.0.1:8080/ws/runner-stream (ONLINE)</span>
-              <button
-                type="button"
-                onClick={() => setIsTerminalExpanded(false)}
-                className="hover:text-white cursor-pointer"
-                title={copy.terminal.collapse}
-              >
-                <ChevronDown className="h-4 w-4" />
-              </button>
-            </div>
-          </div>
-
-          {/* Terminal Body */}
-          <div className="flex-1 overflow-y-auto p-3 text-[#A1A1A1] space-y-1 font-mono select-text">
-            {activeDrawerTab === 'TERMINAL' && (
-              <div>
-                {terminalLogs.map((log, i) => (
-                  <div key={i} className="whitespace-pre-wrap leading-relaxed">
-                    {log}
-                  </div>
-                ))}
-              </div>
-            )}
-            {activeDrawerTab === 'AST_OUTPUT' && (
-              <div>
-                <div className="text-[#3B82F6]">[AST INSPECTOR] Discovered routes and models from Prisma &amp; Next.js:</div>
-                <pre className="text-xs text-[#EDEDED] mt-1 whitespace-pre-wrap">
-                  {JSON.stringify(
-                    {
-                      routes: discoveryResult.apiEndpoints.map((e) => ({
-                        method: e.method,
-                        path: e.path,
-                        controller: e.controllerPath,
-                      })),
-                      tables: discoveryResult.databaseTables.map((t) => t.tableName),
-                    },
-                    null,
-                    2
-                  )}
-                </pre>
-              </div>
-            )}
-            {activeDrawerTab === 'REA_STREAM' && (
-              <div>
-                <div className="text-[#059669]">[WEBSOCKET STREAM] Connected to ws://127.0.0.1:8080/ws/runner-stream</div>
-                <div className="text-[#707070] mt-1">
-                  Active Listeners: [Playwright POM Runner] ➔ [API Gateway] ➔ [morluto/rea Service Logic] ➔ [PostgreSQL DB Query]
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
+        <BottomTerminalDrawer
+          copy={copy}
+          activeDrawerTab={activeDrawerTab}
+          setActiveDrawerTab={setActiveDrawerTab}
+          setIsTerminalExpanded={setIsTerminalExpanded}
+          terminalLogs={terminalLogs}
+          discoveryResult={discoveryResult}
+        />
       )}
 
       {/* =========================================================================
        * 5. COMMAND PALETTE (cmdk on Cmd+K)
        * ========================================================================= */}
-      {isCmdkOpen && (
-        <div
-          className="fixed inset-0 bg-black/60 z-50 flex items-start justify-center pt-24 pointer-events-auto"
-          onClick={() => setIsCmdkOpen(false)}
-        >
-          <div onClick={(e) => e.stopPropagation()} className="pointer-events-auto">
-            <Command label="SDLC Command Palette">
-              <Command.Input placeholder="Type a step, command, or artifact to jump to..." autoFocus />
-              <Command.List>
-                <Command.Empty>No matching SDLC command found.</Command.Empty>
-
-                <Command.Group heading="SDLC Stepper Navigation (Steps 1–12)">
-                  <Command.Item
-                    onSelect={() => {
-                      setActiveStep(1);
-                      setIsCmdkOpen(false);
-                    }}
-                  >
-                    <FileText className="h-3.5 w-3.5 text-[#3B82F6]" />
-                    <span>{copy.nav.steps[0].title}</span>
-                  </Command.Item>
-                  <Command.Item
-                    onSelect={() => {
-                      setActiveStep(2);
-                      setIsCmdkOpen(false);
-                    }}
-                  >
-                    <GitBranch className="h-3.5 w-3.5 text-[#3B82F6]" />
-                    <span>{copy.nav.steps[1].title}</span>
-                  </Command.Item>
-                  <Command.Item
-                    onSelect={() => {
-                      setActiveStep(3);
-                      setIsCmdkOpen(false);
-                    }}
-                  >
-                    <Layers className="h-3.5 w-3.5 text-[#3B82F6]" />
-                    <span>{copy.nav.steps[2].title}</span>
-                  </Command.Item>
-                  <Command.Item
-                    onSelect={() => {
-                      setActiveStep(4);
-                      setIsCmdkOpen(false);
-                    }}
-                  >
-                    <FileSpreadsheet className="h-3.5 w-3.5 text-[#3B82F6]" />
-                    <span>{copy.nav.steps[3].title}</span>
-                  </Command.Item>
-                  <Command.Item
-                    onSelect={() => {
-                      setActiveStep(5);
-                      setIsCmdkOpen(false);
-                    }}
-                  >
-                    <Globe className="h-3.5 w-3.5 text-[#3B82F6]" />
-                    <span>{copy.nav.steps[4].title}</span>
-                  </Command.Item>
-                  <Command.Item
-                    onSelect={() => {
-                      setActiveStep(6);
-                      setIsCmdkOpen(false);
-                    }}
-                  >
-                    <GitCompare className="h-3.5 w-3.5 text-[#DC2626]" />
-                    <span>{copy.nav.steps[5].title}</span>
-                  </Command.Item>
-                  <Command.Item
-                    onSelect={() => {
-                      setActiveStep(7);
-                      setIsCmdkOpen(false);
-                    }}
-                  >
-                    <Activity className="h-3.5 w-3.5 text-[#10B981]" />
-                    <span>{copy.nav.steps[6].title}</span>
-                  </Command.Item>
-                  <Command.Item
-                    onSelect={() => {
-                      setActiveStep(8);
-                      setIsCmdkOpen(false);
-                    }}
-                  >
-                    <ShieldCheck className="h-3.5 w-3.5 text-[#10B981]" />
-                    <span>{copy.nav.steps[7].title}</span>
-                  </Command.Item>
-                  <Command.Item
-                    onSelect={() => {
-                      setActiveStep(9);
-                      setIsCmdkOpen(false);
-                    }}
-                  >
-                    <ShieldAlert className="h-3.5 w-3.5 text-[#EF4444]" />
-                    <span>{copy.nav.steps[8].title}</span>
-                  </Command.Item>
-                  <Command.Item
-                    onSelect={() => {
-                      setActiveStep(10);
-                      setIsCmdkOpen(false);
-                    }}
-                  >
-                    <Code2 className="h-3.5 w-3.5 text-[#10B981]" />
-                    <span>{copy.nav.steps[9].title}</span>
-                  </Command.Item>
-                  <Command.Item
-                    onSelect={() => {
-                      setActiveStep(11);
-                      setIsCmdkOpen(false);
-                    }}
-                  >
-                    <Users className="h-3.5 w-3.5 text-[#38BDF8]" />
-                    <span>{copy.nav.steps[10].title}</span>
-                  </Command.Item>
-                  <Command.Item
-                    onSelect={() => {
-                      setActiveStep(12);
-                      setIsCmdkOpen(false);
-                    }}
-                  >
-                    <Share2 className="h-3.5 w-3.5 text-[#8B5CF6]" />
-                    <span>{copy.nav.steps[11].title}</span>
-                  </Command.Item>
-                </Command.Group>
-
-                <Command.Group heading="Quick Actions">
-                  <Command.Item
-                    onSelect={() => {
-                      handleSeedBenchmark();
-                      setIsCmdkOpen(false);
-                    }}
-                  >
-                    <Database className="h-3.5 w-3.5 text-[#3B82F6]" />
-                    <span>Seed Sample Data (Greenfield Architecture Engine)</span>
-                  </Command.Item>
-                  <Command.Item
-                    onSelect={() => {
-                      setIsInspectorOpen(true);
-                      setIsCmdkOpen(false);
-                    }}
-                  >
-                    <Sliders className="h-3.5 w-3.5 text-[#A1A1A1]" />
-                    <span>Toggle Contextual Inspector Drawer</span>
-                  </Command.Item>
-                </Command.Group>
-              </Command.List>
-            </Command>
-          </div>
-        </div>
-      )}
+      <CommandPaletteModal
+        isCmdkOpen={isCmdkOpen}
+        setIsCmdkOpen={setIsCmdkOpen}
+        locale={locale}
+        copy={copy}
+        setActiveStep={setActiveStep}
+        handleSeedBenchmark={handleSeedBenchmark}
+        setIsInspectorOpen={setIsInspectorOpen}
+      />
 
       {/* =========================================================================
-       * 6. SNAPSHOT HISTORY, REGRESSION DIFF & MULTI-PROJECT VAULT MODAL
+       * 6. SNAPSHOT HISTORY & CREATE NEW PROJECT WORKSPACE MODALS
        * ========================================================================= */}
-      {isVaultHistoryOpen && (
-        <div
-          className="fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4 pointer-events-auto"
-          onClick={() => setIsVaultHistoryOpen(false)}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-4xl max-h-[85vh] bg-[#111317] border border-[#22262E] rounded-[4px] flex flex-col overflow-hidden shadow-2xl"
-          >
-            <div className="px-4 py-3 bg-[#16191F] border-b border-[#22262E] flex items-center justify-between gap-3">
-              <div>
-                <div className="flex items-center gap-2">
-                  <History className="h-4 w-4 text-[#10B981]" />
-                  <h2 className="text-[14px] font-bold text-[#EDEDED] font-mono">{copy.vault.modalTitle}</h2>
-                </div>
-                <p className="text-[11px] text-[#707070] font-mono mt-0.5">{copy.vault.modalSubtitle}</p>
-              </div>
-              <button
-                onClick={() => setIsVaultHistoryOpen(false)}
-                className="p-1 text-[#A1A1A1] hover:text-white hover:bg-[#22262E] rounded cursor-pointer"
-                aria-label={copy.vault.close}
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <div className="px-4 py-2 bg-[#0B0C0E] border-b border-[#22262E] flex flex-wrap items-center justify-between gap-2 font-mono text-[11px]">
-              <div className="flex items-center gap-1.5">
-                <button
-                  onClick={() => setVaultModalTab('SNAPSHOTS')}
-                  className={`px-3 py-1 rounded-[2px] cursor-pointer ${
-                    vaultModalTab === 'SNAPSHOTS' ? 'bg-[#2563EB] text-white font-bold' : 'text-[#A1A1A1] hover:text-[#EDEDED]'
-                  }`}
-                >
-                  {copy.vault.snapshotsTab} ({projectSnapshots.length})
-                </button>
-                <button
-                  onClick={() => setVaultModalTab('PROJECTS')}
-                  className={`px-3 py-1 rounded-[2px] cursor-pointer ${
-                    vaultModalTab === 'PROJECTS' ? 'bg-[#2563EB] text-white font-bold' : 'text-[#A1A1A1] hover:text-[#EDEDED]'
-                  }`}
-                >
-                  {copy.vault.projectsTab} ({vaultProjects.length})
-                </button>
-              </div>
-
-              {compiledSdlcState && (
-                <button
-                  onClick={() => handleSaveSnapshotToVault()}
-                  disabled={isSavingSnapshot}
-                  className="px-3 py-1 bg-[#059669] hover:bg-[#047857] disabled:opacity-50 text-white font-bold rounded-[2px] flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Save className="h-3.5 w-3.5" />
-                  <span>{isSavingSnapshot ? copy.step12.savingSnapshot : copy.vault.saveSnapshotNow}</span>
-                </button>
-              )}
-            </div>
-
-            <div className="flex-1 overflow-y-auto p-4 space-y-4 font-mono text-[11.5px]">
-              {vaultModalTab === 'SNAPSHOTS' && (
-                <>
-                  {regressionDiffSummary ? (
-                    <div className="p-3.5 bg-[#0B0C0E] border border-[#3B82F6]/50 rounded-[3px] space-y-2">
-                      <div className="flex items-center justify-between">
-                        <span className="font-bold text-[#3B82F6]">{copy.vault.diffTitle}</span>
-                        <span className="text-[10.5px] text-[#A1A1A1]">{regressionDiffSummary.comparedAgainstLabel}</span>
-                      </div>
-                      <p className="text-[12px] text-[#EDEDED] font-sans leading-relaxed">
-                        {locale === 'id' ? regressionDiffSummary.plainDiffSummary : regressionDiffSummary.plainDiffSummaryEn}
-                      </p>
-                      <div className="grid grid-cols-2 sm:grid-cols-6 gap-2 pt-1 text-[10.5px]">
-                        <div className="p-2 bg-[#111317] border border-[#22262E] rounded-[2px]">
-                          <span className="text-[#707070] block text-[9.5px]">{copy.vault.passRateDelta}</span>
-                          <strong className={regressionDiffSummary.passRateDelta >= 0 ? 'text-[#10B981]' : 'text-[#EF4444]'}>
-                            {regressionDiffSummary.passRateDelta >= 0 ? `+${regressionDiffSummary.passRateDelta}%` : `${regressionDiffSummary.passRateDelta}%`}
-                          </strong>
-                        </div>
-                        <div className="p-2 bg-[#111317] border border-[#22262E] rounded-[2px]">
-                          <span className="text-[#707070] block text-[9.5px]">{copy.vault.newModules}</span>
-                          <strong className="text-[#3B82F6]">+{regressionDiffSummary.newModulesAdded.length}</strong>
-                        </div>
-                        <div className="p-2 bg-[#111317] border border-[#22262E] rounded-[2px]">
-                          <span className="text-[#707070] block text-[9.5px]">{copy.vault.removedModules}</span>
-                          <strong className="text-[#F59E0B]">-{regressionDiffSummary.removedModules.length}</strong>
-                        </div>
-                        <div className="p-2 bg-[#111317] border border-[#22262E] rounded-[2px]">
-                          <span className="text-[#707070] block text-[9.5px]">{copy.vault.newApis}</span>
-                          <strong className="text-[#8B5CF6]">+{regressionDiffSummary.newApisAdded.length}</strong>
-                        </div>
-                        <div className="p-2 bg-[#111317] border border-[#22262E] rounded-[2px]">
-                          <span className="text-[#707070] block text-[9.5px]">{copy.vault.bugsResolved}</span>
-                          <strong className="text-[#10B981]">{regressionDiffSummary.bugsResolved.length}</strong>
-                        </div>
-                        <div className="p-2 bg-[#111317] border border-[#22262E] rounded-[2px]">
-                          <span className="text-[#707070] block text-[9.5px]">{copy.vault.newBugs}</span>
-                          <strong className="text-[#EF4444]">{regressionDiffSummary.newBugsIntroduced.length}</strong>
-                        </div>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="p-3 bg-[#0B0C0E] border border-[#22262E] rounded-[3px] text-[#A1A1A1] text-[11px]">
-                      {copy.vault.noPriorSnapshot}
-                    </div>
-                  )}
-
-                  <div className="border border-[#22262E] rounded-[3px] overflow-hidden">
-                    <table className="w-full text-left border-collapse text-[11px]">
-                      <thead className="bg-[#16191F] text-[#707070] uppercase text-[10px] border-b border-[#22262E]">
-                        <tr>
-                          <th className="p-2.5 border-r border-[#22262E]">Version / Snapshot</th>
-                          <th className="p-2.5 border-r border-[#22262E]">Modules</th>
-                          <th className="p-2.5 border-r border-[#22262E]">APIs</th>
-                          <th className="p-2.5 border-r border-[#22262E]">QA Pass Rate</th>
-                          <th className="p-2.5 border-r border-[#22262E]">Open Bugs</th>
-                          <th className="p-2.5">UAT</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-[#22262E]">
-                        {projectSnapshots.map((snap) => (
-                          <tr key={snap.snapshotId} className="hover:bg-[#16191F]/50">
-                            <td className="p-2.5 border-r border-[#22262E] font-bold text-[#EDEDED]">
-                              <div className="flex items-center gap-1.5">
-                                <Clock className="h-3 w-3 text-[#3B82F6]" />
-                                <span>{snap.versionLabel}</span>
-                              </div>
-                            </td>
-                            <td className="p-2.5 border-r border-[#22262E] tabular-nums">{snap.modulesCount}</td>
-                            <td className="p-2.5 border-r border-[#22262E] tabular-nums">{snap.apisCount}</td>
-                            <td className="p-2.5 border-r border-[#22262E] tabular-nums text-[#10B981] font-bold">
-                              {snap.passedTests}/{snap.totalTests} ({snap.passRatePercent}%)
-                            </td>
-                            <td className="p-2.5 border-r border-[#22262E] tabular-nums text-[#EF4444]">{snap.openBugsCount}</td>
-                            <td className="p-2.5 tabular-nums text-[#3B82F6]">{snap.uatAcceptedCount}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </>
-              )}
-
-              {vaultModalTab === 'PROJECTS' && (
-                <div className="space-y-2">
-                  {vaultProjects.map((proj) => (
-                    <div
-                      key={proj.projectId}
-                      className={`p-3 bg-[#0B0C0E] border rounded-[3px] flex flex-wrap items-center justify-between gap-2 ${
-                        proj.projectId === activeVaultProjectId ? 'border-[#2563EB]' : 'border-[#22262E]'
-                      }`}
-                    >
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <span className="font-bold text-[#EDEDED] text-[12.5px]">{proj.projectName}</span>
-                          <span className="px-1.5 py-0.2 bg-[#16191F] border border-[#22262E] text-[9.5px] text-[#3B82F6] rounded-[2px]">
-                            {proj.projectType}
-                          </span>
-                        </div>
-                        <div className="text-[10.5px] text-[#707070] truncate mt-0.5">
-                          {proj.targetUrl} · {proj.latestPassRatePercent}% Pass · {proj.snapshotCount} snapshots
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          onClick={() => {
-                            handleSwitchVaultProject(proj.projectId);
-                            setIsVaultHistoryOpen(false);
-                          }}
-                          className="px-2.5 py-1 bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-bold text-[10.5px] rounded-[2px] cursor-pointer"
-                        >
-                          {copy.vault.loadProject}
-                        </button>
-                        <button
-                          onClick={() => handleDeleteVaultProject(proj.projectId)}
-                          className="p-1.5 bg-[#16191F] border border-[#22262E] hover:border-[#EF4444] text-[#EF4444] rounded-[2px] cursor-pointer"
-                          title={copy.vault.deleteProject}
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* =========================================================================
-       * 7. CREATE NEW PROJECT WORKSPACE MODAL (Greenfield / Web / Git / ZIP)
-       * ========================================================================= */}
-      {isNewProjectModalOpen && (
-        <div
-          className="fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4 pointer-events-auto"
-          onClick={() => setIsNewProjectModalOpen(false)}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-xl bg-[#111317] border border-[#22262E] rounded-[4px] overflow-hidden shadow-2xl"
-          >
-            <div className="px-4 py-3 bg-[#16191F] border-b border-[#22262E] flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Plus className="h-4 w-4 text-[#3B82F6]" />
-                <h2 className="text-[13.5px] font-bold text-[#EDEDED] font-mono">{copy.vault.createNewModalTitle}</h2>
-              </div>
-              <button
-                onClick={() => setIsNewProjectModalOpen(false)}
-                className="p-1 text-[#A1A1A1] hover:text-white rounded cursor-pointer"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <div className="p-4 space-y-3 font-mono text-[11.5px]">
-              <p className="text-[#A1A1A1] font-sans text-[12px]">{copy.vault.createNewDesc}</p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <button
-                  onClick={() => {
-                    setActiveStep(1);
-                    setStep1SourceTab('STAKEHOLDER_MOM');
-                    setGreenfieldProjectName('');
-                    setIsNewProjectModalOpen(false);
-                  }}
-                  className="p-3 bg-[#0B0C0E] border border-[#8B5CF6]/50 hover:border-[#8B5CF6] text-left rounded-[3px] space-y-1 cursor-pointer"
-                >
-                  <FileText className="h-4 w-4 text-[#A78BFA]" />
-                  <div className="font-bold text-[#EDEDED]">{copy.vault.startFromZeroBtn}</div>
-                </button>
-                <button
-                  onClick={() => {
-                    setActiveStep(1);
-                    setStep1SourceTab('WEB_URL');
-                    setBlindTargetUrl('');
-                    setLoginSurfaceProbe(null);
-                    setIsNewProjectModalOpen(false);
-                    setTimeout(() => targetUrlInputRef.current?.focus(), 50);
-                  }}
-                  className="p-3 bg-[#0B0C0E] border border-[#D97706]/50 hover:border-[#D97706] text-left rounded-[3px] space-y-1 cursor-pointer"
-                >
-                  <Globe className="h-4 w-4 text-[#F59E0B]" />
-                  <div className="font-bold text-[#EDEDED]">{copy.vault.startFromUrlBtn}</div>
-                </button>
-                <button
-                  onClick={() => {
-                    setActiveStep(1);
-                    setStep1SourceTab('GIT_REPO');
-                    setIsNewProjectModalOpen(false);
-                  }}
-                  className="p-3 bg-[#0B0C0E] border border-[#2563EB]/50 hover:border-[#2563EB] text-left rounded-[3px] space-y-1 cursor-pointer"
-                >
-                  <GitBranch className="h-4 w-4 text-[#3B82F6]" />
-                  <div className="font-bold text-[#EDEDED]">{copy.vault.startFromGitBtn}</div>
-                </button>
-                <button
-                  onClick={() => {
-                    setActiveStep(1);
-                    setStep1SourceTab('ZIP_FOLDER');
-                    setIsNewProjectModalOpen(false);
-                  }}
-                  className="p-3 bg-[#0B0C0E] border border-[#059669]/50 hover:border-[#059669] text-left rounded-[3px] space-y-1 cursor-pointer"
-                >
-                  <Folder className="h-4 w-4 text-[#10B981]" />
-                  <div className="font-bold text-[#EDEDED]">{copy.vault.startFromZipBtn}</div>
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      <WorkspaceVaultModals
+        locale={locale}
+        copy={copy}
+        isVaultHistoryOpen={isVaultHistoryOpen}
+        setIsVaultHistoryOpen={setIsVaultHistoryOpen}
+        vaultModalTab={vaultModalTab}
+        setVaultModalTab={setVaultModalTab}
+        compiledSdlcState={compiledSdlcState}
+        isSavingSnapshot={isSavingSnapshot}
+        handleSaveSnapshotToVault={handleSaveSnapshotToVault}
+        regressionDiffSummary={regressionDiffSummary}
+        projectSnapshots={projectSnapshots}
+        vaultProjects={vaultProjects}
+        activeVaultProjectId={activeVaultProjectId}
+        handleSwitchVaultProject={handleSwitchVaultProject}
+        handleDeleteVaultProject={handleDeleteVaultProject}
+        isNewProjectModalOpen={isNewProjectModalOpen}
+        setIsNewProjectModalOpen={setIsNewProjectModalOpen}
+        setActiveStep={setActiveStep}
+        setStep1SourceTab={setStep1SourceTab}
+        setGreenfieldProjectName={setGreenfieldProjectName}
+        setBlindTargetUrl={setBlindTargetUrl}
+        setLoginSurfaceProbe={setLoginSurfaceProbe}
+        targetUrlInputRef={targetUrlInputRef}
+      />
     </div>
   );
 }

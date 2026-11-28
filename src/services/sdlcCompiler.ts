@@ -33,6 +33,7 @@ import {
 import { synthesizeFourQaDeliverables, type SynthesizedRtmRow } from './rtmSynthesizer';
 import { generateCanonicalBpmn2Xml } from './bpmnXmlGenerator';
 import { gapAuditorService } from './gapAuditorService';
+import { canonicalizeAndReindexEndpoints } from '@/lib/endpointCanonicalizer';
 import { automationSynthesizerService } from './automationSynthesizer';
 import { tsdSynthesizerService, type TsdMatrixRow } from './tsdSynthesizer';
 import { architectureDeconstructorService, type DeconstructedArchitecture } from './architectureDeconstructor';
@@ -56,6 +57,21 @@ import { sdlcKnowledgeGraphService, type KnowledgeGraphSummary } from './sdlcKno
 import type { RegressionDiffSummary } from './workspaceVaultService';
 import { domainLogicBrainService } from './domainLogicBrainService';
 import { ensureCompleteFeatureModuleCoverage } from '@/lib/featureModuleCoverage';
+import {
+  computeExecutionCounts,
+  evaluateReleaseGate,
+  type ReleaseGateStatus,
+  type GateInputRow,
+  type ExecutionCounts,
+} from '@/lib/releaseGate';
+
+export {
+  computeExecutionCounts,
+  evaluateReleaseGate,
+  type ReleaseGateStatus,
+  type GateInputRow,
+  type ExecutionCounts,
+};
 
 export interface CompiledSdlcState {
   appName: string;
@@ -180,16 +196,22 @@ export function cleanProjectDisplayName(rawName?: string, targetUrl?: string): s
 
 export interface UnifiedQualityMetrics {
   totalCases: number;
+  executedCount: number;
+  notRunCount: number;
+  smokeOnlyCount: number;
+  functionalCount: number;
   passedCases: number;
   failedCases: number;
   warningCases: number;
   passRatePercent: number;
-  releaseGateStatus: 'NOT_EXECUTED' | 'NO_GO' | 'CONDITIONAL_GO' | 'PRODUCTION_GO';
+  executionCoveragePercent: number;
+  releaseGateStatus: ReleaseGateStatus;
   p95LatencyMs: number;
   provenance: Provenance;
 
   // Strict Provenance Evidence Metrics (Measured<number>)
   passRate: Measured<number>;
+  executionCoverage: Measured<number>;
   throughput: Measured<number>;
   p95Latency: Measured<number>;
   errorRate: Measured<number>;
@@ -202,22 +224,18 @@ export interface UnifiedQualityMetrics {
  */
 export function computeUnifiedQualityMetrics(state: CompiledSdlcState | null | undefined): UnifiedQualityMetrics {
   const rtmRows = state?.rtmRows || [];
-  const totalCases = rtmRows.length;
-  const passedCases = rtmRows.filter((r) => r.executionVerdict === 'PASSED').length;
-  const failedCases = rtmRows.filter((r) => r.executionVerdict === 'FAILED').length;
-  const warningCases = rtmRows.filter((r) => r.executionVerdict === 'WARNING').length;
-  const passRatePercent = totalCases > 0 ? Math.round((passedCases / totalCases) * 100) : 0;
-
-  let releaseGateStatus: 'NOT_EXECUTED' | 'NO_GO' | 'CONDITIONAL_GO' | 'PRODUCTION_GO' = 'NOT_EXECUTED';
-  if (totalCases === 0) {
-    releaseGateStatus = 'NOT_EXECUTED';
-  } else if (failedCases > 0) {
-    releaseGateStatus = 'NO_GO';
-  } else if (warningCases > 0 || passRatePercent < 95) {
-    releaseGateStatus = 'CONDITIONAL_GO';
-  } else if (failedCases === 0 && warningCases === 0 && totalCases > 0) {
-    releaseGateStatus = 'PRODUCTION_GO';
-  }
+  const counts = computeExecutionCounts(rtmRows);
+  const totalCases = counts.total;
+  const executedCount = counts.executedCount;
+  const notRunCount = counts.notRunCount;
+  const smokeOnlyCount = counts.smokeOnlyCount;
+  const functionalCount = counts.functionalCount;
+  const passedCases = counts.passedCount;
+  const failedCases = counts.failedCount;
+  const warningCases = counts.warningCount + counts.bottleneckCount;
+  const passRatePercent = counts.passRatePercent;
+  const executionCoveragePercent = counts.executionCoveragePercent;
+  const releaseGateStatus = evaluateReleaseGate(rtmRows);
 
   // Single unified p95 latency source
   const traces = state?.executionTraces || [];
@@ -229,7 +247,7 @@ export function computeUnifiedQualityMetrics(state: CompiledSdlcState | null | u
 
   // Determine evidence provenances
   const hasPlaywright = traces.length > 0;
-  const assertionProvenance: Provenance = totalCases === 0
+  const assertionProvenance: Provenance = totalCases === 0 || executedCount === 0
     ? 'NOT_RUN'
     : hasPlaywright
     ? 'MEASURED_PLAYWRIGHT'
@@ -245,7 +263,7 @@ export function computeUnifiedQualityMetrics(state: CompiledSdlcState | null | u
       : 'ESTIMATED'
     : 'NOT_RUN';
 
-  const overallProvenance: Provenance = totalCases === 0
+  const overallProvenance: Provenance = totalCases === 0 || executedCount === 0
     ? 'NOT_RUN'
     : hasPlaywright
     ? 'MEASURED_PLAYWRIGHT'
@@ -253,15 +271,21 @@ export function computeUnifiedQualityMetrics(state: CompiledSdlcState | null | u
     ? k6Provenance
     : 'STATIC_ANALYSIS';
 
-  // Construct Measured<number> for pass rate, throughput, p95, error rate, assertions
+  // Construct Measured<number> for pass rate, execution coverage, throughput, p95, error rate, assertions
   const assertions: Measured<number> = {
-    value: totalCases > 0 ? totalCases : null,
+    value: executedCount > 0 ? executedCount : null,
     unit: 'cases',
     provenance: assertionProvenance,
   };
 
   const passRate: Measured<number> = {
-    value: totalCases > 0 ? passRatePercent : null,
+    value: executedCount > 0 ? passRatePercent : null,
+    unit: '%',
+    provenance: assertionProvenance,
+  };
+
+  const executionCoverage: Measured<number> = {
+    value: totalCases > 0 ? executionCoveragePercent : null,
     unit: '%',
     provenance: assertionProvenance,
   };
@@ -286,8 +310,8 @@ export function computeUnifiedQualityMetrics(state: CompiledSdlcState | null | u
 
   const errRateVal = k6Summary && typeof k6Summary.errorRatePercent === 'number'
     ? k6Summary.errorRatePercent
-    : totalCases > 0
-    ? Math.round((failedCases / totalCases) * 10000) / 100
+    : executedCount > 0
+    ? Math.round((failedCases / executedCount) * 10000) / 100
     : null;
   const errorRate: Measured<number> = {
     value: errRateVal,
@@ -299,14 +323,20 @@ export function computeUnifiedQualityMetrics(state: CompiledSdlcState | null | u
 
   return {
     totalCases,
+    executedCount,
+    notRunCount,
+    smokeOnlyCount,
+    functionalCount,
     passedCases,
     failedCases,
     warningCases,
     passRatePercent,
+    executionCoveragePercent,
     releaseGateStatus,
     p95LatencyMs,
     provenance: overallProvenance,
     passRate,
+    executionCoverage,
     throughput,
     p95Latency,
     errorRate,
@@ -338,7 +368,7 @@ export function synthesizeFullSdlcFromCrawl(crawlResult: BlindCrawlResult, exist
     }
   }
   const pages = crawlResult.discoveredPages || ['/'];
-  const apis = crawlResult.extractedApis || [];
+  const apis = canonicalizeAndReindexEndpoints(crawlResult.extractedApis || []);
   const domBindings = crawlResult.domBindings || [];
   const forms = crawlResult.discoveredForms || crawlResult.forms || [];
   const tables = crawlResult.databaseTables || [];
@@ -405,20 +435,28 @@ export function synthesizeFullSdlcFromCrawl(crawlResult: BlindCrawlResult, exist
   const importedPrdText = hasSourceRequirements ? candidateUserNotes : undefined;
 
   // 2. Extracted Entities (Step 01)
-  const extractedEntities: CompiledSdlcState['extractedEntities'] =
+  const rawEntities: CompiledSdlcState['extractedEntities'] =
     crawlResult.extractedEntities && crawlResult.extractedEntities.length > 0
       ? crawlResult.extractedEntities
       : [
           {
             id: 'ENT-01',
             type: 'ACTOR',
-            identifier: 'User',
-            label: `End-User / Client on ${appName}`,
+            identifier: 'Authenticated Operator / User',
+            label: `Authenticated Operator / User on ${appName}`,
             sourceText: `Discovered from portal on ${targetUrl}`,
             status: 'VALIDATED',
           },
           {
             id: 'ENT-02',
+            type: 'ACTOR',
+            identifier: 'System Administrator / Supervisor',
+            label: `System Administrator / Supervisor on ${appName}`,
+            sourceText: `Enterprise governance and administrative surface for ${appName}`,
+            status: 'VALIDATED',
+          },
+          {
+            id: 'ENT-03',
             type: 'BUSINESS_RULE',
             identifier: 'BR-01',
             label: `Core Transaction Contract (${apis[0]?.path || '/'})`,
@@ -426,7 +464,7 @@ export function synthesizeFullSdlcFromCrawl(crawlResult: BlindCrawlResult, exist
             status: 'VALIDATED',
           },
           {
-            id: 'ENT-03',
+            id: 'ENT-04',
             type: 'CONSTRAINT',
             identifier: 'VR-01',
             label: `Input validation contract for ${appName}`,
@@ -434,7 +472,7 @@ export function synthesizeFullSdlcFromCrawl(crawlResult: BlindCrawlResult, exist
             status: 'VALIDATED',
           },
           {
-            id: 'ENT-04',
+            id: 'ENT-05',
             type: 'KPI',
             identifier: 'KPI-LATENCY',
             label: 'P95 response latency SLA < 500ms',
@@ -442,6 +480,23 @@ export function synthesizeFullSdlcFromCrawl(crawlResult: BlindCrawlResult, exist
             status: 'VALIDATED',
           },
         ];
+
+  const extractedEntities: CompiledSdlcState['extractedEntities'] = rawEntities.map((ent) => {
+    if (ent.type === 'ACTOR') {
+      const nonActorKeywords = /quotation|invoice|order|product|dashboard|report|catalog|billing|setting|menu|list|form|table/i;
+      if (
+        nonActorKeywords.test(ent.identifier) &&
+        !/user|admin|operator|officer|manager|customer|partner|client|auditor|super/i.test(ent.identifier)
+      ) {
+        return {
+          ...ent,
+          identifier: 'Authenticated Operator / User',
+          label: `Authenticated Operator / User interacting with ${appName}`,
+        };
+      }
+    }
+    return ent;
+  });
 
   // 3. Business Rules (Step 02 - BRD) with provenance separation
   const sourceBrdRows: BrdMatrixRow[] = [];
@@ -742,7 +797,7 @@ export function synthesizeFullSdlcFromCrawl(crawlResult: BlindCrawlResult, exist
     });
 
   // Step 6A placeholder moved below discoveryResult & auditResult so all 4 QA deliverables include live APIs + Gap Audit
-  const defaultApiEndpoints: DiscoveredApiEndpoint[] =
+  const defaultApiEndpoints: DiscoveredApiEndpoint[] = canonicalizeAndReindexEndpoints(
     apis.length > 0
       ? apis
       : [
@@ -760,7 +815,8 @@ export function synthesizeFullSdlcFromCrawl(crawlResult: BlindCrawlResult, exist
             linkedRequirementId: 'REQ-US-01',
             authRequired: false,
           },
-        ];
+        ]
+  );
 
   const openApiPaths: Record<string, any> = {};
   for (const ep of defaultApiEndpoints) {
@@ -1524,7 +1580,7 @@ export function compileGreenfieldFromMoM(projectName: string, rawMoMText: string
     durationMs: 120,
     discoveredPages: parsedFeatures.map((f) => f.routePath),
     discoveredForms,
-    extractedApis,
+    extractedApis: canonicalizeAndReindexEndpoints(extractedApis),
     inferredBusinessRules,
     inferredValidationContracts,
     baselineSummary: rawMoMText,
