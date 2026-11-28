@@ -9,6 +9,7 @@
 export type ProjectMode = 'GREENFIELD' | 'BROWNFIELD' | 'BLIND_URL' | 'LIVE_URL' | 'GIT_REPO' | 'LOCAL_ZIP' | 'GREENFIELD_MOM';
 
 export * from './provenance';
+export * from './systemIr';
 import type { Provenance } from './provenance';
 
 export interface ProjectWorkspace {
@@ -315,6 +316,20 @@ export interface TestStepSpec {
   expectedStepResult: string;
 }
 
+export type TraceStatus = 'LINKED' | 'UNLINKED';
+
+export type TraceFindingType =
+  | 'ORPHAN_TC'
+  | 'ORPHAN_VR'
+  | 'MISSING_BRD_REF'
+  | 'MISSING_MODULE';
+
+export interface TraceFinding {
+  type: TraceFindingType;
+  id: string;
+  detail: string;
+}
+
 export interface RtmTestCase {
   id: string;
   projectId: string;
@@ -334,6 +349,7 @@ export interface RtmTestCase {
   executionLatencyMs?: number | null; // Tabular-nums numeric latency metric
   executionLog?: string | null;
   lastExecutedAt?: string | Date | null;
+  traceStatus?: TraceStatus;
   createdAt: string | Date;
   updatedAt: string | Date;
 
@@ -360,6 +376,7 @@ export interface RequirementTraceabilityMatrixRow {
   domSelector?: string;
   executionVerdict: ExecutionVerdict;
   executionLatencyMs?: number;
+  traceStatus?: TraceStatus;
 }
 
 /* =========================================================================
@@ -607,6 +624,7 @@ export interface FeatureModuleSurface {
   }>;
   observedAnomalies: FeatureSurfaceAnomaly[];
   screenshotDataUrl?: string;
+  screenshotProvenance?: Provenance;
   capturedAt?: string;
   customCalloutPins?: VisualCalloutPinItem[];
 }
@@ -720,6 +738,7 @@ export interface BlindCrawlResult {
     jwtClaims?: Record<string, any>;
     storageSource?: 'localStorage' | 'sessionStorage' | 'pinia' | 'vuex' | 'nuxt' | 'next' | 'inertia' | string;
   };
+  systemIr?: import('./systemIr').SystemIR;
 }
 export interface GitDiscoveryConfig {
   repositoryUrl: string;
@@ -768,6 +787,7 @@ export interface DatabaseErdColumn {
     table: string;
     column: string;
   };
+  foreignKeyCardinality?: '1:1' | '1:N' | 'N:M';
 }
 
 export interface DatabaseErdTable {
@@ -776,6 +796,8 @@ export interface DatabaseErdTable {
   columns: DatabaseErdColumn[];
   primaryKeys: string[];
   rowCountEstimate?: number;
+  kind?: 'PHYSICAL_DB_TABLE' | 'API_PAYLOAD_MODEL';
+  provenance?: import('./systemIr').EvidenceProvenance;
 }
 
 export interface DomTraceabilityBinding {
