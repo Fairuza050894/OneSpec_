@@ -14,6 +14,7 @@ import type {
   BrdMatrixRow,
   CrawledModuleSummary,
 } from '@/types/sdlc';
+import { projectC4FromSystemIr } from './architecture/irProjector';
 
 export interface ArchitectureDeconstructionInput {
   appName: string;
@@ -28,6 +29,7 @@ export interface ArchitectureDeconstructionInput {
   discoveredModules?: CrawledModuleSummary[];
   discoveredJsChunks?: string[];
   regressionDiffSummary?: import('./workspaceVaultService').RegressionDiffSummary | null;
+  systemIr?: import('@/types/systemIr').SystemIR;
 }
 
 export interface ArchitectureTier {
@@ -483,11 +485,11 @@ export class ArchitectureDeconstructorService {
     // Detect framework & database (including client bundle chunk fingerprinting)
     const chunksJoined = discoveredJsChunks.join(' ').toLowerCase();
     const hasNuxtChunk = chunksJoined.includes('/_nuxt/') || chunksJoined.includes('nuxt');
-    const hasNextChunk = chunksJoined.includes('/_next/') || apiEndpoints.some((e) => e.controllerPath.includes('app/') || e.controllerPath.includes('pages/'));
+    const hasNextChunk = chunksJoined.includes('/_next/') || apiEndpoints.some((e) => Boolean(e.controllerPath?.includes('app/') || e.controllerPath?.includes('pages/')));
     const hasOAuth2 = apiEndpoints.some((e) => /oauth2|oidc|token|userinfo|_auth\/session/i.test(e.path));
     const isNext = hasNextChunk;
-    const isFastify = apiEndpoints.some((e) => e.controllerPath.includes('server/') || e.controllerPath.includes('fastify'));
-    const isExpress = apiEndpoints.some((e) => e.controllerPath.includes('express') || e.controllerPath.includes('router'));
+    const isFastify = apiEndpoints.some((e) => Boolean(e.controllerPath?.includes('server/') || e.controllerPath?.includes('fastify')));
+    const isExpress = apiEndpoints.some((e) => Boolean(e.controllerPath?.includes('express') || e.controllerPath?.includes('router')));
 
     const clientRuntimeDetected = hasNuxtChunk
       ? 'Nuxt 3 / Vue 3 Web Bundle (/_nuxt/)'
@@ -530,7 +532,7 @@ export class ArchitectureDeconstructorService {
         ? apiEndpoints.map((ep, idx) => ({
             name: `${ep.method} ${ep.path}`,
             identifier: ep.handlerName || `${ep.method.toLowerCase()}_route_${idx + 1}`,
-            sourcePath: `${ep.controllerPath}:${ep.lineNumber || 1}`,
+            sourcePath: `${ep.controllerPath || 'routes.ts'}:${ep.lineNumber || 1}`,
             responsibility: ep.summary || `Accepts ${ep.method} request and validates payload schema`,
           }))
         : [
@@ -564,17 +566,10 @@ export class ArchitectureDeconstructorService {
         ? databaseTables.map((tbl) => ({
             name: `Table: ${tbl.tableName}`,
             identifier: `${tbl.tableName}_PK(${tbl.primaryKeys.join(', ') || 'id'})`,
-            sourcePath: 'schema.prisma / Database',
+            sourcePath: tbl.kind === 'API_PAYLOAD_MODEL' ? 'Inferred from API Payload / UI Table' : 'schema.prisma / Database',
             responsibility: `Stores entity state across ${tbl.columns.length} columns (${tbl.columns.map((c) => c.name).join(', ')})`,
           }))
-        : [
-            {
-              name: 'Entity Persistence Store',
-              identifier: 'Relational Store',
-              sourcePath: 'Database Engine',
-              responsibility: 'Provides ACID transactional persistence and row locking',
-            },
-          ];
+        : [];
     const tiers: ArchitectureTier[] = [
       {
         tierName: 'Tier 1: Client Presentation Layer',
@@ -606,12 +601,12 @@ export class ArchitectureDeconstructorService {
     const cleanApp = appName.replace(/[^a-zA-Z0-9]/g, '_') || 'Application';
     const primaryRoute = apiEndpoints[0]?.path || '/api';
     const primaryMethod = apiEndpoints[0]?.method || 'POST';
-    const primaryTable = databaseTables[0]?.tableName || 'Records';
+    const primaryTable = databaseTables[0]?.tableName || '';
 
     // C4 Level 1: System Context Diagram (Mermaid)
     const c4ContextMermaid = `graph TD
   User([Authenticated Client / User]) -->|HTTP / Web Ingress| System[${appName} System]
-  System -->|ACID Persistence| DB[(Database: ${primaryTable})]
+${primaryTable ? `  System -->|Persistence / Entity Model| DB[(Database: ${primaryTable})]` : '  System -.->|Persistence Not Introspected| DB[(NOT_AVAILABLE)]'}
   System -.->|Telemetry / Health| Monitoring[OneSpec Quality Monitor]
   style System fill:#111317,stroke:#3B82F6,stroke-width:2px,color:#EDEDED
   style DB fill:#111317,stroke:#F59E0B,stroke-width:2px,color:#EDEDED
@@ -624,17 +619,22 @@ export class ArchitectureDeconstructorService {
       discoveredModules.length > 1
         ? discoveredModules
             .map((mod, idx) => {
-              const uiId = `UI_M${idx}`;
-              const apiId = `API_M${idx}`;
-              const dbId = `DB_M${idx}`;
               const epText = mod.apis[0] ? `${mod.apis[0].method} ${mod.apis[0].path}` : mod.pagePath;
               const tblText = mod.tables[0]?.tableName || primaryTable;
-              return `  UI_M${idx}[UI: ${mod.moduleName.replace(/[\[\]"]/g, '')}] --> API_M${idx}[${epText.replace(/[\[\]"]/g, '')}]\n  API_M${idx} --> Service\n  Service --> DB_M${idx}[(${tblText.replace(/[\[\]"]/g, '')})]`;
+              return tblText
+                ? `  UI_M${idx}[UI: ${mod.moduleName.replace(/[\[\]"]/g, '')}] --> API_M${idx}[${epText.replace(/[\[\]"]/g, '')}]\n  API_M${idx} --> Service\n  Service --> DB_M${idx}[(${tblText.replace(/[\[\]"]/g, '')})]`
+                : `  UI_M${idx}[UI: ${mod.moduleName.replace(/[\[\]"]/g, '')}] --> API_M${idx}[${epText.replace(/[\[\]"]/g, '')}]\n  API_M${idx} --> Service`;
             })
             .join('\n')
-        : `  UI[Web / Mobile UI: ${domBindings[0]?.componentName || 'Surface'}] -->|Dispatch Action| Gateway\n  Gateway[${primaryMethod} ${primaryRoute}] -->|Check Signature| Auth\n  Auth[Auth & Token Guard] -->|Forward Validated Payload| Service\n  Service -->|Evaluate Constraints| Validator\n  Service -->|Acquire Lock & Commit| Idempotency\n  Idempotency -->|ACID Write| Database`;
+        : `  UI[Web / Mobile UI: ${domBindings[0]?.componentName || 'Surface'}] -->|Dispatch Action| Gateway\n  Gateway[${primaryMethod} ${primaryRoute}] -->|Check Signature| Auth\n  Auth[Auth & Token Guard] -->|Forward Validated Payload| Service\n  Service -->|Evaluate Constraints| Validator${primaryTable ? '\n  Service -->|Acquire Lock & Commit| Idempotency\n  Idempotency -->|ACID Write| Database' : ''}`;
 
-    const c4ContainerMermaid = `graph TD
+    const uniqueModuleTables = Array.from(
+      new Set(discoveredModules.map((m) => m.tables[0]?.tableName || primaryTable).filter(Boolean))
+    );
+
+    const c4ContainerMermaid = input.systemIr
+      ? projectC4FromSystemIr(input.systemIr).mermaid
+      : `graph TD
   subgraph Client_Tier[Tier 1: Client Presentation Layer]
     ${discoveredModules.length > 1 ? discoveredModules.map((m, i) => `UI_M${i}[UI: ${m.moduleName.replace(/[\[\]"]/g, '')}]`).join('\n    ') : `UI[Web / Mobile UI: ${domBindings[0]?.componentName || 'Surface'}]`}
   end
@@ -650,17 +650,18 @@ export class ArchitectureDeconstructorService {
   end
 
   subgraph Persistence_Tier[Tier 4: Data Storage Layer]
-    ${discoveredModules.length > 1 ? Array.from(new Set(discoveredModules.map((m) => m.tables[0]?.tableName || primaryTable))).map((t, i) => `DB_T${i}[(${t.replace(/[\[\]"]/g, '')})]`).join('\n    ') : `Database[(${primaryTable} Entity Store)]`}
+    ${discoveredModules.length > 1 ? (uniqueModuleTables.length > 0 ? uniqueModuleTables.map((t, i) => `DB_T${i}[(${t.replace(/[\[\]"]/g, '')})]`).join('\n    ') : 'DB_NA[(Schema NOT_AVAILABLE)]') : primaryTable ? `Database[(${primaryTable} Entity Store)]` : 'Database[(Schema NOT_AVAILABLE)]'}
     Idempotency[Row Lock & Concurrency Guard]
   end
 
 ${discoveredModules.length > 1
   ? discoveredModules.map((m, i) => {
       const tblName = m.tables[0]?.tableName || primaryTable;
-      const tblIdx = Array.from(new Set(discoveredModules.map((x) => x.tables[0]?.tableName || primaryTable))).indexOf(tblName);
-      return `  UI_M${i} -->|HTTPS| API_M${i}\n  API_M${i} --> Auth\n  Auth --> Service\n  Service --> Validator\n  Service --> Idempotency\n  Idempotency -->|ACID| DB_T${Math.max(0, tblIdx)}`;
+      const tblIdx = tblName ? uniqueModuleTables.indexOf(tblName) : -1;
+      const dbTargetNode = tblIdx >= 0 ? `DB_T${tblIdx}` : 'DB_NA';
+      return `  UI_M${i} -->|HTTPS| API_M${i}\n  API_M${i} --> Auth\n  Auth --> Service\n  Service --> Validator\n  Service --> Idempotency\n  Idempotency -.->|Persistence| ${dbTargetNode}`;
     }).join('\n')
-  : `  UI -->|Dispatch Action| Gateway\n  Gateway -->|Check Signature| Auth\n  Auth -->|Forward Validated Payload| Service\n  Service -->|Evaluate Constraints| Validator\n  Service -->|Acquire Lock & Commit| Idempotency\n  Idempotency -->|ACID Write| Database`}
+  : `  UI -->|Dispatch Action| Gateway\n  Gateway -->|Check Signature| Auth\n  Auth -->|Forward Validated Payload| Service\n  Service -->|Evaluate Constraints| Validator\n  Service --> Idempotency\n  Idempotency -.->|Persistence| Database`}
 
   style Client_Tier fill:#0B0C0E,stroke:#22262E,color:#A1A1A1
   style Gateway_Tier fill:#0B0C0E,stroke:#22262E,color:#A1A1A1
@@ -727,9 +728,9 @@ ${discoveredModules.length > 1
           },
         },
         persistenceLayer: {
-          targetTable: tbl?.tableName || primaryTable,
-          columns: tbl?.columns?.map((c) => c.name) || ['id', cleanField, 'createdAt'],
-          indexStrategy: tbl?.primaryKeys?.length ? `B-Tree on (${tbl.primaryKeys.join(', ')})` : 'Primary Key B-Tree Index',
+          targetTable: tbl?.tableName || primaryTable || '—',
+          columns: tbl?.columns?.map((c) => c.name) || [],
+          indexStrategy: tbl?.primaryKeys?.length ? `B-Tree on (${tbl.primaryKeys.join(', ')})` : 'Not introspected',
         },
       });
     }
@@ -775,7 +776,7 @@ ${discoveredModules.length > 1
   participant UI as Client Presentation Surface
   participant Gateway as API Gateway (${firstTrace?.apiGateway?.route || 'POST /api'})
   participant Logic as Domain Service Engine
-  participant DB as Database (${firstTrace?.persistenceLayer?.targetTable || 'Records'})
+  participant DB as Database (${firstTrace?.persistenceLayer?.targetTable && firstTrace.persistenceLayer.targetTable !== '—' ? firstTrace.persistenceLayer.targetTable : 'NOT_AVAILABLE'})
 
 ${sequenceBlocks}`;
 
@@ -790,11 +791,11 @@ ${sequenceBlocks}`;
               return `  ${tbl.tableName.replace(/[^a-zA-Z0-9_]/g, '')} {\n${cols}\n  }`;
             })
             .join('\n')
-        : `  ${primaryTable} {\n    string id PK\n    string payload\n    datetime createdAt\n  }`;
+        : '';
 
-    const dataModelMermaid = `erDiagram
-${entityLines}
-`;
+    const dataModelMermaid = entityLines
+      ? `erDiagram\n${entityLines}\n`
+      : 'erDiagram\n';
     const lla: LowLevelArchitecture = {
       componentTraces,
       sequenceDiagramMermaid,
@@ -806,7 +807,7 @@ ${entityLines}
         rateLimitingPolicy: 'Token bucket clamp: 100 req/min per IP to mitigate DoS / brute-force',
       },
       storageArchitecture: {
-        totalEntities: databaseTables.length || 1,
+        totalEntities: databaseTables.length,
         entitySchemas:
           databaseTables.length > 0
             ? databaseTables.map((t) => ({
@@ -820,18 +821,7 @@ ${entityLines}
                 })),
                 indexes: t.primaryKeys.map((pk) => `idx_${t.tableName.toLowerCase()}_${pk}`),
               }))
-            : [
-                {
-                  tableName: primaryTable,
-                  primaryKeys: ['id'],
-                  columns: [
-                    { name: 'id', type: 'UUID', isNullable: false, isForeignKey: false },
-                    { name: 'payload', type: 'VARCHAR(255)', isNullable: true, isForeignKey: false },
-                    { name: 'createdAt', type: 'DATETIME', isNullable: false, isForeignKey: false },
-                  ],
-                  indexes: [`idx_${primaryTable.toLowerCase()}_id`],
-                },
-              ],
+            : [],
       },
     };
 
@@ -953,15 +943,16 @@ ${entityLines}
       const matchingTables = databaseTables
         .filter((t) =>
           t.tableName.toLowerCase().includes(moduleName.split(/\s+/)[0]?.toLowerCase() || '__') ||
-          ep.path.toLowerCase().includes(t.tableName.toLowerCase().replace(/records$/i, ''))
+          ep.path.toLowerCase().includes(t.tableName.toLowerCase())
         )
         .map((t) => t.tableName);
-      const impactedTables = matchingTables.length > 0 ? matchingTables : [databaseTables[0]?.tableName || 'PrimaryRecords'];
+      const impactedTables = matchingTables.length > 0 ? matchingTables : databaseTables[0]?.tableName ? [databaseTables[0].tableName] : [];
 
       const isWrite = ep.method === 'POST' || ep.method === 'PUT' || ep.method === 'PATCH' || ep.method === 'DELETE';
+      const impactedSummary = impactedTables.length > 0 ? impactedTables.join(', ') : 'NOT_AVAILABLE';
       const blastRadiusImpact = isWrite
-        ? `HIGH WRITE IMPACT: Mengubah state pada modul "${moduleName}" dan tabel (${impactedTables.join(', ')}). Wajib uji regresi UAT & idempotency.`
-        : `LOW-MEDIUM READ IMPACT: Mengambil data "${moduleName}" (${impactedTables.join(', ')}). Perubahan field response memengaruhi UI/consumer yang mem-parsing JSON.`;
+        ? `HIGH WRITE IMPACT: Mengubah state pada modul "${moduleName}" (${impactedSummary}). Wajib uji regresi UAT & idempotency.`
+        : `LOW-MEDIUM READ IMPACT: Mengambil data "${moduleName}" (${impactedSummary}). Perubahan field response memengaruhi UI/consumer yang mem-parsing JSON.`;
 
       // 1. Headers Contract
       const headersContract: IntegrationContractHeader[] = [

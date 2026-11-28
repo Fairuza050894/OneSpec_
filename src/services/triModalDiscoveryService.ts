@@ -13,6 +13,11 @@ import { execFileSync } from 'node:child_process';
 import { reaBridge, type DiscoveredUiSurface, type ReaRouteDeclaration, type ReaTableDefinition } from './reaBridge';
 import { synthesizeFullSdlcFromCrawl, type CompiledSdlcState } from './sdlcCompiler';
 import { blindCrawlerService } from './blindCrawlerService';
+import { polyglotTreeSitterAnalyzer } from './ast/treeSitterAnalyzer';
+import { introspectDatabase } from './db/liveDbIntrospector';
+import { parameterizeRoutePath } from './crawler/navigation';
+import { convertToSystemIr } from './crawler/systemIrConverter';
+import { canonicalizeAndReindexEndpoints } from '@/lib/endpointCanonicalizer';
 import type {
   AutoDiscoveryMode,
   GitDiscoveryConfig,
@@ -310,7 +315,17 @@ export class TriModalDiscoveryService {
 
     const apiEndpoints = this.synthesizeApiEndpoints(baseAnalysis.routes, appName);
     const openApiSpec = this.generateOpenApi31Spec(apiEndpoints, `local://${targetDir}`);
-    const databaseTables = this.extractDatabaseErd(baseAnalysis.databaseSchemas, appName);
+    let databaseTables = this.extractDatabaseErd(baseAnalysis.databaseSchemas, appName);
+    try {
+      const liveOrOrmTables = await introspectDatabase((config as any).databaseUrl, targetDir);
+      if (liveOrOrmTables.length > 0) {
+        const existingNames = new Set(databaseTables.map((t) => t.tableName.toLowerCase()));
+        databaseTables = [
+          ...liveOrOrmTables,
+          ...databaseTables.filter((t) => !existingNames.has(t.tableName.toLowerCase())),
+        ];
+      }
+    } catch {}
 
     const astBackendContracts: ValidationRuleContract[] = (baseAnalysis.extractedBackendRules || []).map((r, idx) => ({
       ruleId: `VR-AST-${String(idx + 1).padStart(2, '0')}`,
@@ -517,15 +532,19 @@ export class TriModalDiscoveryService {
           authType: 'NONE',
         });
         if (crawl) {
-          // Live Read-Only PostgreSQL Catalog Introspector (strict read-only, 5s timeout)
-          if (config.dbUri && (config.dbUri.startsWith('postgres://') || config.dbUri.startsWith('postgresql://'))) {
-            const liveTables = this.introspectLivePostgresCatalog(config.dbUri);
-            if (liveTables && liveTables.length > 0) {
-              const existingTableNames = new Set((crawl.databaseTables || []).map((t) => t.tableName.toLowerCase()));
-              crawl.databaseTables = [
-                ...liveTables,
-                ...(crawl.databaseTables || []).filter((t) => !existingTableNames.has(t.tableName.toLowerCase())),
-              ];
+          // Universal Read-Only Database Introspector (PostgreSQL, MySQL, SQLite, or ORM fallback)
+          if (config.dbUri) {
+            try {
+              const liveTables = await introspectDatabase(config.dbUri);
+              if (liveTables && liveTables.length > 0) {
+                const existingTableNames = new Set((crawl.databaseTables || []).map((t) => t.tableName.toLowerCase()));
+                crawl.databaseTables = [
+                  ...liveTables,
+                  ...(crawl.databaseTables || []).filter((t) => !existingTableNames.has(t.tableName.toLowerCase())),
+                ];
+              }
+            } catch (dbErr) {
+              console.warn('[TriModalDiscovery] Database introspection notice:', dbErr);
             }
           }
 
@@ -540,12 +559,60 @@ export class TriModalDiscoveryService {
           if (localScanPath) {
             try {
               const astAnalysis = await reaBridge.performHeuristicAstScan(localScanPath);
+              const astReport = await polyglotTreeSitterAnalyzer.analyzeDirectory(localScanPath);
+
+              // 1. Fallback ORM database tables if not yet populated
+              if (!crawl.databaseTables || crawl.databaseTables.length === 0) {
+                const ormTables = await introspectDatabase(undefined, localScanPath);
+                if (ormTables.length > 0) {
+                  crawl.databaseTables = ormTables;
+                }
+              }
+
+              // 2. Cross-File AST Endpoint Fusion with Live Crawl Endpoints (METHOD + parameterizedPath)
+              for (const astRoute of astReport.routes) {
+                const canonicalAstPath = parameterizeRoutePath(astRoute.path);
+                const matchedApi = (crawl.extractedApis || []).find(
+                  (api) => api.method === astRoute.method && parameterizeRoutePath(api.path) === canonicalAstPath
+                );
+
+                if (matchedApi) {
+                  matchedApi.controllerPath = astRoute.sourceFile;
+                  matchedApi.lineNumber = astRoute.lineNumber;
+                  (matchedApi as any).snippet = astRoute.snippet;
+                  if (astRoute.boundDtoFields && astRoute.boundDtoFields.length > 0) {
+                    const schemaProps: Record<string, any> = {};
+                    for (const f of astRoute.boundDtoFields) {
+                      schemaProps[f.name] = { type: f.type };
+                    }
+                    matchedApi.requestBodySchema = { type: 'object', properties: schemaProps };
+                  }
+                } else {
+                  // Static endpoint discovered via AST
+                  const validMethods = ['GET', 'POST', 'PUT', 'DELETE', 'PATCH'] as const;
+                  const validMethod = validMethods.includes(astRoute.method as any)
+                    ? (astRoute.method as (typeof validMethods)[number])
+                    : 'GET';
+
+                  crawl.extractedApis.push({
+                    id: `api-ast-${String(crawl.extractedApis.length + 1).padStart(2, '0')}`,
+                    method: validMethod,
+                    path: astRoute.path,
+                    controllerPath: astRoute.sourceFile,
+                    lineNumber: astRoute.lineNumber,
+                    summary: `${astRoute.method} ${astRoute.path} (static AST)`,
+                    linkedTestCaseIds: [],
+                    linkedRequirementId: 'REQ-US-01',
+                  });
+                }
+              }
+
               const astTables = this.extractDatabaseErd(astAnalysis.databaseSchemas, crawl.appName || 'Staging Target');
               if (astTables.length > 0) {
-                const existingNames = new Set(astTables.map((t) => t.tableName.toLowerCase()));
+                const existingNames = new Set((crawl.databaseTables || []).map((t) => t.tableName.toLowerCase()));
                 crawl.databaseTables = [
-                  ...astTables,
-                  ...(crawl.databaseTables || []).filter((t) => !existingNames.has(t.tableName.toLowerCase())),
+                  ...astTables.filter((t) => !existingNames.has(t.tableName.toLowerCase())),
+                  ...(crawl.databaseTables || []),
                 ];
               }
 
@@ -567,6 +634,14 @@ export class TriModalDiscoveryService {
                   ...existingRules.filter((er) => !astBackendContracts.some((ar) => ar.fieldName.toLowerCase() === er.fieldName.toLowerCase())),
                 ];
               }
+
+              // Update SystemIR with fused empirical evidence
+              try {
+                crawl.systemIr = convertToSystemIr(crawl, {
+                  appName: crawl.appName,
+                  targetUrl: crawl.targetUrl,
+                });
+              } catch {}
             } catch (astErr) {
               console.warn('[TriModalDiscovery] Hybrid AST scan fallback notice:', astErr);
             }
@@ -584,6 +659,7 @@ export class TriModalDiscoveryService {
           );
 
           const compiledState = synthesizeFullSdlcFromCrawl(crawl);
+          const canonicalApis = canonicalizeAndReindexEndpoints(crawl.extractedApis || []);
           return {
             mode: 'MODE_C_STAGING',
             targetIdentifier: config.stagingUrl,
@@ -591,8 +667,8 @@ export class TriModalDiscoveryService {
             discoveredAt: crawl.crawledAt || new Date().toISOString(),
             durationMs: Date.now() - startTime,
             framework: 'Playwright Live Network & AST Harvester',
-            apiEndpoints: crawl.extractedApis,
-            openApiSpec: this.generateOpenApi31Spec(crawl.extractedApis, config.stagingUrl),
+            apiEndpoints: canonicalApis,
+            openApiSpec: this.generateOpenApi31Spec(canonicalApis, config.stagingUrl),
             databaseTables: crawl.databaseTables,
             domTraceability: crawl.domBindings,
             compiledState,
@@ -758,7 +834,7 @@ export class TriModalDiscoveryService {
       });
     }
 
-    return endpoints;
+    return canonicalizeAndReindexEndpoints(endpoints);
   }
 
   /**
@@ -1025,7 +1101,7 @@ export class TriModalDiscoveryService {
   ): DomTraceabilityBinding[] {
     const bindings: DomTraceabilityBinding[] = [];
     const primaryEp = endpoints[0] ? `${endpoints[0].method} ${endpoints[0].path}` : 'GET /';
-    const primaryTable = tables[0]?.tableName || 'Records';
+    const primaryTable = tables[0]?.tableName || '';
 
     if (domSelectors && domSelectors.length > 0) {
       domSelectors.forEach((sel, idx) => {
@@ -1096,7 +1172,9 @@ export class TriModalDiscoveryService {
           : primaryEp;
         const resolvedDb = matchedColTarget
           ? `${matchedColTarget.table}.${matchedColTarget.column}`
-          : `${primaryTable}.${idName}`;
+          : primaryTable
+          ? `${primaryTable}.${idName}`
+          : '—';
         const resolvedRuleId = matchedRule
           ? (matchedRule.ruleId.startsWith('VR-') ? matchedRule.ruleId.replace('VR-', 'BR-') : `BR-${matchedRule.ruleId}`)
           : `BR-${String(Math.min(idx + 1, 99)).padStart(2, '0')}`;
@@ -1126,7 +1204,7 @@ export class TriModalDiscoveryService {
         ariaRole: 'button',
         targetElement: '<button type="submit">Submit</button>',
         apiEndpoint: primaryEp,
-        dbTarget: `${primaryTable}.id`,
+        dbTarget: primaryTable ? `${primaryTable}.id` : '—',
         parityStatus: 'BOUND_AND_VERIFIED',
       });
     }

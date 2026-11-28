@@ -150,7 +150,7 @@ export class ComplianceBinderService {
 
     const primaryEp = apiEndpoints[0]?.path || '/api';
     const primaryMethod = apiEndpoints[0]?.method || 'POST';
-    const primaryTable = databaseTables[0]?.tableName || 'Records';
+    const primaryTable = databaseTables[0]?.tableName || '';
     const primaryVr = validationRules[0];
     const primaryBr = businessRules[0];
 
@@ -225,7 +225,7 @@ export class ComplianceBinderService {
         mappedArtifacts: {
           businessRuleId: businessRules[1]?.ruleId || 'BR-02',
           testCaseId: rtmRows.find((r) => r.scenarioType === 'CONCURRENCY_RACE')?.testId || 'TC-005',
-          dbTable: primaryTable,
+          ...(primaryTable ? { dbTable: primaryTable } : {}),
         },
         evidenceStatus: hasConcurrencyTrace ? 'VERIFIED_COMPLIANT' : 'PARTIALLY_SATISFIED',
         technicalProof: hasConcurrencyTrace
@@ -258,10 +258,14 @@ export class ComplianceBinderService {
         title: 'Pencatatan Log Transaksi Lengkap & Tak Dapat Diubah (Non-Repudiation)',
         requirementStatement: 'Sistem wajib menyediakan pencatatan jejak audit (audit log) atas setiap aktivitas perubahan data finansial dan identitas pengguna.',
         mappedArtifacts: {
-          dbTable: databaseTables.find((t) => t.tableName.toLowerCase().includes('audit'))?.tableName || `${primaryTable}Audit`,
+          ...(databaseTables.find((t) => t.tableName.toLowerCase().includes('audit'))?.tableName
+            ? { dbTable: databaseTables.find((t) => t.tableName.toLowerCase().includes('audit'))!.tableName }
+            : {}),
         },
         evidenceStatus: databaseTables.some((t) => t.tableName.toLowerCase().includes('audit')) ? 'VERIFIED_COMPLIANT' : 'PARTIALLY_SATISFIED',
-        technicalProof: 'Tabel jejak audit terdeteksi di skema database relasional dengan kolom timestamp dan status aksi transaksi.',
+        technicalProof: databaseTables.some((t) => t.tableName.toLowerCase().includes('audit'))
+          ? 'Tabel jejak audit terdeteksi di skema database relasional dengan kolom timestamp dan status aksi transaksi.'
+          : 'Tabel jejak audit belum terverifikasi karena skema database langsung tidak tersedia.',
         assessedAt,
         riskSeverity: 'HIGH',
       }

@@ -65,6 +65,16 @@ export interface ReverseDfdParams {
   validationRules: ValidationRuleContract[];
   businessRules: BrdMatrixRow[];
   discoveredModules?: CrawledModuleSummary[];
+  systemIr?: import('@/types/systemIr').SystemIR;
+}
+
+export function classifyPii(attrs: string[]): PiiClassification {
+  const criticalRegex = /nik|ktp|password|secret|credit|card|cvv|token/i;
+  const standardRegex = /email|phone|name|address|gender|dob|birth/i;
+
+  if (attrs.some((a) => criticalRegex.test(a))) return 'PII_CRITICAL';
+  if (attrs.some((a) => standardRegex.test(a))) return 'PII_STANDARD';
+  return 'OPERATIONAL';
 }
 
 export class DfdReverseService {
@@ -83,12 +93,7 @@ export class DfdReverseService {
    * Helper to categorize data attributes into PII classifications
    */
   public classifyPii(attrs: string[]): PiiClassification {
-    const criticalRegex = /nik|ktp|password|secret|credit|card|cvv|token/i;
-    const standardRegex = /email|phone|name|address|gender|dob|birth/i;
-
-    if (attrs.some((a) => criticalRegex.test(a))) return 'PII_CRITICAL';
-    if (attrs.some((a) => standardRegex.test(a))) return 'PII_STANDARD';
-    return 'OPERATIONAL';
+    return classifyPii(attrs);
   }
 
   /**
@@ -104,9 +109,15 @@ export class DfdReverseService {
       businessRules,
       discoveredModules = [],
     } = params;
+    if (params.systemIr) {
+      // Lazy load to prevent circular module evaluation
+      const { projectDfdFromSystemIr } = require('./architecture/irProjector');
+      return projectDfdFromSystemIr(params.systemIr);
+    }
+
     const isHttps = targetUrl.startsWith('https://') || targetUrl.includes('localhost');
     const inputFields = validationRules.map((v) => v.fieldName);
-    const primaryTable = databaseTables[0]?.tableName || 'Records';
+    const primaryTable = databaseTables[0]?.tableName || '';
     const primaryEp = apiEndpoints[0]?.path || '/api/v1/transaction';
 
     // Collect all table columns to identify PII data stores
@@ -284,16 +295,6 @@ export class DfdReverseService {
           piiFlag: piiColumns.some((p) => p.table === tbl.tableName),
         });
       });
-      if (databaseTables.length === 0) {
-        l1Nodes.push({
-          id: 'DS-01',
-          name: `D1: ${primaryTable} (Relational Storage)`,
-          type: 'DATA_STORE',
-          level: 'LEVEL_1',
-          description: 'Persistent relational database storing entity state and audit timestamps.',
-          piiFlag: piiColumns.some((p) => p.table === primaryTable),
-        });
-      }
       l1Flows.push(
         {
           id: 'FLOW-L1-1',
@@ -315,16 +316,20 @@ export class DfdReverseService {
           isEncrypted: true,
           protocol: 'In-Memory RPC',
         },
-        {
-          id: 'FLOW-L1-3',
-          fromNodeId: 'PROC-2.0',
-          toNodeId: 'DS-01',
-          dataLabel: 'ACID State Mutation (INSERT/UPDATE)',
-          dataAttributes: databaseTables[0]?.columns.map((c) => c.name) || ['id', 'status'],
-          piiClassification: this.classifyPii(databaseTables[0]?.columns.map((c) => c.name) || []),
-          isEncrypted: true,
-          protocol: 'PostgreSQL/TCP',
-        },
+        ...(databaseTables.length > 0
+          ? [
+              {
+                id: 'FLOW-L1-3',
+                fromNodeId: 'PROC-2.0',
+                toNodeId: 'DS-01',
+                dataLabel: 'ACID State Mutation (INSERT/UPDATE)',
+                dataAttributes: databaseTables[0]?.columns.map((c) => c.name) || ['id', 'status'],
+                piiClassification: this.classifyPii(databaseTables[0]?.columns.map((c) => c.name) || []),
+                isEncrypted: true,
+                protocol: 'PostgreSQL/TCP',
+              },
+            ]
+          : []),
         {
           id: 'FLOW-L1-4',
           fromNodeId: 'PROC-2.0',
@@ -375,22 +380,30 @@ export class DfdReverseService {
         description: 'Encrypts NIK/Card columns before disk write per UU PDP Pasal 35.',
         systemOwner: 'Security Crypto Service',
       },
-      {
-        id: 'DS-TBL-MAIN',
-        name: `D1.1: ${primaryTable} Table`,
-        type: 'DATA_STORE',
-        level: 'LEVEL_2',
-        description: `Physical table with primary keys: ${databaseTables[0]?.primaryKeys.join(', ') || 'id'}.`,
-        piiFlag: true,
-      },
-      {
-        id: 'DS-TBL-SEC',
-        name: `D1.2: ${databaseTables[1]?.tableName || 'TransactionAudit'} Table`,
-        type: 'DATA_STORE',
-        level: 'LEVEL_2',
-        description: 'Secondary relation storing audit trace and external references.',
-        piiFlag: false,
-      },
+      ...(primaryTable
+        ? [
+            {
+              id: 'DS-TBL-MAIN',
+              name: `D1.1: ${primaryTable} Table`,
+              type: 'DATA_STORE' as const,
+              level: 'LEVEL_2' as const,
+              description: `Schema entity with primary keys: ${databaseTables[0]?.primaryKeys.join(', ') || 'id'}.`,
+              piiFlag: true,
+            },
+          ]
+        : []),
+      ...(databaseTables[1]
+        ? [
+            {
+              id: 'DS-TBL-SEC',
+              name: `D1.2: ${databaseTables[1].tableName} Table`,
+              type: 'DATA_STORE' as const,
+              level: 'LEVEL_2' as const,
+              description: 'Secondary relation storing related entity references.',
+              piiFlag: false,
+            },
+          ]
+        : []),
     ];
 
     const l2Flows: DfdDataFlow[] = [
@@ -416,26 +429,34 @@ export class DfdReverseService {
         isEncrypted: true,
         protocol: 'Internal Pipe',
       },
-      {
-        id: 'FLOW-L2-3',
-        fromNodeId: 'PROC-2.3',
-        toNodeId: 'DS-TBL-MAIN',
-        dataLabel: 'Encrypted Field Write (AES-256-GCM)',
-        dataAttributes: ['cipherText', 'ivNonce', 'authTag'],
-        piiClassification: 'PII_CRITICAL',
-        isEncrypted: true,
-        protocol: 'PostgreSQL Storage Engine',
-      },
-      {
-        id: 'FLOW-L2-4',
-        fromNodeId: 'PROC-2.2',
-        toNodeId: 'DS-TBL-SEC',
-        dataLabel: 'Append Ledger Audit Entry',
-        dataAttributes: ['auditId', 'recordHash', 'createdAt'],
-        piiClassification: 'OPERATIONAL',
-        isEncrypted: true,
-        protocol: 'PostgreSQL Storage Engine',
-      },
+      ...(primaryTable
+        ? [
+            {
+              id: 'FLOW-L2-3',
+              fromNodeId: 'PROC-2.3',
+              toNodeId: 'DS-TBL-MAIN',
+              dataLabel: 'Encrypted Field Write (AES-256-GCM)',
+              dataAttributes: ['cipherText', 'ivNonce', 'authTag'],
+              piiClassification: 'PII_CRITICAL' as const,
+              isEncrypted: true,
+              protocol: 'PostgreSQL Storage Engine',
+            },
+          ]
+        : []),
+      ...(databaseTables[1]
+        ? [
+            {
+              id: 'FLOW-L2-4',
+              fromNodeId: 'PROC-2.2',
+              toNodeId: 'DS-TBL-SEC',
+              dataLabel: 'Secondary Entity Write',
+              dataAttributes: ['auditId', 'recordHash', 'createdAt'],
+              piiClassification: 'OPERATIONAL' as const,
+              isEncrypted: true,
+              protocol: 'PostgreSQL Storage Engine',
+            },
+          ]
+        : []),
     ];
 
     const allFlows = [...l0Flows, ...l1Flows, ...l2Flows];

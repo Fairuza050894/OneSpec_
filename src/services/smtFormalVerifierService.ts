@@ -182,7 +182,7 @@ export class SmtFormalVerifierService {
       ? 'VERIFIED_BY_Z3_SOLVER'
       : 'SMT_LIB2_SPEC_GENERATED (Z3 Binary Not Installed)';
 
-    const primaryTable = databaseTables[0]?.tableName || 'Records';
+    const primaryTable = databaseTables[0]?.tableName || '';
     const invariants: SmtFormalInvariant[] = [];
     const nextId = () => `INV-SMT-${String(invariants.length + 1).padStart(3, '0')}`;
 

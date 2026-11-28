@@ -134,7 +134,7 @@ export class DelphiConsensusService {
     } = params;
 
     const primaryEp = apiEndpoints[0]?.path || '/api/v1/resource';
-    const primaryTable = databaseTables[0]?.tableName || 'Records';
+    const primaryTable = databaseTables[0]?.tableName || '';
     const primaryBr = businessRules[0]?.statement || 'Core business process constraint';
     const primaryVr = validationRules[0]?.fieldName || 'amount';
     const isHttps = targetUrl.startsWith('https://') || targetUrl.includes('localhost');
@@ -302,7 +302,9 @@ export class DelphiConsensusService {
         personaTitle: 'Principal Cloud & Data Architect (IEEE 1016)',
         stance: 'CONDITIONAL_APPROVAL',
         topicDomain: 'Relational Topology & Latency Scalability',
-        statement: `Database topology defines ${databaseTables.length} tables. However, sequential table scans on ${primaryTable} must be prevented by adding composite B-Tree indexes on foreign keys before production traffic scale.`,
+        statement: databaseTables.length > 0
+          ? `Database topology defines ${databaseTables.length} tables. However, sequential table scans on ${primaryTable} must be prevented by adding composite B-Tree indexes on foreign keys before production traffic scale.`
+          : 'No live database tables introspected (NOT_AVAILABLE). Composite B-Tree indexing requires direct DB catalog inspection before production scale.',
         evidenceReference: dbaEvidenceId,
         timestamp: assessedAt,
       },
@@ -311,7 +313,9 @@ export class DelphiConsensusService {
         personaTitle: 'IT Governance, Risk & Compliance Officer (UU PDP & SOC 2)',
         stance: 'CHALLENGE',
         topicDomain: 'Regulatory Privacy & Cryptographic Integrity',
-        statement: `Customer attributes in ${primaryTable} contain personally identifiable information (PII). Under UU PDP No. 27/2022 Pasal 35, these fields must be encrypted at rest with AES-256 and transport encryption enforced (TLS status: ${isHttps ? 'Verified' : 'Unencrypted'}).`,
+        statement: primaryTable
+          ? `Customer attributes in ${primaryTable} contain personally identifiable information (PII). Under UU PDP No. 27/2022 Pasal 35, these fields must be encrypted at rest with AES-256 and transport encryption enforced (TLS status: ${isHttps ? 'Verified' : 'Unencrypted'}).`
+          : `Database storage schema is not available (NOT_AVAILABLE). Under UU PDP No. 27/2022 Pasal 35, PII fields in persistence must be encrypted at rest once schema is verified, and transport encryption enforced (TLS status: ${isHttps ? 'Verified' : 'Unencrypted'}).`,
         evidenceReference: grcEvidenceId,
         timestamp: assessedAt,
       },

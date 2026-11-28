@@ -169,7 +169,7 @@ export class Iso31000RiskService {
     } = input;
 
     const primaryEp = apiEndpoints[0]?.path || '/api';
-    const primaryTable = databaseTables[0]?.tableName || 'Users';
+    const primaryTable = databaseTables[0]?.tableName || '';
     const primaryVr = validationRules[0];
     const primaryBr = businessRules[0];
 
@@ -223,7 +223,7 @@ export class Iso31000RiskService {
       title: 'Concurrent Race Condition & Financial Double-Spending',
       category: 'CONCURRENCY_INTEGRITY',
       threatDescription: 'Simultaneous sub-millisecond execution of state-mutation endpoints causing ledger drift, inventory overselling, or coupon double-spend.',
-      affectedAssets: [primaryTable, primaryEp],
+      affectedAssets: primaryTable ? [primaryTable, primaryEp] : [primaryEp],
       inherentLikelihood: r2InherentL,
       inherentImpact: r2InherentI,
       inherentScore: r2InherentScore,
@@ -237,7 +237,7 @@ export class Iso31000RiskService {
       linkedSdlcArtifacts: {
         businessRuleId: businessRules.find((b) => b.category === 'BUSINESS_LOGIC')?.ruleId || primaryBr?.ruleId,
         testCaseId: rtmRows.find((r) => r.scenarioType === 'CONCURRENCY_RACE')?.testId,
-        table: primaryTable,
+        ...(primaryTable ? { table: primaryTable } : {}),
       },
     });
 
@@ -253,7 +253,7 @@ export class Iso31000RiskService {
       title: 'Database Connection Pool Exhaustion & Sequential Scan Saturation',
       category: 'AVAILABILITY_SLA',
       threatDescription: `Slow database queries exceeding 500ms SLA during peak RPS load, resulting in cascading HTTP 504 gateway timeouts.`,
-      affectedAssets: [`Stage 4: DB Layer`, primaryTable],
+      affectedAssets: primaryTable ? ['Stage 4: DB Layer', primaryTable] : ['Stage 4: DB Layer'],
       inherentLikelihood: r3InherentL,
       inherentImpact: r3InherentI,
       inherentScore: r3InherentScore,
@@ -267,7 +267,7 @@ export class Iso31000RiskService {
       linkedSdlcArtifacts: {
         businessRuleId: businessRules.find((b) => b.category === 'PERFORMANCE_SLA')?.ruleId,
         testCaseId: rtmRows.find((r) => r.scenarioType === 'RESILIENCE_TIMEOUT')?.testId,
-        table: primaryTable,
+        ...(primaryTable ? { table: primaryTable } : {}),
       },
     });
 

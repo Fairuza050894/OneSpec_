@@ -722,6 +722,7 @@ export interface BlindCrawlResult {
   baselineSummary: string;
   bpmnXml: string;
   databaseTables: DatabaseErdTable[];
+  dbProvenance?: DbSchemaProvenance;
   domBindings: DomTraceabilityBinding[];
   discoveredJsChunks?: string[];
   rawJsSnippets?: Array<{ chunkUrl: string; jsCode: string }>;
@@ -790,6 +791,8 @@ export interface DatabaseErdColumn {
   foreignKeyCardinality?: '1:1' | '1:N' | 'N:M';
 }
 
+export type DbSchemaProvenance = 'LIVE_INTROSPECTION' | 'INFERRED' | 'NOT_AVAILABLE';
+
 export interface DatabaseErdTable {
   id: string;
   tableName: string;
@@ -824,6 +827,7 @@ export interface TriModalDiscoveryResult {
   apiEndpoints: DiscoveredApiEndpoint[];
   openApiSpec: Record<string, unknown>;
   databaseTables: DatabaseErdTable[];
+  dbProvenance?: DbSchemaProvenance;
   domTraceability: DomTraceabilityBinding[];
 }
 

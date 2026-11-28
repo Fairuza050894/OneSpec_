@@ -23,7 +23,12 @@ import type {
   BugReportTicket,
   UatFeatureFlow,
   DatabaseErdTable,
+  DbSchemaProvenance,
 } from '@/types/sdlc';
+import {
+  inferEntitiesFromApiPayloads,
+  inferEntityNameFromApiPath,
+} from './crawler/openapiBuilder';
 import {
   isNoiseUiControlOrInternalId as libIsNoiseUiControlOrInternalId,
   sanitizeStatementText,
@@ -100,6 +105,7 @@ export interface CompiledSdlcState {
   brdMatrixRows: BrdMatrixRow[];
   validationRules: ValidationRuleContract[];
   databaseTables?: DatabaseErdTable[];
+  dbProvenance?: DbSchemaProvenance;
   bpmnXml: string;
   rtmRows: SynthesizedRtmRow[];
   discoveryResult: TriModalDiscoveryResult;
@@ -371,7 +377,16 @@ export function synthesizeFullSdlcFromCrawl(crawlResult: BlindCrawlResult, exist
   const apis = canonicalizeAndReindexEndpoints(crawlResult.extractedApis || []);
   const domBindings = crawlResult.domBindings || [];
   const forms = crawlResult.discoveredForms || crawlResult.forms || [];
-  const tables = crawlResult.databaseTables || [];
+  const rawCrawlTables = crawlResult.databaseTables || [];
+  const tables: DatabaseErdTable[] =
+    rawCrawlTables.length > 0 ? rawCrawlTables : inferEntitiesFromApiPayloads(apis);
+  const dbProvenance: DbSchemaProvenance =
+    crawlResult.dbProvenance === 'LIVE_INTROSPECTION' ||
+    tables.some((t) => t.kind === 'PHYSICAL_DB_TABLE' || t.provenance === 'DB_CATALOG_LIVE')
+      ? 'LIVE_INTROSPECTION'
+      : tables.length > 0
+      ? 'INFERRED'
+      : 'NOT_AVAILABLE';
   const discoveredModules = crawlResult.discoveredModules || [];
   // Guarantee 1:1 manual coverage: every discovered route/page and API resource group
   // receives a complete FeatureModuleSurface, even if the crawler only captured Login.
@@ -772,8 +787,23 @@ export function synthesizeFullSdlcFromCrawl(crawlResult: BlindCrawlResult, exist
   }
 
   // 5. BPMN 2.0 XML (Step 03)
-  const primaryApi = apis[0]?.path || '/api';
-  const primaryMethod = apis[0]?.method || 'POST';
+  const primaryApi = apis[0]?.path || '/';
+  const primaryMethod = apis[0]?.method || 'GET';
+  const hasMutatingApi = apis.some((a) => /^(POST|PUT|PATCH|DELETE)$/i.test(a.method));
+  const resolveModuleTargetTable = (mod: CrawledModuleSummary, apiPath: string): { tableName: string; prov: 'DB_CATALOG_LIVE' | 'INFERRED' } => {
+    const resourceName = inferEntityNameFromApiPath(apiPath);
+    const matched =
+      (mod.tables[0]?.tableName ? tables.find((t) => t.tableName === mod.tables[0].tableName) : undefined) ||
+      (resourceName ? tables.find((t) => t.tableName.toLowerCase() === resourceName.toLowerCase()) : undefined) ||
+      tables[0];
+    const tableName = mod.tables[0]?.tableName || matched?.tableName || '';
+    const prov: 'DB_CATALOG_LIVE' | 'INFERRED' =
+      matched?.kind === 'PHYSICAL_DB_TABLE' || matched?.provenance === 'DB_CATALOG_LIVE'
+        ? 'DB_CATALOG_LIVE'
+        : 'INFERRED';
+    return { tableName, prov };
+  };
+
   const bpmnXml =
     crawlResult.bpmnXml ||
     generateCanonicalBpmn2Xml({
@@ -783,17 +813,26 @@ export function synthesizeFullSdlcFromCrawl(crawlResult: BlindCrawlResult, exist
       startEventName: 'User Ingress',
       userTaskName: 'Client Form Dispatch [REQ-US-01]',
       serviceTaskName: `Evaluate Invariants [${primaryMethod} ${primaryApi}]`,
+      dbTaskName: tables[0] ? `Persist: ${tables[0].tableName}` : '',
+      includePersistenceStep: tables.length > 0 && hasMutatingApi,
       gatewayName: 'Contract Valid?',
       endSuccessName: 'HTTP 200 OK',
       endErrorName: 'HTTP 422 Rejection',
-      discoveredModules: discoveredModules.map((mod) => ({
-        moduleName: mod.moduleName,
-        pagePath: mod.pagePath,
-        inputs: mod.inputs.map((i) => i.name),
-        apiMethod: mod.apis[0]?.method || primaryMethod,
-        apiPath: mod.apis[0]?.path || mod.pagePath || primaryApi,
-        tableName: mod.tables[0]?.tableName || tables[0]?.tableName || 'Records',
-      })),
+      discoveredModules: discoveredModules.map((mod) => {
+        const mutatingApi = mod.apis.find((a) => /^(POST|PUT|PATCH|DELETE)$/i.test(a.method));
+        const selectedApi = mutatingApi || mod.apis[0];
+        const apiPath = selectedApi?.path || mod.pagePath || primaryApi;
+        const resolved = mutatingApi ? resolveModuleTargetTable(mod, apiPath) : { tableName: '', prov: 'INFERRED' as const };
+        return {
+          moduleName: mod.moduleName,
+          pagePath: mod.pagePath,
+          inputs: mod.inputs.map((i) => i.name),
+          apiMethod: selectedApi?.method || 'GET',
+          apiPath,
+          tableName: resolved.tableName,
+          persistenceProvenance: resolved.prov,
+        };
+      }),
     });
 
   // Step 6A placeholder moved below discoveryResult & auditResult so all 4 QA deliverables include live APIs + Gap Audit
@@ -888,19 +927,8 @@ export function synthesizeFullSdlcFromCrawl(crawlResult: BlindCrawlResult, exist
       servers: [{ url: targetUrl }],
       paths: openApiPaths,
     },
-    databaseTables: tables.length > 0 ? tables : [
-      {
-        id: 'TBL-01',
-        tableName: `${appName.replace(/[^a-zA-Z0-9]/g, '') || 'Application'}Records`,
-        columns: [
-          { name: 'id', type: 'String (UUID)', isPrimaryKey: true, isForeignKey: false, isNullable: false },
-          { name: 'requestPayload', type: 'String', isPrimaryKey: false, isForeignKey: false, isNullable: true },
-          { name: 'createdAt', type: 'DateTime', isPrimaryKey: false, isForeignKey: false, isNullable: false },
-        ],
-        primaryKeys: ['id'],
-        rowCountEstimate: 150,
-      },
-    ],
+    databaseTables: tables,
+    dbProvenance,
     domTraceability: domBindings.length > 0 ? domBindings : [
       {
         bindingId: 'DOM-01',
@@ -912,7 +940,7 @@ export function synthesizeFullSdlcFromCrawl(crawlResult: BlindCrawlResult, exist
         ariaRole: 'button',
         targetElement: '<button type="submit">Submit</button>',
         apiEndpoint: `${primaryMethod} ${primaryApi}`,
-        dbTarget: 'Records.id',
+        dbTarget: tables[0] ? `${tables[0].tableName}.id` : '—',
         parityStatus: 'BOUND_AND_VERIFIED',
       },
     ],
@@ -1168,6 +1196,7 @@ ${tsdMarkdown}
     uatFlows,
     discoveryResult,
     databaseTables: discoveryResult.databaseTables,
+    dbProvenance,
     gapAuditItems: auditResult.items,
     gapAuditSummary: auditResult.summary,
     playwrightSpecCode,
@@ -1354,7 +1383,7 @@ export function compileGreenfieldFromMoM(projectName: string, rawMoMText: string
         .filter(Boolean)
         .slice(0, 50)
         .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
-        .join('') || `Module${idx + 1}Records`;
+        .join('') || `Module${idx + 1}Entity`;
 
     const featFields =
       feat.fields.length > 0

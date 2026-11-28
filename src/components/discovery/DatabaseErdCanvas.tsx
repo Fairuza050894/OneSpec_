@@ -28,6 +28,8 @@ import {
   ZoomOut,
   Layers,
   Table as TableIcon,
+  ShieldCheck,
+  FileCode,
 } from 'lucide-react';
 import type { DatabaseErdTable } from '@/types/sdlc';
 import '@xyflow/react/dist/style.css';
@@ -36,6 +38,9 @@ import '@xyflow/react/dist/style.css';
 function ErdTableNode({ data, selected }: NodeProps) {
   const table = data.table as DatabaseErdTable;
   if (!table) return null;
+
+  const isPhysical = table.kind === 'PHYSICAL_DB_TABLE' || !table.kind;
+  const isApiPayload = table.kind === 'API_PAYLOAD_MODEL';
 
   return (
     <div
@@ -52,51 +57,70 @@ function ErdTableNode({ data, selected }: NodeProps) {
       {/* Table Header */}
       <div className="h-[28px] bg-[#16191F] border-b border-[#22262E] px-2.5 flex items-center justify-between">
         <div className="flex items-center gap-1.5 truncate">
-          <Database className="h-3.5 w-3.5 text-[#3B82F6]" />
+          <Database className={`h-3.5 w-3.5 ${isPhysical ? 'text-[#10B981]' : 'text-[#8B5CF6]'}`} />
           <span className="font-bold text-[#EDEDED] truncate" title={table.tableName}>
             {table.tableName}
           </span>
         </div>
-        <span className="text-xs text-[#707070] tabular-nums">
-          {table.columns.length} cols
-        </span>
+        <div className="flex items-center gap-1">
+          {isPhysical && (
+            <span className="px-1 py-0.2 bg-[#10B981]/15 text-[#10B981] border border-[#10B981]/30 text-xs font-bold rounded-[2px]" title="Physical Database Table with ACID integrity">
+              ACID
+            </span>
+          )}
+          {isApiPayload && (
+            <span className="px-1 py-0.2 bg-[#8B5CF6]/15 text-[#A78BFA] border border-[#8B5CF6]/30 text-xs font-bold rounded-[2px]" title="Inferred API Payload Model from HAR/traffic">
+              HAR
+            </span>
+          )}
+          <span className="text-xs text-[#707070] tabular-nums">
+            {table.columns.length} cols
+          </span>
+        </div>
       </div>
 
       {/* Columns List */}
       <div className="divide-y divide-[#22262E]/60 max-h-[280px] overflow-y-auto bg-[#0E1015]">
-        {table.columns.map((col) => (
-          <div
-            key={col.name}
-            className="h-[24px] px-2 flex items-center justify-between text-xs hover:bg-[#16191F]/50"
-          >
-            <div className="flex items-center gap-1.5 truncate max-w-[170px]">
-              {col.isPrimaryKey ? (
-                <span className="badge-tag px-1 py-0.2 bg-[#D97706]/20 text-[#D97706] text-xs font-bold border border-[#D97706]/40">
-                  PK
+        {table.columns.map((col) => {
+          const cardinalityBadge = col.foreignKeyCardinality || (col.isForeignKey ? '1:N' : '');
+          return (
+            <div
+              key={col.name}
+              className="h-[24px] px-2 flex items-center justify-between text-xs hover:bg-[#16191F]/50"
+            >
+              <div className="flex items-center gap-1.5 truncate max-w-[170px]">
+                {col.isPrimaryKey ? (
+                  <span className="badge-tag px-1 py-0.2 bg-[#D97706]/20 text-[#D97706] text-xs font-bold border border-[#D97706]/40">
+                    PK
+                  </span>
+                ) : col.isForeignKey ? (
+                  <span
+                    className="badge-tag px-1 py-0.2 bg-[#3B82F6]/20 text-[#3B82F6] text-xs font-bold border border-[#3B82F6]/40 flex items-center gap-0.5"
+                    title={`Foreign Key (${cardinalityBadge}) -> ${col.foreignKeyTarget?.table}.${col.foreignKeyTarget?.column}`}
+                  >
+                    <span>FK</span>
+                    {cardinalityBadge && <span className="text-xs text-[#93C5FD] font-mono">{cardinalityBadge}</span>}
+                  </span>
+                ) : (
+                  <span className="w-3" />
+                )}
+                <span
+                  className={`truncate ${
+                    col.isPrimaryKey ? 'font-bold text-[#EDEDED]' : 'text-[#A1A1A1]'
+                  }`}
+                  title={col.name}
+                >
+                  {col.name}
                 </span>
-              ) : col.isForeignKey ? (
-                <span className="badge-tag px-1 py-0.2 bg-[#3B82F6]/20 text-[#3B82F6] text-xs font-bold border border-[#3B82F6]/40">
-                  FK
-                </span>
-              ) : (
-                <span className="w-3" />
-              )}
-              <span
-                className={`truncate ${
-                  col.isPrimaryKey ? 'font-bold text-[#EDEDED]' : 'text-[#A1A1A1]'
-                }`}
-                title={col.name}
-              >
-                {col.name}
-              </span>
-            </div>
+              </div>
 
-            <div className="flex items-center gap-1 text-xs text-[#707070]">
-              <span className="font-mono">{col.type}</span>
-              {col.isNullable && <span className="text-[#DC2626]/70">?</span>}
+              <div className="flex items-center gap-1 text-xs text-[#707070]">
+                <span className="font-mono">{col.type}</span>
+                {col.isNullable && <span className="text-[#DC2626]/70">?</span>}
+              </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
 
       <Handle
@@ -126,8 +150,24 @@ export function DatabaseErdCanvas({
   const [nodes, setNodes] = useState<Node[]>([]);
   const [edges, setEdges] = useState<Edge[]>([]);
   const [isLayouting, setIsLayouting] = useState(false);
+  const [erdViewFilter, setErdViewFilter] = useState<'ALL' | 'PHYSICAL_ONLY' | 'API_PAYLOAD_ONLY'>('PHYSICAL_ONLY');
 
   const elk = useMemo(() => new ELK(), []);
+
+  const physicalCount = useMemo(() => tables.filter((t) => t.kind === 'PHYSICAL_DB_TABLE' || !t.kind).length, [tables]);
+  const apiPayloadCount = useMemo(() => tables.filter((t) => t.kind === 'API_PAYLOAD_MODEL').length, [tables]);
+
+  const filteredTables = useMemo(() => {
+    if (erdViewFilter === 'PHYSICAL_ONLY') {
+      const physicals = tables.filter((t) => t.kind === 'PHYSICAL_DB_TABLE' || !t.kind);
+      return physicals.length > 0 ? physicals : tables;
+    }
+    if (erdViewFilter === 'API_PAYLOAD_ONLY') {
+      const apis = tables.filter((t) => t.kind === 'API_PAYLOAD_MODEL');
+      return apis.length > 0 ? apis : tables;
+    }
+    return tables;
+  }, [tables, erdViewFilter]);
 
   // Compute ELK Layout
   const applyElkLayout = useCallback(
@@ -153,12 +193,17 @@ export function DatabaseErdCanvas({
               (t) => t.tableName.toLowerCase() === col.foreignKeyTarget?.table.toLowerCase()
             );
             if (targetTable) {
+              const cardinality = col.foreignKeyCardinality || '1:N';
               initialEdges.push({
                 id: `edge-${edgeIdx++}`,
                 source: table.tableName,
                 target: targetTable.tableName,
                 type: 'smoothstep',
                 animated: false,
+                label: cardinality,
+                labelStyle: { fill: '#60A5FA', fontWeight: 700, fontSize: 10, fontFamily: 'monospace' },
+                labelBgStyle: { fill: '#111317', stroke: '#22262E', strokeWidth: 1 },
+                labelBgPadding: [4, 2],
                 style: { stroke: '#3B82F6', strokeWidth: 1.5 },
                 markerEnd: {
                   type: MarkerType.ArrowClosed,
@@ -239,10 +284,13 @@ export function DatabaseErdCanvas({
   );
 
   useEffect(() => {
-    if (tables && tables.length > 0) {
-      applyElkLayout(tables);
+    if (filteredTables && filteredTables.length > 0) {
+      applyElkLayout(filteredTables);
+    } else {
+      setNodes([]);
+      setEdges([]);
     }
-  }, [tables, applyElkLayout]);
+  }, [filteredTables, applyElkLayout]);
 
   const onNodesChange = useCallback(
     (changes: NodeChange[]) => setNodes((nds) => applyNodeChanges(changes, nds)),
@@ -267,20 +315,55 @@ export function DatabaseErdCanvas({
   return (
     <div className="w-full h-full flex flex-col bg-[#111317] border border-[#22262E] rounded-[2px] overflow-hidden select-none">
       {/* Sub-Header Toolbar */}
-      <div className="h-[32px] bg-[#16191F] border-b border-[#22262E] px-3 flex items-center justify-between font-mono text-[11px] shrink-0">
-        <div className="flex items-center gap-2">
+      <div className="h-[36px] bg-[#16191F] border-b border-[#22262E] px-3 flex items-center justify-between font-mono text-[11px] shrink-0">
+        <div className="flex items-center gap-3">
           <div className="flex items-center gap-1.5 font-bold text-[#EDEDED]">
             <Database className="h-3.5 w-3.5 text-[#3B82F6]" />
             <span>Database ERD Graph Canvas (@xyflow/react + elkjs)</span>
           </div>
+
+          {/* View Filter Tabs: Physical vs API Payload */}
+          <div className="flex items-center gap-1 bg-[#0E1015] border border-[#22262E] p-0.5 rounded-[2px]">
+            <button
+              onClick={() => setErdViewFilter('PHYSICAL_ONLY')}
+              className={`px-2 py-0.5 rounded-[2px] text-xs font-bold transition-colors ${
+                erdViewFilter === 'PHYSICAL_ONLY'
+                  ? 'bg-[#10B981]/20 text-[#10B981] border border-[#10B981]/40 shadow-sm'
+                  : 'text-[#707070] hover:text-[#EDEDED]'
+              }`}
+            >
+              Physical Database ERD ({physicalCount})
+            </button>
+            <button
+              onClick={() => setErdViewFilter('API_PAYLOAD_ONLY')}
+              className={`px-2 py-0.5 rounded-[2px] text-xs font-bold transition-colors ${
+                erdViewFilter === 'API_PAYLOAD_ONLY'
+                  ? 'bg-[#8B5CF6]/20 text-[#A78BFA] border border-[#8B5CF6]/40 shadow-sm'
+                  : 'text-[#707070] hover:text-[#EDEDED]'
+              }`}
+            >
+              API Payload Schema ({apiPayloadCount})
+            </button>
+            <button
+              onClick={() => setErdViewFilter('ALL')}
+              className={`px-2 py-0.5 rounded-[2px] text-xs font-bold transition-colors ${
+                erdViewFilter === 'ALL'
+                  ? 'bg-[#3B82F6]/20 text-[#3B82F6] border border-[#3B82F6]/40 shadow-sm'
+                  : 'text-[#707070] hover:text-[#EDEDED]'
+              }`}
+            >
+              All ({tables.length})
+            </button>
+          </div>
+
           <span className="text-xs text-[#707070] tabular-nums">
-            {tables.length} Tables · {edges.length} Relationships
+            {filteredTables.length} Tables · {edges.length} Relationships
           </span>
         </div>
 
         <div className="flex items-center gap-2">
           <button
-            onClick={() => applyElkLayout(tables)}
+            onClick={() => applyElkLayout(filteredTables)}
             disabled={isLayouting}
             className="flex items-center gap-1 px-2.5 py-0.5 bg-[#111317] border border-[#22262E] hover:border-[#3B82F6] text-[#A1A1A1] hover:text-[#EDEDED] rounded-[2px] text-xs font-bold transition-colors disabled:opacity-50"
             title="Recalculate graph layout with ELK layered engine"
@@ -293,33 +376,39 @@ export function DatabaseErdCanvas({
 
       {/* ReactFlow Interactive Canvas */}
       <div className="flex-1 w-full h-full relative bg-[#0B0C0E]">
-        <ReactFlow
-          nodes={nodes}
-          edges={edges}
-          nodeTypes={nodeTypes}
-          onNodesChange={onNodesChange}
-          onEdgesChange={onEdgesChange}
-          onNodeClick={handleNodeClick}
-          fitView
-          className="bg-[#0B0C0E]"
-          minZoom={0.2}
-          maxZoom={2.0}
-        >
-          <Background color="#22262E" gap={16} size={1} />
-          <Controls className="!bg-[#16191F] !border !border-[#22262E] !rounded-[2px] !fill-[#EDEDED]" />
-          <MiniMap
-            className="!bg-[#111317] !border !border-[#22262E] !rounded-[2px]"
-            nodeColor="#3B82F6"
-            maskColor="rgba(11, 12, 14, 0.7)"
-          />
-        </ReactFlow>
+        {filteredTables.length === 0 ? (
+          <div className="w-full h-full flex items-center justify-center font-mono text-sm text-[#707070]">
+            —
+          </div>
+        ) : (
+          <ReactFlow
+            nodes={nodes}
+            edges={edges}
+            nodeTypes={nodeTypes}
+            onNodesChange={onNodesChange}
+            onEdgesChange={onEdgesChange}
+            onNodeClick={handleNodeClick}
+            fitView
+            className="bg-[#0B0C0E]"
+            minZoom={0.2}
+            maxZoom={2.0}
+          >
+            <Background color="#22262E" gap={16} size={1} />
+            <Controls className="!bg-[#16191F] !border !border-[#22262E] !rounded-[2px] !fill-[#EDEDED]" />
+            <MiniMap
+              className="!bg-[#111317] !border !border-[#22262E] !rounded-[2px]"
+              nodeColor="#3B82F6"
+              maskColor="rgba(11, 12, 14, 0.7)"
+            />
+          </ReactFlow>
+        )}
       </div>
 
       {/* Footer */}
       <div className="h-[24px] bg-[#16191F] border-t border-[#22262E] px-3 flex items-center justify-between text-xs font-mono text-[#707070] shrink-0">
         <div className="flex items-center gap-3">
           <span>Engine: <strong className="text-[#EDEDED]">elkjs Layered (Orthogonal)</strong></span>
-          <span>Source: <strong className="text-[#059669]">schema.prisma / SQL DDL</strong></span>
+          <span>Source: <strong className="text-[#059669]">schema.prisma / SQL DDL / Live DB Catalog</strong></span>
         </div>
         <div className="flex items-center gap-2">
           <span>Click any table to inspect columns and foreign key constraints in Right Pane</span>

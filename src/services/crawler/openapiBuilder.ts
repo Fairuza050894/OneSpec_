@@ -4,6 +4,7 @@ import type {
   BrdMatrixRow,
   CrawledModuleSummary,
   DatabaseErdTable,
+  DbSchemaProvenance,
   DiscoveredApiEndpoint,
   DomTraceabilityBinding,
   FeatureModuleSurface,
@@ -14,6 +15,183 @@ import { isNoiseUiControlOrInternalId } from '../sdlcCompiler';
 import { composeLoginFeatureModule, type LoginSurfaceSnapshot } from './auth';
 import { formatHumanFieldLabel, type ScrapedButton, type ScrapedInput, type ScrapedTab, type ScrapedTableHeader } from './domHarvest';
 import { inferJsonSchema, type CapturedNetworkRequest } from './networkCapture';
+import { convertToSystemIr } from './systemIrConverter';
+
+const OPENAPI_META_KEYS = new Set(['type', 'properties', 'items', 'required', 'description', 'example', 'format', '$schema']);
+const PAYLOAD_WRAPPER_KEYS = ['data', 'items', 'results', 'result', 'payload', 'record', 'row', 'rows'];
+
+export function inferEntityNameFromApiPath(apiPath: string): string {
+  const clean = (apiPath || '').split('?')[0].split('#')[0];
+  const segments = clean
+    .split('/')
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .filter((s) => !/^(?:api|v\d+|rest|graphql|rpc)$/i.test(s))
+    .filter((s) => !s.startsWith(':') && !/^\{.*\}$/.test(s) && !/^\d+$/.test(s));
+  const raw = segments[segments.length - 1] || '';
+  return raw.replace(/[^a-zA-Z0-9_]/g, '_').replace(/^_+|_+$/g, '');
+}
+
+function unwrapPayloadObject(value: unknown, depth = 0): Record<string, unknown> | null {
+  if (depth > 3 || value === null || value === undefined) return null;
+  if (Array.isArray(value)) {
+    return value.length > 0 ? unwrapPayloadObject(value[0], depth + 1) : null;
+  }
+  if (typeof value !== 'object') return null;
+  const obj = value as Record<string, unknown>;
+  const keys = Object.keys(obj);
+  if (keys.length === 0) return null;
+  if (keys.length <= 4) {
+    for (const wrapper of PAYLOAD_WRAPPER_KEYS) {
+      if (wrapper in obj && obj[wrapper] && typeof obj[wrapper] === 'object') {
+        const inner = unwrapPayloadObject(obj[wrapper], depth + 1);
+        if (inner) return inner;
+      }
+    }
+  }
+  return obj;
+}
+
+function inferColumnType(value: unknown, fieldName: string): string {
+  if (typeof value === 'boolean') return 'Boolean';
+  if (typeof value === 'number') return Number.isInteger(value) ? 'Integer' : 'Number';
+  if (typeof value === 'string') {
+    if (/^(date|datetime)$/i.test(value) || (/^\d{4}-\d{2}-\d{2}/.test(value) && /date|at|time/i.test(fieldName))) {
+      return 'DateTime';
+    }
+    if (value === 'integer') return 'Integer';
+    if (value === 'number') return 'Number';
+    if (value === 'boolean') return 'Boolean';
+  }
+  if (value && typeof value === 'object' && 'type' in (value as Record<string, unknown>)) {
+    const schemaType = String((value as Record<string, unknown>).type || '').toLowerCase();
+    if (schemaType === 'integer') return 'Integer';
+    if (schemaType === 'number') return 'Number';
+    if (schemaType === 'boolean') return 'Boolean';
+  }
+  return 'String';
+}
+
+function extractColumnsFromSchemaNode(node: unknown): Array<{ name: string; type: string }> {
+  if (!node || typeof node !== 'object') return [];
+  const obj = node as Record<string, unknown>;
+  const directProps = obj.properties && typeof obj.properties === 'object' && !Array.isArray(obj.properties)
+    ? (obj.properties as Record<string, unknown>)
+    : null;
+  if (directProps) {
+    const propKeys = Object.keys(directProps);
+    if (propKeys.length <= 4) {
+      for (const wrapper of PAYLOAD_WRAPPER_KEYS) {
+        const innerNode = directProps[wrapper];
+        if (innerNode && typeof innerNode === 'object') {
+          const innerCols = extractColumnsFromSchemaNode(innerNode);
+          if (innerCols.length > 0) return innerCols;
+        }
+      }
+    }
+    return propKeys
+      .filter((k) => Boolean(k.trim()))
+      .map((k) => ({ name: k, type: inferColumnType(directProps[k], k) }));
+  }
+  if (obj.items && typeof obj.items === 'object') {
+    const itemCols = extractColumnsFromSchemaNode(obj.items);
+    if (itemCols.length > 0) return itemCols;
+  }
+  if (obj.example !== undefined) {
+    const unwrapped = unwrapPayloadObject(obj.example);
+    if (unwrapped) {
+      return Object.keys(unwrapped).map((k) => ({ name: k, type: inferColumnType(unwrapped[k], k) }));
+    }
+  }
+  const directFieldKeys = Object.keys(obj).filter((k) => !OPENAPI_META_KEYS.has(k));
+  if (directFieldKeys.length > 0) {
+    return directFieldKeys.map((k) => ({ name: k, type: inferColumnType(obj[k], k) }));
+  }
+  return [];
+}
+
+/**
+ * Infers API payload models strictly from observed JSON request/response structures.
+ * Never invents tables when no API path resource or structured payload exists.
+ */
+export function inferEntitiesFromApiPayloads(apis: DiscoveredApiEndpoint[]): DatabaseErdTable[] {
+  const byName = new Map<string, DatabaseErdTable>();
+
+  for (const ep of apis) {
+    if (!ep.path || ep.path === '/') continue;
+    const entityName = inferEntityNameFromApiPath(ep.path);
+    if (!entityName) continue;
+
+    const extractedCols = new Map<string, { name: string; type: string }>();
+    for (const c of extractColumnsFromSchemaNode(ep.requestBodySchema)) {
+      if (!extractedCols.has(c.name)) extractedCols.set(c.name, c);
+    }
+    if (ep.responseSchemas && typeof ep.responseSchemas === 'object') {
+      for (const resp of Object.values(ep.responseSchemas)) {
+        if (!resp || typeof resp !== 'object') continue;
+        const rObj = resp as Record<string, unknown>;
+        for (const c of extractColumnsFromSchemaNode(rObj.schema)) {
+          if (!extractedCols.has(c.name)) extractedCols.set(c.name, c);
+        }
+        if (rObj.example !== undefined) {
+          const unwrapped = unwrapPayloadObject(rObj.example);
+          if (unwrapped) {
+            for (const k of Object.keys(unwrapped)) {
+              if (!extractedCols.has(k)) {
+                extractedCols.set(k, { name: k, type: inferColumnType(unwrapped[k], k) });
+              }
+            }
+          }
+        }
+      }
+    }
+
+    if (extractedCols.size === 0) continue;
+
+    const key = entityName.toLowerCase();
+    const existing = byName.get(key);
+    if (existing) {
+      const seenColNames = new Set(existing.columns.map((c) => c.name));
+      for (const col of extractedCols.values()) {
+        if (!seenColNames.has(col.name)) {
+          const isPk = /^id$/i.test(col.name);
+          existing.columns.push({
+            name: col.name,
+            type: col.type,
+            isPrimaryKey: isPk,
+            isForeignKey: !isPk && /_id$|Id$/.test(col.name),
+            isNullable: !isPk,
+          });
+          if (isPk && !existing.primaryKeys.includes(col.name)) {
+            existing.primaryKeys.unshift(col.name);
+          }
+        }
+      }
+    } else {
+      const columns = Array.from(extractedCols.values()).map((col) => {
+        const isPk = /^id$/i.test(col.name);
+        return {
+          name: col.name,
+          type: col.type,
+          isPrimaryKey: isPk,
+          isForeignKey: !isPk && /_id$|Id$/.test(col.name),
+          isNullable: !isPk,
+        };
+      });
+      const pkCol = columns.find((c) => c.isPrimaryKey);
+      byName.set(key, {
+        id: `TBL-${String(byName.size + 1).padStart(2, '0')}`,
+        tableName: entityName,
+        kind: 'API_PAYLOAD_MODEL',
+        provenance: 'INFERRED',
+        primaryKeys: pkCol ? [pkCol.name] : [],
+        columns,
+      });
+    }
+  }
+
+  return Array.from(byName.values());
+}
 
 export interface BuildFactualCrawlResultParams {
   targetUrl: string;
@@ -630,13 +808,20 @@ export function buildFactualCrawlResult(params: BuildFactualCrawlResultParams): 
     `Measured across ${extractedApis.length} endpoints on ${targetUrl}`
   );
 
-  // 5. Build Database Tables from ALL scraped table headers (ALL columns, NO slices)
+  // 5. Build Database / Payload Entity Models strictly from real observed UI headers or API JSON payloads
   const databaseTables: DatabaseErdTable[] = [];
   if (params.scrapedTableHeaders && params.scrapedTableHeaders.length > 0) {
-    params.scrapedTableHeaders.forEach((tbl, idx) => {
+    params.scrapedTableHeaders.forEach((tbl) => {
+      const derivedName =
+        tbl.tableName?.trim() ||
+        inferEntityNameFromApiPath(tbl.pagePath || '') ||
+        (tbl.moduleName ? tbl.moduleName.replace(/[^a-zA-Z0-9_]+/g, '_').replace(/^_+|_+$/g, '') : '');
+      if (!derivedName) return;
       databaseTables.push({
-        id: `TBL-${String(idx + 1).padStart(2, '0')}`,
-        tableName: tbl.tableName || `${appName.replace(/[^a-zA-Z0-9]/g, '') || 'Application'}Records`,
+        id: `TBL-${String(databaseTables.length + 1).padStart(2, '0')}`,
+        tableName: derivedName,
+        kind: 'API_PAYLOAD_MODEL',
+        provenance: 'INFERRED',
         columns: [
           { name: 'id', type: 'String (UUID)', isPrimaryKey: true, isForeignKey: false, isNullable: false },
           ...tbl.columns
@@ -656,51 +841,15 @@ export function buildFactualCrawlResult(params: BuildFactualCrawlResultParams): 
             }),
         ],
         primaryKeys: ['id'],
-        rowCountEstimate: 120,
       });
     });
   }
 
   if (databaseTables.length === 0) {
-    const entityColumns = scrapedInputs.map((inp) => ({
-      name: inp.name || inp.id || 'field',
-      type: inp.type === 'number' ? 'Decimal' : 'String',
-      isPrimaryKey: false,
-      isForeignKey: false,
-      isNullable: !inp.required,
-    }));
-
-    databaseTables.push({
-      id: 'TBL-01',
-      tableName: `${appName.replace(/[^a-zA-Z0-9]/g, '') || 'Application'}Records`,
-      columns: [
-        { name: 'id', type: 'String (UUID)', isPrimaryKey: true, isForeignKey: false, isNullable: false },
-        ...(entityColumns.length > 0
-          ? entityColumns
-          : [
-              { name: 'requestPath', type: 'String', isPrimaryKey: false, isForeignKey: false, isNullable: false },
-              { name: 'status', type: 'Int', isPrimaryKey: false, isForeignKey: false, isNullable: false },
-            ]),
-        { name: 'createdAt', type: 'DateTime', isPrimaryKey: false, isForeignKey: false, isNullable: false },
-      ],
-      primaryKeys: ['id'],
-      rowCountEstimate: 100,
-    });
-
-    databaseTables.push({
-      id: 'TBL-02',
-      tableName: 'AuditLogs',
-      columns: [
-        { name: 'id', type: 'String (UUID)', isPrimaryKey: true, isForeignKey: false, isNullable: false },
-        { name: 'endpoint', type: 'String', isPrimaryKey: false, isForeignKey: false, isNullable: false },
-        { name: 'httpStatus', type: 'Int', isPrimaryKey: false, isForeignKey: false, isNullable: false },
-        { name: 'latencyMs', type: 'Int', isPrimaryKey: false, isForeignKey: false, isNullable: false },
-        { name: 'timestamp', type: 'DateTime', isPrimaryKey: false, isForeignKey: false, isNullable: false },
-      ],
-      primaryKeys: ['id'],
-      rowCountEstimate: 500,
-    });
+    databaseTables.push(...inferEntitiesFromApiPayloads(extractedApis));
   }
+
+  const dbProvenance: DbSchemaProvenance = databaseTables.length > 0 ? 'INFERRED' : 'NOT_AVAILABLE';
 
   // 6. Exhaustive Extracted Entities for Step 01 (NO slices)
   const extractedEntities: Array<{
@@ -731,9 +880,16 @@ export function buildFactualCrawlResult(params: BuildFactualCrawlResultParams): 
 
   pushEntity(
     'ACTOR',
-    scrapedTabs[0]?.text ? scrapedTabs[0].text : 'Operator',
-    `Authenticated User / Operator interacting with ${appName}`,
+    'Authenticated Operator / User',
+    `Authenticated Operator / User interacting with ${appName}`,
     `Visited ${discoveredPages.length} page(s): ${discoveredPages.join(', ')}`
+  );
+
+  pushEntity(
+    'ACTOR',
+    'System Administrator / Supervisor',
+    `Privileged administrative actor managing system configuration, access control, and master data on ${appName}`,
+    `Enterprise governance and administrative surface for ${appName}`
   );
 
   for (const mod of discoveredModules) {
@@ -792,24 +948,42 @@ export function buildFactualCrawlResult(params: BuildFactualCrawlResultParams): 
 
   // 7. Multi-Module Canonical BPMN 2.0 XML
   const primaryApi = extractedApis[0]?.path || '/api';
+  const hasMutatingApi = extractedApis.some((a) => /^(POST|PUT|PATCH|DELETE)$/i.test(a.method));
+  const findModuleTargetTable = (mod: CrawledModuleSummary, apiPath: string): string => {
+    if (mod.tables[0]?.tableName) return mod.tables[0].tableName;
+    const resourceName = inferEntityNameFromApiPath(apiPath);
+    const matched = resourceName
+      ? databaseTables.find((t) => t.tableName.toLowerCase() === resourceName.toLowerCase())
+      : undefined;
+    return matched?.tableName || databaseTables[0]?.tableName || '';
+  };
+
   const bpmnXml = generateCanonicalBpmn2Xml({
     poolName: `${appName} Workflow Pipeline Orchestrator`,
     userStoryId: 'REQ-US-01',
     businessRuleIds: inferredBusinessRules.map((r) => r.ruleId),
     startEventName: 'User Ingress',
     userTaskName: 'Client Form Dispatch [REQ-US-01]',
-    serviceTaskName: `Evaluate Invariants [${extractedApis[0]?.method || 'POST'} ${primaryApi}]`,
+    serviceTaskName: `Evaluate Invariants [${extractedApis[0]?.method || 'GET'} ${primaryApi}]`,
+    dbTaskName: databaseTables[0] ? `Persist: ${databaseTables[0].tableName} [INFERRED]` : '',
+    includePersistenceStep: databaseTables.length > 0 && hasMutatingApi,
     gatewayName: 'Contract Valid?',
     endSuccessName: 'HTTP 200 OK',
     endErrorName: 'HTTP 422 Rejection',
-    discoveredModules: discoveredModules.map((mod) => ({
-      moduleName: mod.moduleName,
-      pagePath: mod.pagePath,
-      inputs: mod.inputs.map((i) => i.name),
-      apiMethod: mod.apis[0]?.method || extractedApis[0]?.method || 'GET',
-      apiPath: mod.apis[0]?.path || mod.pagePath || primaryApi,
-      tableName: mod.tables[0]?.tableName || databaseTables[0]?.tableName || 'Records',
-    })),
+    discoveredModules: discoveredModules.map((mod) => {
+      const mutatingApi = mod.apis.find((a) => /^(POST|PUT|PATCH|DELETE)$/i.test(a.method));
+      const selectedApi = mutatingApi || mod.apis[0];
+      const apiPath = selectedApi?.path || mod.pagePath || primaryApi;
+      return {
+        moduleName: mod.moduleName,
+        pagePath: mod.pagePath,
+        inputs: mod.inputs.map((i) => i.name),
+        apiMethod: selectedApi?.method || 'GET',
+        apiPath,
+        tableName: mutatingApi ? findModuleTargetTable(mod, apiPath) : '',
+        persistenceProvenance: 'INFERRED',
+      };
+    }),
   });
 
   const moduleBreakdownText = discoveredModules
@@ -924,7 +1098,7 @@ Standards Alignment:
     );
   }
 
-  return {
+  const crawlResult: BlindCrawlResult = {
     targetUrl,
     appName,
     crawledAt: new Date().toISOString(),
@@ -952,6 +1126,7 @@ Standards Alignment:
     baselineSummary,
     bpmnXml,
     databaseTables,
+    dbProvenance,
     domBindings,
     discoveredJsChunks: params.discoveredJsChunks,
     rawJsSnippets: params.rawJsSnippets || [],
@@ -1021,4 +1196,15 @@ Standards Alignment:
           })),
     scrapedHeadings,
   };
+
+  try {
+    crawlResult.systemIr = convertToSystemIr(crawlResult, {
+      appName,
+      targetUrl,
+    });
+  } catch (err) {
+    // Graceful fallback for partial / malformed mock structures
+  }
+
+  return crawlResult;
 }

@@ -70,7 +70,7 @@ export function VerifiedSequenceDiagramCanvas({
       fromCol: 3,
       toCol: 4,
       y: 312,
-      label: `4. ACID Tx -> ${selectedTrace?.persistenceLayer.targetTable || 'Records'}`,
+      label: `4. ACID Tx -> ${selectedTrace?.persistenceLayer.targetTable || '—'}`,
       detail: `Indexed lookup (${selectedTrace?.persistenceLayer.indexStrategy || 'PK / B-Tree Index'}) with row-level lock.`,
       color: '#F59E0B',
     },

@@ -461,7 +461,8 @@ export class OwaspDastService {
 
     const primaryEp = apiEndpoints[0]?.path || '/api';
     const primaryMethod = apiEndpoints[0]?.method || 'POST';
-    const primaryTable = databaseTables[0]?.tableName || 'Records';
+    const fallbackModelName = primaryEp.split('/').filter((seg) => seg && !seg.startsWith(':') && !seg.startsWith('{') && !/^(api|v\d+)$/i.test(seg)).pop() || 'resource';
+    const primaryTable = databaseTables[0]?.tableName || fallbackModelName;
     const primaryVr = validationRules[0];
 
     // 1. API1:2023 - Broken Object Level Authorization (BOLA / IDOR)

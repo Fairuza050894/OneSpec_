@@ -244,11 +244,15 @@ export function ComplianceBinderWorkbench(props: ComplianceBinderWorkbenchProps)
                 <div className="p-3 bg-[#0B0C0E] border border-[#22262E] rounded-[2px] space-y-1">
                   <span className="text-xs text-[#707070] uppercase font-bold block">Database Storage Tables:</span>
                   <div className="flex flex-wrap gap-1 pt-0.5">
-                    {scorecard.piiExposureAudit.piiStorageTables.map((t) => (
-                      <span key={t} className="px-1.5 py-0.2 bg-[#16191F] border border-[#22262E] text-[#F59E0B] rounded-[2px]">
-                        {t}
-                      </span>
-                    ))}
+                    {scorecard.piiExposureAudit.piiStorageTables.length > 0 ? (
+                      scorecard.piiExposureAudit.piiStorageTables.map((t) => (
+                        <span key={t} className="px-1.5 py-0.2 bg-[#16191F] border border-[#22262E] text-[#F59E0B] rounded-[2px]">
+                          {t}
+                        </span>
+                      ))
+                    ) : (
+                      <span className="text-[#707070]">—</span>
+                    )}
                   </div>
                 </div>
 
