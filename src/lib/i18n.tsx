@@ -57,6 +57,7 @@ export interface StudioCopy {
       notRun: string;
       running: string;
       completed: string;
+      partial: string;
       stale: string;
       blocked: string;
     };
@@ -170,6 +171,7 @@ export interface StudioCopy {
     humanNotesTitle: string;
     uploadNotesBtn: string;
     humanNotesPlaceholder: string;
+    withoutNotesConfirmLabel: string;
   };
   step02: {
     title: string;
@@ -485,6 +487,7 @@ export const EN_COPY: StudioCopy = {
       notRun: 'Not Run',
       running: 'Running',
       completed: 'Completed',
+      partial: 'Partial',
       stale: 'Stale',
       blocked: 'Blocked',
     },
@@ -611,6 +614,7 @@ export const EN_COPY: StudioCopy = {
     humanNotesTitle: 'Human Stakeholder Notes (MoM / PRD)',
     uploadNotesBtn: 'Upload Notes (.md, .txt, .docx, .vtt)',
     humanNotesPlaceholder: 'Paste or upload meeting minutes, interview notes, or PRD (.md, .txt, .docx, .vtt)...',
+    withoutNotesConfirmLabel: 'Confirm: crawl without stakeholder notes (As-Built only)',
   },
   step02: {
     title: '02. Process Orchestrator & Architecture Engine',
@@ -926,6 +930,7 @@ export const ID_COPY: StudioCopy = {
       notRun: 'Belum dijalankan',
       running: 'Berjalan',
       completed: 'Selesai',
+      partial: 'Parsial',
       stale: 'Basi',
       blocked: 'Terblokir',
     },
@@ -1052,6 +1057,7 @@ export const ID_COPY: StudioCopy = {
     humanNotesTitle: 'Notulen Pemangku Kepentingan (Manusia)',
     uploadNotesBtn: 'Unggah Notulen (.md, .txt, .docx, .vtt)',
     humanNotesPlaceholder: 'Tempel atau unggah notulen rapat, wawancara, atau dokumen PRD (.md, .txt, .docx, .vtt)...',
+    withoutNotesConfirmLabel: 'Konfirmasi: tanpa notulen (khusus As-Built)',
   },
   step02: {
     title: '02. Orkestrator Proses & Mesin Arsitektur',

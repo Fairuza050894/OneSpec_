@@ -138,6 +138,14 @@ export interface ValidationRuleContract {
 
 export type RequirementOrigin = 'STAKEHOLDER_SOURCE' | 'AS_BUILT_DISCOVERED';
 
+export type StepStatus =
+  | 'NOT_RUN'
+  | 'RUNNING'
+  | 'COMPLETED'
+  | 'PARTIAL'
+  | 'BLOCKED'
+  | 'STALE';
+
 export interface BrdMatrixRow {
   ruleId: string; // "BR-01"
   category: string;
@@ -149,6 +157,7 @@ export interface BrdMatrixRow {
   moduleName?: string;
   provenance?: RequirementProvenance;
   origin?: RequirementOrigin;
+  approved?: boolean;
   sourceQuote?: string;
 }
 

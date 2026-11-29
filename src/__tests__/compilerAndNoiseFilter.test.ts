@@ -1149,15 +1149,27 @@ test('T-23: Navigation Simplification, 5 Stages, Step Status & Executive Overvie
   // 1. Acceptance Criterion: computeStepStatus returns STALE ("Basi") when isStale is true and step has data
   const mockStateWithData: any = {
     appName: 'TestTargetApp',
-    discoveryResult: { apiEndpoints: [{ path: '/api/v1/users' }], databaseTables: [] },
-    brdMatrixRows: [{ ruleId: 'BR-01' }],
-    rtmRows: [{ testId: 'TC-01', executionVerdict: 'PASSED' }],
-    gapAuditSummary: { totalDiscrepancies: 0 },
+    hasSourceRequirements: true,
+    discoveryResult: { apiEndpoints: [{ path: '/api/v1/users' }], databaseTables: [], mode: 'MODE_A_GIT' },
+    brdMatrixRows: [{ ruleId: 'BR-01', origin: 'STAKEHOLDER_SOURCE' }],
+    rtmRows: [{ testId: 'TC-01', executionVerdict: 'PASSED', assertionLevel: 'FUNCTIONAL', traceStatus: 'LINKED' }],
+    traceFindings: [],
+    gapAuditSummary: { totalDiscrepancies: 0, hasSourceRequirements: true, isZeroDocMode: false },
     executionTraces: [{ stage: 'E2E_API', durationMs: 120 }],
-    complianceAssessment: { score: 90 },
-    owaspDastSummary: { findings: [] },
-    smtVerificationSummary: { invariants: [] },
-    delphiConsensusSummary: { consensusReached: true },
+    complianceAssessment: { score: 90, controls: [{ evidenceStatus: 'VERIFIED_COMPLIANT' }] },
+    owaspDastSummary: {
+      testedVectorsCount: 8,
+      findings: [],
+      vulnerabilitiesCount: { critical: 0, high: 0, medium: 0, low: 0, info: 0 },
+    },
+    smtVerificationSummary: {
+      z3Installed: true,
+      totalInvariants: 1,
+      provenCount: 1,
+      violatedCount: 0,
+      invariants: [{ solverVerdict: 'PROVEN_CORRECT', solverSatisfiability: 'UNSAT' }],
+    },
+    delphiConsensusSummary: { consensusReached: true, clearanceVerdict: 'UNANIMOUS_APPROVE' },
     releaseSignOff: { approvedBy: 'Lead QA' },
   };
 

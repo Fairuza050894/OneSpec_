@@ -22,6 +22,10 @@ import {
   Link2,
   Layers,
   Upload,
+  Server,
+  Play,
+  Square,
+  ExternalLink,
 } from 'lucide-react';
 import type {
   LoginSurfaceProbeResult,
@@ -107,6 +111,8 @@ export interface Step01IngestionWorkbenchProps {
   isLinkingIntegration: boolean;
   rawMoMNotes: string;
   setRawMoMNotes: (notes: string) => void;
+  withoutNotesConfirmed?: boolean;
+  setWithoutNotesConfirmed?: (confirmed: boolean) => void;
   extractedEntities: ExtractedEntity[];
   brdMatrixRows: BrdMatrixRow[];
   validationRules: ValidationRuleContract[];
@@ -172,6 +178,8 @@ export function Step01IngestionWorkbench({
   isLinkingIntegration,
   rawMoMNotes,
   setRawMoMNotes,
+  withoutNotesConfirmed = false,
+  setWithoutNotesConfirmed,
   extractedEntities,
   brdMatrixRows,
   validationRules,
@@ -190,6 +198,99 @@ export function Step01IngestionWorkbench({
     isAutonomousZeroDoc ? '' : rawMoMNotes
   );
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
+
+  // Offline Replay Integration State
+  const [availableReplays, setAvailableReplays] = React.useState<
+    Array<{ projectSlug: string; recordedOrigin: string; recordedAt: string; endpointCount: number }>
+  >([]);
+
+  React.useEffect(() => {
+    let isMounted = true;
+    async function loadAvailableReplays() {
+      try {
+        const res = await fetch('/api/replay');
+        if (res.ok) {
+          const data = await res.json();
+          if (isMounted && data?.success && Array.isArray(data.replays)) {
+            setAvailableReplays(data.replays);
+          }
+        }
+      } catch {}
+    }
+    loadAvailableReplays();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  const [availableSandboxes, setAvailableSandboxes] = React.useState<
+    Array<{
+      projectSlug: string;
+      recordedOrigin: string;
+      recordedAt: string;
+      assetCount: number;
+      apiCount: number;
+      routeCount: number;
+      isRunning: boolean;
+      port?: number;
+      url?: string;
+    }>
+  >([]);
+  const [isSandboxActionLoading, setIsSandboxActionLoading] = React.useState<string | null>(null);
+
+  const loadSandboxes = React.useCallback(async () => {
+    try {
+      const res = await fetch('/api/sandbox/mirror');
+      if (res.ok) {
+        const data = await res.json();
+        if (data?.success && Array.isArray(data.sandboxes)) {
+          setAvailableSandboxes(data.sandboxes);
+        }
+      }
+    } catch {}
+  }, []);
+
+  React.useEffect(() => {
+    loadSandboxes();
+  }, [loadSandboxes]);
+
+  const handleToggleSandbox = async (sandbox: { projectSlug: string; isRunning: boolean }) => {
+    setIsSandboxActionLoading(sandbox.projectSlug);
+    try {
+      const action = sandbox.isRunning ? 'stop' : 'start';
+      await fetch('/api/sandbox/mirror', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, projectSlug: sandbox.projectSlug }),
+      });
+      await loadSandboxes();
+    } catch {} finally {
+      setIsSandboxActionLoading(null);
+    }
+  };
+
+  const isCurrentlyReplayUrl = blindTargetUrl.includes('/api/replay/');
+
+  const targetSlug = React.useMemo(() => {
+    if (!blindTargetUrl) return '';
+    return blindTargetUrl.toLowerCase().replace(/^https?:\/\//, '').replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '');
+  }, [blindTargetUrl]);
+
+  const matchingReplay = React.useMemo(() => {
+    if (!availableReplays.length) return null;
+    const replayMatch = blindTargetUrl.match(/\/api\/replay\/([a-z0-9_-]+)/i);
+    if (replayMatch) {
+      const found = availableReplays.find((r) => r.projectSlug === replayMatch[1]);
+      if (found) return found;
+    }
+    if (targetSlug) {
+      const found = availableReplays.find(
+        (r) => r.projectSlug === targetSlug || targetSlug.includes(r.projectSlug) || r.projectSlug.includes(targetSlug)
+      );
+      if (found) return found;
+    }
+    return availableReplays[0] || null;
+  }, [availableReplays, targetSlug, blindTargetUrl]);
 
   React.useEffect(() => {
     if (isAutonomousZeroDoc) {
@@ -248,7 +349,7 @@ export function Step01IngestionWorkbench({
           <h1 className="text-[17px] font-bold text-[#EDEDED] tracking-tight">
             {copy.step01.title}
           </h1>
-          <p className="text-[11.5px] text-[#707070] font-mono mt-0.5">
+          <p className="text-[11.5px] text-[#94A3B8] font-mono mt-0.5">
             {copy.step01.subtitle}
           </p>
         </div>
@@ -340,7 +441,7 @@ export function Step01IngestionWorkbench({
           onClick={() => setStep1SourceTab('WEB_URL')}
           className={`px-2.5 py-1.5 rounded-[3px] transition-colors cursor-pointer flex items-center justify-center gap-1.5 truncate ${
             step1SourceTab === 'WEB_URL'
-              ? 'bg-[#D97706] text-white font-bold'
+              ? 'bg-[#B45309] text-white font-bold'
               : 'text-[#A1A1A1] hover:text-[#EDEDED]'
           }`}
         >
@@ -362,7 +463,7 @@ export function Step01IngestionWorkbench({
           onClick={() => setStep1SourceTab('ZIP_FOLDER')}
           className={`px-2.5 py-1.5 rounded-[3px] transition-colors cursor-pointer flex items-center justify-center gap-1.5 truncate ${
             step1SourceTab === 'ZIP_FOLDER'
-              ? 'bg-[#059669] text-white font-bold'
+              ? 'bg-[#047857] text-white font-bold'
               : 'text-[#A1A1A1] hover:text-[#EDEDED]'
           }`}
         >
@@ -376,18 +477,19 @@ export function Step01IngestionWorkbench({
         <div className="bg-[#111317] border border-[#22262E] p-3 rounded-[4px] font-mono text-[11.5px] space-y-2.5 shrink-0">
           <div className="text-[11px] text-[#A1A1A1] flex items-center justify-between pb-1.5 border-b border-[#22262E] gap-2">
             <span className="font-bold text-[#EDEDED]">{copy.step01.scannerTitle}</span>
-            <span className="text-[#3B82F6] truncate">{copy.step01.scannerHint}</span>
+            <span className="text-[#60A5FA] truncate">{copy.step01.scannerHint}</span>
           </div>
 
           {/* STEP 1: Top URL Bar + Scan Button */}
           <div className="flex flex-col md:flex-row items-stretch md:items-center gap-2.5">
             <div className="flex items-center gap-2 flex-1 min-w-0">
-              <span className="text-[#707070] text-[11px] whitespace-nowrap shrink-0">
+              <span className="text-[#94A3B8] text-[11px] whitespace-nowrap shrink-0">
                 {copy.step01.targetUrlLabel}
               </span>
               <input
                 ref={targetUrlInputRef}
                 type="text"
+                aria-label={copy.step01.targetUrlLabel || 'Target URL'}
                 value={blindTargetUrl}
                 onChange={(e) => {
                   setBlindTargetUrl(e.target.value);
@@ -428,6 +530,163 @@ export function Step01IngestionWorkbench({
             </button>
           </div>
 
+          {/* Offline Replay Mode Banner (When Fixture is Available) */}
+          {matchingReplay && (
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 p-2.5 bg-[#16191F] border border-[#F59E0B]/40 rounded-[3px] text-xs">
+              <div className="space-y-0.5 min-w-0">
+                <div className="flex items-center gap-2">
+                  <span className="w-2 h-2 rounded-full bg-[#F59E0B] animate-pulse" />
+                  <span className="font-bold text-[#F59E0B] uppercase tracking-wide">
+                    {copy.step01.offlineReplayTitle}
+                  </span>
+                  <span className="px-1.5 py-0.5 bg-[#F59E0B]/20 text-[#F59E0B] rounded text-[11px] font-mono font-semibold">
+                    {matchingReplay.endpointCount} {copy.step01.offlineReplayEndpointsReady}
+                  </span>
+                </div>
+                <p className="text-[11px] text-[#A1A1A1] truncate">
+                  {copy.step01.offlineReplayDesc} ({copy.step01.offlineReplayRecordedOn} {new Date(matchingReplay.recordedAt).toLocaleDateString()})
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  if (isCurrentlyReplayUrl) {
+                    if (matchingReplay.recordedOrigin && matchingReplay.recordedOrigin !== 'unknown') {
+                      setBlindTargetUrl(matchingReplay.recordedOrigin);
+                    }
+                  } else {
+                    const replayUrl = typeof window !== 'undefined'
+                      ? `${window.location.origin}/api/replay/${matchingReplay.projectSlug}`
+                      : `http://localhost:3000/api/replay/${matchingReplay.projectSlug}`;
+                    setBlindTargetUrl(replayUrl);
+                  }
+                }}
+                className={`px-3 py-1.5 rounded-[3px] font-bold text-[11px] transition-colors cursor-pointer shrink-0 ${
+                  isCurrentlyReplayUrl
+                    ? 'bg-[#F59E0B] text-black hover:bg-[#D97706]'
+                    : 'bg-[#1E293B] hover:bg-[#334155] text-[#F59E0B] border border-[#F59E0B]/50'
+                }`}
+              >
+                {isCurrentlyReplayUrl ? copy.step01.offlineReplayActive : copy.step01.offlineReplayToggle}
+              </button>
+            </div>
+          )}
+
+          {/* Offline Web Sandbox Mirror Panel */}
+          {availableSandboxes.length > 0 && (
+            <div className="p-3 bg-[#111317] border border-[#22262E] rounded-[3px] space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Server className="h-3.5 w-3.5 text-cyan-400" />
+                  <span className="font-bold text-[#EDEDED] uppercase tracking-wider text-xs">
+                    {copy.step01.sandboxMirrorTitle}
+                  </span>
+                  <span className="px-1.5 py-0.5 bg-cyan-950/60 border border-cyan-800/60 text-cyan-400 rounded text-xs font-mono font-semibold">
+                    {availableSandboxes.length}
+                  </span>
+                </div>
+                <p className="text-[11px] text-[#A1A1A1]">
+                  {copy.step01.sandboxMirrorSubtitle}
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2 pt-1">
+                {availableSandboxes.map((sb) => {
+                  const isActionLoading = isSandboxActionLoading === sb.projectSlug;
+                  const isCurrentTarget = sb.url && blindTargetUrl === sb.url;
+                  return (
+                    <div
+                      key={sb.projectSlug}
+                      className="p-2.5 bg-[#0B0C0E] border border-[#22262E] hover:border-zinc-700 rounded-[3px] space-y-2 text-xs transition-colors"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <span
+                            className={`w-2 h-2 rounded-full shrink-0 ${
+                              sb.isRunning ? 'bg-emerald-400 animate-pulse' : 'bg-zinc-600'
+                            }`}
+                          />
+                          <span className="font-bold text-[#EDEDED] font-mono truncate" title={sb.projectSlug}>
+                            {sb.projectSlug}
+                          </span>
+                        </div>
+                        <span
+                          className={`px-1.5 py-0.5 rounded text-xs font-mono uppercase font-bold shrink-0 ${
+                            sb.isRunning
+                              ? 'bg-emerald-950/70 border border-emerald-800/80 text-emerald-300'
+                              : 'bg-zinc-900 border border-zinc-800 text-zinc-500'
+                          }`}
+                        >
+                          {sb.isRunning ? copy.step01.sandboxStatusRunning : copy.step01.sandboxStatusStopped}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center justify-between text-[11px] text-[#707070] font-mono">
+                        <span>
+                          {sb.assetCount} {copy.step01.sandboxAssetsCount} {'·'} {sb.apiCount} {copy.step01.sandboxApisCount}
+                        </span>
+                        {sb.url && (
+                          <span className="text-cyan-400 font-semibold">{sb.url}</span>
+                        )}
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-[#1C2028]">
+                        <button
+                          type="button"
+                          onClick={() => handleToggleSandbox(sb)}
+                          disabled={isActionLoading}
+                          className={`px-2 py-1 rounded-[2px] font-bold text-[10.5px] flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-50 ${
+                            sb.isRunning
+                              ? 'bg-red-950/40 hover:bg-red-900/50 border border-red-800/60 text-red-300'
+                              : 'bg-emerald-950/40 hover:bg-emerald-900/50 border border-emerald-800/60 text-emerald-300'
+                          }`}
+                        >
+                          {isActionLoading ? (
+                            <RotateCw className="h-3 w-3 animate-spin" />
+                          ) : sb.isRunning ? (
+                            <Square className="h-3 w-3" />
+                          ) : (
+                            <Play className="h-3 w-3" />
+                          )}
+                          <span>
+                            {sb.isRunning ? copy.step01.sandboxStopBtn : copy.step01.sandboxStartBtn}
+                          </span>
+                        </button>
+
+                        {sb.isRunning && sb.url && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => window.open(sb.url, '_blank')}
+                              className="px-2 py-1 rounded-[2px] font-bold text-[10.5px] bg-[#16191F] hover:bg-[#1E242E] border border-[#22262E] text-zinc-300 flex items-center gap-1 transition-colors cursor-pointer"
+                              title={sb.url}
+                            >
+                              <ExternalLink className="h-3 w-3 text-cyan-400" />
+                              <span>{copy.step01.sandboxOpenBrowserBtn}</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => setBlindTargetUrl(sb.url!)}
+                              className={`px-2 py-1 rounded-[2px] font-bold text-[10.5px] flex items-center gap-1 transition-colors cursor-pointer ${
+                                isCurrentTarget
+                                  ? 'bg-cyan-600 text-white'
+                                  : 'bg-[#16191F] hover:bg-[#1E242E] border border-cyan-800/60 text-cyan-300'
+                              }`}
+                            >
+                              <Check className="h-3 w-3" />
+                              <span>{copy.step01.sandboxUseAsTargetBtn}</span>
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           {/* STEP 2: Surface Configuration & Authentication Credential Inputs (Always Visible) */}
           <div className="bg-[#0B0C0E] border border-[#22262E] p-3 rounded-[3px] space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs pb-2 border-b border-[#22262E]">
@@ -439,7 +698,7 @@ export function Step01IngestionWorkbench({
                     : 'Surface Configuration & Authentication Credentials'}
                 </span>
               </div>
-              <span className="text-[#707070] truncate max-w-[360px]">
+              <span className="text-[#94A3B8] truncate max-w-[360px]">
                 {maskSensitiveText(loginSurfaceProbe?.targetUrl || blindTargetUrl || 'http://localhost:3000')}
               </span>
             </div>
@@ -469,7 +728,7 @@ export function Step01IngestionWorkbench({
                     <div className="space-y-2">
                       {loginSurfaceProbe.detectedTabs.map((tabGroup) => (
                         <div key={tabGroup.selector} className="space-y-1">
-                          <label className="text-xs text-[#707070] uppercase font-bold block">
+                          <label className="text-xs text-[#94A3B8] uppercase font-bold block">
                             {tabGroup.label}
                           </label>
                           <div className="flex flex-wrap items-center gap-1.5 bg-[#111317] border border-[#22262E] p-1 rounded-[3px]">
@@ -519,6 +778,7 @@ export function Step01IngestionWorkbench({
                       </label>
                       <input
                         type="text"
+                        aria-label="Username / User ID"
                         value={isMaskSensitiveData ? maskSensitiveText(loginUsername) : loginUsername}
                         readOnly={isMaskSensitiveData}
                         onChange={(e) => {
@@ -551,6 +811,7 @@ export function Step01IngestionWorkbench({
                       <div className="relative w-full min-w-0 flex items-center">
                         <input
                           type={showLoginPassword ? 'text' : 'password'}
+                          aria-label="Password / Kata Sandi"
                           value={loginPassword}
                           onChange={(e) => {
                             const val = e.target.value;
@@ -570,7 +831,7 @@ export function Step01IngestionWorkbench({
                         <button
                           type="button"
                           onClick={() => setShowLoginPassword((prev) => !prev)}
-                          className="absolute right-2 text-[#707070] hover:text-[#EDEDED] cursor-pointer"
+                          className="absolute right-1 top-1 w-7 h-7 flex items-center justify-center text-[#94A3B8] hover:text-[#EDEDED] cursor-pointer"
                           aria-label={showLoginPassword ? 'Hide password' : 'Show password'}
                         >
                           {showLoginPassword ? (
@@ -585,10 +846,12 @@ export function Step01IngestionWorkbench({
                     {/* 3. Tipe Akses / Domain Otorisasi (Pancaran / Eksternal) */}
                     {!hasTabAccessControl && (
                       <div className="md:col-span-4 flex flex-col gap-1 min-w-0">
-                        <label className="text-xs text-[#A1A1A1] uppercase font-bold truncate flex items-center gap-1">
+                        <label htmlFor="login-access-type-select" className="text-xs text-[#A1A1A1] uppercase font-bold truncate flex items-center gap-1">
                           <span>Tipe Akses / Domain *</span>
                         </label>
                         <select
+                          id="login-access-type-select"
+                          aria-label="Tipe Akses / Domain"
                           value={loginAccessType}
                           onChange={(e) => {
                             const val = e.target.value;
@@ -640,12 +903,13 @@ export function Step01IngestionWorkbench({
                       )
                       ?.map((inp) => (
                         <div key={inp.selector} className="md:col-span-4 flex flex-col gap-1 min-w-0">
-                          <label className="text-xs text-[#707070] uppercase font-bold truncate">
+                          <label className="text-xs text-[#94A3B8] uppercase font-bold truncate">
                             {inp.label || inp.placeholder || inp.name}
                             {inp.required ? ' *' : ''}
                           </label>
                           <input
                             type={inp.type}
+                            aria-label={inp.label || inp.placeholder || inp.name}
                             value={dynamicFieldValues[inp.selector] || ''}
                             onChange={(e) =>
                               setDynamicFieldValues((prev) => ({
@@ -678,7 +942,7 @@ export function Step01IngestionWorkbench({
                 type="button"
                 onClick={handleRunAutoRobot}
                 disabled={isRunningAutoRobot || isBlindCrawling}
-                className="w-full h-8 px-3 bg-[#D97706] hover:bg-[#B45309] disabled:opacity-50 text-white font-bold text-[11px] rounded-[3px] flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                className="w-full h-8 px-3 bg-[#B45309] hover:bg-[#92400E] disabled:opacity-50 text-white font-bold text-[11px] rounded-[3px] flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
               >
                 {isRunningAutoRobot || isBlindCrawling ? (
                   <>
@@ -769,7 +1033,7 @@ export function Step01IngestionWorkbench({
           {/* Environment Classification & Mutation Guard */}
           <div className="pt-2 border-t border-[#22262E] flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
             <div className="flex items-center gap-2">
-              <span className="text-[#707070] uppercase font-bold">{copy.step01.safetyGuardLabel}</span>
+              <span className="text-[#94A3B8] uppercase font-bold">{copy.step01.safetyGuardLabel}</span>
               {detectEnvironment(blindTargetUrl).mode === 'SANDBOX_AUTONOMOUS' ? (
                 <span className="badge-tag px-2 py-0.5 bg-[#059669]/20 text-[#10B981] font-bold text-xs flex items-center gap-1.5">
                   <span className="h-1.5 w-1.5 rounded-full bg-[#10B981] animate-pulse"></span>
@@ -783,7 +1047,7 @@ export function Step01IngestionWorkbench({
               )}
             </div>
             <span
-              className="text-xs text-[#707070] truncate max-w-[520px]"
+              className="text-xs text-[#94A3B8] truncate max-w-[520px]"
               title={detectEnvironment(blindTargetUrl).reason}
             >
               {detectEnvironment(blindTargetUrl).reason}
@@ -808,6 +1072,7 @@ export function Step01IngestionWorkbench({
               <select
                 value={gitProvider}
                 onChange={(e) => setGitProvider(e.target.value as any)}
+                aria-label="Git Provider"
                 className="w-full h-9 px-2 bg-[#0B0C0E] border border-[#22262E] focus:border-[#3B82F6] text-[#EDEDED] rounded-[3px] outline-none cursor-pointer"
               >
                 <option value="github">GitHub</option>
@@ -817,9 +1082,10 @@ export function Step01IngestionWorkbench({
               </select>
             </div>
             <div className="col-span-12 md:col-span-5 flex items-center gap-2">
-              <span className="text-[#707070] text-[11px] whitespace-nowrap">REPO URL:</span>
+              <span className="text-[#94A3B8] text-[11px] whitespace-nowrap">REPO URL:</span>
               <input
                 type="text"
+                aria-label="Git Repository URL"
                 value={gitRepoUrl}
                 onChange={(e) => setGitRepoUrl(e.target.value)}
                 placeholder="https://github.com/org/repo.git"
@@ -827,9 +1093,10 @@ export function Step01IngestionWorkbench({
               />
             </div>
             <div className="col-span-6 md:col-span-2 flex items-center gap-2">
-              <span className="text-[#707070] text-[11px] whitespace-nowrap">BRANCH:</span>
+              <span className="text-[#94A3B8] text-[11px] whitespace-nowrap">BRANCH:</span>
               <input
                 type="text"
+                aria-label="Git Branch"
                 value={gitBranch}
                 onChange={(e) => setGitBranch(e.target.value)}
                 placeholder="main"
@@ -837,9 +1104,10 @@ export function Step01IngestionWorkbench({
               />
             </div>
             <div className="col-span-6 md:col-span-3 flex items-center gap-2">
-              <span className="text-[#707070] text-[11px] whitespace-nowrap">TOKEN:</span>
+              <span className="text-[#94A3B8] text-[11px] whitespace-nowrap">TOKEN:</span>
               <input
                 type="password"
+                aria-label="Git Authentication Token"
                 value={gitAuthToken}
                 onChange={(e) => setGitAuthToken(e.target.value)}
                 placeholder="Personal Access Token (optional)"
@@ -855,13 +1123,14 @@ export function Step01IngestionWorkbench({
         <div className="bg-[#111317] border border-[#22262E] p-4 rounded-[4px] font-mono text-[12px] space-y-4 shrink-0">
           <div className="text-[11px] text-[#A1A1A1] flex items-center justify-between pb-2 border-b border-[#22262E]">
             <span className="font-bold text-[#EDEDED]">Device Archive / Local Workspace Ingestion</span>
-            <span className="text-[#059669]">Direct Filesystem AST Inspection &amp; Route DTO Extraction</span>
+            <span className="text-[#10B981]">Direct Filesystem AST Inspection &amp; Route DTO Extraction</span>
           </div>
           <div className="grid grid-cols-12 gap-3 items-center">
             <div className="col-span-12 md:col-span-7 flex items-center gap-2">
-              <span className="text-[#707070] text-[11px] whitespace-nowrap">LOCAL PATH:</span>
+              <span className="text-[#94A3B8] text-[11px] whitespace-nowrap">LOCAL PATH:</span>
               <input
                 type="text"
+                aria-label="Local Project Path"
                 value={localFolderPath}
                 onChange={(e) => setLocalFolderPath(e.target.value)}
                 placeholder="/Users/username/Projects/my-app"
@@ -869,9 +1138,10 @@ export function Step01IngestionWorkbench({
               />
             </div>
             <div className="col-span-12 md:col-span-5 flex items-center gap-2">
-              <span className="text-[#707070] text-[11px] whitespace-nowrap">OR UPLOAD:</span>
+              <span className="text-[#94A3B8] text-[11px] whitespace-nowrap">OR UPLOAD:</span>
               <input
                 type="file"
+                aria-label="Upload Project Archive"
                 accept=".zip,.tar.gz"
                 onChange={(e) => {
                   const file = e.target.files?.[0];
@@ -987,7 +1257,7 @@ export function Step01IngestionWorkbench({
                   onClick={() => setActiveNotesMode('AUTONOMOUS_SUMMARY')}
                   className={`px-2 py-0.5 text-[11px] font-mono rounded-[2px] transition-colors cursor-pointer flex items-center gap-1 ${
                     activeNotesMode === 'AUTONOMOUS_SUMMARY'
-                      ? 'bg-[#D97706] text-white font-bold'
+                      ? 'bg-[#B45309] text-white font-bold'
                       : 'text-[#A1A1A1] hover:text-[#EDEDED]'
                   }`}
                 >
@@ -1053,11 +1323,24 @@ export function Step01IngestionWorkbench({
 
             <div className="px-2.5 py-1.5 bg-[#0B0C0E] border border-[#22262E] rounded-[3px] text-[11px] text-[#A1A1A1] font-mono flex items-center justify-between gap-2 shrink-0">
               <span className="whitespace-nowrap">{copy.step01.activeScopeLabel}</span>
-              <strong className="text-[#059669] tabular-nums truncate">
+              <strong className="text-[#10B981] tabular-nums truncate">
                 {brdMatrixRows.length} {copy.step01.rulesUnit} · {validationRules.length}{' '}
                 {copy.step01.contractsUnit}
               </strong>
             </div>
+
+            {setWithoutNotesConfirmed && (
+              <label className="px-2.5 py-1.5 bg-[#0B0C0E] border border-[#22262E] rounded-[3px] text-xs font-mono text-[#A1A1A1] flex items-center gap-2 cursor-pointer select-none shrink-0">
+                <input
+                  type="checkbox"
+                  data-testid="without-notes-checkbox"
+                  checked={withoutNotesConfirmed}
+                  onChange={(e) => setWithoutNotesConfirmed(e.target.checked)}
+                  className="accent-[#F59E0B] cursor-pointer"
+                />
+                <span>{copy.step01.withoutNotesConfirmLabel}</span>
+              </label>
+            )}
           </div>
         )}
 
@@ -1065,19 +1348,24 @@ export function Step01IngestionWorkbench({
         <div className={`col-span-12 ${displayMode === 'EXECUTIVE' ? 'lg:col-span-12' : 'lg:col-span-7'} flex flex-col bg-[#111317] border border-[#22262E] rounded-[4px] p-3 space-y-2.5 min-h-[280px] overflow-hidden`}>
           <div className="flex items-center justify-between pb-1.5 border-b border-[#22262E] shrink-0">
             <div className="flex items-center gap-2">
-              <Layers className="h-3.5 w-3.5 text-[#059669]" />
+              <Layers className="h-3.5 w-3.5 text-[#10B981]" />
               <span className="text-[12.5px] font-bold text-[#EDEDED]">
                 {copy.step01.entitiesCardTitle}
               </span>
             </div>
-            <span className="badge-tag px-2 py-0.5 bg-[#059669]/20 text-[#059669] font-bold tabular-nums text-xs">
+            <span className="badge-tag px-2 py-0.5 bg-[#059669]/20 text-[#10B981] font-bold tabular-nums text-xs">
               {extractedEntities.length} {copy.step01.extractedBadge}
             </span>
           </div>
 
-          <div className="flex-1 overflow-auto border border-[#22262E] rounded-[3px] min-h-[180px]">
+          <div
+            tabIndex={0}
+            role="region"
+            aria-label={copy.step01.extractedBadge || 'Extracted Entities Table'}
+            className="flex-1 overflow-auto border border-[#22262E] rounded-[3px] min-h-[180px]"
+          >
             <table className="w-full table-fixed border-collapse text-left text-[12px]">
-              <thead className="bg-[#16191F] text-[#707070] border-b border-[#22262E] sticky top-0 font-mono text-xs uppercase z-10">
+              <thead className="bg-[#16191F] text-[#94A3B8] border-b border-[#22262E] sticky top-0 font-mono text-xs uppercase z-10">
                 <tr>
                   <th className="py-2.5 px-3 w-[124px] border-r border-[#22262E]">
                     {copy.step01.colType}
@@ -1104,11 +1392,11 @@ export function Step01IngestionWorkbench({
                       <span
                         className={`badge-tag px-1.5 py-0.5 font-bold text-xs ${
                           ent.type === 'ACTOR'
-                            ? 'bg-[#2563EB]/20 text-[#3B82F6]'
+                            ? 'bg-[#2563EB]/20 text-[#60A5FA]'
                             : ent.type === 'BUSINESS_RULE'
-                            ? 'bg-[#059669]/20 text-[#059669]'
+                            ? 'bg-[#059669]/20 text-[#10B981]'
                             : ent.type === 'CONSTRAINT'
-                            ? 'bg-[#D97706]/20 text-[#D97706]'
+                            ? 'bg-[#D97706]/20 text-[#F59E0B]'
                             : 'bg-[#8B5CF6]/20 text-[#A78BFA]'
                         }`}
                       >
@@ -1116,12 +1404,16 @@ export function Step01IngestionWorkbench({
                       </span>
                     </td>
                     <td className="py-2.5 px-3 font-mono font-bold text-[#EDEDED] border-r border-[#22262E] break-all text-[11.5px]">
-                      {ent.identifier}
+                      {ent.type === 'ACTOR' &&
+                      /quotation|invoice|order|product|dashboard|report|catalog|billing|setting|menu|list|form|table/i.test(ent.identifier) &&
+                      !/user|admin|operator|officer|manager|customer|partner|client|auditor|super/i.test(ent.identifier)
+                        ? 'Authenticated Operator / User'
+                        : ent.identifier}
                     </td>
                     <td className="py-2.5 px-3 text-[#EDEDED] leading-relaxed border-r border-[#22262E] break-words">
                       {ent.label}
                     </td>
-                    <td className="py-2.5 px-3 text-[#707070] text-[11.5px] font-mono italic break-words">
+                    <td className="py-2.5 px-3 text-[#94A3B8] text-[11.5px] font-mono italic break-words">
                       &ldquo;{ent.sourceText}&rdquo;
                     </td>
                   </tr>
@@ -1130,7 +1422,7 @@ export function Step01IngestionWorkbench({
             </table>
           </div>
 
-          <div className="text-[11px] font-mono text-[#707070]">
+          <div className="text-[11px] font-mono text-[#94A3B8]">
             {copy.step01.entitiesTip}
           </div>
         </div>

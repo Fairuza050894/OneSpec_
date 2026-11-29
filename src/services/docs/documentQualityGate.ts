@@ -273,6 +273,125 @@ export function isCorruptedOrBlankScreenshot(dataUrl: string | undefined | null)
   return false;
 }
 
+export function collectTraceabilityFindings(input: {
+  discoveredFeatureModules?: Array<{ moduleId?: string; moduleName?: string }>;
+  brdMatrixRows?: Array<{ ruleId?: string }>;
+  validationRules?: Array<{ ruleId?: string }>;
+  rtmRows?: SynthesizedRtmRow[];
+  userManuals?: Array<{ moduleId?: string; moduleName?: string }>;
+}): {
+  traceFindings: TraceFinding[];
+  annotatedRtmRows: CleanRtmRow[];
+  mismatches: string[];
+  referencedModuleIds: Set<string>;
+  referencedBrdIds: Set<string>;
+  referencedVrIds: Set<string>;
+  testCasesWithoutRequirementCount: number;
+  requirementsWithoutTcCount: number;
+  orphanModulesCount: number;
+} {
+  const discoveredFeatureModules = Array.isArray(input.discoveredFeatureModules) ? input.discoveredFeatureModules : [];
+  const brdMatrixRows = Array.isArray(input.brdMatrixRows) ? input.brdMatrixRows : [];
+  const validationRules = Array.isArray(input.validationRules) ? input.validationRules : [];
+  const rawRtmRows = Array.isArray(input.rtmRows) ? input.rtmRows : [];
+
+  const mismatches: string[] = [];
+  const traceFindings: TraceFinding[] = [];
+  const moduleIds = new Set(discoveredFeatureModules.map((m) => m.moduleId).filter(Boolean));
+  const brdIds = new Set(brdMatrixRows.map((b) => b.ruleId).filter(Boolean));
+  const vrIds = new Set(validationRules.map((v) => v.ruleId).filter(Boolean));
+
+  const referencedModuleIds = new Set<string>();
+  const referencedBrdIds = new Set<string>();
+  const referencedVrIds = new Set<string>();
+  const missingModuleTargets = new Set<string>();
+  let testCasesWithoutRequirementCount = 0;
+
+  const annotatedRtmRows: CleanRtmRow[] = rawRtmRows.map((r, idx) => {
+    const tcIdentifier = r.testId || `RTM_ROW_${idx + 1}`;
+    let isUnlinked = false;
+
+    if (!r.moduleId || !moduleIds.has(r.moduleId)) {
+      const detail = `RTM [${tcIdentifier}] referenced invalid or missing moduleId "${r.moduleId || ''}".`;
+      mismatches.push(detail);
+      traceFindings.push({ type: 'MISSING_MODULE', id: tcIdentifier, detail });
+      missingModuleTargets.add(r.moduleId || tcIdentifier);
+      isUnlinked = true;
+    } else {
+      referencedModuleIds.add(r.moduleId);
+    }
+
+    if (!r.brdRef || !brdIds.has(r.brdRef)) {
+      const detail = `RTM [${tcIdentifier}] referenced unlinked or missing brdRef "${r.brdRef || ''}".`;
+      mismatches.push(detail);
+      traceFindings.push({ type: 'MISSING_BRD_REF', id: tcIdentifier, detail });
+      testCasesWithoutRequirementCount += 1;
+      isUnlinked = true;
+    } else {
+      referencedBrdIds.add(r.brdRef);
+    }
+
+    if (!r.validationRef || !vrIds.has(r.validationRef)) {
+      const detail = `RTM [${tcIdentifier}] referenced unlinked or missing validationRef "${r.validationRef || ''}".`;
+      mismatches.push(detail);
+      traceFindings.push({ type: 'ORPHAN_TC', id: tcIdentifier, detail });
+      isUnlinked = true;
+    } else {
+      referencedVrIds.add(r.validationRef);
+    }
+
+    return {
+      ...r,
+      traceStatus: isUnlinked ? 'UNLINKED' : 'LINKED',
+    };
+  });
+
+  for (const vr of validationRules) {
+    if (!vr.ruleId || !referencedVrIds.has(vr.ruleId)) {
+      const vrIdentifier = vr.ruleId || '(unnamed-vr)';
+      const detail = `Validation rule [${vrIdentifier}] is not linked to any RTM test case.`;
+      mismatches.push(detail);
+      traceFindings.push({ type: 'ORPHAN_VR', id: vrIdentifier, detail });
+    }
+  }
+
+  if (Array.isArray(input.userManuals)) {
+    for (const m of input.userManuals) {
+      if (!m.moduleId || !moduleIds.has(m.moduleId)) {
+        const manualId = m.moduleId || m.moduleName || '(manual)';
+        const detail = `User Manual [${m.moduleName}] lacked valid moduleId "${m.moduleId || ''}".`;
+        mismatches.push(detail);
+        traceFindings.push({ type: 'MISSING_MODULE', id: manualId, detail });
+        missingModuleTargets.add(manualId);
+      }
+    }
+  }
+
+  const unlinkedRequirements = brdMatrixRows.filter((b) => !b.ruleId || !referencedBrdIds.has(b.ruleId));
+  for (const req of unlinkedRequirements) {
+    mismatches.push(`Requirement [${req.ruleId || '(unnamed-req)'}] has no linked RTM test case.`);
+  }
+  const requirementsWithoutTcCount = unlinkedRequirements.length;
+
+  const unlinkedModules = discoveredFeatureModules.filter((m) => !m.moduleId || !referencedModuleIds.has(m.moduleId));
+  for (const mod of unlinkedModules) {
+    mismatches.push(`Module [${mod.moduleId || '(unnamed-mod)'}] (${mod.moduleName}) has no linked RTM test case.`);
+  }
+  const orphanModulesCount = unlinkedModules.length + missingModuleTargets.size;
+
+  return {
+    traceFindings,
+    annotatedRtmRows,
+    mismatches,
+    referencedModuleIds,
+    referencedBrdIds,
+    referencedVrIds,
+    testCasesWithoutRequirementCount,
+    requirementsWithoutTcCount,
+    orphanModulesCount,
+  };
+}
+
 // -----------------------------------------------------------------------------
 // 4. PREPARE CLEAN DOCUMENT MODEL (MASTER PRE-EXPORT GATE)
 // -----------------------------------------------------------------------------
@@ -402,101 +521,31 @@ export function prepareCleanDocumentModel(
   // ---------------------------------------------------------------------------
   // B. CROSS-REFERENCE LINTER (REPORT GAPS HONESTLY; NEVER CREATE RECORDS)
   // ---------------------------------------------------------------------------
-  const mismatches: string[] = [];
-  const traceFindings: TraceFinding[] = [];
+  const endpoints = state.discoveryResult?.apiEndpoints || (state as { discoveredApiEndpoints?: unknown[] }).discoveredApiEndpoints || [];
 
   if (!Array.isArray(state.discoveredFeatureModules)) state.discoveredFeatureModules = [];
   if (!Array.isArray(state.brdMatrixRows)) state.brdMatrixRows = [];
   if (!Array.isArray(state.validationRules)) state.validationRules = [];
   if (!Array.isArray(state.rtmRows)) state.rtmRows = [];
 
-  const moduleIds = new Set(state.discoveredFeatureModules.map((m) => m.moduleId).filter(Boolean));
-  const brdIds = new Set(state.brdMatrixRows.map((b) => b.ruleId).filter(Boolean));
-  const vrIds = new Set(state.validationRules.map((v) => v.ruleId).filter(Boolean));
-
-  const endpoints = state.discoveryResult?.apiEndpoints || (state as { discoveredApiEndpoints?: unknown[] }).discoveredApiEndpoints || [];
-
-  const referencedModuleIds = new Set<string>();
-  const referencedBrdIds = new Set<string>();
-  const referencedVrIds = new Set<string>();
-  const missingModuleTargets = new Set<string>();
-  let testCasesWithoutRequirementCount = 0;
-
-  // 1. Check RTM Rows without mutating brdRef, validationRef, moduleId, or testId
-  state.rtmRows = state.rtmRows.map((r, idx) => {
-    const tcIdentifier = r.testId || `RTM_ROW_${idx + 1}`;
-    let isUnlinked = false;
-
-    if (!r.moduleId || !moduleIds.has(r.moduleId)) {
-      const detail = `RTM [${tcIdentifier}] referenced invalid or missing moduleId "${r.moduleId || ''}".`;
-      mismatches.push(detail);
-      traceFindings.push({ type: 'MISSING_MODULE', id: tcIdentifier, detail });
-      missingModuleTargets.add(r.moduleId || tcIdentifier);
-      isUnlinked = true;
-    } else {
-      referencedModuleIds.add(r.moduleId);
-    }
-
-    if (!r.brdRef || !brdIds.has(r.brdRef)) {
-      const detail = `RTM [${tcIdentifier}] referenced unlinked or missing brdRef "${r.brdRef || ''}".`;
-      mismatches.push(detail);
-      traceFindings.push({ type: 'MISSING_BRD_REF', id: tcIdentifier, detail });
-      testCasesWithoutRequirementCount += 1;
-      isUnlinked = true;
-    } else {
-      referencedBrdIds.add(r.brdRef);
-    }
-
-    if (!r.validationRef || !vrIds.has(r.validationRef)) {
-      const detail = `RTM [${tcIdentifier}] referenced unlinked or missing validationRef "${r.validationRef || ''}".`;
-      mismatches.push(detail);
-      traceFindings.push({ type: 'ORPHAN_TC', id: tcIdentifier, detail });
-      isUnlinked = true;
-    } else {
-      referencedVrIds.add(r.validationRef);
-    }
-
-    return {
-      ...r,
-      traceStatus: isUnlinked ? 'UNLINKED' : 'LINKED',
-    };
+  const traceSummary = collectTraceabilityFindings({
+    discoveredFeatureModules: state.discoveredFeatureModules,
+    brdMatrixRows: state.brdMatrixRows,
+    validationRules: state.validationRules,
+    rtmRows: state.rtmRows,
+    userManuals: state.userManuals,
   });
-
-  // 2. Check Validation Rules without any linked RTM test case
-  for (const vr of state.validationRules) {
-    if (!vr.ruleId || !referencedVrIds.has(vr.ruleId)) {
-      const vrIdentifier = vr.ruleId || '(unnamed-vr)';
-      const detail = `Validation rule [${vrIdentifier}] is not linked to any RTM test case.`;
-      mismatches.push(detail);
-      traceFindings.push({ type: 'ORPHAN_VR', id: vrIdentifier, detail });
-    }
-  }
-
-  // 3. Check User Manual Module IDs without mutating moduleId
-  if (Array.isArray(state.userManuals)) {
-    for (const m of state.userManuals) {
-      if (!m.moduleId || !moduleIds.has(m.moduleId)) {
-        const manualId = m.moduleId || m.moduleName || '(manual)';
-        const detail = `User Manual [${m.moduleName}] lacked valid moduleId "${m.moduleId || ''}".`;
-        mismatches.push(detail);
-        traceFindings.push({ type: 'MISSING_MODULE', id: manualId, detail });
-        missingModuleTargets.add(manualId);
-      }
-    }
-  }
-
-  // 4. Check Requirements (BRD) without any linked TC and Modules without any linked TC
-  const unlinkedRequirements = state.brdMatrixRows.filter((b) => !b.ruleId || !referencedBrdIds.has(b.ruleId));
-  for (const req of unlinkedRequirements) {
-    mismatches.push(`Requirement [${req.ruleId || '(unnamed-req)'}] has no linked RTM test case.`);
-  }
-  const requirementsWithoutTcCount = unlinkedRequirements.length;
-
-  const unlinkedModules = state.discoveredFeatureModules.filter((m) => !m.moduleId || !referencedModuleIds.has(m.moduleId));
-  for (const mod of unlinkedModules) {
-    mismatches.push(`Module [${mod.moduleId || '(unnamed-mod)'}] (${mod.moduleName}) has no linked RTM test case.`);
-  }
-  const orphanModulesCount = unlinkedModules.length + missingModuleTargets.size;
+  state.rtmRows = traceSummary.annotatedRtmRows;
+  const {
+    traceFindings,
+    mismatches,
+    testCasesWithoutRequirementCount,
+    requirementsWithoutTcCount,
+    orphanModulesCount,
+  } = traceSummary;
+  const unlinkedModules = state.discoveredFeatureModules.filter(
+    (m) => !m.moduleId || !traceSummary.referencedModuleIds.has(m.moduleId)
+  );
 
   // ---------------------------------------------------------------------------
   // C. SCREENSHOT INTEGRITY GUARD -> EXPLICIT SIMULATED PLACEHOLDER

@@ -18,14 +18,17 @@ import {
   Clock,
   RotateCw,
   AlertOctagon,
+  AlertCircle,
   CircleDashed,
   ChevronDown,
   ChevronRight,
   Folder,
 } from 'lucide-react';
 import type { CompiledSdlcState } from '@/services/sdlcCompiler';
+import type { StepStatus } from '@/types/sdlc';
+import { computeExecutionCounts, evaluateReleaseGate } from '@/lib/releaseGate';
 
-export type StepStatus = 'NOT_RUN' | 'RUNNING' | 'COMPLETED' | 'STALE' | 'BLOCKED';
+export type { StepStatus };
 
 export interface StageNavStepMeta {
   step: number;
@@ -50,6 +53,290 @@ export interface StageNavProps {
   onSelectEntity?: (ruleId: string, type: 'BRD' | 'PRD') => void;
 }
 
+function hasLiveDbOrStaticSource(state: CompiledSdlcState): boolean {
+  if (
+    state.dbProvenance === 'LIVE_INTROSPECTION' ||
+    state.discoveryResult?.dbProvenance === 'LIVE_INTROSPECTION'
+  ) {
+    return true;
+  }
+  const tables = state.databaseTables || state.discoveryResult?.databaseTables || [];
+  if (
+    tables.some(
+      (t) =>
+        t.kind === 'PHYSICAL_DB_TABLE' ||
+        t.provenance === 'DB_CATALOG_LIVE' ||
+        t.provenance === 'ORM_MIGRATION_AST'
+    )
+  ) {
+    return true;
+  }
+  const mode = state.discoveryResult?.mode;
+  if (mode === 'MODE_A_GIT' || mode === 'MODE_B_LOCAL') {
+    return true;
+  }
+  const endpoints = state.discoveryResult?.apiEndpoints || [];
+  if (
+    endpoints.some(
+      (ep) =>
+        Boolean(ep.controllerPath) &&
+        !/^https?:\/\//i.test(ep.controllerPath) &&
+        ep.controllerPath !== 'client-bundle-ast' &&
+        ep.controllerPath !== 'crawler-inference'
+    )
+  ) {
+    return true;
+  }
+  return (state as { architectureProvenance?: string }).architectureProvenance === 'STATIC_ANALYSIS';
+}
+
+function evaluateBaseStepStatus(step: number, state: CompiledSdlcState): StepStatus {
+  switch (step) {
+    case 1: {
+      // 1 Ingestion: PARTIAL bila hanya crawl tanpa notulen/PRD; COMPLETED bila ada target & (notulen || tanpa notulen)
+      const hasTarget = Boolean(
+        state.appName || state.targetUrl || state.discoveryResult || state.rawMoMNotes
+      );
+      if (!hasTarget) return 'NOT_RUN';
+      const hasNotes = Boolean(
+        state.hasSourceRequirements ||
+          (typeof state.rawStakeholderNotes === 'string' && state.rawStakeholderNotes.trim().length > 0) ||
+          (typeof state.importedPrdText === 'string' && state.importedPrdText.trim().length > 0)
+      );
+      const withoutNotes = Boolean(state.withoutNotesConfirmed);
+      return hasNotes || withoutNotes ? 'COMPLETED' : 'PARTIAL';
+    }
+
+    case 2: {
+      // 2 Architecture: PARTIAL bila tabel/AST hanya INFERRED; COMPLETED bila ada sumber STATIC_ANALYSIS / live DB
+      const hasArch = Boolean(
+        state.deconstructedArchitecture ||
+          (state.bpmnXml && state.bpmnXml.length > 0) ||
+          (state.databaseTables && state.databaseTables.length > 0) ||
+          (state.discoveryResult?.databaseTables && state.discoveryResult.databaseTables.length > 0)
+      );
+      if (!hasArch) return 'NOT_RUN';
+      return hasLiveDbOrStaticSource(state) ? 'COMPLETED' : 'PARTIAL';
+    }
+
+    case 3: {
+      // 3 Specs: PARTIAL bila semua aturan AS_BUILT/TEMPLATE; COMPLETED bila >=1 STAKEHOLDER_SOURCE disetujui
+      const rules = state.brdMatrixRows || [];
+      if (rules.length === 0) return 'NOT_RUN';
+      const hasApprovedStakeholder = rules.some(
+        (r) =>
+          (r.origin === 'STAKEHOLDER_SOURCE' || r.provenance === 'SOURCE_REQUIREMENT') &&
+          r.approved !== false
+      );
+      return hasApprovedStakeholder ? 'COMPLETED' : 'PARTIAL';
+    }
+
+    case 4: {
+      // 4 RTM: PARTIAL bila ada traceFindings; COMPLETED bila 0 traceFindings
+      const rtm = state.rtmRows || [];
+      if (rtm.length === 0) return 'NOT_RUN';
+      const findings = state.traceFindings;
+      const hasTraceFindings =
+        (Array.isArray(findings) && findings.length > 0) ||
+        rtm.some((r) => (r as { traceStatus?: string }).traceStatus === 'UNLINKED');
+      return hasTraceFindings ? 'PARTIAL' : 'COMPLETED';
+    }
+
+    case 5: {
+      // 5 Discovery: PARTIAL bila cakupan < ambang (V3-13); COMPLETED bila cakupan >= ambang
+      const disc = state.discoveryResult;
+      if (!disc) return 'NOT_RUN';
+      const coverage = (state as { coverageSummary?: { overallProvenPercent?: number; provenPercent?: number; thresholdPercent?: number } }).coverageSummary;
+      const explicitPercent =
+        coverage?.overallProvenPercent ??
+        coverage?.provenPercent ??
+        (disc as { coveragePercent?: number }).coveragePercent;
+      const threshold = coverage?.thresholdPercent ?? 60;
+      if (typeof explicitPercent === 'number') {
+        return explicitPercent >= threshold ? 'COMPLETED' : 'PARTIAL';
+      }
+      const hasApis = (disc.apiEndpoints || []).length > 0;
+      return hasApis && hasLiveDbOrStaticSource(state) ? 'COMPLETED' : 'PARTIAL';
+    }
+
+    case 6: {
+      // 6 Gap: PARTIAL bila mode baseline; COMPLETED bila ada baseline requirement
+      const summary = state.gapAuditSummary;
+      const items = state.gapAuditItems || [];
+      if (!summary && items.length === 0) return 'NOT_RUN';
+      const hasSource =
+        summary?.hasSourceRequirements === true && summary?.isZeroDocMode !== true;
+      const fallbackHasSource =
+        summary?.hasSourceRequirements === undefined &&
+        summary?.isZeroDocMode !== true &&
+        Boolean(state.hasSourceRequirements);
+      return hasSource || fallbackHasSource ? 'COMPLETED' : 'PARTIAL';
+    }
+
+    case 7: {
+      // 7 Runner: NOT_RUN bila semua NOT_RUN; BLOCKED bila gate NO_GO; PARTIAL bila ada NOT_RUN/SMOKE/WARNING; COMPLETED bila gate GO
+      const rtm = state.rtmRows || [];
+      const traces = state.executionTraces || [];
+      const stages = state.pipelineStages || [];
+      if (rtm.length === 0 && traces.length === 0 && stages.length === 0) {
+        return 'NOT_RUN';
+      }
+      if (rtm.length > 0) {
+        const counts = computeExecutionCounts(rtm);
+        if (counts.executedCount === 0 && traces.length === 0) {
+          return 'NOT_RUN';
+        }
+        const gate = evaluateReleaseGate(rtm);
+        if (gate === 'NO_GO') return 'BLOCKED';
+        if (gate === 'PRODUCTION_GO') return 'COMPLETED';
+        return 'PARTIAL';
+      }
+      const explicitGate = (state as { releaseGateStatus?: string }).releaseGateStatus;
+      if (
+        explicitGate === 'NO_GO' ||
+        traces.some(
+          (t) =>
+            t.overallVerdict === 'FAILED' ||
+            (t as { status?: string }).status === 'FAILED'
+        )
+      ) {
+        return 'BLOCKED';
+      }
+      if (explicitGate === 'PRODUCTION_GO') return 'COMPLETED';
+      return 'PARTIAL';
+    }
+
+    case 8: {
+      // 8 GRC: PARTIAL bila kontrol dinilai < berlaku; COMPLETED bila semua berlaku dinilai
+      const comp = state.complianceAssessment;
+      const risk = state.isoRiskSummary;
+      if (!comp && !risk) return 'NOT_RUN';
+      if (!comp) return 'PARTIAL';
+      const evalCount = (comp as { evaluatedApplicableCount?: number }).evaluatedApplicableCount;
+      const appCount = (comp as { totalApplicableCount?: number }).totalApplicableCount;
+      if (
+        typeof evalCount === 'number' &&
+        typeof appCount === 'number' &&
+        appCount > 0 &&
+        evalCount < appCount
+      ) {
+        return 'PARTIAL';
+      }
+      const controls = comp.controls || [];
+      if (controls.length > 0) {
+        const unassessedOrPartial = controls.some((c) => {
+          const st = c.evidenceStatus as string;
+          return st === 'PARTIALLY_SATISFIED' || st === 'NOT_TESTED';
+        });
+        return unassessedOrPartial ? 'PARTIAL' : 'COMPLETED';
+      }
+      const partialCount = comp.scorecard?.partiallySatisfiedCount ?? 0;
+      return comp.scorecard && partialCount === 0 ? 'COMPLETED' : 'PARTIAL';
+    }
+
+    case 9: {
+      // 9 DAST: 0/10 -> NOT_RUN; ada temuan high/critical terbuka -> BLOCKED; diuji >= 8 & 0 high/crit -> COMPLETED; else PARTIAL
+      const dast = state.owaspDastSummary;
+      if (!dast) return 'NOT_RUN';
+      const findings = dast.findings || [];
+      const testedCount =
+        typeof dast.testedVectorsCount === 'number'
+          ? dast.testedVectorsCount
+          : findings.filter(
+              (f) => f.provenance === 'OBSERVED_PROBE' || (f.status && f.status !== 'NOT_TESTED')
+            ).length;
+      if (testedCount === 0) return 'NOT_RUN';
+      const openHighCritical =
+        (dast.vulnerabilitiesCount?.critical ?? 0) +
+        (dast.vulnerabilitiesCount?.high ?? 0) +
+        findings.filter(
+          (f) =>
+            (f.severity === 'CRITICAL' || f.severity === 'HIGH') &&
+            f.status === 'POTENTIAL_RISK'
+        ).length;
+      if (openHighCritical > 0) return 'BLOCKED';
+      if (testedCount >= 8) return 'COMPLETED';
+      return 'PARTIAL';
+    }
+
+    case 10: {
+      // 10 SMT: invarian violated -> BLOCKED; !z3Installed -> PARTIAL; semua solved -> COMPLETED
+      const smt = state.smtVerificationSummary;
+      if (!smt) return 'NOT_RUN';
+      const invariants = smt.invariants || [];
+      const violatedCount =
+        typeof smt.violatedCount === 'number'
+          ? smt.violatedCount
+          : invariants.filter(
+              (inv) => inv.solverVerdict === 'INVARIANT_VIOLATED' || inv.solverSatisfiability === 'SAT'
+            ).length;
+      if (violatedCount > 0) return 'BLOCKED';
+      if (!smt.z3Installed) return 'PARTIAL';
+      const total =
+        typeof smt.totalInvariants === 'number' ? smt.totalInvariants : invariants.length;
+      const proven =
+        typeof smt.provenCount === 'number'
+          ? smt.provenCount
+          : invariants.filter(
+              (inv) => inv.solverVerdict === 'PROVEN_CORRECT' || inv.solverSatisfiability === 'UNSAT'
+            ).length;
+      const hasUnsolved = invariants.some(
+        (inv) => inv.solverSatisfiability === 'NOT_SOLVED' || inv.solverVerdict === 'SPEC_GENERATED'
+      );
+      return total > 0 && !hasUnsolved && proven >= total ? 'COMPLETED' : 'PARTIAL';
+    }
+
+    case 11: {
+      // 11 Review: ada CHALLENGE -> BLOCKED; konsensus -> COMPLETED
+      const delphi = state.delphiConsensusSummary;
+      if (!delphi) return 'NOT_RUN';
+      const rounds = delphi.rounds || [];
+      const finalRound = rounds.length > 0 ? rounds[rounds.length - 1] : undefined;
+      const hasFinalChallenge = Boolean(
+        finalRound?.entries?.some((e) => e.stance === 'CHALLENGE')
+      );
+      const hasChallengedSeal = (delphi.signOffSeals || []).some(
+        (seal) => seal.status === 'CHALLENGED_UNRESOLVED'
+      );
+      const verdict = delphi.clearanceVerdict;
+      if (
+        verdict === 'NOT_CONSENSUS' ||
+        verdict === 'VETOED' ||
+        hasFinalChallenge ||
+        hasChallengedSeal
+      ) {
+        return 'BLOCKED';
+      }
+      if (
+        verdict === 'UNANIMOUS_APPROVE' ||
+        verdict === 'UNANIMOUSLY_APPROVED' ||
+        verdict === 'CONDITIONAL' ||
+        verdict === 'APPROVED_WITH_CONDITIONS' ||
+        (delphi as { consensusReached?: boolean }).consensusReached === true
+      ) {
+        return 'COMPLETED';
+      }
+      return 'PARTIAL';
+    }
+
+    case 12: {
+      // 12 Summary: gate NO_GO -> BLOCKED; gate GO & sign-off -> COMPLETED
+      const rtm = state.rtmRows || [];
+      const gate =
+        rtm.length > 0
+          ? evaluateReleaseGate(rtm)
+          : (state as { releaseGateStatus?: string }).releaseGateStatus;
+      if (gate === 'NO_GO') return 'BLOCKED';
+      if (!state.releaseSignOff && !state.knowledgeGraphSummary) return 'NOT_RUN';
+      if (gate === 'PRODUCTION_GO' && Boolean(state.releaseSignOff)) return 'COMPLETED';
+      return 'PARTIAL';
+    }
+
+    default:
+      return 'NOT_RUN';
+  }
+}
+
 export function computeStepStatus(
   step: number,
   compiledState?: CompiledSdlcState | null,
@@ -63,80 +350,18 @@ export function computeStepStatus(
   if (runningStep === step) {
     return 'RUNNING';
   }
-
-  // Check if step has data
-  let hasData = false;
-  let isBlocked = false;
-
-  if (compiledState) {
-    switch (step) {
-      case 1:
-        hasData = Boolean(
-          compiledState.appName ||
-            compiledState.discoveryResult ||
-            (compiledState as any).rawMoMNotes
-        );
-        break;
-      case 2:
-        hasData = Boolean(
-          compiledState.deconstructedArchitecture ||
-            (compiledState.bpmnXml && compiledState.bpmnXml.length > 0)
-        );
-        break;
-      case 3:
-        hasData = Boolean(
-          compiledState.brdMatrixRows && compiledState.brdMatrixRows.length > 0
-        );
-        break;
-      case 4:
-        hasData = Boolean(
-          compiledState.rtmRows && compiledState.rtmRows.length > 0
-        );
-        break;
-      case 5:
-        hasData = Boolean(compiledState.discoveryResult);
-        break;
-      case 6:
-        hasData = Boolean(
-          compiledState.gapAuditSummary ||
-            (compiledState.gapAuditItems && compiledState.gapAuditItems.length > 0)
-        );
-        break;
-      case 7:
-        hasData = Boolean(
-          (compiledState.executionTraces && compiledState.executionTraces.length > 0) ||
-            (compiledState.pipelineStages && compiledState.pipelineStages.length > 0)
-        );
-        break;
-      case 8:
-        hasData = Boolean(
-          compiledState.complianceAssessment || compiledState.isoRiskSummary
-        );
-        break;
-      case 9:
-        hasData = Boolean(compiledState.owaspDastSummary);
-        break;
-      case 10:
-        hasData = Boolean(compiledState.smtVerificationSummary);
-        break;
-      case 11:
-        hasData = Boolean(compiledState.delphiConsensusSummary);
-        break;
-      case 12:
-        hasData = Boolean(
-          compiledState.releaseSignOff || compiledState.knowledgeGraphSummary
-        );
-        break;
-    }
+  if (!compiledState) {
+    return 'NOT_RUN';
   }
 
-  if (isBlocked) {
-    return 'BLOCKED';
+  const baseStatus = evaluateBaseStepStatus(step, compiledState);
+  if (baseStatus === 'NOT_RUN') {
+    return 'NOT_RUN';
   }
-  if (hasData) {
-    return isStale ? 'STALE' : 'COMPLETED';
+  if (isStale) {
+    return 'STALE';
   }
-  return 'NOT_RUN';
+  return baseStatus;
 }
 
 export function StageNav({
@@ -290,7 +515,19 @@ export function StageNav({
             title={isId ? 'Selesai dijalankan' : 'Completed'}
           >
             <CheckCircle2 className="w-3 h-3 text-emerald-400 shrink-0" />
-            <span className="hidden min-[1400px]:inline">{isId ? 'Selesai' : 'Completed'}</span>
+            <span>{isId ? 'Selesai' : 'Completed'}</span>
+          </span>
+        );
+      case 'PARTIAL':
+        return (
+          <span
+            data-testid={`step-status-${step}`}
+            data-status="PARTIAL"
+            className="flex items-center gap-1 text-amber-400 font-semibold text-xs shrink-0 bg-amber-500/10 px-1 py-0.2 rounded border border-amber-500/30"
+            title={isId ? 'Sebagian selesai / perlu kelengkapan sumber' : 'Partial coverage / missing source or verification'}
+          >
+            <AlertCircle className="w-3 h-3 text-amber-400 shrink-0" />
+            <span>{isId ? 'Parsial' : 'Partial'}</span>
           </span>
         );
       case 'STALE':
@@ -314,7 +551,7 @@ export function StageNav({
             title={isId ? 'Sedang berjalan...' : 'Running...'}
           >
             <RotateCw className="w-3 h-3 text-sky-400 animate-spin shrink-0" />
-            <span className="hidden min-[1400px]:inline">{isId ? 'Berjalan' : 'Running'}</span>
+            <span>{isId ? 'Berjalan' : 'Running'}</span>
           </span>
         );
       case 'BLOCKED':
@@ -335,11 +572,11 @@ export function StageNav({
           <span
             data-testid={`step-status-${step}`}
             data-status="NOT_RUN"
-            className="flex items-center gap-1 text-zinc-500 text-xs shrink-0"
+            className="flex items-center gap-1 text-zinc-400 text-xs shrink-0"
             title={isId ? 'Belum dijalankan' : 'Not run'}
           >
-            <CircleDashed className="w-3 h-3 text-zinc-500 shrink-0" />
-            <span className="hidden min-[1400px]:inline">{isId ? 'Belum' : 'Not Run'}</span>
+            <CircleDashed className="w-3 h-3 text-zinc-400 shrink-0" />
+            <span>{isId ? 'Belum' : 'Not Run'}</span>
           </span>
         );
     }
@@ -348,22 +585,24 @@ export function StageNav({
   return (
     <aside
       data-testid="stage-nav-sidebar"
-      className="w-[252px] min-w-[252px] max-w-[252px] bg-[#101217] border-r border-white/[0.07] flex flex-col justify-between overflow-y-auto select-none shrink-0"
+      className="w-[268px] min-w-[268px] max-w-[268px] bg-[#101217] border-r border-white/[0.07] flex flex-col justify-between overflow-y-auto select-none shrink-0"
     >
       {/* Stepper Navigation: 5 Stages (T-23 / U-03, U-06) */}
       <div className="py-2 space-y-2">
         {stages.map((stage) => {
           const isOpen = openStages[stage.key] !== false;
-          const completedCount = stage.steps.filter((s) => {
-            const st = computeStepStatus(
+          const stepStatuses = stage.steps.map((s) =>
+            computeStepStatus(
               s.step,
               compiledState,
               isStale,
               runningStep,
               stepStatusOverrides
-            );
-            return st === 'COMPLETED';
-          }).length;
+            )
+          );
+          const completedCount = stepStatuses.filter((st) => st === 'COMPLETED').length;
+          const partialCount = stepStatuses.filter((st) => st === 'PARTIAL').length;
+          const blockedCount = stepStatuses.filter((st) => st === 'BLOCKED').length;
 
           return (
             <div key={stage.key} className="space-y-0.5">
@@ -373,16 +612,37 @@ export function StageNav({
                 onClick={() => toggleStage(stage.key)}
                 className="w-full px-3 py-1 flex items-center justify-between text-xs font-mono font-semibold text-zinc-300 hover:text-white uppercase tracking-wider text-left transition-colors cursor-pointer group"
               >
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-1.5 min-w-0">
                   {isOpen ? (
-                    <ChevronDown className="w-3 h-3 text-zinc-500 group-hover:text-zinc-300 transition-transform" />
+                    <ChevronDown className="w-3 h-3 text-zinc-400 group-hover:text-zinc-300 transition-transform shrink-0" />
                   ) : (
-                    <ChevronRight className="w-3 h-3 text-zinc-500 group-hover:text-zinc-300 transition-transform" />
+                    <ChevronRight className="w-3 h-3 text-zinc-400 group-hover:text-zinc-300 transition-transform shrink-0" />
                   )}
-                  <span>{stage.title}</span>
+                  <span className="truncate">{stage.title}</span>
                 </div>
-                <span className="text-zinc-500 text-xs font-mono tabular-nums">
-                  {completedCount}/{stage.steps.length}
+                <span
+                  data-testid={`stage-summary-${stage.key}`}
+                  className="flex items-center gap-1 text-xs font-mono tabular-nums shrink-0"
+                  title={
+                    isId
+                      ? `Selesai: ${completedCount} · Parsial: ${partialCount} · Terblokir: ${blockedCount}`
+                      : `Completed: ${completedCount} · Partial: ${partialCount} · Blocked: ${blockedCount}`
+                  }
+                >
+                  <span className="inline-flex items-center gap-0.5 text-emerald-400">
+                    <CheckCircle2 className="w-2.5 h-2.5 shrink-0" />
+                    {completedCount}
+                  </span>
+                  <span className="text-zinc-600">/</span>
+                  <span className="inline-flex items-center gap-0.5 text-amber-400">
+                    <AlertCircle className="w-2.5 h-2.5 shrink-0" />
+                    {partialCount}
+                  </span>
+                  <span className="text-zinc-600">/</span>
+                  <span className="inline-flex items-center gap-0.5 text-rose-400">
+                    <AlertOctagon className="w-2.5 h-2.5 shrink-0" />
+                    {blockedCount}
+                  </span>
                 </span>
               </button>
 
@@ -453,7 +713,7 @@ export function StageNav({
 
         {showArtifactExplorer && (
           <div className="max-h-[160px] overflow-y-auto pt-1.5 space-y-1 text-xs font-mono">
-            <div className="px-2 py-0.5 text-zinc-500 text-xs uppercase font-bold">
+            <div className="px-2 py-0.5 text-zinc-400 text-xs uppercase font-bold">
               {isId ? 'Aturan Bisnis:' : 'Business Rules:'}
             </div>
             {brdMatrixRows.slice(0, 10).map((r) => (
@@ -466,7 +726,7 @@ export function StageNav({
                 {r.ruleId} — {r.category}
               </button>
             ))}
-            <div className="px-2 pt-1 pb-0.5 text-zinc-500 text-xs uppercase font-bold">
+            <div className="px-2 pt-1 pb-0.5 text-zinc-400 text-xs uppercase font-bold">
               {isId ? 'Kontrak Validasi:' : 'Validation Rules:'}
             </div>
             {validationRules.slice(0, 10).map((v) => (

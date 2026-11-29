@@ -24,11 +24,13 @@ import type {
   UatFeatureFlow,
   DatabaseErdTable,
   DbSchemaProvenance,
+  TraceFinding,
 } from '@/types/sdlc';
 import {
   inferEntitiesFromApiPayloads,
   inferEntityNameFromApiPath,
 } from './crawler/openapiBuilder';
+import { collectTraceabilityFindings } from './docs/documentQualityGate';
 import {
   isNoiseUiControlOrInternalId as libIsNoiseUiControlOrInternalId,
   sanitizeStatementText,
@@ -86,6 +88,7 @@ export interface CompiledSdlcState {
   rawStakeholderNotes?: string;
   importedPrdText?: string;
   hasSourceRequirements?: boolean;
+  withoutNotesConfirmed?: boolean;
   asBuiltBaselineSummary?: string;
   auditSignatures?: import('@/types/sdlc').ReleaseAuditSignatureRecord[];
   rawIsoSpecMarkdown?: string;
@@ -108,6 +111,8 @@ export interface CompiledSdlcState {
   dbProvenance?: DbSchemaProvenance;
   bpmnXml: string;
   rtmRows: SynthesizedRtmRow[];
+  traceFindings?: TraceFinding[];
+  releaseGateStatus?: ReleaseGateStatus;
   discoveryResult: TriModalDiscoveryResult;
   gapAuditItems: AuditDiscrepancyItem[];
   gapAuditSummary: GapAuditSummary;
@@ -969,7 +974,15 @@ export function synthesizeFullSdlcFromCrawl(crawlResult: BlindCrawlResult, exist
     businessRules: brdMatrixRows,
     gapAuditItems: auditResult.items,
   });
-  const { testScenarios, rtmRows, bugReports, uatFlows } = qaWorkbook;
+  const { testScenarios, rtmRows: rawRtmRows, bugReports, uatFlows } = qaWorkbook;
+  const traceAudit = collectTraceabilityFindings({
+    discoveredFeatureModules,
+    brdMatrixRows,
+    validationRules,
+    rtmRows: rawRtmRows,
+  });
+  const rtmRows = traceAudit.annotatedRtmRows;
+  const traceFindings = traceAudit.traceFindings;
 
   // 9. Automation Code & Execution Traces (Step 07)
   const automationState = {
@@ -1182,6 +1195,7 @@ ${tsdMarkdown}
     rawStakeholderNotes,
     importedPrdText,
     hasSourceRequirements,
+    withoutNotesConfirmed: (crawlResult as { withoutNotesConfirmed?: boolean }).withoutNotesConfirmed,
     asBuiltBaselineSummary,
     rawIsoSpecMarkdown,
     discoveredModules,
@@ -1191,6 +1205,8 @@ ${tsdMarkdown}
     validationRules,
     bpmnXml,
     rtmRows,
+    traceFindings,
+    releaseGateStatus: evaluateReleaseGate(rtmRows),
     testScenarios,
     bugReports,
     uatFlows,

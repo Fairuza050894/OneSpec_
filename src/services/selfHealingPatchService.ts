@@ -237,7 +237,7 @@ git clean -fd
   private extractRemediationItems(state: CompiledSdlcState): AutonomousRemediationItem[] {
     const items: AutonomousRemediationItem[] = [];
     const appName = state.appName || 'App';
-    const primaryTable = state.databaseTables?.[0]?.tableName || 'EnterpriseRecord';
+    const primaryTable = state.databaseTables?.[0]?.tableName || '';
 
     // 1. OWASP DAST Findings Remediation
     // 1.1 API1: BOLA Tenant Isolation
@@ -395,17 +395,23 @@ git clean -fd
     const bottleneckStage = stages.find((s) => s.status === 'BOTTLENECK' && s.rootCause?.sqlRemediationQuery);
     const sqlQueries = bottleneckStage?.rootCause?.sqlRemediationQuery
       ? bottleneckStage.rootCause.sqlRemediationQuery
-      : [
+      : primaryTable
+      ? [
           `-- 1. Index on Primary Foreign Keys & Tenant Scoping`,
           `CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_${primaryTable.toLowerCase()}_tenant_id ON "${primaryTable}" ("tenantId");`,
           ``,
           `-- 2. Index on Status & Date Queries for Pagination Acceleration`,
           `CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_${primaryTable.toLowerCase()}_status_created ON "${primaryTable}" ("status", "createdAt" DESC);`,
+        ].join('\n')
+      : [
+          `-- Illustrative SQL template only: no live or inferred database table is available.`,
+          `-- Replace <table_name> once schema introspection or payload inference populates entities:`,
+          `-- CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_<table_name>_tenant_id ON "<table_name>" ("tenantId");`,
         ].join('\n');
 
     const f5Content = [
       `-- OneSpec Autonomous Remediation: Stage 4 Database Index DDL`,
-      `-- Target Table: ${primaryTable}`,
+      `-- Target Table: ${primaryTable || 'NOT_AVAILABLE'}`,
       ``,
       sqlQueries,
       ``,

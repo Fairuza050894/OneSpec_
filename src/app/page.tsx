@@ -97,7 +97,7 @@ import { DomTraceabilityMap } from '@/components/discovery/DomTraceabilityMap';
 import { DecompiledBundleVault } from '@/components/discovery/DecompiledBundleVault';
 import { GapAuditorWorkbench } from '@/components/audit/GapAuditorWorkbench';
 import { gapAuditorService } from '@/services/gapAuditorService';
-import { getDefaultErdTables, generateOpenApi31SpecClient } from '@/services/discoveryDefaults';
+import { generateOpenApi31SpecClient } from '@/services/discoveryDefaults';
 import { automationSynthesizerService } from '@/services/automationSynthesizer';
 import { synthesizeFullSdlcFromCrawl, compileGreenfieldFromMoM, computeUnifiedQualityMetrics, cleanProjectDisplayName, evaluateBrdExportGuard, type CompiledSdlcState } from '@/services/sdlcCompiler';
 import { architectureDeconstructorService, type UpstreamLinkedProjectInfo } from '@/services/architectureDeconstructor';
@@ -298,6 +298,7 @@ export default function OneSpecEngineeringWorkbench() {
 
   // Compiled Universal SDLC State (Steps 01–12)
   const [compiledSdlcState, setCompiledSdlcState] = useState<CompiledSdlcState | null>(null);
+  const [withoutNotesConfirmed, setWithoutNotesConfirmed] = useState<boolean>(false);
   // Stale Cache & Engine Version Tracking (T-13 / F-13)
   const [isCacheStale, setIsCacheStale] = useState<boolean>(false);
   const [cacheStaleReason, setCacheStaleReason] = useState<string | null>(null);
@@ -378,7 +379,8 @@ Attendees: Head of Product, Lead QA Architect, Senior Backend Engineer, Security
       framework: 'Next.js App Router & Fastify',
       apiEndpoints: defaultEndpoints,
       openApiSpec: generateOpenApi31SpecClient(defaultEndpoints, 'http://localhost:8080'),
-      databaseTables: getDefaultErdTables(),
+      databaseTables: [],
+      dbProvenance: 'NOT_AVAILABLE',
       domTraceability: DEFAULT_DOM_TRACEABILITY,
     }),
     [defaultEndpoints]
@@ -2144,7 +2146,15 @@ Attendees: Head of Product, Lead QA Architect, Senior Backend Engineer, Security
           onSelectStep={(step) => setActiveStep(step)}
           isStale={isCacheStale}
           runningStep={isBlindCrawling || isAnalyzingSource || isRunningAutoRobot ? 1 : null}
-          compiledState={compiledSdlcState}
+          compiledState={
+            compiledSdlcState
+              ? {
+                  ...compiledSdlcState,
+                  withoutNotesConfirmed:
+                    withoutNotesConfirmed || compiledSdlcState.withoutNotesConfirmed,
+                }
+              : null
+          }
           locale={locale}
           showArtifactExplorer={showArtifactExplorer}
           onToggleArtifactExplorer={() => setShowArtifactExplorer((prev) => !prev)}
@@ -2234,6 +2244,8 @@ Attendees: Head of Product, Lead QA Architect, Senior Backend Engineer, Security
               isLinkingIntegration={isLinkingIntegration}
               rawMoMNotes={rawMoMNotes}
               setRawMoMNotes={setRawMoMNotes}
+              withoutNotesConfirmed={withoutNotesConfirmed}
+              setWithoutNotesConfirmed={setWithoutNotesConfirmed}
               extractedEntities={extractedEntities}
               brdMatrixRows={brdMatrixRows}
               validationRules={validationRules}
