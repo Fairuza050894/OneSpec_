@@ -282,8 +282,14 @@ Accessible via:
 Run the automated test and verification suite to ensure zero regressions:
 
 ```bash
-# TypeScript compiler check (Zero errors allowed)
+# Verify TypeScript compiler check (Zero errors allowed)
 pnpm test:types
+
+# Verify i18n JSX strict compliance audit (ID/EN)
+pnpm run check:i18n
+
+# Run full automated unit & component test suites (V3 hardening + ISO parity)
+pnpm test:unit
 
 # Verify 16-sheet Excel QA Workbook structure
 pnpm test:workbook-sections
@@ -297,6 +303,10 @@ pnpm test:product-knowledge
 # Verify Screenshot Guard & CDP capture engine
 pnpm test:screenshot-guard
 ```
+
+For detailed changelog of **V3 audit & integrity hardening** (`V3-01` through `V3-07`), see [`docs/V3_CHANGELOG.md`](./docs/V3_CHANGELOG.md) and [`docs/AUDIT_REVAMP_SPEC.md`](./docs/AUDIT_REVAMP_SPEC.md).
+
+> **ISO Alignment Disclaimer:** Documents, test matrices, and specifications synthesized by OneSpec are **automated drafts aligned with** ISO/IEC/IEEE 29148:2018, 29119-3:2022, 19510, and 26514:2022 structures and require human review before official compliance sign-off.
 
 ---
 

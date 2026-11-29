@@ -2644,6 +2644,16 @@ Attendees: Head of Product, Lead QA Architect, Senior Backend Engineer, Security
                 validationRules={validationRules}
                 businessRules={brdMatrixRows}
                 rtmRows={rtmRows}
+                gateVerdict={unifiedQualityMetrics.releaseGateStatus}
+                dastStatus={
+                  (compiledSdlcState?.owaspDastSummary?.testedVectorsCount ?? 0) > 0
+                    ? 'COMPLETED'
+                    : 'NOT_RUN'
+                }
+                dastFindings={compiledSdlcState?.owaspDastSummary?.findings}
+                complianceRate={compiledSdlcState?.complianceAssessment?.scorecard?.overallComplianceRate}
+                isAsBuiltOnly={!compiledSdlcState?.hasSourceRequirements}
+                hasStakeholderRequirements={Boolean(compiledSdlcState?.hasSourceRequirements)}
                 initialConsensusSummary={compiledSdlcState?.delphiConsensusSummary}
                 onAppendLog={appendTerminalLog}
                 isStale={isCacheStale}

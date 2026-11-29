@@ -1099,22 +1099,11 @@ export function synthesizeFullSdlcFromCrawl(crawlResult: BlindCrawlResult, exist
     businessRules: brdMatrixRows,
   });
 
-  // 18. Delphi Multi-Persona Consensus Simulation (Step 11)
-  let compilerGateVerdict: 'GO' | 'CONDITIONAL_GO' | 'NO_GO' = 'GO';
-  if (executionTraces && executionTraces.length > 0) {
-    const failed = executionTraces.filter((t) => t.overallVerdict === 'FAILED').length;
-    const warning = executionTraces.filter((t) => t.overallVerdict === 'BOTTLENECK_DETECTED').length;
-    const passed = executionTraces.filter((t) => t.overallVerdict === 'PASSED').length;
-    const total = executionTraces.length;
-    const passRate = total > 0 ? (passed / total) * 100 : 0;
-    if (failed > 0 || passRate < 70) {
-      compilerGateVerdict = 'NO_GO';
-    } else if (warning > 0 || passRate < 95) {
-      compilerGateVerdict = 'CONDITIONAL_GO';
-    } else {
-      compilerGateVerdict = 'GO';
-    }
-  }
+  // 18. Delphi Multi-Persona Consensus Simulation (Step 11 — receives single-source gate verdict from computeUnifiedQualityMetrics)
+  const unifiedForDelphi = computeUnifiedQualityMetrics({
+    rtmRows,
+    executionTraces,
+  } as CompiledSdlcState);
 
   const delphiConsensusSummary = delphiConsensusService.simulateConsensus({
     appName,
@@ -1125,7 +1114,7 @@ export function synthesizeFullSdlcFromCrawl(crawlResult: BlindCrawlResult, exist
     businessRules: brdMatrixRows,
     rtmRows,
     executionTraces,
-    gateVerdict: compilerGateVerdict,
+    gateVerdict: unifiedForDelphi.releaseGateStatus,
     dastStatus: (owaspDastSummary?.testedVectorsCount ?? 0) > 0 ? 'COMPLETED' : 'NOT_RUN',
     dastFindings: owaspDastSummary?.findings,
     complianceRate: complianceAssessment?.scorecard?.overallComplianceRate,

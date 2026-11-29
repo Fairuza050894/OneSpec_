@@ -449,7 +449,10 @@ export class SdlcKnowledgeGraphService {
     // 9. ARB CLEARANCE SEAL NODE
     const arbNodeId = 'NODE-ARB-SEAL-01';
     const arbVerdictNode = params.delphiConsensusSummary?.clearanceVerdict || 'NOT_CONSENSUS';
-    const arbScoreNode = params.delphiConsensusSummary?.consensusScorePercent ?? 0;
+    const arbScoreNode =
+      params.delphiConsensusSummary?.convergenceScorePercent ??
+      params.delphiConsensusSummary?.consensusScorePercent ??
+      0;
     nodes.push({
       id: arbNodeId,
       label: 'ARB Delphi Consensus Seal',
@@ -638,9 +641,11 @@ RETURN b.ruleId, inv.verdict, t.tableName, c.framework`,
     const unifiedQuality = computeUnifiedQualityMetrics(params as any);
     const totalTests = unifiedQuality.totalCases || rtmRows.length || testScenarios.length || 1;
     const passedTests = unifiedQuality.passedCases;
+    const notRunTests = unifiedQuality.notRunCount;
     const warningTests = unifiedQuality.warningCases;
     const failedTests = unifiedQuality.failedCases;
     const passRate = unifiedQuality.passRatePercent;
+    const gateStatus = unifiedQuality.releaseGateStatus;
 
     const criticalBugs = bugReports.filter((b) => b.severity === 'CRITICAL').length;
     const majorBugs = bugReports.filter((b) => b.severity === 'MAJOR').length;
@@ -665,44 +670,52 @@ RETURN b.ruleId, inv.verdict, t.tableName, c.framework`,
     );
     const healthScorePercent = Math.max(15, Math.min(100, rawScore));
 
-    const verdictTone: LaypersonSdlcDigest['overallHealthBanner']['verdictTone'] =
-      criticalBugs > 0 || securityGrade === 'F' || healthScorePercent < 65
-        ? 'BLOCKED'
-        : bugsCount > 0 || healthScorePercent < 90
-        ? 'ADVISORY'
-        : 'READY';
+    const isGateBlocked = gateStatus === 'NO_GO' || criticalBugs > 0 || securityGrade === 'F';
+    const isNotExecuted = gateStatus === 'NOT_EXECUTED' && !isGateBlocked;
 
-    const verdictStatus = isId
-      ? verdictTone === 'BLOCKED'
-        ? 'PERLU PERBAIKAN SEBELUM RILIS'
-        : verdictTone === 'ADVISORY'
-        ? 'SIAP DENGAN CATATAN PERBAIKAN'
-        : 'SIAP DIGUNAKAN (LAYAK RILIS)'
-      : verdictTone === 'BLOCKED'
-      ? 'ACTION REQUIRED BEFORE RELEASE'
+    const verdictTone: LaypersonSdlcDigest['overallHealthBanner']['verdictTone'] = isGateBlocked
+      ? 'BLOCKED'
+      : isNotExecuted || gateStatus === 'CONDITIONAL_GO' || bugsCount > 0 || healthScorePercent < 90
+      ? 'ADVISORY'
+      : 'READY';
+
+    const verdictStatus = isGateBlocked
+      ? 'BELUM SIAP'
+      : isNotExecuted
+      ? isId
+        ? 'BELUM DIEKSEKUSI'
+        : 'NOT EXECUTED'
       : verdictTone === 'ADVISORY'
-      ? 'READY WITH ADVISORIES'
-      : 'READY FOR RELEASE';
+      ? isId
+        ? 'STAGING BERSYARAT'
+        : 'CONDITIONAL STAGING'
+      : isId
+      ? 'SIAP RILIS (GO)'
+      : 'PRODUCTION GO';
 
     const plainHeadline = isId
-      ? verdictTone === 'READY'
-        ? `Aplikasi ${appName} telah diperiksa melalui 11 tahap standar kualitas dan dinyatakan siap digunakan.`
+      ? isGateBlocked
+        ? `${appName} BELUM SIAP dirilis: ${failedTests} uji gagal, ${notRunTests} belum dijalankan (NOT_RUN), dan ${bugsCount} temuan (${criticalBugs} kritis).`
+        : isNotExecuted
+        ? `${appName} belum dieksekusi penuh: ${notRunTests} dari ${totalTests} skenario berstatus NOT_RUN dan ${bugsCount} temuan tercatat.`
         : verdictTone === 'ADVISORY'
-        ? `Aplikasi ${appName} berjalan baik pada ${modulesCount} fitur, dengan ${bugsCount} catatan peningkatan kualitas.`
-        : `Aplikasi ${appName} memiliki ${criticalBugs} kendala kritis yang harus diselesaikan sebelum rilis.`
-      : verdictTone === 'READY'
-      ? `${appName} passed all 11 quality, security, and compliance verification gates and is ready for release.`
+        ? `${appName} mencatat ${passedTests}/${totalTests} lulus (${failedTests} gagal, ${notRunTests} NOT_RUN) serta ${bugsCount} temuan pada ${modulesCount} modul fitur.`
+        : `${appName} lulus ${passedTests}/${totalTests} skenario fungsional (0 gagal, 0 NOT_RUN, ${bugsCount} temuan) pada ${modulesCount} modul fitur.`
+      : isGateBlocked
+      ? `${appName} is BELUM SIAP (blocked): ${failedTests} failed test(s), ${notRunTests} NOT_RUN, and ${bugsCount} finding(s) (${criticalBugs} critical).`
+      : isNotExecuted
+      ? `${appName} awaits execution: ${notRunTests} of ${totalTests} test(s) remain NOT_RUN with ${bugsCount} recorded finding(s) across ${modulesCount} feature view(s).`
       : verdictTone === 'ADVISORY'
-      ? `${appName} operates reliably across ${modulesCount} feature view(s) with ${bugsCount} minor advisory item(s) to address.`
-      : `${appName} has ${criticalBugs} critical issue(s) requiring engineering resolution prior to production release.`;
+      ? `${appName} recorded ${passedTests}/${totalTests} passed (${failedTests} failed, ${notRunTests} NOT_RUN) with ${bugsCount} finding(s) across ${modulesCount} feature view(s).`
+      : `${appName} passed all ${passedTests}/${totalTests} functional test(s) (0 failed, 0 NOT_RUN, ${bugsCount} finding(s)) across ${modulesCount} feature view(s).`;
 
     const plainSummaryParagraph = isId
       ? `Audit otomatis terhadap ${appName} (${targetUrl}) mencakup ${modulesCount} menu fitur dan ${apiEndpoints.length} jalur pertukaran data. ` +
-        `${hasAuth ? 'Pintu masuk autentikasi dan kontrol akses akun berfungsi aktif' : 'Seluruh halaman utama terbuka normal'}${tablesCount > 0 ? ` dengan ${tablesCount} entitas penyimpanan data` : ''}. ` +
-        `Dari ${totalTests} skenario pengujian, ${passedTests} berhasil${warningTests > 0 ? ` (${warningTests} catatan warning)` : ''} (${passRate}%) dengan peringkat keamanan Grade ${securityGrade} dan kepatuhan data ${complianceScore}%.`
-      : `An end-to-end automated assessment of ${appName} (${targetUrl}) inspected ${modulesCount} feature view(s) and ${apiEndpoints.length} service endpoint(s). ` +
-        `${hasAuth ? 'User sign-in and role access controls actively protect entry routes' : 'Application views and interactive controls were verified'}${tablesCount > 0 ? ` alongside ${tablesCount} data storage schema(s)` : ''}. ` +
-        `Across ${totalTests} functional and boundary scenarios, ${passedTests} passed${warningTests > 0 ? ` (${warningTests} warning advisories)` : ''} (${passRate}%) with Security Grade ${securityGrade} and ${complianceScore}% regulatory compliance.`;
+        `${hasAuth ? 'Pintu masuk autentikasi dan kontrol akses akun terdeteksi aktif' : 'Seluruh halaman utama terbuka normal'}${tablesCount > 0 ? ` dengan ${tablesCount} entitas penyimpanan data` : ''}. ` +
+        `Dari ${totalTests} skenario pengujian: ${passedTests} lulus, ${failedTests} gagal, ${notRunTests} NOT_RUN${warningTests > 0 ? `, dan ${warningTests} catatan warning` : ''} (${passRate}%) dengan peringkat keamanan Grade ${securityGrade} dan kepatuhan data ${complianceScore}%.`
+      : `An automated assessment of ${appName} (${targetUrl}) inspected ${modulesCount} feature view(s) and ${apiEndpoints.length} service endpoint(s). ` +
+        `${hasAuth ? 'Sign-in and access control surfaces were detected' : 'Application views and controls were inspected'}${tablesCount > 0 ? ` alongside ${tablesCount} data entity schema(s)` : ''}. ` +
+        `Out of ${totalTests} scenarios: ${passedTests} passed, ${failedTests} failed, ${notRunTests} NOT_RUN${warningTests > 0 ? `, and ${warningTests} warning advisories` : ''} (${passRate}%) with Security Grade ${securityGrade} and ${complianceScore}% compliance score.`;
 
     const keyHighlights: LaypersonHighlightCard[] = isId
       ? [
@@ -774,7 +787,10 @@ RETURN b.ruleId, inv.verdict, t.tableName, c.framework`,
     const smtTrust = smtVerificationSummary?.formalTrustScore ?? null;
     const smtTotal = smtVerificationSummary?.totalInvariants ?? validationRules.length;
     const smtProven = smtVerificationSummary?.provenCount ?? 0;
-    const arbScore = delphiConsensusSummary?.consensusScorePercent ?? 0;
+    const arbScore =
+      delphiConsensusSummary?.convergenceScorePercent ??
+      delphiConsensusSummary?.consensusScorePercent ??
+      0;
     const arbVerdict = delphiConsensusSummary?.clearanceVerdict || 'NOT_CONSENSUS';
     const componentCount =
       deconstructedArchitecture?.hla?.tiers?.reduce((acc, t) => acc + t.components.length, 0) || Math.max(4, modulesCount);

@@ -18,6 +18,8 @@ import {
   type DelphiPersona,
   type DebateStance,
 } from '@/services/delphiConsensusService';
+import { computeUnifiedQualityMetrics } from '@/services/sdlcCompiler';
+import type { ReleaseGateStatus } from '@/lib/releaseGate';
 import type {
   DiscoveredApiEndpoint,
   DatabaseErdTable,
@@ -43,6 +45,12 @@ interface DelphiConsensusWorkbenchProps {
   validationRules: ValidationRuleContract[];
   businessRules: BrdMatrixRow[];
   rtmRows?: SynthesizedRtmRow[];
+  gateVerdict?: ReleaseGateStatus | 'GO' | 'CONDITIONAL_GO' | 'NO_GO';
+  dastStatus?: string;
+  dastFindings?: Array<{ severity: string; ruleId?: string; id?: string; title?: string }>;
+  complianceRate?: number;
+  isAsBuiltOnly?: boolean;
+  hasStakeholderRequirements?: boolean;
   initialConsensusSummary?: DelphiConsensusSummary;
   onAppendLog?: (msg: string) => void;
   isStale?: boolean;
@@ -56,6 +64,12 @@ export function DelphiConsensusWorkbench({
   validationRules,
   businessRules,
   rtmRows,
+  gateVerdict,
+  dastStatus,
+  dastFindings,
+  complianceRate,
+  isAsBuiltOnly,
+  hasStakeholderRequirements,
   initialConsensusSummary,
   onAppendLog,
   isStale = false,
@@ -67,9 +81,28 @@ export function DelphiConsensusWorkbench({
   const [isConvening, setIsConvening] = useState<boolean>(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
-  // Compute Consensus Summary (preferring pre-compiled initialConsensusSummary if provided)
+  const effectiveGateVerdict: ReleaseGateStatus | 'GO' | 'CONDITIONAL_GO' | 'NO_GO' = useMemo(() => {
+    if (gateVerdict) return gateVerdict;
+    return computeUnifiedQualityMetrics({ rtmRows: rtmRows || [] } as any).releaseGateStatus;
+  }, [gateVerdict, rtmRows]);
+
+  // Compute Consensus Summary using single-source gate verdict
   const summary: DelphiConsensusSummary = useMemo(() => {
-    if (initialConsensusSummary) return initialConsensusSummary;
+    const normalizedExpectedQaStance: DebateStance =
+      effectiveGateVerdict === 'GO' || effectiveGateVerdict === 'PRODUCTION_GO'
+        ? 'APPROVE'
+        : effectiveGateVerdict === 'CONDITIONAL_GO'
+        ? 'CONDITIONAL_APPROVAL'
+        : 'CHALLENGE';
+
+    if (initialConsensusSummary) {
+      const round3 = initialConsensusSummary.rounds?.[initialConsensusSummary.rounds.length - 1];
+      const qaEntry = round3?.entries?.find((e) => e.persona === 'QA_LEAD');
+      if (!gateVerdict || qaEntry?.stance === normalizedExpectedQaStance) {
+        return initialConsensusSummary;
+      }
+    }
+
     return delphiConsensusService.simulateConsensus({
       appName,
       targetUrl,
@@ -78,8 +111,30 @@ export function DelphiConsensusWorkbench({
       validationRules,
       businessRules,
       rtmRows,
+      gateVerdict: effectiveGateVerdict,
+      dastStatus,
+      dastFindings,
+      complianceRate,
+      isAsBuiltOnly,
+      hasStakeholderRequirements,
     });
-  }, [appName, targetUrl, apiEndpoints, databaseTables, validationRules, businessRules, rtmRows]);
+  }, [
+    initialConsensusSummary,
+    appName,
+    targetUrl,
+    apiEndpoints,
+    databaseTables,
+    validationRules,
+    businessRules,
+    rtmRows,
+    gateVerdict,
+    effectiveGateVerdict,
+    dastStatus,
+    dastFindings,
+    complianceRate,
+    isAsBuiltOnly,
+    hasStakeholderRequirements,
+  ]);
 
   const currentRound = useMemo(() => {
     return summary.rounds.find((r) => r.roundNumber === selectedRoundNumber) || summary.rounds[0];
@@ -164,7 +219,7 @@ export function DelphiConsensusWorkbench({
           </span>
           <span className="text-[#707070] hidden 2xl:inline whitespace-nowrap">{copy.step11.subtitleSuffix}</span>
           <span className="badge-tag px-1.5 py-0.2 bg-[#059669]/20 text-[#10B981] font-bold text-xs whitespace-nowrap">
-            CONVERGENCE: {summary.convergenceScorePercent ?? summary.consensusScorePercent}%
+            CONVERGENCE: {summary.convergenceScorePercent}%
           </span>
           <span className="badge-tag px-1.5 py-0.2 bg-blue-950/70 border border-blue-700/60 text-blue-300 font-bold text-xs whitespace-nowrap">
             RULE_BASED_SIMULATION
@@ -246,9 +301,12 @@ export function DelphiConsensusWorkbench({
           <div className="p-3 bg-[#111317] border border-[#22262E] rounded-[3px] flex flex-col justify-between">
             <span className="text-xs text-[#707070] uppercase font-bold">Consensus</span>
             <span className="text-[18px] font-bold text-[#10B981] tabular-nums">
-              {summary.consensusScorePercent}%
+              {summary.convergenceScorePercent}%
             </span>
-            <span className="text-xs text-[#A1A1A1]">Convergence: {summary.convergenceScorePercent ?? summary.consensusScorePercent}%</span>
+            <span className="text-xs text-[#A1A1A1]">
+              {summary.signOffSeals.filter((s) => s.status === 'SIGNED_APPROVED').length}/6 APPROVE ·{' '}
+              {summary.signOffSeals.filter((s) => s.status === 'CHALLENGED_UNRESOLVED').length} CHALLENGE
+            </span>
           </div>
           <div className="p-3 bg-[#111317] border border-[#22262E] rounded-[3px] flex flex-col justify-between">
             <span className="text-xs text-[#707070] uppercase font-bold">Verdict</span>

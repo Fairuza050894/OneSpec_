@@ -83,7 +83,7 @@ export interface DelphiSimulateParams {
   businessRules: BrdMatrixRow[];
   rtmRows?: SynthesizedRtmRow[];
   executionTraces?: Array<{ overallVerdict?: string; status?: string; totalDurationMs?: number }>;
-  gateVerdict?: 'GO' | 'CONDITIONAL_GO' | 'NO_GO';
+  gateVerdict?: 'GO' | 'PRODUCTION_GO' | 'CONDITIONAL_GO' | 'NO_GO' | 'NOT_EXECUTED';
   dastStatus?: string;
   dastFindings?: Array<{ severity: string; ruleId?: string; id?: string; title?: string }>;
   isAsBuiltOnly?: boolean;
@@ -147,26 +147,13 @@ export class DelphiConsensusService {
     const grcEvidenceId = params.evidenceIds?.gapId || 'GAP-001';
     const docEvidenceId = 'DOC-001';
 
-    // 1. Determine Effective Gate Verdict
-    let effectiveGateVerdict = params.gateVerdict;
-    if (!effectiveGateVerdict) {
-      if (params.executionTraces && params.executionTraces.length > 0) {
-        const failed = params.executionTraces.filter((t) => t.overallVerdict === 'FAILED' || t.status === 'FAILED').length;
-        const warning = params.executionTraces.filter((t) => t.overallVerdict === 'BOTTLENECK_DETECTED' || t.status === 'WARNING').length;
-        const passed = params.executionTraces.filter((t) => t.overallVerdict === 'PASSED' || t.status === 'PASSED').length;
-        const total = params.executionTraces.length;
-        const passRate = total > 0 ? (passed / total) * 100 : 0;
-        if (failed > 0 || passRate < 70) {
-          effectiveGateVerdict = 'NO_GO';
-        } else if (warning > 0 || passRate < 95) {
-          effectiveGateVerdict = 'CONDITIONAL_GO';
-        } else {
-          effectiveGateVerdict = 'GO';
-        }
-      } else {
-        effectiveGateVerdict = 'NO_GO';
-      }
-    }
+    // 1. Single Source of Release Gate (receives gateVerdict from computeUnifiedQualityMetrics; defaults to NO_GO)
+    const effectiveGateVerdict: 'GO' | 'CONDITIONAL_GO' | 'NO_GO' =
+      params.gateVerdict === 'GO' || params.gateVerdict === 'PRODUCTION_GO'
+        ? 'GO'
+        : params.gateVerdict === 'CONDITIONAL_GO'
+        ? 'CONDITIONAL_GO'
+        : 'NO_GO';
 
     // 2. Derive Round 3 Persona Stances from System State (Rule-Based Review)
     // QA_LEAD: gate === 'GO' -> APPROVE; 'CONDITIONAL_GO' -> CONDITIONAL_APPROVAL; 'NO_GO' -> CHALLENGE
@@ -177,7 +164,7 @@ export class DelphiConsensusService {
       qaStatement = `Tinjauan kualitas menyetujui rilis: pengujian regresi otomatis memenuhi ambang batas rilis (Release Gate: GO). Seluruh jalur kritis terverifikasi.`;
     } else if (effectiveGateVerdict === 'CONDITIONAL_GO') {
       qaStance = 'CONDITIONAL_APPROVAL';
-      qaStatement = `Tinjauan kualitas disetujui bersyarat: Release Gate berstatus CONDITIONAL_GO. Terdapat peringatan uji yang memerlukan pemantauan regresi saat staging.`;
+      qaStatement = `Tinjauan kualitas disetujui bersyarat: Release Gate berstatus CONDITIONAL_GO. Terdapat peringatan atau kasus uji belum selesai yang memerlukan tindak lanjut sebelum rilis produksi.`;
     } else {
       qaStance = 'CHALLENGE';
       qaStatement = `Tinjauan kualitas menolak rilis: Release Gate berstatus NO_GO. Terdapat kegagalan pengujian atau ambang batas kelulusan belum terpenuhi.`;
@@ -477,23 +464,19 @@ export class DelphiConsensusService {
       },
     ];
 
-    // Compute consensus convergence and verdict based on actual stances
+    // Compute single unified consensus / convergence formula across all cards & nodes
     const finalStances = [bsaStance, qaStance, appsecStance, dbaStance, grcStance, techWriterStance];
     const approveCount = finalStances.filter((s) => s === 'APPROVE').length;
-    const conditionalCount = finalStances.filter((s) => s === 'CONDITIONAL_APPROVAL').length;
     const challengeCount = finalStances.filter((s) => s === 'CHALLENGE').length;
 
-    // Convergence score: percentage of personas agreeing on the majority stance (e.g. 5/6 = 83%, 4/6 = 67%)
-    const majorityCount = Math.max(approveCount, conditionalCount, challengeCount);
-    const convergenceScorePercent = Math.round((majorityCount / 6) * 100);
-
-    // Consensus score weighted: APPROVE = 100, CONDITIONAL = 50, CHALLENGE = 0
-    const consensusScorePercent = Math.round(
+    // Unified weighted stance convergence (APPROVE = 100, CONDITIONAL = 50, CHALLENGE = 0)
+    const convergenceScorePercent = Math.round(
       finalStances.reduce(
         (acc, s) => acc + (s === 'APPROVE' ? 100 : s === 'CONDITIONAL_APPROVAL' ? 50 : 0),
         0
       ) / 6
     );
+    const consensusScorePercent = convergenceScorePercent;
 
     let clearanceVerdict: DelphiClearanceVerdict;
     if (approveCount === 6) {
