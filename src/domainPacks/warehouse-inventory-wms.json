@@ -1,0 +1,73 @@
+{
+  "id": "WAREHOUSE_INVENTORY_WMS",
+  "enabledByDefault": false,
+  "label": "Warehouse Management & Inventory Control (WMS)",
+  "labelId": "Manajemen Gudang & Kontrol Stok (WMS)",
+  "summaryId": "Saran template pengendalian stok SKU gudang, transaksi inbound/outbound, mutasi antar rak/batch, dan sinkronisasi stok opname.",
+  "summaryEn": "Template suggestion pack for warehouse SKU stock control, inbound/outbound movements, batch/bin transfers, and stock opname reconciliation.",
+  "defaultRoleId": "Warehouse Admin / Inventory Controller",
+  "detectionKeywords": [
+    "\\bstok\\b",
+    "stock",
+    "inventory",
+    "gudang",
+    "warehouse",
+    "\\bsku\\b",
+    "inbound",
+    "outbound",
+    "opname",
+    "mutasi",
+    "\\bbatch\\b",
+    "\\brak\\b",
+    "bin location"
+  ],
+  "invariants": [
+    {
+      "category": "BUSINESS_LOGIC",
+      "statementTemplate": "Invarian Stok Non-Negatif: Transaksi outbound/mutasi pada \"{{moduleName}}\" tidak boleh membuat saldo stok gudang menjadi negatif (< 0)."
+    },
+    {
+      "category": "DATA_INTEGRITY",
+      "statementTemplate": "Traceability SKU & Batch: Setiap mutasi masuk/keluar wajib mencatat kode SKU, gudang/rak asal, dan jumlah unit yang valid."
+    }
+  ],
+  "scenarios": [
+    {
+      "category": "DOMAIN_MUTATION_RULES",
+      "scenarioTitle": "[WMS INVARIANT TEMPLATE] Penolakan pengeluaran/mutasi barang melebihi stok tersedia (Qty > Available Stock)",
+      "scenarioDesc": "Memastikan sistem mencegah saldo stok minus saat input outbound atau transfer gudang melebihi kuantitas tersedia.",
+      "scenarioType": "NEGATIVE_INPUT",
+      "testTitleTemplate": "[{{moduleName}}] Prevent Negative Stock on Outbound Over-Allocation",
+      "testObjective": "Verify outbound quantity exceeding available stock returns HTTP 422/409.",
+      "testDataTemplate": {
+        "skuOrItem": "{{firstItemTitle}}",
+        "requestedQty": 999999
+      },
+      "expectedOutcome": "Transaksi ditolak dan saldo stok tetap utuh.",
+      "actualObservedDefault": "Saran template guard stok non-negatif siap diuji.",
+      "httpStatus": 422,
+      "manualStepsTemplate": [
+        {
+          "stepNumber": 1,
+          "actionTemplate": "Catat stok tersedia pada item \"{{firstItemTitle}}\" lalu klik \"{{primaryActionBtn}}\".",
+          "expectedResult": "Form transaksi terbuka."
+        },
+        {
+          "stepNumber": 2,
+          "actionTemplate": "Masukkan kuantitas outbound lebih besar dari stok tersedia.",
+          "expectedResult": "Sistem menolak transaksi."
+        }
+      ]
+    }
+  ],
+  "uatStepsTemplate": [
+    "Buka {{targetUrl}} dan login sebagai Warehouse Admin / Inventory Controller.",
+    "Akses \"{{moduleName}}\" ({{routePath}}) dan pastikan item \"{{firstItemTitle}}\" tampil.",
+    "Verifikasi kolom stok/gudang [{{tableColumnsSummary}}].",
+    "Lakukan pencarian SKU/nama barang \"{{searchQueryToken}}\" dan pastikan baris cocok tampil.",
+    "Terapkan filter lokasi gudang/status ({{filterSummary}}).",
+    "Buka detail item \"{{firstItemTitle}}\" untuk mengecek riwayat batch/mutasi.",
+    "Verifikasi tombol \"{{primaryActionBtn}}\" menolak jumlah negatif atau melebihi stok tersedia.",
+    "Pastikan seluruh interaksi berjalan tanpa runtime error dan HTTP < 400."
+  ]
+}

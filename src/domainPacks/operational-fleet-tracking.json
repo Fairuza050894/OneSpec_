@@ -1,0 +1,72 @@
+{
+  "id": "OPERATIONAL_FLEET_TRACKING",
+  "enabledByDefault": false,
+  "label": "Operational Fleet, Shipment & Inspection Tracking",
+  "labelId": "Operasional Armada, Pengiriman & Inspeksi",
+  "summaryId": "Saran template pemantauan operasional armada, jadwal inspeksi, absensi driver, manifest pengiriman, dan telemetri GPS.",
+  "summaryEn": "Template suggestion pack for fleet dispatch monitoring, vehicle inspection, driver attendance, shipment manifests, and GPS telemetry.",
+  "defaultRoleId": "Fleet Coordinator / Dispatcher",
+  "detectionKeywords": [
+    "driver",
+    "vehicle",
+    "gps",
+    "meal",
+    "shipment",
+    "inspection",
+    "tracking",
+    "fleet",
+    "armada",
+    "pengemudi",
+    "manifest"
+  ],
+  "invariants": [
+    {
+      "category": "BUSINESS_LOGIC",
+      "statementTemplate": "Integritas Armada & Inspeksi: Setiap inspeksi driver, unit GPS, atau manifest armada pada \"{{moduleName}}\" wajib terhubung ke ID kendaraan/driver aktif."
+    },
+    {
+      "category": "DATA_INTEGRITY",
+      "statementTemplate": "Validitas Telemetri & Timestamp: Koordinat GPS, jadwal pengiriman, dan status inspeksi wajib mencatat timestamp sinkronisasi kronologis."
+    }
+  ],
+  "scenarios": [
+    {
+      "category": "DOMAIN_MUTATION_RULES",
+      "scenarioTitle": "[FLEET RULE TEMPLATE] Validasi kelengkapan ID Pengemudi/Armada & penolakan jadwal atau inspeksi duplikat",
+      "scenarioDesc": "Menguji aturan saran template operasional armada: pengemudi/unit kendaraan harus valid, serta status checkpoint/inspeksi tidak boleh tidak konsisten.",
+      "scenarioType": "NEGATIVE_INPUT",
+      "testTitleTemplate": "[{{moduleName}}] Fleet Driver-Unit Binding & Duplicate Check",
+      "testObjective": "Verify fleet operations reject unassigned vehicle/driver references cleanly.",
+      "testDataTemplate": {
+        "item": "{{firstItemTitle}}",
+        "driverId": "",
+        "gpsUnit": "INVALID_GPS"
+      },
+      "expectedOutcome": "Sistem menolak input tanpa unit/pengemudi valid dengan pesan peringatan eksplisit (HTTP 422).",
+      "actualObservedDefault": "Saran template relasi armada & inspeksi siap diuji.",
+      "httpStatus": 422,
+      "manualStepsTemplate": [
+        {
+          "stepNumber": 1,
+          "actionTemplate": "Buka \"{{primaryActionBtn}}\" atau form entri pada \"{{moduleName}}\".",
+          "expectedResult": "Form inspeksi/armada terbuka."
+        },
+        {
+          "stepNumber": 2,
+          "actionTemplate": "Kosongkan pengemudi/unit armada atau masukkan koordinat tidak valid lalu kirim.",
+          "expectedResult": "Validasi menolak transaksi."
+        }
+      ]
+    }
+  ],
+  "uatStepsTemplate": [
+    "Buka {{targetUrl}} dan login sebagai Fleet Coordinator / Dispatcher.",
+    "Akses \"{{moduleName}}\" ({{routePath}}) dan verifikasi data \"{{firstItemTitle}}\" tampil.",
+    "Cari data pengemudi, nomor unit, atau manifest \"{{searchQueryToken}}\".",
+    "Terapkan filter status armada/periode ({{filterSummary}}).",
+    "Buka rincian \"{{firstItemTitle}}\" untuk memastikan telemetri GPS & hasil inspeksi terbaca lengkap.",
+    "Uji tombol \"{{primaryActionBtn}}\" untuk memastikan aturan wajib unit & pengemudi ditegakkan.",
+    "Pastikan perpindahan tab/halaman berjalan tanpa error.",
+    "Verifikasi 0 console error saat memuat halaman modul armada."
+  ]
+}

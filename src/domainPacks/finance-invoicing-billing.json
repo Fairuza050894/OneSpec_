@@ -1,0 +1,78 @@
+{
+  "id": "FINANCE_INVOICING_BILLING",
+  "enabledByDefault": false,
+  "label": "Finance, Invoicing & Tax Settlement",
+  "labelId": "Keuangan, Penagihan & Faktur Pajak",
+  "summaryId": "Saran template pengelolaan faktur/invoice, kalkulasi pajak PPN/PPh, rekonsiliasi pembayaran, saldo piutang/hutang, dan pencatatan jurnal.",
+  "summaryEn": "Template suggestion pack for invoice billing, tax calculation (VAT/WHT), payment reconciliation, AR/AP balances, and ledger journal integrity.",
+  "defaultRoleId": "Finance Staff / Billing Admin",
+  "detectionKeywords": [
+    "invoice",
+    "tagihan",
+    "faktur",
+    "pajak",
+    "\\bppn\\b",
+    "\\bpph\\b",
+    "payment",
+    "pembayaran",
+    "jurnal",
+    "ledger",
+    "saldo",
+    "piutang",
+    "hutang",
+    "settlement",
+    "billing",
+    "kwitansi"
+  ],
+  "invariants": [
+    {
+      "category": "BUSINESS_LOGIC",
+      "statementTemplate": "Kalkulasi Pajak & Total Faktur: Total Tagihan pada \"{{moduleName}}\" WAJIB memenuhi rumus Subtotal + PPN - Diskon tanpa selisih pembulatan."
+    },
+    {
+      "category": "DATA_INTEGRITY",
+      "statementTemplate": "Idempotensi Nomor Faktur & Pelunasan: Pembayaran melebihi sisa piutang/hutang dan nomor faktur ganda WAJIB ditolak (HTTP 409/422)."
+    }
+  ],
+  "scenarios": [
+    {
+      "category": "DOMAIN_MUTATION_RULES",
+      "scenarioTitle": "[FINANCE RULE TEMPLATE] Verifikasi akurasi perhitungan PPN, Diskon, Total Tagihan & penolakan pembayaran berlebih",
+      "scenarioDesc": "Menguji aturan saran template akuntansi: Total = Subtotal + Pajak - Diskon, dan nominal pembayaran tidak boleh <= 0 atau melebihi tagihan.",
+      "scenarioType": "NEGATIVE_INPUT",
+      "testTitleTemplate": "[{{moduleName}}] Tax Formula & Overpayment Rejection Contract",
+      "testObjective": "Verify invoice total arithmetic and overpayment rejection (HTTP 422).",
+      "testDataTemplate": {
+        "item": "{{firstItemTitle}}",
+        "subtotal": 1000000,
+        "taxRate": 0.11,
+        "invalidPayment": 2500000
+      },
+      "expectedOutcome": "Sistem menghitung total akurat dan menolak nominal pembayaran berlebih / negatif dengan HTTP 422.",
+      "actualObservedDefault": "Saran template aturan kalkulasi & validasi faktur siap diuji.",
+      "httpStatus": 422,
+      "manualStepsTemplate": [
+        {
+          "stepNumber": 1,
+          "actionTemplate": "Buka \"{{firstItemTitle}}\" atau klik \"{{primaryActionBtn}}\".",
+          "expectedResult": "Rincian subtotal, pajak, dan total tampil."
+        },
+        {
+          "stepNumber": 2,
+          "actionTemplate": "Masukkan nilai pembayaran negatif atau melebihi total tagihan.",
+          "expectedResult": "Validasi menolak submit."
+        }
+      ]
+    }
+  ],
+  "uatStepsTemplate": [
+    "Buka {{targetUrl}} dan login sebagai Finance Staff / Billing Admin.",
+    "Akses modul \"{{moduleName}}\" ({{routePath}}) dan pastikan daftar tagihan/faktur memuat \"{{firstItemTitle}}\".",
+    "Periksa seluruh kolom keuangan [{{tableColumnsSummary}}].",
+    "Cari transaksi \"{{searchQueryToken}}\" melalui kolom pencarian dan pastikan hasil akurat.",
+    "Uji filter status pembayaran/periode ({{filterSummary}}).",
+    "Periksa rincian faktur \"{{firstItemTitle}}\" untuk mencocokkan Subtotal, Pajak PPN, dan Total Tagihan.",
+    "Uji penolakan input pembayaran negatif / melebihi saldo pada modal \"{{primaryActionBtn}}\".",
+    "Pastikan 0 console error dan seluruh API keuangan berstatus HTTP < 400."
+  ]
+}

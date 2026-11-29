@@ -67,6 +67,8 @@ export interface BusinessRule {
   createdAt: string | Date;
   updatedAt: string | Date;
   origin?: RequirementOrigin;
+  evidenceRef?: RuleEvidenceRef;
+  domainPackId?: string;
   sourceCitation?: string | null;
   sourceQuote?: string | null;
   targetKpi?: string | null;
@@ -120,7 +122,22 @@ export interface FieldValidationSpec {
   exactUiErrorString?: string; // e.g. "Amount must be a positive non-zero value"
 }
 
-export type RequirementProvenance = 'SOURCE_REQUIREMENT' | 'AS_BUILT_DISCOVERED';
+export type RequirementProvenance =
+  | 'SOURCE_REQUIREMENT'
+  | 'AS_BUILT_DISCOVERED'
+  | 'OBSERVED'
+  | 'TEMPLATE_HEURISTIC';
+
+export interface RuleEvidenceRef {
+  url?: string;
+  selector?: string;
+  harId?: string;
+  responseStatus?: number;
+  method?: string;
+  path?: string;
+  responseSnippet?: string;
+  kind?: 'FORM' | 'API_RESPONSE' | 'VALIDATION' | 'TABLE' | 'AUTH_SURFACE';
+}
 
 export interface ValidationRuleContract {
   ruleId: string; // "VR-01"
@@ -136,7 +153,7 @@ export interface ValidationRuleContract {
   provenance?: RequirementProvenance;
 }
 
-export type RequirementOrigin = 'STAKEHOLDER_SOURCE' | 'AS_BUILT_DISCOVERED';
+export type RequirementOrigin = 'STAKEHOLDER_SOURCE' | 'OBSERVED' | 'TEMPLATE_HEURISTIC';
 
 export type StepStatus =
   | 'NOT_RUN'
@@ -157,6 +174,8 @@ export interface BrdMatrixRow {
   moduleName?: string;
   provenance?: RequirementProvenance;
   origin?: RequirementOrigin;
+  evidenceRef?: RuleEvidenceRef;
+  domainPackId?: string;
   approved?: boolean;
   sourceQuote?: string;
 }

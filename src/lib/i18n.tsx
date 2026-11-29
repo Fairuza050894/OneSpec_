@@ -190,6 +190,15 @@ export interface StudioCopy {
     tabBrdAsBuilt: string;
     brdExportDisabledNotice: string;
     exportBrdBtn: string;
+    originStakeholderChip: string;
+    originObservedChip: string;
+    originTemplateChip: string;
+    headerObservedBadge: string;
+    headerTemplateBadge: string;
+    domainPackToggleLabel: string;
+    domainPackHelpText: string;
+    domainPackListLabel: string;
+    noObservedRulesNotice: string;
     tabPrd: string;
     tabTsd: string;
     tabRawIso: string;
@@ -633,6 +642,15 @@ export const EN_COPY: StudioCopy = {
     tabBrdAsBuilt: '1. As-Built Rules (Discovery Results)',
     brdExportDisabledNotice: 'BRD export disabled: Add stakeholder notes/PRD in Step 01',
     exportBrdBtn: 'Export BRD (.md)',
+    originStakeholderChip: 'Stakeholder Source',
+    originObservedChip: 'Observed',
+    originTemplateChip: 'Template suggestion (unproven)',
+    headerObservedBadge: 'OBSERVED (EVIDENCE-BACKED)',
+    headerTemplateBadge: 'TEMPLATE HEURISTIC (UNPROVEN)',
+    domainPackToggleLabel: 'Enable domain packs',
+    domainPackHelpText: 'Domain pack outputs are heuristic template suggestions (unproven until backed by crawl evidence or stakeholder notes).',
+    domainPackListLabel: 'Specialized Domain Packs (Opt-in):',
+    noObservedRulesNotice: '0 observed rules · all non-MoM items are heuristic template suggestions',
     tabPrd: '2. Validation Contracts (PRD)',
     tabTsd: '3. Technical Specs (TSD / TRD)',
     tabRawIso: '4. Raw ISO Spec',
@@ -1076,6 +1094,15 @@ export const ID_COPY: StudioCopy = {
     tabBrdAsBuilt: '1. Aturan As-Built (hasil discovery)',
     brdExportDisabledNotice: 'Ekspor BRD dinonaktifkan: Tambahkan notulen/PRD di Step 01',
     exportBrdBtn: 'Ekspor BRD (.md)',
+    originStakeholderChip: 'Sumber Pemangku Kepentingan',
+    originObservedChip: 'Teramati',
+    originTemplateChip: 'Saran template (belum terbukti)',
+    headerObservedBadge: 'TERAMATI (BUKTI EMPIRIS)',
+    headerTemplateBadge: 'SARAN TEMPLATE (BELUM TERBUKTI)',
+    domainPackToggleLabel: 'Aktifkan paket domain',
+    domainPackHelpText: 'Hasil paket domain merupakan saran template (belum terbukti secara empiris maupun disetujui pada notulen pemangku kepentingan).',
+    domainPackListLabel: 'Paket Domain Khusus (Opt-in):',
+    noObservedRulesNotice: '0 aturan teramati · seluruh aturan non-notulen adalah saran template heuristik',
     tabPrd: '2. Kontrak Validasi (PRD)',
     tabTsd: '3. Spesifikasi Teknis (TSD/TRD)',
     tabRawIso: '4. Dokumen ISO Mentah',
@@ -1343,6 +1370,10 @@ const StudioLocaleContext = createContext<StudioLocaleContextValue>({
     dismiss: () => {},
   },
 });
+
+export function getTranslation(locale: StudioLocale): StudioCopy {
+  return locale === 'id' ? ID_COPY : EN_COPY;
+}
 
 export function StudioLocaleProvider({ children }: { children: React.ReactNode }) {
   const [locale, setLocaleState] = useState<StudioLocale>('en');

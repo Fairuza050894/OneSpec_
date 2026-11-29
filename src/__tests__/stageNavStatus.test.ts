@@ -79,7 +79,7 @@ test('V3-06 Steps 1..6: Strict semantic status transitions across Ingestion, Arc
     deconstructedArchitecture: { appName: 'Portal' },
     databaseTables: [{ id: 'TBL-1', tableName: 'orders', provenance: 'INFERRED', kind: 'API_PAYLOAD_MODEL', primaryKeys: ['id'], columns: [] }],
     dbProvenance: 'INFERRED',
-    brdMatrixRows: [{ ruleId: 'BR-01', origin: 'AS_BUILT_DISCOVERED' }],
+    brdMatrixRows: [{ ruleId: 'BR-01', origin: 'OBSERVED' }],
     rtmRows: [{ testId: 'TC-01', moduleId: 'MOD-01', brdRef: 'BR-01', validationRef: 'VR-01', traceStatus: 'UNLINKED' }],
     traceFindings: [{ type: 'MISSING_MODULE', id: 'TC-01', detail: 'Missing module' }],
     discoveryResult: { mode: 'MODE_C_STAGING', apiEndpoints: [{ path: '/api/orders' }], databaseTables: [], dbProvenance: 'INFERRED' },
@@ -226,7 +226,7 @@ test('V3-06 UI StageNav renders PARTIAL status badge (icon + text) and stage COM
     targetUrl: 'https://portal.example.test',
     hasSourceRequirements: false,
     withoutNotesConfirmed: false,
-    brdMatrixRows: [{ ruleId: 'BR-01', origin: 'AS_BUILT_DISCOVERED' }],
+    brdMatrixRows: [{ ruleId: 'BR-01', origin: 'OBSERVED' }],
     rtmRows: [
       { testId: 'TC-1', executionVerdict: 'FAILED', assertionLevel: 'FUNCTIONAL', executionPriorityTier: 'P0_CRITICAL_SMOKE', traceStatus: 'LINKED' },
     ],

@@ -1,0 +1,76 @@
+{
+  "id": "HRIS_ATTENDANCE_PAYROLL",
+  "enabledByDefault": false,
+  "label": "HRIS, Attendance, Leave & Payroll Engine",
+  "labelId": "HRIS, Absensi, Cuti & Penggajian",
+  "summaryId": "Saran template pengelolaan data karyawan, rekap absensi/shift, pengajuan cuti & lembur, serta kalkulasi komponen gaji.",
+  "summaryEn": "Template suggestion pack for employee directory, shift attendance tracking, leave/overtime requests, and payroll calculation governance.",
+  "defaultRoleId": "HR Admin / Supervisor",
+  "detectionKeywords": [
+    "karyawan",
+    "employee",
+    "absensi",
+    "attendance",
+    "cuti",
+    "leave",
+    "lembur",
+    "overtime",
+    "payroll",
+    "gaji",
+    "shift",
+    "departemen",
+    "\\bhris\\b",
+    "pegawai"
+  ],
+  "invariants": [
+    {
+      "category": "BUSINESS_LOGIC",
+      "statementTemplate": "Validasi Saldo Cuti & Rentang Tanggal: Pengajuan cuti/lembur pada \"{{moduleName}}\" wajib memenuhi Tanggal Selesai >= Tanggal Mulai & saldo mencukupi."
+    },
+    {
+      "category": "SECURITY",
+      "statementTemplate": "Kerahasiaan Data Payroll & Karyawan: Data gaji/NIK wajib dilindungi oleh kontrol akses RBAC sesuai jabatan."
+    }
+  ],
+  "scenarios": [
+    {
+      "category": "DOMAIN_MUTATION_RULES",
+      "scenarioTitle": "[HRIS RULE TEMPLATE] Penolakan rentang tanggal tidak valid (End < Start) dan jam lembur/gaji negatif",
+      "scenarioDesc": "Menguji konsistensi tanggal cuti/shift serta nilai numerik non-negatif pada modul SDM.",
+      "scenarioType": "NEGATIVE_INPUT",
+      "testTitleTemplate": "[{{moduleName}}] Reject Inverted Date Range & Negative HR Metrics",
+      "testObjective": "Verify HR form rejects endDate < startDate or negative numeric amounts.",
+      "testDataTemplate": {
+        "item": "{{firstItemTitle}}",
+        "startDate": "2026-11-15",
+        "endDate": "2026-11-10",
+        "hours": -2
+      },
+      "expectedOutcome": "Form menampilkan error validasi tanggal/nominal sebelum data disimpan.",
+      "actualObservedDefault": "Saran template aturan validasi HRIS siap diuji.",
+      "httpStatus": 422,
+      "manualStepsTemplate": [
+        {
+          "stepNumber": 1,
+          "actionTemplate": "Buka \"{{primaryActionBtn}}\".",
+          "expectedResult": "Form pengajuan/karyawan terbuka."
+        },
+        {
+          "stepNumber": 2,
+          "actionTemplate": "Masukkan tanggal selesai lebih awal dari tanggal mulai.",
+          "expectedResult": "Sistem menolak input."
+        }
+      ]
+    }
+  ],
+  "uatStepsTemplate": [
+    "Buka {{targetUrl}} dan login sebagai HR Admin / Supervisor.",
+    "Buka modul \"{{moduleName}}\" ({{routePath}}) dan verifikasi data \"{{firstItemTitle}}\" tampil.",
+    "Cari karyawan/entri \"{{searchQueryToken}}\" melalui kolom pencarian.",
+    "Filter berdasarkan departemen/shift/status ({{filterSummary}}).",
+    "Periksa detail baris \"{{firstItemTitle}}\" dan pastikan tidak ada PII bocor tanpa otorisasi.",
+    "Uji validasi input pada \"{{primaryActionBtn}}\" untuk tanggal dan field wajib.",
+    "Pastikan seluruh tab status absensi/cuti berpindah mulus.",
+    "Konfirmasi 0 error runtime dan HTTP 200 OK."
+  ]
+}

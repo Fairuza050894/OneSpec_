@@ -557,9 +557,15 @@ test('T-18: Genuine BRD Separation from As-Built Discovery (F-27)', () => {
         category: 'BUSINESS_LOGIC',
         statement: 'The "Rates" module (/rates) SHALL govern "Commercial Pricing" workflows.',
         targetKpi: '—',
-        sourceMoMLine: 'Feature "Rates" at /rates',
+        sourceMoMLine: 'URL: https://app.logistics.co.id/rates · selector: input[name="origin"] · HAR: api-rates (HTTP 200)',
         priority: 'HIGH',
-        origin: 'AS_BUILT_DISCOVERED',
+        origin: 'OBSERVED',
+        evidenceRef: {
+          url: 'https://app.logistics.co.id/rates',
+          selector: 'input[name="origin"]',
+          harId: 'api-rates',
+          responseStatus: 200,
+        },
       },
     ],
     inferredValidationContracts: [],
@@ -570,21 +576,23 @@ test('T-18: Genuine BRD Separation from As-Built Discovery (F-27)', () => {
   };
 
   // 1. Acceptance Criterion 1 (Tanpa Notulen):
-  // Without stakeholder notes, all rules MUST have origin === 'AS_BUILT_DISCOVERED' and BRD export is blocked
+  // Without stakeholder notes, ZERO rules may have origin === 'STAKEHOLDER_SOURCE',
+  // rules are strictly OBSERVED (with evidenceRef) or TEMPLATE_HEURISTIC, and BRD export is blocked.
   const zeroDocCompiled = synthesizeFullSdlcFromCrawl(mockCrawlResult, '');
   assert.equal(zeroDocCompiled.hasSourceRequirements, false, 'Without MoM, hasSourceRequirements must be false');
 
-  // Verify all rules have origin 'AS_BUILT_DISCOVERED'
   for (const rule of zeroDocCompiled.brdMatrixRows) {
-    assert.equal(
-      rule.origin,
-      'AS_BUILT_DISCOVERED',
-      `Rule ${rule.ruleId} must have origin AS_BUILT_DISCOVERED, got ${rule.origin}`
+    assert.ok(
+      rule.origin === 'OBSERVED' || rule.origin === 'TEMPLATE_HEURISTIC',
+      `Rule ${rule.ruleId} without MoM must be OBSERVED or TEMPLATE_HEURISTIC, got ${rule.origin}`
     );
-    assert.notEqual(
+    if (rule.origin === 'OBSERVED') {
+      assert.ok(rule.evidenceRef?.url, `Observed rule ${rule.ruleId} must include evidenceRef.url`);
+    }
+    assert.equal(
       rule.targetKpi,
-      '100.00% Functional Conformance',
-      `Rule ${rule.ruleId} must not contain generic KPI "100.00% Functional Conformance"`
+      '—',
+      `Rule ${rule.ruleId} without stakeholder source must have empty KPI "—", got ${rule.targetKpi}`
     );
   }
 

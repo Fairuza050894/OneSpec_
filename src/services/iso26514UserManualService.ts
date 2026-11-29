@@ -509,7 +509,8 @@ export class Iso26514UserManualService {
     locale: 'en' | 'id' = 'id',
     regressionDiff?: RegressionDiffSummary | null,
     validationRules?: ValidationRuleContract[],
-    databaseTables?: DatabaseErdTable[]
+    databaseTables?: DatabaseErdTable[],
+    enabledDomainPacks?: string[]
   ): Iso26514ModuleManual {
     const isId = locale === 'id';
     const newVer = regressionDiff?.newVersion || 'v1.x';
@@ -547,13 +548,14 @@ export class Iso26514UserManualService {
       return undefined;
     };
 
-    const domain = domainLogicBrainService.classifyDomain(mod);
+    const domain = domainLogicBrainService.classifyDomain(mod, { enabledDomainPacks });
     const isLogistics = domain === 'LOGISTICS_COMMERCIAL_PRICING';
     const domainInfo = domainLogicBrainService.inferDomainIntelligence(mod, {
       appName,
       targetUrl: mod.fullUrl,
       validationRules,
       databaseTables,
+      enabledDomainPacks,
     });
 
     const subTabs =
@@ -2005,13 +2007,15 @@ export class Iso26514UserManualService {
 
     // Anti-blank-screen guard: a missing, malformed, or unencoded SVG screenshot cannot guide a reader.
     // Replace it with a crisp Base64 data-driven UI blueprint built from the harvested surface.
-    const isBadShot =
+    const isAssetUrl = typeof mod.screenshotDataUrl === 'string' && mod.screenshotDataUrl.startsWith('/api/manual-assets/');
+    const isBadShot = !isAssetUrl && (
       !mod.screenshotDataUrl ||
       typeof mod.screenshotDataUrl !== 'string' ||
       mod.screenshotDataUrl.length < 1500 ||
       !mod.screenshotDataUrl.startsWith('data:image/') ||
       mod.screenshotDataUrl.startsWith('data:image/svg+xml;utf8') ||
-      isBlankOrMissingScreenshot(mod.screenshotDataUrl);
+      isBlankOrMissingScreenshot(mod.screenshotDataUrl)
+    );
 
     const resolvedScreenshotDataUrl = isBadShot
       ? this.buildRichModuleBlueprintSvgDataUrl(mod, buttonsList, filtersList)

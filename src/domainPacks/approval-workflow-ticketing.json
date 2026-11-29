@@ -1,0 +1,72 @@
+{
+  "id": "APPROVAL_WORKFLOW_TICKETING",
+  "enabledByDefault": false,
+  "label": "Multi-Tier Approval Workflow & SLA Ticketing",
+  "labelId": "Alur Persetujuan Berjenjang & Tiket SLA",
+  "summaryId": "Saran template alur disposisi persetujuan berjenjang, pelacakan status tiket/pengajuan, dan jejak audit.",
+  "summaryEn": "Template suggestion pack for multi-tier approval routing, ticket/request lifecycle state machine, and audit trail logging.",
+  "defaultRoleId": "Approver / Supervisor",
+  "detectionKeywords": [
+    "approval",
+    "persetujuan",
+    "verifikasi",
+    "pengajuan",
+    "\\btiket\\b",
+    "ticket",
+    "\\bsla\\b",
+    "eskalasi",
+    "disposisi",
+    "workflow",
+    "review"
+  ],
+  "invariants": [
+    {
+      "category": "BUSINESS_LOGIC",
+      "statementTemplate": "State Machine Persetujuan: Transisi status pada \"{{moduleName}}\" hanya boleh mengikuti urutan sah (Pending -> Approved/Rejected) dengan catatan wajib saat Reject."
+    },
+    {
+      "category": "DATA_INTEGRITY",
+      "statementTemplate": "Audit Trail & SLA: Setiap perubahan status persetujuan/tiket mencatat timestamp, aktor approver, dan memantau batas waktu operasional."
+    }
+  ],
+  "scenarios": [
+    {
+      "category": "DOMAIN_MUTATION_RULES",
+      "scenarioTitle": "[WORKFLOW RULE TEMPLATE] Kewajiban mengisi alasan penolakan (Reject Reason) & isolasi status final",
+      "scenarioDesc": "Memastikan aksi Reject tidak dapat diselesaikan tanpa catatan alasan, dan item final tidak dapat diubah ulang secara ilegal.",
+      "scenarioType": "STATE_TRANSITION",
+      "testTitleTemplate": "[{{moduleName}}] Reject Requires Reason & Final State Guard",
+      "testObjective": "Verify rejection requires justification notes and prevents illegal state regression.",
+      "testDataTemplate": {
+        "item": "{{firstItemTitle}}",
+        "action": "REJECT",
+        "reason": ""
+      },
+      "expectedOutcome": "Sistem mewajibkan alasan penolakan sebelum memperbarui status.",
+      "actualObservedDefault": "Saran template mesin state persetujuan siap diuji.",
+      "httpStatus": 422,
+      "manualStepsTemplate": [
+        {
+          "stepNumber": 1,
+          "actionTemplate": "Buka rincian pengajuan/tiket \"{{firstItemTitle}}\".",
+          "expectedResult": "Status dan tombol aksi tampil."
+        },
+        {
+          "stepNumber": 2,
+          "actionTemplate": "Uji penolakan tanpa alasan.",
+          "expectedResult": "Sistem meminta alasan wajib."
+        }
+      ]
+    }
+  ],
+  "uatStepsTemplate": [
+    "Buka {{targetUrl}} dan login sebagai Approver / Supervisor.",
+    "Akses \"{{moduleName}}\" ({{routePath}}) dan tinjau antrean \"{{firstItemTitle}}\".",
+    "Filter daftar berdasarkan status pengajuan ({{filterSummary}}).",
+    "Cari tiket/pengajuan \"{{searchQueryToken}}\" melalui pencarian.",
+    "Buka rincian \"{{firstItemTitle}}\" dan periksa riwayat alur persetujuan.",
+    "Verifikasi aturan catatan wajib saat aksi penolakan/revisi.",
+    "Pastikan perpindahan sub-tab status (Pending/Approved/Rejected) berjalan mulus.",
+    "Verifikasi 0 console error dan audit log terekam."
+  ]
+}

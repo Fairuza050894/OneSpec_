@@ -1,0 +1,73 @@
+{
+  "id": "PROCUREMENT_VENDOR_PO",
+  "enabledByDefault": false,
+  "label": "Procurement, Vendor & Purchase Order (PO)",
+  "labelId": "Pengadaan, Vendor & Purchase Order (PO)",
+  "summaryId": "Saran template proses pengadaan barang/jasa dari PR ke PO, penawaran vendor/RFQ, persetujuan pembelian, dan penerimaan barang (GRN).",
+  "summaryEn": "Template suggestion pack for procurement workflows across PR, RFQ, vendor selection, Purchase Order issuance, and Goods Receipt (GRN).",
+  "defaultRoleId": "Procurement Officer / Purchasing",
+  "detectionKeywords": [
+    "purchase order",
+    "\\bpo\\b",
+    "\\bpr\\b",
+    "pengadaan",
+    "vendor",
+    "supplier",
+    "tender",
+    "\\brfq\\b",
+    "quotation",
+    "\\bgrn\\b",
+    "penerimaan barang",
+    "procurement"
+  ],
+  "invariants": [
+    {
+      "category": "BUSINESS_LOGIC",
+      "statementTemplate": "Integritas Alur Pengadaan (PR -> PO -> GRN): Kuantitas penerimaan barang (GRN) pada \"{{moduleName}}\" tidak boleh melebihi kuantitas Purchase Order."
+    },
+    {
+      "category": "DATA_INTEGRITY",
+      "statementTemplate": "Kepatuhan Vendor & Harga Kontrak: Setiap PO wajib terikat pada vendor aktif dan harga satuan >= 0."
+    }
+  ],
+  "scenarios": [
+    {
+      "category": "DOMAIN_MUTATION_RULES",
+      "scenarioTitle": "[PROCUREMENT RULE TEMPLATE] Validasi batas kuantitas penerimaan terhadap PO & wajib pilih vendor aktif",
+      "scenarioDesc": "Menguji aturan saran template pengadaan bahwa pembuatan PO wajib memilih vendor dan jumlah item > 0.",
+      "scenarioType": "NEGATIVE_INPUT",
+      "testTitleTemplate": "[{{moduleName}}] Reject PO Without Active Vendor or Zero Quantity",
+      "testObjective": "Verify PO/PR creation enforces vendor selection and quantity > 0.",
+      "testDataTemplate": {
+        "item": "{{firstItemTitle}}",
+        "vendor": "",
+        "qty": 0
+      },
+      "expectedOutcome": "Sistem menolak submit dan mewajibkan vendor & kuantitas valid.",
+      "actualObservedDefault": "Saran template aturan pengadaan siap diuji.",
+      "httpStatus": 422,
+      "manualStepsTemplate": [
+        {
+          "stepNumber": 1,
+          "actionTemplate": "Klik \"{{primaryActionBtn}}\" pada \"{{moduleName}}\".",
+          "expectedResult": "Form PO/Pengadaan terbuka."
+        },
+        {
+          "stepNumber": 2,
+          "actionTemplate": "Kosongkan vendor atau isi qty = 0 lalu Submit.",
+          "expectedResult": "Validasi menolak transaksi."
+        }
+      ]
+    }
+  ],
+  "uatStepsTemplate": [
+    "Buka {{targetUrl}} dan login sebagai Procurement Officer / Purchasing.",
+    "Navigasi ke \"{{moduleName}}\" ({{routePath}}) dan cek daftar PO/Vendor (\"{{firstItemTitle}}\").",
+    "Uji pencarian kode PO atau nama vendor \"{{searchQueryToken}}\".",
+    "Terapkan filter status pengadaan ({{filterSummary}}).",
+    "Periksa rincian item \"{{firstItemTitle}}\" beserta daftar barang dan harga satuan.",
+    "Verifikasi form \"{{primaryActionBtn}}\" menegakkan wajib pilih vendor & qty > 0.",
+    "Pastikan tab pendukung (jika ada) dan ekspor berjalan tanpa error.",
+    "Konfirmasi 0 JS error selama eksekusi pengujian."
+  ]
+}

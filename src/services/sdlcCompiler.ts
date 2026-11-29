@@ -25,7 +25,16 @@ import type {
   DatabaseErdTable,
   DbSchemaProvenance,
   TraceFinding,
+  RuleEvidenceRef,
 } from '@/types/sdlc';
+import {
+  extractStakeholderKpiFromText,
+  formatEvidenceSourceLine,
+  hasValidObservedEvidence,
+  resolveEffectiveOrigin,
+  sanitizeBusinessRuleKpi,
+  sanitizeLinkedSourceText,
+} from '@/lib/businessRuleProvenance';
 import {
   inferEntitiesFromApiPayloads,
   inferEntityNameFromApiPath,
@@ -89,6 +98,7 @@ export interface CompiledSdlcState {
   importedPrdText?: string;
   hasSourceRequirements?: boolean;
   withoutNotesConfirmed?: boolean;
+  enabledDomainPacks?: string[];
   asBuiltBaselineSummary?: string;
   auditSignatures?: import('@/types/sdlc').ReleaseAuditSignatureRecord[];
   rawIsoSpecMarkdown?: string;
@@ -355,7 +365,12 @@ export function computeUnifiedQualityMetrics(state: CompiledSdlcState | null | u
   };
 }
 
-export function synthesizeFullSdlcFromCrawl(crawlResult: BlindCrawlResult, existingSourceMoM?: string): CompiledSdlcState {
+export function synthesizeFullSdlcFromCrawl(
+  crawlResult: BlindCrawlResult,
+  existingSourceMoM?: string,
+  options?: { enabledDomainPacks?: string[] }
+): CompiledSdlcState {
+  const enabledDomainPacks = options?.enabledDomainPacks || [];
   const targetUrl = crawlResult.targetUrl || 'http://localhost:3000/';
   let appName = crawlResult.appName && crawlResult.appName.trim() ? crawlResult.appName.trim() : '';
   if (
@@ -432,12 +447,16 @@ export function synthesizeFullSdlcFromCrawl(crawlResult: BlindCrawlResult, exist
     `Discovered APIs (${apisCount}): ${apis.map((a) => `${a.method} ${a.path}`).join(', ') || 'None (Page Routes Only)'}\n` +
     `Discovered DB Tables (${tables.length}): ${tables.map((t) => `${t.tableName}(${t.columns.map((c) => c.name).join(', ')})`).join('; ') || 'N/A'}\n\n` +
     `## 1. Feature-by-Feature Module Inventory\n${moduleBaselineSections}\n\n` +
-    `## 2. Elicited Business Invariants (ISO 29148 StRS)\n` +
+    `## 2. Elicited Invariants & Observations (ISO 29148 Draft)\n` +
     (crawlResult.inferredBusinessRules?.length
-      ? crawlResult.inferredBusinessRules.map((br) => `- ${br.ruleId}: ${br.statement} (Target KPI: ${br.targetKpi})`).join('\n')
-      : `- BR-01: System SHALL process transactions adhering to schema contracts at ${targetUrl}\n` +
-        `- BR-02: System SHALL validate parameter constraints and reject malformed inputs with HTTP 4xx\n` +
-        `- BR-03: System SHALL maintain P95 latency under 500ms under standard operational load\n`) +
+      ? crawlResult.inferredBusinessRules
+          .map(
+            (br) =>
+              `- ${br.ruleId}: ${br.statement}${br.targetKpi && br.targetKpi !== '—' ? ` (Target KPI: ${br.targetKpi})` : ''}`
+          )
+          .join('\n')
+      : `- BR-01: System SHALL process requests adhering to observed contracts at ${targetUrl}\n` +
+        `- BR-02: System SHALL validate input parameters and reject malformed payloads\n`) +
     `\n## 3. Discovered Input & DOM Selectors (${domBindings.length})\n` +
     (domBindings.length > 0
       ? domBindings.map((b) => `- ${b.componentName}: \`${b.domSelector}\` -> \`${b.apiEndpoint}\` (linked to ${b.testCaseId})`).join('\n')
@@ -531,8 +550,9 @@ export function synthesizeFullSdlcFromCrawl(crawlResult: BlindCrawlResult, exist
           !text.endsWith(':') &&
           !/^(stakeholder|mom|notes|catatan|target host|application name|harvest timestamp|overview|core business|business rule|functional requirement|requirements|persyaratan)/i.test(text)
         ) {
-          const kpiMatch = text.match(/(?:target\s+kpi|kpi)\s*[:=]\s*([^.,;\n]+)/i) || line.match(/(?:target\s+kpi|kpi)\s*[:=]\s*([^.,;\n]+)/i);
-          const extractedKpi = kpiMatch ? kpiMatch[1].trim() : '—';
+          const extractedFromText = extractStakeholderKpiFromText(text);
+          const extractedKpi =
+            extractedFromText !== '—' ? extractedFromText : extractStakeholderKpiFromText(line);
           const ruleNum = match[1] ? String(match[1]).padStart(2, '0') : String(ruleIdx++).padStart(2, '0');
           sourceBrdRows.push({
             ruleId: `REQ-SRC-${ruleNum}`,
@@ -549,12 +569,11 @@ export function synthesizeFullSdlcFromCrawl(crawlResult: BlindCrawlResult, exist
       }
     }
     if (sourceBrdRows.length === 0) {
-      const kpiMatch = candidateUserNotes.match(/(?:target\s+kpi|kpi)\s*[:=]\s*([^.,;\n]+)/i);
       sourceBrdRows.push({
         ruleId: 'REQ-SRC-01',
         category: 'BUSINESS_LOGIC',
         statement: candidateUserNotes.slice(0, 200).replace(/\n/g, ' '),
-        targetKpi: kpiMatch ? kpiMatch[1].trim() : '—',
+        targetKpi: extractStakeholderKpiFromText(candidateUserNotes),
         sourceMoMLine: 'Stakeholder MoM Input',
         sourceQuote: candidateUserNotes.slice(0, 200),
         priority: 'HIGH',
@@ -577,6 +596,66 @@ export function synthesizeFullSdlcFromCrawl(crawlResult: BlindCrawlResult, exist
     detectedGlobalChromeLabels: detectedChrome,
     currentUsername: crawlResult.discoveredAuthContext?.jwtClaims?.preferred_username || undefined,
   };
+
+  const findRealApiEvidence = (modApis?: Array<{ method: string; path: string }>, routeHint?: string) => {
+    const httpApis = apis.filter(
+      (a) =>
+        Boolean(a.controllerPath && /^https?:\/\//i.test(a.controllerPath)) ||
+        Boolean(a.responseSchemas && Object.keys(a.responseSchemas).some((k) => /^\d+$/.test(k) && !a.controllerPath?.startsWith('form:') && a.controllerPath !== 'client-bundle-ast'))
+    );
+    if (modApis && modApis.length > 0) {
+      for (const ma of modApis) {
+        const hit = httpApis.find(
+          (a) => a.method === ma.method && a.path.toLowerCase() === ma.path.toLowerCase()
+        );
+        if (hit) return hit;
+      }
+    }
+    if (routeHint && routeHint !== '/') {
+      const hit = httpApis.find((a) => a.path.toLowerCase().includes(routeHint.toLowerCase()));
+      if (hit) return hit;
+    }
+    return undefined;
+  };
+
+  const resolveObservedEvidence = (r: BrdMatrixRow): RuleEvidenceRef | undefined => {
+    if (hasValidObservedEvidence(r.evidenceRef)) {
+      return r.evidenceRef;
+    }
+    if (r.origin === 'TEMPLATE_HEURISTIC' || r.origin === 'STAKEHOLDER_SOURCE') {
+      return undefined;
+    }
+    const matchingMod = r.moduleName
+      ? discoveredFeatureModules.find(
+          (m) => m.moduleName.toLowerCase() === r.moduleName!.toLowerCase()
+        )
+      : undefined;
+    const modSelector = matchingMod?.formsAndModals?.[0]?.inputs?.[0]?.selector;
+    const modApi = findRealApiEvidence(
+      matchingMod?.triggeredApis,
+      matchingMod?.routePath
+    );
+    const matchingForm = forms.find(
+      (f) => f.inputs?.some((i) => Boolean(i.selector)) || Boolean(f.submitSelector)
+    );
+    if (modSelector || modApi) {
+      const statusNum = modApi?.responseSchemas
+        ? Number(Object.keys(modApi.responseSchemas).find((k) => /^\d+$/.test(k)) || 200)
+        : undefined;
+      return {
+        url: matchingMod?.fullUrl || modApi?.controllerPath || targetUrl,
+        selector: modSelector || matchingForm?.inputs?.[0]?.selector || matchingForm?.submitSelector,
+        harId: modApi?.id,
+        responseStatus: statusNum,
+        method: modApi?.method,
+        path: modApi?.path,
+      };
+    }
+    return undefined;
+  };
+
+  const firstObservedApi = findRealApiEvidence();
+  const firstObservedForm = forms.find((f) => Boolean(f.inputs?.[0]?.selector || f.submitSelector));
 
   const discoveredBrdRows: BrdMatrixRow[] =
     crawlResult.inferredBusinessRules && crawlResult.inferredBusinessRules.length > 0
@@ -604,60 +683,83 @@ export function synthesizeFullSdlcFromCrawl(crawlResult: BlindCrawlResult, exist
             }
             stmt = sanitizeStatementText(stmt, noiseRules);
 
-            const cleanKpi =
-              !r.targetKpi || /100\.00% (?:Functional Conformance|Input Validation Accuracy|Data Integrity)/i.test(r.targetKpi)
-                ? '—'
-                : r.targetKpi;
+            const evidenceRef = resolveObservedEvidence(r);
+            const effectiveOrigin = resolveEffectiveOrigin({
+              origin: r.origin === 'STAKEHOLDER_SOURCE' ? 'STAKEHOLDER_SOURCE' : evidenceRef ? 'OBSERVED' : 'TEMPLATE_HEURISTIC',
+              provenance: r.provenance,
+              evidenceRef,
+              sourceQuote: r.sourceQuote,
+            });
+            const cleanKpi = sanitizeBusinessRuleKpi(r.targetKpi, effectiveOrigin);
+            const linkedSource =
+              effectiveOrigin === 'OBSERVED' && evidenceRef
+                ? formatEvidenceSourceLine(evidenceRef)
+                : sanitizeLinkedSourceText(r.sourceMoMLine) || 'Saran template heuristik (belum terbukti)';
+            const mappedProvenance =
+              effectiveOrigin === 'STAKEHOLDER_SOURCE'
+                ? ('SOURCE_REQUIREMENT' as const)
+                : effectiveOrigin;
 
             return {
               ...r,
               statement: stmt,
               targetKpi: cleanKpi,
-              provenance: r.provenance || 'AS_BUILT_DISCOVERED',
-              origin: 'AS_BUILT_DISCOVERED' as const,
+              sourceMoMLine: linkedSource,
+              evidenceRef,
+              provenance: mappedProvenance,
+              origin: effectiveOrigin,
             };
           })
-          .filter((r) => !isNoiseUiControlOrInternalId(r.moduleName, noiseRules))
+          .filter((r) => !r.moduleName || !isNoiseUiControlOrInternalId(r.moduleName, noiseRules))
+      : firstObservedApi || firstObservedForm
+      ? [
+          {
+            ruleId: 'BR-01',
+            category: 'BUSINESS_LOGIC',
+            statement: `Aplikasi ${appName} memproses interaksi pada ${firstObservedApi?.path || firstObservedForm?.action || '/'} sesuai bukti teramati.`,
+            targetKpi: '—',
+            sourceMoMLine: formatEvidenceSourceLine({
+              url: targetUrl,
+              selector: firstObservedForm?.inputs?.[0]?.selector || firstObservedForm?.submitSelector,
+              harId: firstObservedApi?.id,
+              responseStatus: firstObservedApi?.responseSchemas
+                ? Number(Object.keys(firstObservedApi.responseSchemas).find((k) => /^\d+$/.test(k)) || 200)
+                : undefined,
+            }),
+            evidenceRef: {
+              url: targetUrl,
+              selector: firstObservedForm?.inputs?.[0]?.selector || firstObservedForm?.submitSelector,
+              harId: firstObservedApi?.id,
+              responseStatus: firstObservedApi?.responseSchemas
+                ? Number(Object.keys(firstObservedApi.responseSchemas).find((k) => /^\d+$/.test(k)) || 200)
+                : undefined,
+            },
+            priority: 'HIGH',
+            provenance: 'OBSERVED',
+            origin: 'OBSERVED',
+          },
+        ]
       : [
           {
             ruleId: 'BR-01',
             category: 'BUSINESS_LOGIC',
-            statement: `Aplikasi ${appName} HARUS memproses permintaan klien ke ${apis[0]?.path || '/'} sesuai dengan kontrak skema.`,
-            targetKpi: 'Availability SLA > 99.90%',
-            sourceMoMLine: `Discovered from ${targetUrl} (route: ${apis[0]?.path || '/'})`,
-            priority: 'HIGH',
-            provenance: 'AS_BUILT_DISCOVERED',
-            origin: 'AS_BUILT_DISCOVERED',
-          },
-          {
-            ruleId: 'BR-02',
-            category: 'DATA_INTEGRITY',
-            statement: `Sistem HARUS memvalidasi seluruh parameter input bisnis dan menolak pengiriman yang tidak memenuhi invarian kontrak.`,
+            statement: `Aplikasi ${appName} HARUS memvalidasi parameter input serta menolak payload tidak sah sebelum pembaruan state.`,
             targetKpi: '—',
-            sourceMoMLine: `Extracted from form elements on ${targetUrl}`,
+            sourceMoMLine: 'Saran template heuristik (belum ada notulen maupun bukti crawl teramati)',
             priority: 'HIGH',
-            provenance: 'AS_BUILT_DISCOVERED',
-            origin: 'AS_BUILT_DISCOVERED',
-          },
-          {
-            ruleId: 'BR-03',
-            category: 'PERFORMANCE_SLA',
-            statement: `Sistem HARUS merespons permintaan dengan latensi P95 di bawah 500ms dan nol server exception yang tidak tertangani.`,
-            targetKpi: 'P95 Latency < 500ms',
-            sourceMoMLine: `Discovered from server latency telemetry on ${targetUrl}`,
-            priority: 'HIGH',
-            provenance: 'AS_BUILT_DISCOVERED',
-            origin: 'AS_BUILT_DISCOVERED',
+            provenance: 'TEMPLATE_HEURISTIC',
+            origin: 'TEMPLATE_HEURISTIC',
           },
         ];
 
-  // Enrich BRD rules with Enterprise Domain Logic Brain invariants per discovered feature module
+  // Enrich BRD rules with Enterprise Domain Logic Brain suggestions (ALWAYS tagged TEMPLATE_HEURISTIC)
   for (const mod of discoveredFeatureModules) {
     const domainReport = domainLogicBrainService.inferDomainIntelligence(mod, {
       appName,
       targetUrl,
       validationRules: crawlResult.inferredValidationContracts || [],
       databaseTables: tables,
+      enabledDomainPacks,
     });
     for (const inv of domainReport.inferredBusinessInvariants) {
       if (!discoveredBrdRows.some((r) => r.statement === inv.statement)) {
@@ -665,12 +767,13 @@ export function synthesizeFullSdlcFromCrawl(crawlResult: BlindCrawlResult, exist
           ruleId: `BR-${String(discoveredBrdRows.length + 1).padStart(2, '0')}`,
           category: inv.category,
           statement: inv.statement,
-          targetKpi: inv.targetKpi || '—',
-          sourceMoMLine: `Domain Brain (${mod.moduleName}: ${mod.routePath})`,
+          targetKpi: '—',
+          sourceMoMLine: inv.templateSourceLabel,
           priority: 'HIGH',
           moduleName: mod.moduleName,
-          provenance: 'AS_BUILT_DISCOVERED',
-          origin: 'AS_BUILT_DISCOVERED',
+          provenance: 'TEMPLATE_HEURISTIC',
+          origin: 'TEMPLATE_HEURISTIC',
+          domainPackId: inv.domainPackId,
         });
       }
     }
@@ -678,7 +781,7 @@ export function synthesizeFullSdlcFromCrawl(crawlResult: BlindCrawlResult, exist
 
   const brdMatrixRows: BrdMatrixRow[] = hasSourceRequirements
     ? [...sourceBrdRows, ...discoveredBrdRows]
-    : discoveredBrdRows.map((r) => ({ ...r, origin: 'AS_BUILT_DISCOVERED' as const }));
+    : discoveredBrdRows;
 
   // 4. Validation Rules (Step 02/03 - PRD) — Filter framework noise IDs and global chrome
   let validationRules: ValidationRuleContract[] =
@@ -1163,8 +1266,8 @@ export function synthesizeFullSdlcFromCrawl(crawlResult: BlindCrawlResult, exist
 
 ---
 
-## 1. Normative Business Rules (BRD / StRS)
-${brdMatrixRows.map((r) => `- **${r.ruleId} [${r.category}]${r.moduleName ? ` (${r.moduleName})` : ''}:** ${r.statement} *(KPI: ${r.targetKpi})*`).join('\n')}
+## 1. ${hasSourceRequirements ? 'Normative Business Rules (BRD / StRS)' : 'As-Built & Template Heuristic Rules (Unproven Draft)'}
+${brdMatrixRows.map((r) => `- **${r.ruleId} [${r.origin || 'TEMPLATE_HEURISTIC'} · ${r.category}]${r.moduleName ? ` (${r.moduleName})` : ''}:** ${r.statement}${r.targetKpi && r.targetKpi !== '—' ? ` *(KPI: ${r.targetKpi})*` : ''}`).join('\n')}
 
 ## 2. SyRS Validation Contracts (PRD)
 | Validation ID | Story Ref | Module | Field Name | Type & Constraint | HTTP Error | UI Copy |
@@ -1185,6 +1288,7 @@ ${tsdMarkdown}
     importedPrdText,
     hasSourceRequirements,
     withoutNotesConfirmed: (crawlResult as { withoutNotesConfirmed?: boolean }).withoutNotesConfirmed,
+    enabledDomainPacks,
     asBuiltBaselineSummary,
     rawIsoSpecMarkdown,
     discoveredModules,
@@ -1479,7 +1583,7 @@ export function compileGreenfieldFromMoM(projectName: string, rawMoMText: string
       ruleId: brId,
       category: isAuthFeat ? 'SECURITY_LIMIT' : 'BUSINESS_LOGIC',
       statement: `Modul "${feat.moduleName}" (${feat.routePath}) HARUS mengelola proses bisnis sesuai kebutuhan: ${summarySentence}.`,
-      targetKpi: isAuthFeat ? 'Protected Session Gate' : '—',
+      targetKpi: extractStakeholderKpiFromText(feat.summaryLines.join(' ')),
       sourceMoMLine: feat.summaryLines[0] || feat.moduleName,
       sourceQuote: feat.summaryLines[0] || feat.moduleName,
       priority: 'HIGH',

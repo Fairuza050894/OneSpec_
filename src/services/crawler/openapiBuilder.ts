@@ -8,8 +8,13 @@ import type {
   DiscoveredApiEndpoint,
   DomTraceabilityBinding,
   FeatureModuleSurface,
+  RuleEvidenceRef,
   ValidationRuleContract,
 } from '@/types/sdlc';
+import {
+  formatEvidenceSourceLine,
+  hasValidObservedEvidence,
+} from '@/lib/businessRuleProvenance';
 import { generateCanonicalBpmn2Xml } from '../bpmnXmlGenerator';
 import { isNoiseUiControlOrInternalId } from '../sdlcCompiler';
 import { composeLoginFeatureModule, type LoginSurfaceSnapshot } from './auth';
@@ -310,12 +315,23 @@ export function buildFactualCrawlResult(params: BuildFactualCrawlResultParams): 
   // 1. Build extractedApis strictly from real network requests + JS bundle matches (Deep JSON Schema & Query Params)
   const extractedApis: DiscoveredApiEndpoint[] = [];
   const seenPaths = new Set<string>();
+  const harEvidenceByKey = new Map<
+    string,
+    { harId: string; url: string; method: string; path: string; responseStatus: number }
+  >();
 
   for (const net of capturedNetwork) {
     const key = `${net.method} ${net.path}`;
     if (!seenPaths.has(key)) {
       seenPaths.add(key);
       const epId = `EP-${String(extractedApis.length + 1).padStart(2, '0')}`;
+      harEvidenceByKey.set(key.toLowerCase(), {
+        harId: epId,
+        url: net.url || `${targetUrl.replace(/\/$/, '')}${net.path.startsWith('/') ? net.path : `/${net.path}`}`,
+        method: net.method,
+        path: net.path,
+        responseStatus: net.status || 200,
+      });
       const queryParameters = net.queryParams
         ? Object.fromEntries(
             Object.entries(net.queryParams).map(([qk, qv]) => [
@@ -681,42 +697,83 @@ export function buildFactualCrawlResult(params: BuildFactualCrawlResultParams): 
     );
   }
 
-  // 4. Build Exhaustive Business Rules (BR-01..BR-N) for EVERY module, form, table & endpoint (NO slice caps)
+  // 4. Build Exhaustive Business Rules (BR-01..BR-N) grounded strictly in observed evidence or explicit template heuristics
   const inferredBusinessRules: BrdMatrixRow[] = [];
+  const resolvePageUrl = (pagePath?: string): string => {
+    const cleanPath = (pagePath || '/').trim();
+    if (/^https?:\/\//i.test(cleanPath)) return cleanPath;
+    if (!cleanPath || cleanPath === '/') return finalUrl || targetUrl;
+    return `${(targetUrl || finalUrl).replace(/\/$/, '')}${cleanPath.startsWith('/') ? cleanPath : `/${cleanPath}`}`;
+  };
+  const findHarForModuleOrPath = (
+    modApis: Array<{ method: string; path: string }> = [],
+    pathHint?: string
+  ) => {
+    for (const ma of modApis) {
+      const hit = harEvidenceByKey.get(`${ma.method} ${ma.path}`.toLowerCase());
+      if (hit) return hit;
+    }
+    if (pathHint) {
+      for (const entry of harEvidenceByKey.values()) {
+        if (entry.path.toLowerCase().includes(pathHint.toLowerCase())) return entry;
+      }
+    }
+    return undefined;
+  };
+
   const addBusinessRule = (
     category: BrdMatrixRow['category'],
     statement: string,
-    targetKpi: string,
-    sourceMoMLine: string,
-    moduleName?: string
+    sourceNote: string,
+    moduleName?: string,
+    evidenceRef?: RuleEvidenceRef
   ) => {
     const ruleId = `BR-${String(inferredBusinessRules.length + 1).padStart(2, '0')}`;
-    const cleanKpi =
-      !targetKpi || /100\.00% (?:Functional Conformance|Input Validation Accuracy|Data Integrity)/i.test(targetKpi)
-        ? '—'
-        : targetKpi;
+    const validEvidence = hasValidObservedEvidence(evidenceRef) ? evidenceRef : undefined;
+    const origin = validEvidence ? ('OBSERVED' as const) : ('TEMPLATE_HEURISTIC' as const);
     inferredBusinessRules.push({
       ruleId,
       category,
       statement,
-      targetKpi: cleanKpi,
-      sourceMoMLine,
+      targetKpi: '—',
+      sourceMoMLine: formatEvidenceSourceLine(validEvidence, sourceNote),
       priority: 'HIGH',
       moduleName,
-      origin: 'AS_BUILT_DISCOVERED',
+      provenance: origin,
+      origin,
+      evidenceRef: validEvidence,
     });
   };
 
-  if (
-    scrapedInputs.some((i) => i.type === 'password' || i.name.toLowerCase().includes('pass')) ||
-    extractedApis.some((a) => a.path.includes('auth') || a.path.includes('login') || a.path.includes('session'))
-  ) {
+  const passwordInput = scrapedInputs.find(
+    (i) => i.type === 'password' || i.name.toLowerCase().includes('pass') || i.name.toLowerCase().includes('sandi')
+  );
+  const authHar = Array.from(harEvidenceByKey.values()).find(
+    (h) => /auth|login|session/i.test(h.path)
+  );
+  const hasAuthSignals =
+    Boolean(passwordInput) ||
+    extractedApis.some((a) => a.path.includes('auth') || a.path.includes('login') || a.path.includes('session'));
+
+  if (hasAuthSignals) {
+    const authEvidence: RuleEvidenceRef | undefined =
+      passwordInput?.selector || authHar
+        ? {
+            url: authHar?.url || resolvePageUrl(passwordInput?.pagePath),
+            selector: passwordInput?.selector || undefined,
+            harId: authHar?.harId,
+            responseStatus: authHar?.responseStatus,
+            method: authHar?.method,
+            path: authHar?.path,
+            kind: 'AUTH_SURFACE',
+          }
+        : undefined;
     addBusinessRule(
       'SECURITY_LIMIT',
       `Authentication & Access Control MUST verify user identity and role permissions before granting access to ${appName} features.`,
-      '100% Protected Access Gate',
-      `Sign-in Surface (${finalUrl})`,
-      'Authentication & Access Control'
+      `Saran template autentikasi (${finalUrl}; belum ada bukti selector/HAR)`,
+      'Authentication & Access Control',
+      authEvidence
     );
   }
 
@@ -749,13 +806,30 @@ export function buildFactualCrawlResult(params: BuildFactualCrawlResultParams): 
     const controlsDesc = controlParts.length > 0 ? controlParts.join(', ') : `${mod.moduleName} navigation`;
     const apiSummary = mod.apis.length > 0 ? `and synchronize state across ${mod.apis.length} backend service endpoint(s)` : `at route ${mod.pagePath}`;
 
+    const modInputSel = mod.inputs.find((i) => i.selector && i.selector.trim())?.selector;
+    const modBtnSel = scrapedButtons.find((b) => (b.pagePath || '/') === (mod.pagePath || '/'))?.selector;
+    const modHar = findHarForModuleOrPath(mod.apis, mod.pagePath !== '/' ? mod.pagePath : undefined);
+    const modSelector = modInputSel || modBtnSel || (hasTbl ? 'table' : undefined);
+    const modEvidence: RuleEvidenceRef | undefined =
+      modSelector || modHar
+        ? {
+            url: modHar?.url || resolvePageUrl(mod.pagePath),
+            selector: modSelector,
+            harId: modHar?.harId,
+            responseStatus: modHar?.responseStatus,
+            method: modHar?.method,
+            path: modHar?.path,
+            kind: modHar ? 'API_RESPONSE' : hasTbl ? 'TABLE' : 'FORM',
+          }
+        : undefined;
+
     const headingText = mod.headings.filter(Boolean).slice(0, 2).join(' / ') || mod.moduleName;
     addBusinessRule(
       'BUSINESS_LOGIC',
       `The "${mod.moduleName}" module (${mod.pagePath}) SHALL govern "${headingText}" workflows across ${controlsDesc}, ${apiSummary}.`,
-      '—',
-      `Feature "${mod.moduleName}" at ${mod.pagePath}`,
-      mod.moduleName
+      `Saran template modul "${mod.moduleName}" (${mod.pagePath}; belum ada bukti selector/HAR)`,
+      mod.moduleName,
+      modEvidence
     );
   }
 
@@ -769,11 +843,26 @@ export function buildFactualCrawlResult(params: BuildFactualCrawlResultParams): 
         .filter(Boolean)
         .join(', ') || 'required fields';
     const cleanFormName = formatHumanFieldLabel(form.formId, undefined, undefined, 'text', 1);
+    const formSelector = form.inputs[0]?.selector || form.submitSelector;
+    const formHar = findHarForModuleOrPath([{ method: form.method, path: form.action }], form.action);
+    const formEvidence: RuleEvidenceRef | undefined =
+      formSelector || formHar
+        ? {
+            url: formHar?.url || finalUrl,
+            selector: formSelector,
+            harId: formHar?.harId,
+            responseStatus: formHar?.responseStatus,
+            method: formHar?.method || form.method,
+            path: formHar?.path || form.action,
+            kind: 'FORM',
+          }
+        : undefined;
     addBusinessRule(
       'DATA_INTEGRITY',
       `Form "${cleanFormName}" MUST validate completeness and format of (${humanFields}) prior to submission.`,
-      '—',
-      `Form "${cleanFormName}" at ${finalUrl}`
+      `Saran template form "${cleanFormName}" (${finalUrl})`,
+      undefined,
+      formEvidence
     );
   }
 
@@ -783,12 +872,25 @@ export function buildFactualCrawlResult(params: BuildFactualCrawlResultParams): 
     if (seenTableRules.has(tblKey)) continue;
     seenTableRules.add(tblKey);
     const cleanTableName = formatHumanFieldLabel(tbl.tableName, undefined, undefined, 'text', 1);
+    const tblHar = findHarForModuleOrPath([], tbl.pagePath);
+    const tblEvidence: RuleEvidenceRef | undefined =
+      tbl.columns.length > 0 || tblHar
+        ? {
+            url: tblHar?.url || resolvePageUrl(tbl.pagePath),
+            selector: tbl.columns.length > 0 ? 'table' : undefined,
+            harId: tblHar?.harId,
+            responseStatus: tblHar?.responseStatus,
+            method: tblHar?.method,
+            path: tblHar?.path,
+            kind: 'TABLE',
+          }
+        : undefined;
     addBusinessRule(
       'DATA_INTEGRITY',
       `Data table "${cleanTableName}" MUST preserve schema consistency across columns (${tbl.columns.join(', ')}) during read and write operations.`,
-      '—',
-      `Table "${cleanTableName}" (${tbl.moduleName || tbl.pagePath || 'Primary View'})`,
-      tbl.moduleName
+      `Saran template tabel "${cleanTableName}"`,
+      tbl.moduleName,
+      tblEvidence
     );
   }
 
@@ -796,17 +898,27 @@ export function buildFactualCrawlResult(params: BuildFactualCrawlResultParams): 
     addBusinessRule(
       'BUSINESS_LOGIC',
       `${appName} SHALL process requests at ${extractedApis[0]?.path || '/'} in compliance with defined schema contracts.`,
-      'Availability SLA > 99.90%',
-      `Primary view ${finalUrl}`
+      `Saran template heuristik (belum ada notulen maupun bukti crawl pada ${finalUrl})`
     );
   }
 
-  addBusinessRule(
-    'PERFORMANCE_SLA',
-    `All ${extractedApis.length} discovered endpoints across ${discoveredPages.length} views in ${appName} SHALL maintain P95 latency under 500ms.`,
-    'P95 Latency < 500ms',
-    `Measured across ${extractedApis.length} endpoints on ${targetUrl}`
-  );
+  if (harEvidenceByKey.size > 0) {
+    const firstHar = Array.from(harEvidenceByKey.values())[0];
+    addBusinessRule(
+      'DATA_INTEGRITY',
+      `Captured network endpoints (${harEvidenceByKey.size} HAR request(s)) in ${appName} returned observable HTTP status responses during crawl execution.`,
+      `HAR: ${firstHar.harId}`,
+      undefined,
+      {
+        url: firstHar.url,
+        harId: firstHar.harId,
+        responseStatus: firstHar.responseStatus,
+        method: firstHar.method,
+        path: firstHar.path,
+        kind: 'API_RESPONSE',
+      }
+    );
+  }
 
   // 5. Build Database / Payload Entity Models strictly from real observed UI headers or API JSON payloads
   const databaseTables: DatabaseErdTable[] = [];

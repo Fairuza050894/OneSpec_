@@ -18,8 +18,23 @@ import {
   getSampleValueForControl,
   type ControlKind,
 } from '@/lib/controlClassifier';
+import {
+  getDomainPackById,
+  interpolatePackTemplate,
+  matchEnabledDomainPack,
+  type DomainPackDefinition,
+} from '@/domainPacks/registry';
 
 export { determineControlKind, getSampleValueForControl, type ControlKind };
+
+export interface DomainInferredInvariantItem {
+  category: BrdMatrixRow['category'];
+  statement: string;
+  targetKpi: string;
+  origin: 'TEMPLATE_HEURISTIC';
+  domainPackId?: string;
+  templateSourceLabel: string;
+}
 
 export type BusinessDomainPattern =
   | 'LOGISTICS_COMMERCIAL_PRICING'
@@ -67,11 +82,7 @@ export interface DomainIntelligenceReport {
   domainLabel: string;
   domainSummaryId: string;
   domainSummaryEn: string;
-  inferredBusinessInvariants: Array<{
-    category: BrdMatrixRow['category'];
-    statement: string;
-    targetKpi: string;
-  }>;
+  inferredBusinessInvariants: DomainInferredInvariantItem[];
   deepTestScenarios: DomainScenarioBlueprint[];
   enterpriseUatSteps: string[];
   businessAcceptanceCriteria: UatAcceptanceCriterion[];
@@ -89,7 +100,14 @@ export class DomainLogicBrainService {
     return DomainLogicBrainService.instance;
   }
 
-  public classifyDomain(mod: FeatureModuleSurface): BusinessDomainPattern {
+  /**
+   * Classifies a module surface into a generic workflow pattern or an explicitly opted-in
+   * specialized domain pack from `src/domainPacks/*.json` (disabled by default).
+   */
+  public classifyDomain(
+    mod: FeatureModuleSurface,
+    options?: { enabledDomainPacks?: string[] }
+  ): BusinessDomainPattern {
     const corpus = [
       mod.moduleName,
       mod.routePath,
@@ -104,7 +122,7 @@ export class DomainLogicBrainService {
       .join(' ')
       .toLowerCase();
 
-    // *** PRIORITY LOGIN GATE & PANCARAN / EKSTERNAL DETECTION ***
+    // *** PRIORITY LOGIN GATE DETECTION ***
     const hasPasswordInput = (mod.formsAndModals || []).some((fm) =>
       (fm.inputs || []).some((inp) => inp.type === 'password' || /sandi|password|passcode/i.test(`${inp.name} ${inp.labelText || ''} ${inp.placeholder || ''}`))
     );
@@ -115,56 +133,10 @@ export class DomainLogicBrainService {
       return 'AUTHENTICATION_RBAC_GATE';
     }
 
-    if (
-      /rute|route|origin|destination|pricing|penawaran|katalog|additional cost|service agreement|\bsat\b|unit type|job character|trucking|container|20ft|40ft|ftr|wingbox|single trip|round trip|tarif/.test(
-        corpus
-      )
-    ) {
-      return 'LOGISTICS_COMMERCIAL_PRICING';
-    }
-
-    if (
-      /invoice|tagihan|faktur|pajak|\bppn\b|\bpph\b|payment|pembayaran|jurnal|ledger|saldo|piutang|hutang|settlement|billing|kwitansi/.test(
-        corpus
-      )
-    ) {
-      return 'FINANCE_INVOICING_BILLING';
-    }
-
-    if (
-      /\bstok\b|stock|inventory|gudang|warehouse|\bsku\b|inbound|outbound|opname|mutasi|\bbatch\b|\brak\b|bin location/.test(
-        corpus
-      )
-    ) {
-      return 'WAREHOUSE_INVENTORY_WMS';
-    }
-
-    if (
-      /purchase order|\bpo\b|\bpr\b|pengadaan|vendor|supplier|tender|\brfq\b|quotation|\bgrn\b|penerimaan barang|procurement/.test(
-        corpus
-      )
-    ) {
-      return 'PROCUREMENT_VENDOR_PO';
-    }
-
-    if (
-      /karyawan|employee|absensi|attendance|cuti|leave|lembur|overtime|payroll|gaji|shift|departemen|\bhris\b|pegawai/.test(
-        corpus
-      )
-    ) {
-      return 'HRIS_ATTENDANCE_PAYROLL';
-    }
-
-    if (
-      /approval|persetujuan|verifikasi|pengajuan|\btiket\b|ticket|\bsla\b|eskalasi|disposisi|workflow|review/.test(corpus)
-    ) {
-      return 'APPROVAL_WORKFLOW_TICKETING';
-    }
-
-    if (
-      /driver|vehicle|gps|meal|shipment|inspection|tracking|fleet|armada|pengemudi|manifest/.test(corpus)
-    ) {
-      return 'OPERATIONAL_FLEET_TRACKING';
+    // Opt-in specialized domain packs (disabled by default unless listed in enabledDomainPacks)
+    const matchedPack = matchEnabledDomainPack(corpus, options?.enabledDomainPacks);
+    if (matchedPack) {
+      return matchedPack.id;
     }
 
     if (
@@ -182,62 +154,26 @@ export class DomainLogicBrainService {
     summaryId: string;
     summaryEn: string;
   } {
-    switch (pattern) {
-      case 'LOGISTICS_COMMERCIAL_PRICING':
-        return {
-          label: 'Logistics Commercial & Pricing Catalog',
-          summaryId: 'Pengelolaan komponen tarif rute (Origin-Destination), biaya tambahan (Additional Cost), filter moda/unit, dan klausul komersial.',
-          summaryEn: 'Commercial route tariff catalog, surcharge rules, equipment/agreement filters, and quotation terms.',
-        };
-      case 'FINANCE_INVOICING_BILLING':
-        return {
-          label: 'Finance, Invoicing & Tax Settlement',
-          summaryId: 'Pengelolaan faktur/invoice, kalkulasi pajak PPN/PPh, rekonsiliasi pembayaran, saldo piutang/hutang, dan pencatatan jurnal.',
-          summaryEn: 'Invoice billing, tax calculation (VAT/WHT), payment reconciliation, AR/AP balances, and ledger journal integrity.',
-        };
-      case 'WAREHOUSE_INVENTORY_WMS':
-        return {
-          label: 'Warehouse Management & Inventory Control (WMS)',
-          summaryId: 'Pengendalian stok SKU gudang, transaksi inbound/outbound, mutasi antar rak/batch, dan sinkronisasi stok opname.',
-          summaryEn: 'Warehouse SKU stock control, inbound/outbound movements, batch/bin transfers, and stock opname reconciliation.',
-        };
-      case 'PROCUREMENT_VENDOR_PO':
-        return {
-          label: 'Procurement, Vendor & Purchase Order (PO)',
-          summaryId: 'Proses pengadaan barang/jasa dari PR ke PO, penawaran vendor/RFQ, persetujuan pembelian, dan penerimaan barang (GRN).',
-          summaryEn: 'End-to-end procurement workflow across PR, RFQ, vendor selection, Purchase Order issuance, and Goods Receipt (GRN).',
-        };
-      case 'HRIS_ATTENDANCE_PAYROLL':
-        return {
-          label: 'HRIS, Attendance, Leave & Payroll Engine',
-          summaryId: 'Pengelolaan data karyawan, rekap absensi/shift, pengajuan cuti & lembur, serta kalkulasi komponen gaji.',
-          summaryEn: 'Employee directory, shift attendance tracking, leave/overtime requests, and payroll calculation governance.',
-        };
-      case 'APPROVAL_WORKFLOW_TICKETING':
-        return {
-          label: 'Multi-Tier Approval Workflow & SLA Ticketing',
-          summaryId: 'Alur disposisi persetujuan berjenjang, pelacakan status tiket/pengajuan, pemantauan batas waktu SLA, dan jejak audit.',
-          summaryEn: 'Multi-tier approval routing, ticket/request lifecycle state machine, SLA timers, and audit trail logging.',
-        };
-      case 'OPERATIONAL_FLEET_TRACKING':
-        return {
-          label: 'Operational Fleet, Shipment & Inspection Tracking',
-          summaryId: 'Pemantauan operasional armada, jadwal inspeksi, absensi driver, manifest pengiriman, dan telemetri GPS.',
-          summaryEn: 'Fleet dispatch monitoring, vehicle inspection, driver attendance, shipment manifests, and GPS telemetry.',
-        };
-      case 'AUTHENTICATION_RBAC_GATE':
-        return {
-          label: 'Authentication, Session & RBAC Security Gate',
-          summaryId: 'Gerbang autentikasi pengguna, validasi kredensial/token sesi, dan isolasi otorisasi berbasis peran.',
-          summaryEn: 'User authentication gateway, credential validation, session token issuance, and RBAC boundary enforcement.',
-        };
-      default:
-        return {
-          label: 'Enterprise Data & Transaction Workflow',
-          summaryId: 'Pengelolaan master data dan transaksi operasional terstruktur dengan pencarian, filter, dan validasi bisnis.',
-          summaryEn: 'Structured enterprise data management with search, filtering, and transaction integrity rules.',
-        };
+    if (pattern === 'AUTHENTICATION_RBAC_GATE') {
+      return {
+        label: 'Authentication, Session & RBAC Security Gate',
+        summaryId: 'Gerbang autentikasi pengguna, validasi kredensial/token sesi, dan isolasi otorisasi berbasis peran.',
+        summaryEn: 'User authentication gateway, credential validation, session token issuance, and RBAC boundary enforcement.',
+      };
     }
+    const specializedPack = getDomainPackById(pattern);
+    if (specializedPack) {
+      return {
+        label: specializedPack.label,
+        summaryId: specializedPack.summaryId,
+        summaryEn: specializedPack.summaryEn,
+      };
+    }
+    return {
+      label: 'Enterprise Data & Transaction Workflow',
+      summaryId: 'Pengelolaan master data dan transaksi operasional terstruktur dengan pencarian, filter, dan validasi bisnis.',
+      summaryEn: 'Structured enterprise data management with search, filtering, and transaction integrity rules.',
+    };
   }
 
   private extractDataDrivenFilterPairs(mod: FeatureModuleSurface): Array<{ name: string; options: string[] }> {
@@ -265,9 +201,10 @@ export class DomainLogicBrainService {
       targetUrl?: string;
       validationRules?: ValidationRuleContract[];
       databaseTables?: DatabaseErdTable[];
+      enabledDomainPacks?: string[];
     }
   ): DomainIntelligenceReport {
-    const pattern = this.classifyDomain(mod);
+    const pattern = this.classifyDomain(mod, { enabledDomainPacks: context?.enabledDomainPacks });
     const meta = this.getDomainMetadata(pattern);
     const appName = context?.appName || 'Enterprise Application';
     const targetUrl = context?.targetUrl || mod.fullUrl || 'http://localhost:3000/';
@@ -676,252 +613,85 @@ export class DomainLogicBrainService {
     }
 
     // Domain-Specific Business Invariants & Custom Scenarios
+    // Specialized packs load from `src/domainPacks/*.json` ONLY when explicitly opted in via `enabledDomainPacks`.
     let domainInvariants: DomainIntelligenceReport['inferredBusinessInvariants'] = [];
     let domainSpecificScenarios: DomainScenarioBlueprint[] = [];
     let uatSteps: string[] = [];
 
-    if (pattern === 'LOGISTICS_COMMERCIAL_PRICING') {
-      domainInvariants = [
-        { category: 'BUSINESS_LOGIC', statement: `Validasi Pasangan Rute & Kode Unik: Pada "${mod.moduleName}", kombinasi Origin, Destination, Moda, SAT, dan Unit Type tidak boleh duplikat.`, targetKpi: '0% Duplicate Active Tariff' },
-        { category: 'DATA_INTEGRITY', statement: `Konsistensi Multi-Tab Katalog: Perpindahan antar tab Komponen Rute, Additional Cost, dan Terms & Conditions menjaga isolasi data & tarif >= 0.`, targetKpi: '100% Tab State Consistency' },
-      ];
-      domainSpecificScenarios = [
-        {
-          category: 'DOMAIN_MUTATION_RULES',
-          scenarioTitle: `[DOMAIN RULE] Penolakan tarif negatif / 0 serta Origin sama dengan Destination saat tambah rute`,
-          scenarioDesc: `Menguji aturan bisnis tarif logistik: nominal biaya harus > 0 dan Origin != Destination.`,
-          scenarioType: 'NEGATIVE_INPUT',
-          testTitle: `[${mod.moduleName}] Reject Zero Rate & Self-Loop Origin-Destination`,
-          testObjective: `Verify commercial route creation rejects rate <= 0 or identical Origin & Destination.`,
-          testData: { origin: searchQueryToken, destination: searchQueryToken, rate: -100000 },
-          expectedOutcome: `Form menolak submit dengan validasi eksplisit (HTTP 422) sebelum data tersimpan.`,
-          actualObservedResult: valAnomaly ? `ANOMALY: ${valAnomaly.actualBehavior}` : `Kontrak validasi tarif & rute aktif.`,
-          executionVerdict: valAnomaly ? 'WARNING' : 'PASSED',
-          httpStatus: 422,
-          manualSteps: [
-            { stepNumber: 1, action: `Klik tombol "${primaryActionBtn}".`, expectedResult: `Modal tambah komponen terbuka.` },
-            { stepNumber: 2, action: `Isi Origin dan Destination dengan kota sama serta tarif 0 atau negatif.`, expectedResult: `Pesan validasi menolak penyimpanan.` },
-          ],
-        },
-      ];
-      uatSteps = [
-        `Buka ${targetUrl} dan login sebagai Operator Pricing / Commercial Admin.`,
-        `Buka menu navigasi menuju "${mod.moduleName}" (${mod.routePath}).`,
-        `Verifikasi daftar kartu/tabel utama menampilkan "${firstItemTitle}" lengkap dengan badge parameter.`,
-        `Uji pencarian dengan kata kunci "${searchQueryToken}" pada kotak pencarian.`,
-        `Terapkan kombinasi filter (${filterNames.slice(0, 3).join(', ') || 'Filter Utama'}) dan periksa penyempitan hasil.`,
-        `Klik Reset Filter dan pastikan semua item kembali utuh.`,
-        `Periksa seluruh sub-tab (${subTabs.map((t) => t.tabName).join(', ') || 'tab utama'}) untuk memastikan data & tombol aksi aktif.`,
-        `Klik "${primaryActionBtn}" dan verifikasi dialog form serta validasi field wajib berfungsi bersih.`,
-      ];
-    } else if (pattern === 'FINANCE_INVOICING_BILLING') {
-      domainInvariants = [
-        { category: 'BUSINESS_LOGIC', statement: `Kalkulasi Pajak & Total Faktur: Total Tagihan pada "${mod.moduleName}" WAJIB memenuhi rumus Subtotal + PPN - Diskon tanpa selisih pembulatan.`, targetKpi: '0.00 IDR Rounding Variance' },
-        { category: 'DATA_INTEGRITY', statement: `Idempotensi Nomor Faktur & Pelunasan: Pembayaran melebihi sisa piutang/hutang dan nomor faktur ganda WAJIB ditolak (HTTP 409/422).`, targetKpi: '0% Overpayment / Duplicate Invoice' },
-      ];
-      domainSpecificScenarios = [
-        {
-          category: 'DOMAIN_MUTATION_RULES',
-          scenarioTitle: `[FINANCE RULE] Verifikasi akurasi perhitungan PPN, Diskon, Total Tagihan & penolakan pembayaran berlebih`,
-          scenarioDesc: `Menguji aturan akuntansi: Total = Subtotal + Pajak - Diskon, dan nominal pembayaran tidak boleh <= 0 atau melebihi tagihan.`,
-          scenarioType: 'NEGATIVE_INPUT',
-          testTitle: `[${mod.moduleName}] Tax Formula & Overpayment Rejection Contract`,
-          testObjective: `Verify invoice total arithmetic and overpayment rejection (HTTP 422).`,
-          testData: { item: firstItemTitle, subtotal: 1000000, taxRate: 0.11, invalidPayment: 2500000 },
-          expectedOutcome: `Sistem menghitung total akurat dan menolak nominal pembayaran berlebih / negatif dengan HTTP 422.`,
-          actualObservedResult: valAnomaly ? `ANOMALY: ${valAnomaly.actualBehavior}` : `Aturan kalkulasi & validasi nominal faktur terverifikasi.`,
-          executionVerdict: valAnomaly ? 'WARNING' : 'PASSED',
-          httpStatus: 422,
-          manualSteps: [
-            { stepNumber: 1, action: `Buka "${firstItemTitle}" atau klik "${primaryActionBtn}".`, expectedResult: `Rincian subtotal, pajak, dan total tampil.` },
-            { stepNumber: 2, action: `Masukkan nilai pembayaran negatif atau melebihi total tagihan.`, expectedResult: `Validasi menolak submit.` },
-          ],
-        },
-      ];
-      uatSteps = [
-        `Buka ${targetUrl} dan login sebagai Finance Staff / Billing Admin.`,
-        `Akses modul "${mod.moduleName}" (${mod.routePath}) dan pastikan daftar tagihan/faktur memuat "${firstItemTitle}".`,
-        `Periksa seluruh kolom keuangan [${mod.tableColumns.join(', ') || 'Nomor, Status, Nominal'}].`,
-        `Cari transaksi "${searchQueryToken}" melalui kolom pencarian dan pastikan hasil akurat.`,
-        `Uji filter status pembayaran/periode (${filterNames.slice(0, 2).join(', ') || 'Filter Status'}).`,
-        `Periksa rincian faktur "${firstItemTitle}" untuk mencocokkan Subtotal, Pajak PPN, dan Total Tagihan.`,
-        `Uji penolakan input pembayaran negatif / melebihi saldo pada modal "${primaryActionBtn}".`,
-        `Pastikan 0 console error dan seluruh API keuangan berstatus HTTP < 400.`,
-      ];
-    } else if (pattern === 'WAREHOUSE_INVENTORY_WMS') {
-      domainInvariants = [
-        { category: 'BUSINESS_LOGIC', statement: `Invarian Stok Non-Negatif: Transaksi outbound/mutasi pada "${mod.moduleName}" tidak boleh membuat saldo stok gudang menjadi negatif (< 0).`, targetKpi: '100% Stock Integrity (Qty >= 0)' },
-        { category: 'DATA_INTEGRITY', statement: `Traceability SKU & Batch: Setiap mutasi masuk/keluar wajib mencatat kode SKU, gudang/rak asal, dan jumlah unit yang valid.`, targetKpi: '100% Audit Log Coverage' },
-      ];
-      domainSpecificScenarios = [
-        {
-          category: 'DOMAIN_MUTATION_RULES',
-          scenarioTitle: `[WMS INVARIANT] Penolakan pengeluaran/mutasi barang melebihi stok tersedia (Qty > Available Stock)`,
-          scenarioDesc: `Memastikan sistem mencegah saldo stok minus saat input outbound atau transfer gudang melebihi kuantitas tersedia.`,
-          scenarioType: 'NEGATIVE_INPUT',
-          testTitle: `[${mod.moduleName}] Prevent Negative Stock on Outbound Over-Allocation`,
-          testObjective: `Verify outbound quantity exceeding available stock returns HTTP 422/409.`,
-          testData: { skuOrItem: firstItemTitle, requestedQty: 999999 },
-          expectedOutcome: `Transaksi ditolak dengan pesan "Stok tidak mencukupi" dan saldo stok tetap utuh.`,
-          actualObservedResult: valAnomaly ? `ANOMALY: ${valAnomaly.actualBehavior}` : `Guard stok non-negatif terverifikasi.`,
-          executionVerdict: valAnomaly ? 'WARNING' : 'PASSED',
-          httpStatus: 422,
-          manualSteps: [
-            { stepNumber: 1, action: `Catat stok tersedia pada item "${firstItemTitle}" lalu klik "${primaryActionBtn}".`, expectedResult: `Form transaksi terbuka.` },
-            { stepNumber: 2, action: `Masukkan kuantitas outbound lebih besar dari stok tersedia.`, expectedResult: `Sistem menolak transaksi.` },
-          ],
-        },
-      ];
-      uatSteps = [
-        `Buka ${targetUrl} dan login sebagai Warehouse Admin / Inventory Controller.`,
-        `Akses "${mod.moduleName}" (${mod.routePath}) dan pastikan item "${firstItemTitle}" tampil.`,
-        `Verifikasi kolom stok/gudang [${mod.tableColumns.join(', ') || 'SKU, Lokasi, Stok'}].`,
-        `Lakukan pencarian SKU/nama barang "${searchQueryToken}" dan pastikan baris cocok tampil.`,
-        `Terapkan filter lokasi gudang/status (${filterNames.slice(0, 2).join(', ') || 'Filter Utama'}).`,
-        `Buka detail item "${firstItemTitle}" untuk mengecek riwayat batch/mutasi.`,
-        `Verifikasi tombol "${primaryActionBtn}" menolak jumlah negatif atau melebihi stok tersedia.`,
-        `Pastikan seluruh interaksi berjalan tanpa runtime error dan HTTP < 400.`,
-      ];
-    } else if (pattern === 'PROCUREMENT_VENDOR_PO') {
-      domainInvariants = [
-        { category: 'BUSINESS_LOGIC', statement: `Integritas Alur Pengadaan (PR -> PO -> GRN): Kuantitas penerimaan barang (GRN) pada "${mod.moduleName}" tidak boleh melebihi kuantitas Purchase Order.`, targetKpi: '0% Over-Receipt Anomaly' },
-        { category: 'DATA_INTEGRITY', statement: `Kepatuhan Vendor & Harga Kontrak: Setiap PO wajib terikat pada vendor aktif dan harga satuan >= 0.`, targetKpi: '100% Vendor Verification' },
-      ];
-      domainSpecificScenarios = [
-        {
-          category: 'DOMAIN_MUTATION_RULES',
-          scenarioTitle: `[PROCUREMENT RULE] Validasi batas kuantitas penerimaan terhadap PO & wajib pilih vendor aktif`,
-          scenarioDesc: `Menguji aturan pengadaan bahwa pembuatan PO wajib memilih vendor dan jumlah item > 0.`,
-          scenarioType: 'NEGATIVE_INPUT',
-          testTitle: `[${mod.moduleName}] Reject PO Without Active Vendor or Zero Quantity`,
-          testObjective: `Verify PO/PR creation enforces vendor selection and quantity > 0.`,
-          testData: { item: firstItemTitle, vendor: '', qty: 0 },
-          expectedOutcome: `Sistem menolak submit dan mewajibkan vendor & kuantitas valid.`,
-          actualObservedResult: valAnomaly ? `ANOMALY: ${valAnomaly.actualBehavior}` : `Aturan pengadaan terverifikasi.`,
-          executionVerdict: valAnomaly ? 'WARNING' : 'PASSED',
-          httpStatus: 422,
-          manualSteps: [
-            { stepNumber: 1, action: `Klik "${primaryActionBtn}" pada "${mod.moduleName}".`, expectedResult: `Form PO/Pengadaan terbuka.` },
-            { stepNumber: 2, action: `Kosongkan vendor atau isi qty = 0 lalu Submit.`, expectedResult: `Validasi menolak transaksi.` },
-          ],
-        },
-      ];
-      uatSteps = [
-        `Buka ${targetUrl} dan login sebagai Procurement Officer / Purchasing.`,
-        `Navigasi ke "${mod.moduleName}" (${mod.routePath}) dan cek daftar PO/Vendor ("${firstItemTitle}").`,
-        `Uji pencarian kode PO atau nama vendor "${searchQueryToken}".`,
-        `Terapkan filter status pengadaan (${filterNames.slice(0, 2).join(', ') || 'Filter Status'}).`,
-        `Periksa rincian item "${firstItemTitle}" beserta daftar barang dan harga satuan.`,
-        `Verifikasi form "${primaryActionBtn}" menegakkan wajib pilih vendor & qty > 0.`,
-        `Pastikan tab pendukung (jika ada) dan ekspor berjalan tanpa error.`,
-        `Konfirmasi 0 JS error dan latensi API < 1500ms.`,
-      ];
-    } else if (pattern === 'HRIS_ATTENDANCE_PAYROLL') {
-      domainInvariants = [
-        { category: 'BUSINESS_LOGIC', statement: `Validasi Saldo Cuti & Rentang Tanggal: Pengajuan cuti/lembur pada "${mod.moduleName}" wajib memenuhi Tanggal Selesai >= Tanggal Mulai & saldo mencukupi.`, targetKpi: '0% Negative Leave Balance' },
-        { category: 'SECURITY', statement: `Kerahasiaan Data Payroll & Karyawan: Data gaji/NIK wajib dilindungi oleh kontrol akses RBAC sesuai jabatan.`, targetKpi: '100% PII Access Enforcement' },
-      ];
-      domainSpecificScenarios = [
-        {
-          category: 'DOMAIN_MUTATION_RULES',
-          scenarioTitle: `[HRIS RULE] Penolakan rentang tanggal tidak valid (End < Start) dan jam lembur/gaji negatif`,
-          scenarioDesc: `Menguji konsistensi tanggal cuti/shift serta nilai numerik non-negatif pada modul SDM.`,
-          scenarioType: 'NEGATIVE_INPUT',
-          testTitle: `[${mod.moduleName}] Reject Inverted Date Range & Negative HR Metrics`,
-          testObjective: `Verify HR form rejects endDate < startDate or negative numeric amounts.`,
-          testData: { item: firstItemTitle, startDate: '2026-11-15', endDate: '2026-11-10', hours: -2 },
-          expectedOutcome: `Form menampilkan error validasi tanggal/nominal sebelum data disimpan.`,
-          actualObservedResult: valAnomaly ? `ANOMALY: ${valAnomaly.actualBehavior}` : `Aturan validasi HRIS aktif.`,
-          executionVerdict: valAnomaly ? 'WARNING' : 'PASSED',
-          httpStatus: 422,
-          manualSteps: [
-            { stepNumber: 1, action: `Buka "${primaryActionBtn}".`, expectedResult: `Form pengajuan/karyawan terbuka.` },
-            { stepNumber: 2, action: `Masukkan tanggal selesai lebih awal dari tanggal mulai.`, expectedResult: `Sistem menolak input.` },
-          ],
-        },
-      ];
-      uatSteps = [
-        `Buka ${targetUrl} dan login sebagai HR Admin / Supervisor.`,
-        `Buka modul "${mod.moduleName}" (${mod.routePath}) dan verifikasi data "${firstItemTitle}" tampil.`,
-        `Cari karyawan/entri "${searchQueryToken}" melalui kolom pencarian.`,
-        `Filter berdasarkan departemen/shift/status (${filterNames.slice(0, 2).join(', ') || 'Filter'}).`,
-        `Periksa detail baris "${firstItemTitle}" dan pastikan tidak ada PII bocor tanpa otorisasi.`,
-        `Uji validasi input pada "${primaryActionBtn}" untuk tanggal dan field wajib.`,
-        `Pastikan seluruh tab status absensi/cuti berpindah mulus.`,
-        `Konfirmasi 0 error runtime dan HTTP 200 OK.`,
-      ];
-    } else if (pattern === 'APPROVAL_WORKFLOW_TICKETING') {
-      domainInvariants = [
-        { category: 'BUSINESS_LOGIC', statement: `State Machine Persetujuan: Transisi status pada "${mod.moduleName}" hanya boleh mengikuti urutan sah (Pending -> Approved/Rejected) dengan catatan wajib saat Reject.`, targetKpi: '100% Valid State Transitions' },
-        { category: 'DATA_INTEGRITY', statement: `Audit Trail & SLA: Setiap perubahan status persetujuan/tiket mencatat timestamp, aktor approver, dan memantau batas SLA.`, targetKpi: '100% Audit Coverage' },
-      ];
-      domainSpecificScenarios = [
-        {
-          category: 'DOMAIN_MUTATION_RULES',
-          scenarioTitle: `[WORKFLOW RULE] Kewajiban mengisi alasan penolakan (Reject Reason) & isolasi status final`,
-          scenarioDesc: `Memastikan aksi Reject tidak dapat diselesaikan tanpa catatan alasan, dan item final tidak dapat diubah ulang secara ilegal.`,
-          scenarioType: 'STATE_TRANSITION',
-          testTitle: `[${mod.moduleName}] Reject Requires Reason & Final State Guard`,
-          testObjective: `Verify rejection requires justification notes and prevents illegal state regression.`,
-          testData: { item: firstItemTitle, action: 'REJECT', reason: '' },
-          expectedOutcome: `Sistem mewajibkan alasan penolakan sebelum memperbarui status.`,
-          actualObservedResult: valAnomaly ? `ANOMALY: ${valAnomaly.actualBehavior}` : `Mesin state persetujuan terverifikasi.`,
-          executionVerdict: valAnomaly ? 'WARNING' : 'PASSED',
-          httpStatus: 422,
-          manualSteps: [
-            { stepNumber: 1, action: `Buka rincian pengajuan/tiket "${firstItemTitle}".`, expectedResult: `Status dan tombol aksi tampil.` },
-            { stepNumber: 2, action: `Uji penolakan tanpa alasan.`, expectedResult: `Sistem meminta alasan wajib.` },
-          ],
-        },
-      ];
-      uatSteps = [
-        `Buka ${targetUrl} dan login sebagai Approver / Supervisor.`,
-        `Akses "${mod.moduleName}" (${mod.routePath}) dan tinjau antrean "${firstItemTitle}".`,
-        `Filter daftar berdasarkan status pengajuan (${filterNames.slice(0, 2).join(', ') || 'Status'}).`,
-        `Cari tiket/pengajuan "${searchQueryToken}" melalui pencarian.`,
-        `Buka rincian "${firstItemTitle}" dan periksa riwayat alur persetujuan.`,
-        `Verifikasi aturan catatan wajib saat aksi penolakan/revisi.`,
-        `Pastikan perpindahan sub-tab status (Pending/Approved/Rejected) berjalan mulus.`,
-        `Verifikasi 0 console error dan audit log terekam.`,
-      ];
-    } else if (pattern === 'OPERATIONAL_FLEET_TRACKING') {
-      domainInvariants = [
-        { category: 'BUSINESS_LOGIC', statement: `Integritas Armada & Inspeksi: Setiap inspeksi driver, unit GPS, atau manifest armada pada "${mod.moduleName}" wajib terhubung ke ID kendaraan/driver aktif.`, targetKpi: '100% Driver-Vehicle Traceability' },
-        { category: 'DATA_INTEGRITY', statement: `Validitas Telemetri & Timestamp: Koordinat GPS, jadwal pengiriman, dan status inspeksi wajib mencatat timestamp sinkronisasi kronologis.`, targetKpi: '0% Stale / Orphan Telemetry' },
-      ];
-      domainSpecificScenarios = [
-        {
-          category: 'DOMAIN_MUTATION_RULES',
-          scenarioTitle: `[FLEET RULE] Validasi kelengkapan ID Pengemudi/Armada & penolakan jadwal atau inspeksi duplikat`,
-          scenarioDesc: `Menguji aturan operasional armada: pengemudi/unit kendaraan harus valid, serta status checkpoint/inspeksi tidak boleh tidak konsisten.`,
-          scenarioType: 'NEGATIVE_INPUT',
-          testTitle: `[${mod.moduleName}] Fleet Driver-Unit Binding & Duplicate Check`,
-          testObjective: `Verify fleet operations reject unassigned vehicle/driver references cleanly.`,
-          testData: { item: firstItemTitle, driverId: '', gpsUnit: 'INVALID_GPS' },
-          expectedOutcome: `Sistem menolak input tanpa unit/pengemudi valid dengan pesan peringatan eksplisit (HTTP 422).`,
-          actualObservedResult: valAnomaly ? `ANOMALY: ${valAnomaly.actualBehavior}` : `Aturan relasi armada & inspeksi terverifikasi.`,
-          executionVerdict: valAnomaly ? 'WARNING' : 'PASSED',
-          httpStatus: 422,
-          manualSteps: [
-            { stepNumber: 1, action: `Buka "${primaryActionBtn}" atau form entri pada "${mod.moduleName}".`, expectedResult: `Form inspeksi/armada terbuka.` },
-            { stepNumber: 2, action: `Kosongkan pengemudi/unit armada atau masukkan koordinat tidak valid lalu kirim.`, expectedResult: `Validasi menolak transaksi.` },
-          ],
-        },
-      ];
-      uatSteps = [
-        `Buka ${targetUrl} dan login sebagai Fleet Coordinator / Dispatcher.`,
-        `Akses "${mod.moduleName}" (${mod.routePath}) dan verifikasi data "${firstItemTitle}" tampil.`,
-        `Cari data pengemudi, nomor unit, atau manifest "${searchQueryToken}".`,
-        `Terapkan filter status armada/periode (${filterNames.slice(0, 2).join(', ') || 'Filter Status'}).`,
-        `Buka rincian "${firstItemTitle}" untuk memastikan telemetri GPS & hasil inspeksi terbaca lengkap.`,
-        `Uji tombol "${primaryActionBtn}" untuk memastikan aturan wajib unit & pengemudi ditegakkan.`,
-        `Pastikan perpindahan tab/halaman berjalan tanpa error.`,
-        `Verifikasi 0 console error dan latensi API < 1500ms.`,
-      ];
+    const activeDomainPack: DomainPackDefinition | undefined = getDomainPackById(pattern);
+    const templateVars: Record<string, string> = {
+      moduleName: mod.moduleName,
+      routePath: mod.routePath,
+      targetUrl,
+      firstItemTitle,
+      searchQueryToken,
+      primaryActionBtn,
+      filterSummary: filterNames.slice(0, 3).join(', ') || 'Filter Utama',
+      subTabSummary: subTabs.map((t) => t.tabName).join(', ') || 'tab utama',
+      tableColumnsSummary: mod.tableColumns.join(', ') || 'utama',
+    };
+
+    const substituteDeep = (val: unknown): unknown => {
+      if (typeof val === 'string') return interpolatePackTemplate(val, templateVars);
+      if (Array.isArray(val)) return val.map(substituteDeep);
+      if (val && typeof val === 'object') {
+        return Object.fromEntries(
+          Object.entries(val as Record<string, unknown>).map(([k, v]) => [k, substituteDeep(v)])
+        );
+      }
+      return val;
+    };
+
+    if (activeDomainPack) {
+      domainInvariants = activeDomainPack.invariants.map((inv) => ({
+        category: inv.category,
+        statement: interpolatePackTemplate(inv.statementTemplate, templateVars),
+        targetKpi: '—',
+        origin: 'TEMPLATE_HEURISTIC',
+        domainPackId: activeDomainPack.id,
+        templateSourceLabel: `Saran template paket domain (${activeDomainPack.id}: ${mod.moduleName} ${mod.routePath}; belum terbukti)`,
+      }));
+
+      domainSpecificScenarios = activeDomainPack.scenarios.map((sc) => ({
+        category: sc.category,
+        scenarioTitle: sc.scenarioTitle,
+        scenarioDesc: sc.scenarioDesc,
+        scenarioType: sc.scenarioType,
+        testTitle: interpolatePackTemplate(sc.testTitleTemplate, templateVars),
+        testObjective: sc.testObjective,
+        testData: substituteDeep(sc.testDataTemplate) as Record<string, unknown>,
+        expectedOutcome: sc.expectedOutcome,
+        actualObservedResult: valAnomaly
+          ? `ANOMALY: ${valAnomaly.actualBehavior}`
+          : sc.actualObservedDefault,
+        executionVerdict: valAnomaly ? 'WARNING' : 'PASSED',
+        httpStatus: sc.httpStatus,
+        manualSteps: sc.manualStepsTemplate.map((ms) => ({
+          stepNumber: ms.stepNumber,
+          action: interpolatePackTemplate(ms.actionTemplate, templateVars),
+          expectedResult: ms.expectedResult,
+        })),
+      }));
+
+      uatSteps = activeDomainPack.uatStepsTemplate.map((step) =>
+        interpolatePackTemplate(step, templateVars)
+      );
     } else if (pattern === 'AUTHENTICATION_RBAC_GATE') {
       domainInvariants = [
-        { category: 'SECURITY', statement: `Kerahasiaan Kredensial & Sesi: Halaman "${mod.moduleName}" WAJIB memvalidasi kredensial lewat HTTPS/POST tanpa membocorkan informasi keberadaan akun pada pesan galat.`, targetKpi: '100% Auth Gate Enforcement' },
-        { category: 'BUSINESS_LOGIC', statement: `Token Session & Redirect: Login berhasil menerbitkan session cookie HttpOnly / Bearer token sah dan mengarahkan operator sesuai role.`, targetKpi: '0 Unauthorized Bypass' },
+        {
+          category: 'SECURITY',
+          statement: `Kerahasiaan Kredensial & Sesi: Halaman "${mod.moduleName}" WAJIB memvalidasi kredensial tanpa membocorkan status akun pada pesan galat.`,
+          targetKpi: '—',
+          origin: 'TEMPLATE_HEURISTIC',
+          templateSourceLabel: `Saran template autentikasi (${mod.moduleName}: ${mod.routePath}; belum terbukti)`,
+        },
+        {
+          category: 'BUSINESS_LOGIC',
+          statement: `Token Session & Redirect: Login berhasil menerbitkan session cookie / token sah dan mengarahkan operator sesuai hak akses.`,
+          targetKpi: '—',
+          origin: 'TEMPLATE_HEURISTIC',
+          templateSourceLabel: `Saran template autentikasi (${mod.moduleName}: ${mod.routePath}; belum terbukti)`,
+        },
       ];
       domainSpecificScenarios = []; // Scenarios already pushed above with zero search/filter leakage
       uatSteps = [
@@ -936,8 +706,20 @@ export class DomainLogicBrainService {
       ];
     } else {
       domainInvariants = [
-        { category: 'BUSINESS_LOGIC', statement: `Integritas Data "${mod.moduleName}": Seluruh kolom wajib (*) dan aturan unik entitas harus divalidasi sebelum perubahan disimpan.`, targetKpi: '0% Invalid Record Persistence' },
-        { category: 'PERFORMANCE_SLA', statement: `Kinerja Endpoint: Semua request pada ${apiLabel} wajib selesai < 1500ms dengan HTTP 2xx.`, targetKpi: 'P95 Latency < 1500ms' },
+        {
+          category: 'BUSINESS_LOGIC',
+          statement: `Integritas Data "${mod.moduleName}": Seluruh kolom wajib (*) dan aturan unik entitas harus divalidasi sebelum perubahan disimpan.`,
+          targetKpi: '—',
+          origin: 'TEMPLATE_HEURISTIC',
+          templateSourceLabel: `Saran template heuristik (${mod.moduleName}: ${mod.routePath}; belum terbukti)`,
+        },
+        {
+          category: 'DATA_INTEGRITY',
+          statement: `Validasi Permintaan Endpoint: Seluruh mutasi data pada ${apiLabel} WAJIB memvalidasi skema payload sebelum penyimpanan.`,
+          targetKpi: '—',
+          origin: 'TEMPLATE_HEURISTIC',
+          templateSourceLabel: `Saran template heuristik (${mod.moduleName}: ${mod.routePath}; belum terbukti)`,
+        },
       ];
       domainSpecificScenarios = [
         {
@@ -1044,8 +826,10 @@ export class DomainLogicBrainService {
 
       domainInvariants.push({
         category: 'BUSINESS_LOGIC',
-        statement: `[VERIFIED BACKEND CODE ${vr.ruleId}] ${vr.fieldName}: ${vr.constraintExpression} — ${vr.exactUiErrorString}`,
-        targetKpi: '100% Backend DTO Enforcement',
+        statement: `[AST CODE RULE ${vr.ruleId}] ${vr.fieldName}: ${vr.constraintExpression} — ${vr.exactUiErrorString}`,
+        targetKpi: '—',
+        origin: 'TEMPLATE_HEURISTIC',
+        templateSourceLabel: `Saran template dari AST rule ${vr.ruleId} (${mod.moduleName}: ${mod.routePath})`,
       });
     });
 
@@ -1104,8 +888,10 @@ export class DomainLogicBrainService {
 
         domainInvariants.push({
           category: 'DATA_INTEGRITY',
-          statement: `[DB-FK-VERIFIED] Integritas Referensial ${fk.sourceTable}.${fk.sourceCol} WAJIB merujuk pada ${fk.targetTable}.${fk.targetCol} yang aktif (0% Orphan Records).`,
-          targetKpi: '0% Orphan Foreign Key Rows',
+          statement: `[DB-FK] Integritas Referensial ${fk.sourceTable}.${fk.sourceCol} merujuk ke ${fk.targetTable}.${fk.targetCol}.`,
+          targetKpi: '—',
+          origin: 'TEMPLATE_HEURISTIC',
+          templateSourceLabel: `Saran template relasi skema DB ${fk.sourceTable}.${fk.sourceCol} (${mod.moduleName}: ${mod.routePath})`,
         });
       });
     }

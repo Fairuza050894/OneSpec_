@@ -97,6 +97,7 @@ import { DomTraceabilityMap } from '@/components/discovery/DomTraceabilityMap';
 import { DecompiledBundleVault } from '@/components/discovery/DecompiledBundleVault';
 import { GapAuditorWorkbench } from '@/components/audit/GapAuditorWorkbench';
 import { gapAuditorService } from '@/services/gapAuditorService';
+import { domainLogicBrainService } from '@/services/domainLogicBrainService';
 import { generateOpenApi31SpecClient } from '@/services/discoveryDefaults';
 import { automationSynthesizerService } from '@/services/automationSynthesizer';
 import { synthesizeFullSdlcFromCrawl, compileGreenfieldFromMoM, computeUnifiedQualityMetrics, cleanProjectDisplayName, evaluateBrdExportGuard, type CompiledSdlcState } from '@/services/sdlcCompiler';
@@ -359,6 +360,7 @@ Attendees: Head of Product, Lead QA Architect, Senior Backend Engineer, Security
   // Step 2: BRD Matrix & PRD Validation Contracts
   const [brdMatrixRows, setBrdMatrixRows] = useState<BrdMatrixRow[]>(DEFAULT_BRD_MATRIX_ROWS);
   const [validationRules, setValidationRules] = useState<ValidationRuleContract[]>(DEFAULT_VALIDATION_RULES);
+  const [enabledDomainPacks, setEnabledDomainPacks] = useState<string[]>([]);
 
   // Step 3: BPMN XML
   const [bpmnXml, setBpmnXml] = useState<string>(() => generateCanonicalBpmn2Xml());
@@ -729,6 +731,9 @@ Attendees: Head of Product, Lead QA Architect, Senior Backend Engineer, Security
 
       setBrdMatrixRows(Array.isArray(compiled.brdMatrixRows) ? compiled.brdMatrixRows : []);
       setValidationRules(Array.isArray(compiled.validationRules) ? compiled.validationRules : []);
+      if (Array.isArray(compiled.enabledDomainPacks)) {
+        setEnabledDomainPacks(compiled.enabledDomainPacks);
+      }
       setBpmnXml(compiled.bpmnXml || '');
       if (compiled.rawIsoSpecMarkdown || compiled.rawMoMNotes) {
         setRawMarkdownSpec(compiled.rawIsoSpecMarkdown || compiled.rawMoMNotes);
@@ -748,6 +753,78 @@ Attendees: Head of Product, Lead QA Architect, Senior Backend Engineer, Security
       }
     },
     [isValidCompiledSdlcState]
+  );
+
+  const handleToggleDomainPacks = useCallback(
+    (nextPacks: string[]) => {
+      setEnabledDomainPacks(nextPacks);
+      if (blindCrawlResult) {
+        const recompiled = synthesizeFullSdlcFromCrawl(blindCrawlResult, rawMoMNotes, {
+          enabledDomainPacks: nextPacks,
+        });
+        applyCompiledSdlcState(recompiled, { skipVaultWrite: true });
+        appendTerminalLog(
+          `[DOMAIN PACKS] Opt-in domain packs ${nextPacks.length > 0 ? `enabled (${nextPacks.join(', ')})` : 'disabled'} — saran template diperbarui.`
+        );
+        return;
+      }
+
+      setBrdMatrixRows((prevRows) => {
+        const baseRows = prevRows.filter((r) => !r.domainPackId);
+        if (nextPacks.length === 0) {
+          setCompiledSdlcState((prevState) =>
+            prevState ? { ...prevState, brdMatrixRows: baseRows, enabledDomainPacks: [] } : prevState
+          );
+          return baseRows;
+        }
+        const featureMods = compiledSdlcState?.discoveredFeatureModules || [];
+        const appended: BrdMatrixRow[] = [];
+        for (const mod of featureMods) {
+          const report = domainLogicBrainService.inferDomainIntelligence(mod, {
+            appName: compiledSdlcState?.appName,
+            targetUrl: compiledSdlcState?.targetUrl || blindTargetUrl,
+            validationRules,
+            databaseTables: discoveryResult.databaseTables,
+            enabledDomainPacks: nextPacks,
+          });
+          for (const inv of report.inferredBusinessInvariants) {
+            if (!inv.domainPackId) continue;
+            if (!baseRows.some((r) => r.statement === inv.statement) && !appended.some((r) => r.statement === inv.statement)) {
+              appended.push({
+                ruleId: `BR-${String(baseRows.length + appended.length + 1).padStart(2, '0')}`,
+                category: inv.category,
+                statement: inv.statement,
+                targetKpi: '—',
+                sourceMoMLine: inv.templateSourceLabel,
+                priority: 'HIGH',
+                moduleName: mod.moduleName,
+                provenance: 'TEMPLATE_HEURISTIC',
+                origin: 'TEMPLATE_HEURISTIC',
+                domainPackId: inv.domainPackId,
+              });
+            }
+          }
+        }
+        const nextRows = [...baseRows, ...appended];
+        setCompiledSdlcState((prevState) =>
+          prevState ? { ...prevState, brdMatrixRows: nextRows, enabledDomainPacks: nextPacks } : prevState
+        );
+        return nextRows;
+      });
+      appendTerminalLog(
+        `[DOMAIN PACKS] Opt-in domain packs ${nextPacks.length > 0 ? `enabled (${nextPacks.join(', ')})` : 'disabled'} (saran template).`
+      );
+    },
+    [
+      blindCrawlResult,
+      rawMoMNotes,
+      applyCompiledSdlcState,
+      appendTerminalLog,
+      compiledSdlcState,
+      blindTargetUrl,
+      validationRules,
+      discoveryResult.databaseTables,
+    ]
   );
 
   // Switch active project instantly from Multi-Project Permanent Vault (.onespec-vault/)
@@ -1251,7 +1328,7 @@ Attendees: Head of Product, Lead QA Architect, Senior Backend Engineer, Security
             logs: Array.isArray(d.logs) ? d.logs : prev.logs,
           }));
           if (!d.isRunning && d.latestResult) {
-            const compiled = synthesizeFullSdlcFromCrawl(d.latestResult, rawMoMNotes);
+            const compiled = synthesizeFullSdlcFromCrawl(d.latestResult, rawMoMNotes, { enabledDomainPacks });
             applyCompiledSdlcState(compiled);
             appendTerminalLog(`[INTERACTIVE SESSION] Browser window closed. Synthesized SDLC specifications across Steps 01–12.`);
           }
@@ -1461,7 +1538,7 @@ Attendees: Head of Product, Lead QA Architect, Senior Backend Engineer, Security
       const data: BlindCrawlResult = json.data;
       setBlindCrawlResult(data);
 
-      const compiled = synthesizeFullSdlcFromCrawl(data, rawMoMNotes);
+      const compiled = synthesizeFullSdlcFromCrawl(data, rawMoMNotes, { enabledDomainPacks });
       applyCompiledSdlcState(compiled);
 
       const formsCount = (data.discoveredForms || data.forms || []).length;
@@ -1539,7 +1616,7 @@ Attendees: Head of Product, Lead QA Architect, Senior Backend Engineer, Security
             domBindings: [],
             extractedEntities,
           };
-          const compiled = synthesizeFullSdlcFromCrawl(pseudoCrawl, rawMoMNotes);
+          const compiled = synthesizeFullSdlcFromCrawl(pseudoCrawl, rawMoMNotes, { enabledDomainPacks });
           applyCompiledSdlcState(compiled);
           setBlindTargetUrl(gitRepoUrl);
           appendTerminalLog(`[GIT INGEST] SUCCESS: Generated full specifications across Steps 01–14.`);
@@ -1593,7 +1670,7 @@ Attendees: Head of Product, Lead QA Architect, Senior Backend Engineer, Security
             domBindings: [],
             extractedEntities,
           };
-          const compiled = synthesizeFullSdlcFromCrawl(pseudoCrawl, rawMoMNotes);
+          const compiled = synthesizeFullSdlcFromCrawl(pseudoCrawl, rawMoMNotes, { enabledDomainPacks });
           applyCompiledSdlcState(compiled);
           setActiveStep(2);
         }
@@ -1691,7 +1768,7 @@ Attendees: Head of Product, Lead QA Architect, Senior Backend Engineer, Security
       return;
     }
     try {
-      const compiled = synthesizeFullSdlcFromCrawl(interactiveSession.latestResult, rawMoMNotes);
+      const compiled = synthesizeFullSdlcFromCrawl(interactiveSession.latestResult, rawMoMNotes, { enabledDomainPacks });
       applyCompiledSdlcState(compiled);
       appendTerminalLog(
         `[INTERACTIVE SYNC] SUCCESS: Disinkronkan ${interactiveSession.pagesCount} halaman, ${interactiveSession.apisCount} API, ${interactiveSession.inputsCount} input/dropdown ke Steps 01–12.`
@@ -1757,7 +1834,7 @@ Attendees: Head of Product, Lead QA Architect, Senior Backend Engineer, Security
         setBlindCrawlResult(crawlResult);
         if (crawlResult.targetUrl) setBlindTargetUrl(crawlResult.targetUrl);
 
-        const compiled = synthesizeFullSdlcFromCrawl(crawlResult, rawMoMNotes);
+        const compiled = synthesizeFullSdlcFromCrawl(crawlResult, rawMoMNotes, { enabledDomainPacks });
         applyCompiledSdlcState(compiled);
         setInteractiveNotice({
           type: 'success',
@@ -2309,6 +2386,8 @@ Attendees: Head of Product, Lead QA Architect, Senior Backend Engineer, Security
               setActiveStep={setActiveStep}
               setStep2SubTab={setStep2SubTab}
               appendTerminalLog={appendTerminalLog}
+              enabledDomainPacks={enabledDomainPacks}
+              onToggleDomainPacks={handleToggleDomainPacks}
             />
           )}
 

@@ -1,0 +1,84 @@
+{
+  "id": "LOGISTICS_COMMERCIAL_PRICING",
+  "enabledByDefault": false,
+  "label": "Logistics Commercial & Pricing Catalog",
+  "labelId": "Katalog Komersial & Tarif Logistik",
+  "summaryId": "Saran template pengelolaan komponen tarif rute (Origin-Destination), biaya tambahan (Additional Cost), filter moda/unit, dan klausul komersial.",
+  "summaryEn": "Template suggestion pack for commercial route tariff catalogs, surcharge rules, equipment/agreement filters, and quotation terms.",
+  "defaultRoleId": "Operator Pricing / Commercial Admin",
+  "detectionKeywords": [
+    "rute",
+    "route",
+    "origin",
+    "destination",
+    "pricing",
+    "penawaran",
+    "katalog",
+    "additional cost",
+    "service agreement",
+    "\\bsat\\b",
+    "unit type",
+    "job character",
+    "trucking",
+    "container",
+    "20ft",
+    "40ft",
+    "ftr",
+    "wingbox",
+    "single trip",
+    "round trip",
+    "tarif"
+  ],
+  "routeCardPriority": true,
+  "invariants": [
+    {
+      "category": "BUSINESS_LOGIC",
+      "statementTemplate": "Validasi Pasangan Rute & Kode Unik: Pada \"{{moduleName}}\", kombinasi Origin, Destination, Moda, SAT, dan Unit Type tidak boleh duplikat.",
+      "advisoryMetricNote": "0% Duplicate Active Tariff"
+    },
+    {
+      "category": "DATA_INTEGRITY",
+      "statementTemplate": "Konsistensi Multi-Tab Katalog: Perpindahan antar tab Komponen Rute, Additional Cost, dan Terms & Conditions menjaga isolasi data & tarif >= 0."
+    }
+  ],
+  "scenarios": [
+    {
+      "category": "DOMAIN_MUTATION_RULES",
+      "scenarioTitle": "[DOMAIN RULE TEMPLATE] Penolakan tarif negatif / 0 serta Origin sama dengan Destination saat tambah rute",
+      "scenarioDesc": "Menguji aturan saran template tarif logistik: nominal biaya harus > 0 dan Origin != Destination.",
+      "scenarioType": "NEGATIVE_INPUT",
+      "testTitleTemplate": "[{{moduleName}}] Reject Zero Rate & Self-Loop Origin-Destination",
+      "testObjective": "Verify commercial route creation rejects rate <= 0 or identical Origin & Destination.",
+      "testDataTemplate": {
+        "origin": "{{searchQueryToken}}",
+        "destination": "{{searchQueryToken}}",
+        "rate": -100000
+      },
+      "expectedOutcome": "Form menolak submit dengan validasi eksplisit (HTTP 422) sebelum data tersimpan.",
+      "actualObservedDefault": "Saran template validasi tarif & rute siap diuji.",
+      "httpStatus": 422,
+      "manualStepsTemplate": [
+        {
+          "stepNumber": 1,
+          "actionTemplate": "Klik tombol \"{{primaryActionBtn}}\".",
+          "expectedResult": "Modal tambah komponen terbuka."
+        },
+        {
+          "stepNumber": 2,
+          "actionTemplate": "Isi Origin dan Destination dengan kota sama serta tarif 0 atau negatif.",
+          "expectedResult": "Pesan validasi menolak penyimpanan."
+        }
+      ]
+    }
+  ],
+  "uatStepsTemplate": [
+    "Buka {{targetUrl}} dan login sebagai Operator Pricing / Commercial Admin.",
+    "Buka menu navigasi menuju \"{{moduleName}}\" ({{routePath}}).",
+    "Verifikasi daftar kartu/tabel utama menampilkan \"{{firstItemTitle}}\" lengkap dengan badge parameter.",
+    "Uji pencarian dengan kata kunci \"{{searchQueryToken}}\" pada kotak pencarian.",
+    "Terapkan kombinasi filter ({{filterSummary}}) dan periksa penyempitan hasil.",
+    "Klik Reset Filter dan pastikan semua item kembali utuh.",
+    "Periksa seluruh sub-tab ({{subTabSummary}}) untuk memastikan data & tombol aksi aktif.",
+    "Klik \"{{primaryActionBtn}}\" dan verifikasi dialog form serta validasi field wajib berfungsi bersih."
+  ]
+}
