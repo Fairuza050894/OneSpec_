@@ -1896,3 +1896,34 @@ test('T-30: Null-safety in Universal Graph & Architecture Deconstruction (zero T
   assert.ok(arch.lla, 'LLA must exist');
   assert.ok(arch.plainArchitectureExplanation, 'Plain architecture explanation must exist');
 });
+
+test('Regression: buildUniversalGraph produces strictly unique node IDs on colliding TBL-01 / EP-01 / BR-01 entries', () => {
+  const graph = sdlcKnowledgeGraphService.buildUniversalGraph({
+    appName: 'CollisionCheck',
+    targetUrl: 'https://staging.example.com',
+    locale: 'id',
+    apiEndpoints: [
+      { id: 'EP-01', method: 'GET', path: '/api/orders', controllerPath: 'routes.ts', lineNumber: 1, summary: 'Orders', linkedTestCaseIds: [], linkedRequirementId: 'REQ-1' },
+      { id: 'EP-01', method: 'GET', path: '/api/users', controllerPath: 'routes.ts', lineNumber: 2, summary: 'Users', linkedTestCaseIds: [], linkedRequirementId: 'REQ-2' },
+    ],
+    databaseTables: [
+      { id: 'TBL-01', tableName: 'orders', primaryKeys: ['id'], columns: [] },
+      { id: 'TBL-01', tableName: 'orders', primaryKeys: ['id'], columns: [] },
+      { id: 'TBL-01', tableName: 'users', primaryKeys: ['id'], columns: [] },
+    ],
+    validationRules: [
+      { ruleId: 'VR-01', userStoryId: 'REQ-1', fieldName: 'amount', dataType: 'number', constraintExpression: 'min:1', errorCode: 'E1', httpStatus: 422, exactUiErrorString: 'err' },
+      { ruleId: 'VR-01', userStoryId: 'REQ-2', fieldName: 'email', dataType: 'string', constraintExpression: 'email', errorCode: 'E2', httpStatus: 422, exactUiErrorString: 'err' },
+    ],
+    businessRules: [
+      { ruleId: 'BR-01', category: 'BUSINESS_LOGIC', statement: 'Rule 1', targetKpi: '—', sourceMoMLine: 'L1', priority: 'HIGH', moduleName: 'Orders' },
+      { ruleId: 'BR-01', category: 'BUSINESS_LOGIC', statement: 'Rule 2', targetKpi: '—', sourceMoMLine: 'L2', priority: 'HIGH', moduleName: 'Users' },
+    ],
+  });
+
+  const ids = graph.nodes.map((n) => n.id);
+  const uniqueIds = new Set(ids);
+  assert.equal(ids.length, uniqueIds.size, `Duplicate graph node IDs detected: ${ids.join(', ')}`);
+  const tblNodes = graph.nodes.filter((n) => n.type === 'DATABASE_TABLE');
+  assert.equal(tblNodes.length, 2, 'Exact duplicate (TBL-01, orders) deduplicated while distinct users keeps unique key');
+});

@@ -3124,13 +3124,13 @@ export function UniversalKnowledgeGraphWorkbench({
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                  {filteredNodes.map((node) => {
+                  {filteredNodes.map((node, nodeIdx) => {
                     const isSelected = selectedNode?.id === node.id;
                     const connectedEdges = summary.edges.filter((e) => e.source === node.id || e.target === node.id);
 
                     return (
                       <div
-                        key={node.id}
+                        key={`${node.id}-${nodeIdx}`}
                         onClick={() => setSelectedNode(node)}
                         className={`p-3.5 bg-[#111317] border rounded-[3px] transition-all cursor-pointer space-y-2 ${getNodeColor(
                           node.type

@@ -267,11 +267,24 @@ export class SdlcKnowledgeGraphService {
 
     const nodes: KnowledgeGraphNode[] = [];
     const edges: KnowledgeGraphEdge[] = [];
+    const usedNodeIds = new Set<string>();
+    const allocNodeId = (rawCandidate: string): string => {
+      const base = rawCandidate.trim() || 'NODE-UNKNOWN';
+      if (!usedNodeIds.has(base)) {
+        usedNodeIds.add(base);
+        return base;
+      }
+      let seq = 2;
+      while (usedNodeIds.has(`${base}#${seq}`)) seq++;
+      const unique = `${base}#${seq}`;
+      usedNodeIds.add(unique);
+      return unique;
+    };
     let edgeCounter = 1;
     const nextEdgeId = () => `EDGE-${String(edgeCounter++).padStart(3, '0')}`;
 
     // 1. ROOT MOM NODE
-    const momId = 'NODE-MOM-001';
+    const momId = allocNodeId('NODE-MOM-001');
     nodes.push({
       id: momId,
       label: 'MoM Requirement Baseline',
@@ -283,8 +296,10 @@ export class SdlcKnowledgeGraphService {
     });
 
     // 2. BUSINESS RULES NODES
-    businessRules.forEach((br) => {
-      const brNodeId = `NODE-BR-${br.ruleId}`;
+    const brNodeIds: string[] = [];
+    businessRules.forEach((br, idx) => {
+      const brNodeId = allocNodeId(`NODE-BR-${br.ruleId || idx + 1}`);
+      brNodeIds.push(brNodeId);
       nodes.push({
         id: brNodeId,
         label: br.ruleId,
@@ -306,9 +321,14 @@ export class SdlcKnowledgeGraphService {
     });
 
     // 3. VALIDATION RULES NODES (ALL)
+    const vrNodeIds: string[] = [];
     validationRules.forEach((vr, idx) => {
-      const vrNodeId = `NODE-VR-${vr.ruleId}`;
-      const parentBrId = `NODE-BR-${businessRules[idx % Math.max(businessRules.length, 1)]?.ruleId || businessRules[0]?.ruleId || 'BR-01'}`;
+      const vrNodeId = allocNodeId(`NODE-VR-${vr.ruleId || idx + 1}`);
+      vrNodeIds.push(vrNodeId);
+      const parentBrId =
+        brNodeIds.length > 0
+          ? brNodeIds[idx % brNodeIds.length]
+          : `NODE-BR-${businessRules[idx % Math.max(businessRules.length, 1)]?.ruleId || businessRules[0]?.ruleId || 'BR-01'}`;
 
       nodes.push({
         id: vrNodeId,
@@ -331,9 +351,14 @@ export class SdlcKnowledgeGraphService {
     });
 
     // 4. API ENDPOINTS NODES (ALL)
+    const epNodeIds: string[] = [];
     apiEndpoints.forEach((ep, idx) => {
-      const epNodeId = `NODE-EP-${ep.id || idx + 1}`;
-      const parentVrId = `NODE-VR-${validationRules[idx % Math.max(validationRules.length, 1)]?.ruleId || 'VR-01'}`;
+      const epNodeId = allocNodeId(`NODE-EP-${ep.id || idx + 1}`);
+      epNodeIds.push(epNodeId);
+      const parentVrId =
+        vrNodeIds.length > 0
+          ? vrNodeIds[idx % vrNodeIds.length]
+          : `NODE-VR-${validationRules[idx % Math.max(validationRules.length, 1)]?.ruleId || 'VR-01'}`;
 
       nodes.push({
         id: epNodeId,
@@ -355,10 +380,23 @@ export class SdlcKnowledgeGraphService {
       });
     });
 
-    // 5. DATABASE TABLES NODES (ALL)
+    // 5. DATABASE TABLES NODES (ALL - deduplicate exact (id, tableName) repeats & disambiguate ID collisions)
+    const tblNodeIds: string[] = [];
+    const seenTableKeys = new Set<string>();
     databaseTables.forEach((tbl, idx) => {
-      const tblNodeId = `NODE-TBL-${tbl.id || idx + 1}`;
-      const parentEpId = `NODE-EP-${apiEndpoints[idx % Math.max(apiEndpoints.length, 1)]?.id || 1}`;
+      const rawTblId = tbl.id || String(idx + 1);
+      const semanticKey = `${rawTblId}::${(tbl.tableName || '').trim().toLowerCase()}`;
+      if (seenTableKeys.has(semanticKey)) {
+        return;
+      }
+      seenTableKeys.add(semanticKey);
+
+      const tblNodeId = allocNodeId(`NODE-TBL-${rawTblId}`);
+      tblNodeIds.push(tblNodeId);
+      const parentEpId =
+        epNodeIds.length > 0
+          ? epNodeIds[idx % epNodeIds.length]
+          : `NODE-EP-${apiEndpoints[idx % Math.max(apiEndpoints.length, 1)]?.id || 1}`;
 
       nodes.push({
         id: tblNodeId,
@@ -382,8 +420,11 @@ export class SdlcKnowledgeGraphService {
 
     // 6. TEST CASES NODES (ALL)
     rtmRows.forEach((tc, idx) => {
-      const tcNodeId = `NODE-TC-${tc.testId}`;
-      const parentEpId = `NODE-EP-${apiEndpoints[idx % Math.max(apiEndpoints.length, 1)]?.id || 1}`;
+      const tcNodeId = allocNodeId(`NODE-TC-${tc.testId || idx + 1}`);
+      const parentEpId =
+        epNodeIds.length > 0
+          ? epNodeIds[idx % epNodeIds.length]
+          : `NODE-EP-${apiEndpoints[idx % Math.max(apiEndpoints.length, 1)]?.id || 1}`;
       nodes.push({
         id: tcNodeId,
         label: tc.testId,
@@ -405,7 +446,7 @@ export class SdlcKnowledgeGraphService {
     });
 
     // 7. REGULATORY CONTROLS NODES
-    const regNodeId = 'NODE-REG-POJK-01';
+    const regNodeId = allocNodeId('NODE-REG-POJK-01');
     nodes.push({
       id: regNodeId,
       label: 'POJK 11 & UU PDP Control',
@@ -418,7 +459,7 @@ export class SdlcKnowledgeGraphService {
 
     edges.push({
       id: nextEdgeId(),
-      source: `NODE-TBL-${databaseTables[0]?.id || 1}`,
+      source: tblNodeIds[0] || `NODE-TBL-${databaseTables[0]?.id || 1}`,
       target: regNodeId,
       predicate: 'AUDITED_UNDER',
       label: 'AUDITED_UNDER',
@@ -426,7 +467,7 @@ export class SdlcKnowledgeGraphService {
     });
 
     // 8. SMT FORMAL INVARIANT NODE
-    const invNodeId = 'NODE-INV-SMT-001';
+    const invNodeId = allocNodeId('NODE-INV-SMT-001');
     nodes.push({
       id: invNodeId,
       label: 'SMT-LIB v2 Balance Invariant',
@@ -439,7 +480,7 @@ export class SdlcKnowledgeGraphService {
 
     edges.push({
       id: nextEdgeId(),
-      source: `NODE-BR-${businessRules[0]?.ruleId || 'BR-01'}`,
+      source: brNodeIds[0] || `NODE-BR-${businessRules[0]?.ruleId || 'BR-01'}`,
       target: invNodeId,
       predicate: 'FORMALLY_PROVEN_BY',
       label: 'FORMALLY_PROVEN_BY',
@@ -447,7 +488,7 @@ export class SdlcKnowledgeGraphService {
     });
 
     // 9. ARB CLEARANCE SEAL NODE
-    const arbNodeId = 'NODE-ARB-SEAL-01';
+    const arbNodeId = allocNodeId('NODE-ARB-SEAL-01');
     const arbVerdictNode = params.delphiConsensusSummary?.clearanceVerdict || 'NOT_CONSENSUS';
     const arbScoreNode =
       params.delphiConsensusSummary?.convergenceScorePercent ??
