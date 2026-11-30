@@ -72,6 +72,7 @@ import { delphiConsensusService, type DelphiConsensusSummary } from './delphiCon
 import { sdlcKnowledgeGraphService, type KnowledgeGraphSummary } from './sdlcKnowledgeGraphService';
 import type { RegressionDiffSummary } from './workspaceVaultService';
 import { domainLogicBrainService } from './domainLogicBrainService';
+import { determineControlKind } from '@/lib/controlClassifier';
 import { ensureCompleteFeatureModuleCoverage } from '@/lib/featureModuleCoverage';
 import {
   classifyApiOwnership,
@@ -80,6 +81,7 @@ import {
 import {
   computeExecutionCounts,
   evaluateReleaseGate,
+  isReplayOrMirrorProvenance,
   type ReleaseGateStatus,
   type GateInputRow,
   type ExecutionCounts,
@@ -260,7 +262,14 @@ export function computeUnifiedQualityMetrics(state: CompiledSdlcState | null | u
   const warningCases = counts.warningCount + counts.bottleneckCount;
   const passRatePercent = counts.passRatePercent;
   const executionCoveragePercent = counts.executionCoveragePercent;
-  const releaseGateStatus = evaluateReleaseGate(rtmRows);
+  const isReplayRun =
+    Boolean((state as any)?.isReplayOrMirror) ||
+    isReplayOrMirrorProvenance((state as any)?.provenance) ||
+    rtmRows.some((r: any) => isReplayOrMirrorProvenance(r?.provenance));
+  const releaseGateStatus = evaluateReleaseGate(rtmRows, {
+    isReplayOrMirror: isReplayRun,
+    provenance: isReplayRun ? 'REPLAY' : (state as any)?.provenance,
+  });
 
   // Single unified p95 latency source
   const traces = state?.executionTraces || [];
@@ -274,6 +283,8 @@ export function computeUnifiedQualityMetrics(state: CompiledSdlcState | null | u
   const hasPlaywright = traces.length > 0;
   const assertionProvenance: Provenance = totalCases === 0 || executedCount === 0
     ? 'NOT_RUN'
+    : isReplayRun
+    ? 'REPLAY'
     : hasPlaywright
     ? 'MEASURED_PLAYWRIGHT'
     : 'STATIC_ANALYSIS';
@@ -290,6 +301,8 @@ export function computeUnifiedQualityMetrics(state: CompiledSdlcState | null | u
 
   const overallProvenance: Provenance = totalCases === 0 || executedCount === 0
     ? 'NOT_RUN'
+    : isReplayRun
+    ? 'REPLAY'
     : hasPlaywright
     ? 'MEASURED_PLAYWRIGHT'
     : k6Provenance !== 'NOT_RUN' && k6Provenance !== 'ESTIMATED'
@@ -763,6 +776,8 @@ export function synthesizeFullSdlcFromCrawl(
         ];
 
   // Enrich BRD rules with Enterprise Domain Logic Brain suggestions (ALWAYS tagged TEMPLATE_HEURISTIC)
+  const controlKeyToBrdIdx = new Map<string, number>();
+  const controlKeyCounts = new Map<string, number>();
   for (const mod of discoveredFeatureModules) {
     const domainReport = domainLogicBrainService.inferDomainIntelligence(mod, {
       appName,
@@ -772,6 +787,26 @@ export function synthesizeFullSdlcFromCrawl(
       enabledDomainPacks,
     });
     for (const inv of domainReport.inferredBusinessInvariants) {
+      if (inv.controlKey) {
+        const addCount = inv.occurrenceCount || 1;
+        const prevCount = controlKeyCounts.get(inv.controlKey) || 0;
+        const nextCount = prevCount + addCount;
+        controlKeyCounts.set(inv.controlKey, nextCount);
+        const existingIdx = controlKeyToBrdIdx.get(inv.controlKey);
+        if (existingIdx !== undefined) {
+          const existingRow = discoveredBrdRows[existingIdx];
+          if (existingRow) {
+            const stripped = existingRow.statement.replace(/\s*×\d+(?=\])/, '');
+            discoveredBrdRows[existingIdx] = {
+              ...existingRow,
+              statement: stripped.replace(/^(\[KONTROL [A-Z0-9_]+)\]/, `$1 ×${nextCount}]`),
+            };
+          }
+          continue;
+        }
+        controlKeyToBrdIdx.set(inv.controlKey, discoveredBrdRows.length);
+      }
+
       if (!discoveredBrdRows.some((r) => r.statement === inv.statement)) {
         discoveredBrdRows.push({
           ruleId: `BR-${String(discoveredBrdRows.length + 1).padStart(2, '0')}`,
@@ -805,31 +840,53 @@ export function synthesizeFullSdlcFromCrawl(
       : [];
 
   if (validationRules.length === 0) {
-    // 1. Extract from ALL discovered form inputs (filtering out noise controls)
+    // 1. Extract from ALL discovered form inputs (filtering noise controls & deduplicating repeated (controlKind, name, constraint))
     const formInputs = forms.flatMap((f) => f.inputs || []).filter((inp) => !isNoiseUiControlOrInternalId(inp.name));
     if (formInputs.length > 0) {
-      validationRules = formInputs.map((inp, idx) => {
+      const ruleGroups = new Map<string, ValidationRuleContract>();
+      formInputs.forEach((inp, idx) => {
         const cleanName = inp.name.replace(/[^a-zA-Z0-9_]/g, '') || `field_${idx + 1}`;
-        const isPassword = cleanName.toLowerCase().includes('pass') || cleanName.toLowerCase().includes('key') || inp.type === 'password';
-        const isEmail = cleanName.toLowerCase().includes('email') || inp.type === 'email';
-        const isNumber = inp.type === 'number';
-        return {
-          ruleId: `VR-${String(idx + 1).padStart(2, '0')}`,
-          userStoryId: 'REQ-US-01',
-          fieldName: cleanName,
-          dataType: isNumber ? 'number' : 'string',
-          constraintExpression: isPassword
-            ? '^.{6,64}$'
-            : isEmail
-            ? '^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$'
-            : isNumber
-            ? 'value > 0'
-            : '^[A-Za-z0-9_.-]{3,30}$',
-          errorCode: `ERR_${cleanName.toUpperCase()}_INVALID`,
-          httpStatus: isPassword ? 401 : 422,
-          exactUiErrorString: `${cleanName} is required and must satisfy contract invariants for ${appName}`,
-        };
+        const controlKind = determineControlKind({
+          name: inp.name,
+          id: inp.validationAttrs?.id,
+          type: inp.type,
+          role: inp.validationAttrs?.role,
+          placeholder: inp.validationAttrs?.placeholder,
+          labelText: inp.validationAttrs?.label,
+          ariaLabel: inp.validationAttrs?.['aria-label'],
+        });
+        const isPassword = controlKind === 'PASSWORD_INPUT';
+        const isEmail = controlKind === 'EMAIL_INPUT';
+        const isNumber = controlKind === 'NUMBER_SPINBUTTON' || controlKind === 'PAGINATION_LIMIT';
+        const constraintExpression = isPassword
+          ? '^.{6,64}$'
+          : isEmail
+          ? '^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$'
+          : isNumber
+          ? 'value > 0'
+          : '^[A-Za-z0-9_.-]{3,30}$';
+        const dedupKey = `${controlKind}::${cleanName.toLowerCase()}::${constraintExpression}`;
+        const existing = ruleGroups.get(dedupKey);
+        if (existing) {
+          const nextCount = (existing.occurrenceCount || 1) + 1;
+          existing.occurrenceCount = nextCount;
+          existing.exactUiErrorString = `${cleanName} is required and must satisfy contract invariants for ${appName} (×${nextCount})`;
+        } else {
+          ruleGroups.set(dedupKey, {
+            ruleId: `VR-${String(ruleGroups.size + 1).padStart(2, '0')}`,
+            userStoryId: 'REQ-US-01',
+            fieldName: cleanName,
+            dataType: isNumber ? 'number' : 'string',
+            constraintExpression,
+            errorCode: `ERR_${cleanName.toUpperCase()}_INVALID`,
+            httpStatus: isPassword ? 401 : 422,
+            exactUiErrorString: `${cleanName} is required and must satisfy contract invariants for ${appName}`,
+            controlKind,
+            occurrenceCount: 1,
+          });
+        }
       });
+      validationRules = Array.from(ruleGroups.values());
     }
 
     // 2. Extract from ALL database table columns (non-id columns)

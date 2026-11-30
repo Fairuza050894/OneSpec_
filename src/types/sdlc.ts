@@ -151,6 +151,8 @@ export interface ValidationRuleContract {
   moduleName?: string;
   pagePath?: string;
   provenance?: RequirementProvenance;
+  controlKind?: import('@/lib/controlClassifier').ControlKind;
+  occurrenceCount?: number;
 }
 
 export type RequirementOrigin = 'STAKEHOLDER_SOURCE' | 'OBSERVED' | 'TEMPLATE_HEURISTIC';
@@ -1103,6 +1105,7 @@ export interface FunctionalTestCaseResult {
   executionPriorityTier?: 'P0_CRITICAL_SMOKE' | 'P1_CORE_REGRESSION' | 'P2_EDGE_AND_BVA';
   verdict: 'PASSED' | 'FAILED' | 'BOTTLENECK' | 'NOT_RUN' | 'OBSERVED_NO_LIMIT';
   assertionLevel: AssertionLevel;
+  provenance?: import('@/types/provenance').Provenance;
   findingSeverity?: 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
   durationMs: number | null;
   httpStatus: number | null;

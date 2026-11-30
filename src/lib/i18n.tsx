@@ -352,6 +352,8 @@ export interface StudioCopy {
     viewportDesktop: string;
     viewportTablet: string;
     viewportMobile: string;
+    replayModeBanner: string;
+    replayModeDesc: string;
   };
   step08: {
     title: string;
@@ -814,6 +816,8 @@ export const EN_COPY: StudioCopy = {
     viewportDesktop: 'Desktop',
     viewportTablet: 'Tablet',
     viewportMobile: 'Mobile',
+    replayModeBanner: 'Mode Replay: bukan sistem langsung',
+    replayModeDesc: 'Tests executed against local replay/mirror fixtures cannot emit PRODUCTION_GO.',
   },
   step08: {
     title: '08. Enterprise GRC, Risk Register & Merkle Audit Vault',
@@ -1276,6 +1280,8 @@ export const ID_COPY: StudioCopy = {
     viewportDesktop: 'Desktop',
     viewportTablet: 'Tablet',
     viewportMobile: 'Seluler',
+    replayModeBanner: 'Mode Replay: bukan sistem langsung',
+    replayModeDesc: 'Pengujian pada fixture replay atau mirror lokal tidak dapat menghasilkan status PRODUCTION_GO.',
   },
   step08: {
     title: '08. Tata Kelola Enterprise, Daftar Risiko & Brankas Merkle',

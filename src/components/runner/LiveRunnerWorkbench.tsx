@@ -37,7 +37,11 @@ import type {
 } from '@/types/sdlc';
 import type { SynthesizedRtmRow } from '@/services/rtmSynthesizer';
 import { computeUnifiedQualityMetrics, type CompiledSdlcState } from '@/services/sdlcCompiler';
-import { computeExecutionCounts, evaluateReleaseGate } from '@/lib/releaseGate';
+import {
+  computeExecutionCounts,
+  evaluateReleaseGate,
+  isReplayOrMirrorProvenance,
+} from '@/lib/releaseGate';
 import type { InAppLiveQaExecutionReport } from '@/services/liveMultiToolExecutorService';
 import { toolProbeService } from '@/services/toolProbeService';
 import { automationSynthesizerService } from '@/services/automationSynthesizer';
@@ -180,6 +184,10 @@ export function LiveRunnerWorkbench({
 
   const isOfflineReplayActive = useOfflineReplay && Boolean(matchingReplay);
   const runtimeTargetUrl = isOfflineReplayActive ? replayTargetUrl : effectiveTargetUrl;
+  const isReplayOrMirrorTarget =
+    isOfflineReplayActive ||
+    /\/api\/replay\//i.test(runtimeTargetUrl) ||
+    /^https?:\/\/127\.0\.0\.1:41\d{2}\b/i.test(runtimeTargetUrl);
 
   // Synthesis Fallback State
   const effectiveCompiledState = useMemo<CompiledSdlcState>(() => {
@@ -561,6 +569,8 @@ export function LiveRunnerWorkbench({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           targetUrl: runtimeTargetUrl,
+          isReplayOrMirror: isReplayOrMirrorTarget,
+          executionMode: isReplayOrMirrorTarget ? 'REPLAY' : 'LIVE',
           apiEndpoints: discoveryResult?.apiEndpoints || [],
           rtmRows: rtmRows || [],
           domBindings: discoveryResult?.domTraceability || [],
@@ -648,8 +658,15 @@ export function LiveRunnerWorkbench({
       }
 
       const postRunResults: FunctionalTestCaseResult[] = runnerJson?.functionalResults || functionalResults;
+      const postRunReplay =
+        isReplayOrMirrorTarget ||
+        Boolean(runnerJson?.isReplayOrMirror) ||
+        postRunResults.some((r) => isReplayOrMirrorProvenance(r.provenance));
       const postRunCounts = computeExecutionCounts(postRunResults);
-      const postRunGate = evaluateReleaseGate(postRunResults);
+      const postRunGate = evaluateReleaseGate(postRunResults, {
+        isReplayOrMirror: postRunReplay,
+        provenance: postRunReplay ? 'REPLAY' : undefined,
+      });
       appendStreamLog({
         engineOrTool: 'RELEASE GATE',
         category: 'E2E_K6',
@@ -712,6 +729,13 @@ export function LiveRunnerWorkbench({
     ]
   );
 
+  const isEffectiveReplayRun = useMemo(
+    () =>
+      isReplayOrMirrorTarget ||
+      functionalResults.some((r) => isReplayOrMirrorProvenance(r.provenance)),
+    [isReplayOrMirrorTarget, functionalResults]
+  );
+
   // Unified Quality Metrics & Release Gate Evaluation (Single Gate Function - V3-02)
   const unifiedQuality = useMemo(() => {
     const baseRtm = effectiveCompiledState?.rtmRows || [];
@@ -721,6 +745,7 @@ export function LiveRunnerWorkbench({
           executionVerdict: functionalResults[i]?.verdict || r.executionVerdict || ('NOT_RUN' as const),
           assertionLevel: functionalResults[i]?.assertionLevel ?? r.assertionLevel ?? ('NONE' as const),
           executionPriorityTier: functionalResults[i]?.executionPriorityTier ?? r.executionPriorityTier,
+          provenance: functionalResults[i]?.provenance ?? (r as any).provenance,
         }))
       : functionalResults.map((f, i) => ({
           id: `rtm-${i}`,
@@ -729,20 +754,26 @@ export function LiveRunnerWorkbench({
           executionVerdict: f.verdict || ('NOT_RUN' as const),
           assertionLevel: f.assertionLevel ?? ('NONE' as const),
           executionPriorityTier: f.executionPriorityTier,
+          provenance: f.provenance,
         } as any));
 
     return computeUnifiedQualityMetrics({
       ...effectiveCompiledState,
+      isReplayOrMirror: isEffectiveReplayRun,
+      provenance: isEffectiveReplayRun ? 'REPLAY' : (effectiveCompiledState as any)?.provenance,
       rtmRows: groundedRtm,
-    });
-  }, [effectiveCompiledState, functionalResults]);
+    } as any);
+  }, [effectiveCompiledState, functionalResults, isEffectiveReplayRun]);
 
   const releaseGateVerdict = useMemo<'PRODUCTION_GO' | 'CONDITIONAL_GO' | 'NO_GO' | 'NOT_EXECUTED'>(() => {
     if (functionalResults.length > 0) {
-      return evaluateReleaseGate(functionalResults);
+      return evaluateReleaseGate(functionalResults, {
+        isReplayOrMirror: isEffectiveReplayRun,
+        provenance: isEffectiveReplayRun ? 'REPLAY' : undefined,
+      });
     }
     return unifiedQuality.releaseGateStatus;
-  }, [functionalResults, unifiedQuality.releaseGateStatus]);
+  }, [functionalResults, unifiedQuality.releaseGateStatus, isEffectiveReplayRun]);
 
   const fallbackTrace: TestSuiteExecutionTrace = useMemo(
     () => ({
@@ -847,7 +878,19 @@ export function LiveRunnerWorkbench({
               />
             </div>
 
-            <EvidenceChip provenance={isOfflineReplayActive ? 'RECORDED_REPLAY_FIXTURE' : unifiedQuality.provenance} />
+            <EvidenceChip provenance={isEffectiveReplayRun ? 'REPLAY' : unifiedQuality.provenance} />
+
+            {isEffectiveReplayRun && (
+              <span
+                data-testid="replay-mode-banner"
+                role="status"
+                title={copy.step07.replayModeDesc}
+                className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded bg-amber-950/70 border border-amber-600/60 text-amber-200 text-xs font-mono font-semibold shrink-0"
+              >
+                <AlertTriangle className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                <span>{copy.step07.replayModeBanner}</span>
+              </span>
+            )}
 
             <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-zinc-800/80 border border-zinc-700/60 text-zinc-300 text-xs font-mono shrink-0">
               <span className={`w-1.5 h-1.5 rounded-full ${liveQaReport ? 'bg-emerald-400 animate-pulse' : 'bg-zinc-500'}`} />

@@ -9,6 +9,9 @@ export type Provenance =
   | 'MEASURED_HTTP_PROBE'  // probe HTTP ringan (BUKAN beban k6)
   | 'STATIC_ANALYSIS'      // dari kode/AST/skema yang benar-benar dibaca
   | 'OBSERVED_TRAFFIC'     // dari HAR/crawl
+  | 'REPLAY'               // eksekusi terhadap offline replay atau local mirror
+  | 'RECORDED_REPLAY_FIXTURE' // replay offline lokal terekam
+  | 'OFFLINE_SANDBOX_MIRROR'  // sandbox web mirror offline lokal (127.0.0.1)
   | 'INFERRED'             // kesimpulan heuristik
   | 'ESTIMATED'            // rumus/asumsi
   | 'SIMULATED'            // contoh/ilustrasi, bukan hasil sistem
@@ -44,6 +47,9 @@ export function migrateLegacyProvenance(
   }
   if (legacyValue === 'STATIC_AST' || legacyValue === 'STATIC_ANALYSIS') return 'STATIC_ANALYSIS';
   if (legacyValue === 'OBSERVED_TRAFFIC') return 'OBSERVED_TRAFFIC';
+  if (legacyValue === 'REPLAY') return 'REPLAY';
+  if (legacyValue === 'RECORDED_REPLAY_FIXTURE') return 'RECORDED_REPLAY_FIXTURE';
+  if (legacyValue === 'OFFLINE_SANDBOX_MIRROR') return 'OFFLINE_SANDBOX_MIRROR';
   if (legacyValue === 'INFERRED' || legacyValue === 'RULE_BASED') return 'INFERRED';
   if (legacyValue === 'ESTIMATED') return 'ESTIMATED';
   if (legacyValue === 'SIMULATED') return 'SIMULATED';

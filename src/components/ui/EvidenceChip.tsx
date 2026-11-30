@@ -43,6 +43,21 @@ const PROVENANCE_MAP: Record<Provenance, ProvenanceConfig> = {
     colorClass: 'text-indigo-300 bg-indigo-950/60 border-indigo-800/60',
     ariaLabel: 'Teramati langsung dari rekaman trafik HAR atau crawl',
   },
+  REPLAY: {
+    label: 'Replay',
+    colorClass: 'text-amber-400 bg-amber-950/60 border-amber-800/60',
+    ariaLabel: 'Mode Replay: bukan sistem langsung',
+  },
+  RECORDED_REPLAY_FIXTURE: {
+    label: 'Replay HAR',
+    colorClass: 'text-amber-400 bg-amber-950/60 border-amber-800/60',
+    ariaLabel: 'Fixture Replay Offline Terekam (Recorded HAR Staging Replay)',
+  },
+  OFFLINE_SANDBOX_MIRROR: {
+    label: 'Sandbox Mirror',
+    colorClass: 'text-cyan-400 bg-cyan-950/60 border-cyan-800/60',
+    ariaLabel: 'Mirror Web Sandbox Offline Lokal (127.0.0.1)',
+  },
   INFERRED: {
     label: 'Inferensi',
     colorClass: 'text-amber-300 bg-amber-950/60 border-amber-800/60',

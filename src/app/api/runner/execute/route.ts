@@ -10,7 +10,10 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
 import { execSync, execFileSync } from 'child_process';
-import { computeExecutionCounts, evaluateReleaseGate } from '@/services/sdlcCompiler';
+import { computeExecutionCounts } from '@/services/sdlcCompiler';
+import { evaluateReleaseGate, isReplayOrMirrorProvenance } from '@/lib/releaseGate';
+import { sandboxMirrorManager } from '@/services/sandbox/sandboxMirrorServer';
+import type { Provenance } from '@/types/provenance';
 import { authFlowRunner, type AuthFlowSelectors } from '@/services/testing/authFlowRunner';
 import type {
   FunctionalTestCaseResult,
@@ -32,6 +35,8 @@ import {
 interface RunnerExecuteRequestBody {
   targetUrl?: string;
   appName?: string;
+  isReplayOrMirror?: boolean;
+  executionMode?: 'LIVE' | 'REPLAY' | 'MIRROR';
   apiEndpoints?: DiscoveredApiEndpoint[];
   rtmRows?: SynthesizedRtmRow[];
   domBindings?: DomTraceabilityBinding[];
@@ -129,6 +134,9 @@ export async function POST(req: NextRequest) {
       'access-control-allow-credentials',
       'server',
       'content-type',
+      'x-onespec-replay',
+      'x-onespec-sandbox-mirror',
+      'x-onespec-provenance',
     ];
     for (const h of headersToCapture) {
       const val = probeRes.headers.get(h);
@@ -789,8 +797,40 @@ export async function POST(req: NextRequest) {
     } catch {}
   }
 
+  const isMirrorServerTarget = sandboxMirrorManager
+    .getActiveServers()
+    .some((srv) => probeBaseUrl.startsWith(srv.url) || targetUrl.startsWith(srv.url));
+  const isReplayUrl =
+    /\/api\/replay\//i.test(probeBaseUrl) ||
+    /\/api\/replay\//i.test(targetUrl);
+  const hasReplayHeaders =
+    capturedResponseHeaders['x-onespec-replay'] === 'true' ||
+    capturedResponseHeaders['x-onespec-sandbox-mirror'] === 'true' ||
+    isReplayOrMirrorProvenance(capturedResponseHeaders['x-onespec-provenance']);
+  const isReplayOrMirror =
+    Boolean(body.isReplayOrMirror) ||
+    body.executionMode === 'REPLAY' ||
+    body.executionMode === 'MIRROR' ||
+    isMirrorServerTarget ||
+    isReplayUrl ||
+    hasReplayHeaders;
+
+  if (isReplayOrMirror) {
+    for (const resItem of functionalResults) {
+      resItem.provenance = 'REPLAY';
+    }
+  }
+
   const execCounts = computeExecutionCounts(functionalResults);
-  const releaseGateStatus = evaluateReleaseGate(functionalResults);
+  const runProvenance: Provenance = isReplayOrMirror
+    ? 'REPLAY'
+    : execCounts.executedCount > 0
+    ? 'MEASURED_PLAYWRIGHT'
+    : 'NOT_RUN';
+  const releaseGateStatus = evaluateReleaseGate(functionalResults, {
+    isReplayOrMirror,
+    provenance: runProvenance,
+  });
 
   // 7. Live OWASP DAST Audit using Real Captured Headers & Empirical Probe
   const owaspDastSummary = /^https?:\/\//i.test(targetUrl)
@@ -825,6 +865,8 @@ export async function POST(req: NextRequest) {
     targetUrl,
     timestamp: new Date().toISOString(),
     totalExecutionTimeMs: Date.now() - startTime,
+    provenance: runProvenance,
+    isReplayOrMirror,
     telemetry: {
       targetReachable,
       measuredStatus: primaryStatus,
@@ -832,6 +874,7 @@ export async function POST(req: NextRequest) {
       responsePreview: primarySnippet,
       capturedHeaders: capturedResponseHeaders,
       authenticated: Boolean(authCookieHeader),
+      isReplayOrMirror,
     },
     k6Metrics,
     pipelineStages,
@@ -854,6 +897,7 @@ export async function POST(req: NextRequest) {
       passRatePercent: execCounts.passRatePercent,
       executionCoveragePercent: execCounts.executionCoveragePercent,
       releaseGateStatus,
+      provenance: runProvenance,
       overallVerdict:
         execCounts.executedCount === 0
           ? 'NOT_EXECUTED'

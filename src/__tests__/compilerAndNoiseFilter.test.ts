@@ -1404,25 +1404,21 @@ test('T-25: Readable BPMN Viewer, 70% Minimum Zoom & Deduplicated Consecutive No
     `Long text must expand node height to wrap text lines (got ${longDim.height})`
   );
 
-  // 4. Acceptance Criterion 4: CamundaBpmnViewer.tsx source checks (fit-viewport, min zoom 70%, font >= 11px)
+  // 4. Acceptance Criterion 4: CamundaBpmnViewer.tsx source checks (fit-viewport, overflow contained, font >= 11px)
   const viewerPath = path.resolve(process.cwd(), 'src/components/bpmn/CamundaBpmnViewer.tsx');
   assert.ok(fs.existsSync(viewerPath), 'CamundaBpmnViewer.tsx must exist');
   const viewerCode = fs.readFileSync(viewerPath, 'utf-8');
 
-  // Enforces 70% zoom floor
+  // Fits full diagram within viewport without right-edge clipping (V3-14)
   assert.ok(
-    viewerCode.includes('currentZoom < 0.70') && viewerCode.includes('canvas.zoom(0.70)'),
-    'CamundaBpmnViewer must enforce minimum zoom floor of 70% (0.70) in fitCanvas'
-  );
-  assert.ok(
-    viewerCode.includes('z < 0.70') && viewerCode.includes('canvas.zoom(0.70)'),
-    'CamundaBpmnViewer must enforce minimum zoom floor of 70% (0.70) in handleResetZoom'
+    viewerCode.includes("canvas.zoom('fit-viewport', 'auto')") && viewerCode.includes('overflow-hidden'),
+    'CamundaBpmnViewer must invoke fit-viewport and constrain horizontal overflow'
   );
 
-  // Label font size >= 11px (12px design token standard)
+  // Label font size >= 11px (12px standard for BPMN nodes, 11px minimum for pills)
   assert.ok(
-    viewerCode.includes('font-size: 12px !important;'),
-    'BPMN viewer CSS must enforce font-size: 12px (>= 11px) across shapes, labels, and SVG text'
+    viewerCode.includes('font-size: 12px !important;') && !viewerCode.includes('font-size: 10px'),
+    'BPMN viewer CSS must enforce font-size >= 11px across shapes, labels, pills, and SVG text'
   );
 
   // Word wrapping enabled

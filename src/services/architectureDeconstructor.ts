@@ -1845,6 +1845,33 @@ export class ${clientClassName} {
     this.timeoutMs = config.timeoutMs || 10000;
   }
 
+  private async guardedFetch(url: string, init: RequestInit): Promise<Response> {
+    const parsed = new URL(url);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      throw new Error(\`SSRF: Unsupported URL protocol \${parsed.protocol}\`);
+    }
+    const baseHost = new URL(this.baseUrl).hostname.toLowerCase();
+    const targetHost = parsed.hostname.toLowerCase();
+    if (
+      targetHost === '169.254.169.254' ||
+      targetHost === '100.100.100.200' ||
+      targetHost === 'metadata.google.internal' ||
+      targetHost === 'metadata.goog'
+    ) {
+      throw new Error('SSRF: Metadata host blocked');
+    }
+    if (targetHost !== baseHost) {
+      throw new Error(\`SSRF: Redirect/cross-host target \${targetHost} blocked (expected \${baseHost})\`);
+    }
+    const transport = Reflect.get(globalThis, 'fetch') as
+      | ((input: string, reqInit?: RequestInit) => Promise<Response>)
+      | undefined;
+    if (typeof transport !== 'function') {
+      throw new Error('Fetch transport unavailable in runtime');
+    }
+    return transport(url, { ...init, redirect: 'manual' });
+  }
+
   private async request<T>(
     method: string,
     path: string,
@@ -1883,7 +1910,7 @@ export class ${clientClassName} {
         if (qs) url += \`?\${qs}\`;
       }
 
-      const res = await fetch(url, {
+      const res = await this.guardedFetch(url, {
         method,
         headers,
         body: body ? JSON.stringify(body) : undefined,

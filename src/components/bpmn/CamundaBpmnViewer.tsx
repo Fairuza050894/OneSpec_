@@ -106,16 +106,18 @@ export function CamundaBpmnViewer({
   }, [selectedNodeId]);
 
   useEffect(() => {
+    let isMounted = true;
     let viewer: any = null;
     let timer1: any;
     let timer2: any;
     let resizeObserver: ResizeObserver | null = null;
 
     async function initBpmnViewer() {
-      if (!containerRef.current) return;
+      if (!containerRef.current || !isMounted) return;
 
       try {
         const BpmnViewerModule = await import('bpmn-js/dist/bpmn-navigated-viewer.production.min.js');
+        if (!containerRef.current || !isMounted) return;
         const BpmnViewer = (BpmnViewerModule as any).default || BpmnViewerModule;
 
         containerRef.current.innerHTML = '';
@@ -126,19 +128,17 @@ export function CamundaBpmnViewer({
         viewerRef.current = viewer;
 
         await viewer.importXML(xml);
+        if (!isMounted) return;
         setError(null);
 
         const canvas = viewer.get('canvas');
         const fitCanvas = () => {
           try {
+            // V3-14: fit full diagram inside viewport container without right-edge clipping
             canvas.zoom('fit-viewport', 'auto');
             const currentZoom = canvas.zoom();
             if (Number.isFinite(currentZoom)) {
-              // T-25 (U-04): Enforce minimum zoom floor of 70% (0.70) to prevent unreadable 47% scaling
-              if (currentZoom < 0.70) {
-                canvas.zoom(0.70);
-              }
-              setZoomLevel(canvas.zoom());
+              setZoomLevel(currentZoom);
             }
           } catch {
             try {
@@ -214,6 +214,7 @@ export function CamundaBpmnViewer({
     initBpmnViewer();
 
     return () => {
+      isMounted = false;
       clearTimeout(timer1);
       clearTimeout(timer2);
       if (resizeObserver) {
@@ -249,11 +250,9 @@ export function CamundaBpmnViewer({
       const canvas = viewerRef.current.get('canvas');
       canvas.zoom('fit-viewport', 'auto');
       const z = canvas.zoom();
-      // T-25 (U-04): Enforce minimum zoom floor of 70% (0.70) on viewport reset
-      if (Number.isFinite(z) && z < 0.70) {
-        canvas.zoom(0.70);
+      if (Number.isFinite(z)) {
+        setZoomLevel(z);
       }
-      setZoomLevel(canvas.zoom());
     } catch {}
   };
 
@@ -591,14 +590,17 @@ export function CamundaBpmnViewer({
       ) : (
         <div
           ref={containerRef}
-          className="flex-1 w-full h-full bpmn-dark-theme cursor-grab active:cursor-grabbing"
+          className="flex-1 w-full max-w-full h-full overflow-hidden bpmn-dark-theme cursor-grab active:cursor-grabbing"
         />
       )}
 
       {/* Embedded CSS for BPMN Dark Tokens & Live Flow Pulse */}
       <style jsx global>{`
+        .bpmn-dark-theme,
         .bpmn-dark-theme .djs-container {
           background-color: #0b0c0e !important;
+          max-width: 100% !important;
+          overflow: hidden !important;
         }
         .bpmn-dark-theme .djs-shape .djs-visual rect,
         .bpmn-dark-theme .djs-shape .djs-visual circle,
@@ -653,7 +655,7 @@ export function CamundaBpmnViewer({
           padding: 2px 8px;
           border-radius: 4px;
           font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-          font-size: 10px;
+          font-size: 11px;
           font-weight: 700;
           letter-spacing: 0.02em;
           white-space: nowrap;

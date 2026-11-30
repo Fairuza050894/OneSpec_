@@ -14,6 +14,16 @@ import type {
   FeatureSurfaceAnomaly,
   ScreenControlCatalogItem,
 } from '@/types/sdlc';
+import { guardedFetch } from '@/lib/guardedFetch';
+import {
+  normalizeDiscoveredRoutePath,
+  parameterizeRoutePath,
+  inferJsonSchema,
+  convertToSystemIr,
+  launchResilientChromium,
+  recordReplayBundle,
+  SandboxSnapshotRecorder,
+} from './crawler';
 
 const AUTH_STATE_PATH = path.resolve(process.cwd(), '.onespec-auth-state.json');
 const SESSION_STATE_PATH = path.resolve(process.cwd(), '.onespec-session-storage.json');
@@ -130,68 +140,18 @@ export async function waitForSpaDataReady(
 /**
  * Normalizes route paths (removes query strings, hashes, trailing slashes)
  * Supports SPA hash-mode routing (/#/route or #/route)
+ * Delegated to shared crawler navigation engine.
  */
 export function normalizeRoutePath(raw: string): string {
-  if (!raw || typeof raw !== 'string') return '';
-  let str = raw.trim();
-
-  // Dukung Hash-mode SPA Routing (/#/route atau #/route)
-  // Periksa apakah URL menggunakan hash router SPA sebelum memotong #
-  const hashIdx = str.indexOf('#');
-  if (hashIdx !== -1) {
-    const afterHash = str.slice(hashIdx + 1);
-    if (afterHash.startsWith('/')) {
-      str = afterHash;
-    } else if (str.startsWith('/#/') || str.startsWith('#/')) {
-      str = str.replace(/^\/?#\/?/, '/');
-    }
-  }
-
-  let clean = str.split('?')[0].split('#')[0].trim();
-  if (!clean.startsWith('/')) clean = `/${clean}`;
-  if (clean.length > 1 && clean.endsWith('/')) clean = clean.slice(0, -1);
-  return clean;
+  return normalizeDiscoveredRoutePath(raw) || '';
 }
 
 /**
- * Recursively infers the JSON schema shape up to depth 4
+ * Recursively infers the JSON schema shape up to depth 4.
+ * Delegated to shared crawler networkCapture engine.
  */
 export function inferRecursiveJsonShape(obj: unknown, depth = 0): Record<string, any> {
-  if (depth > 4 || obj === null || obj === undefined) {
-    return { type: obj === null ? 'null' : typeof obj };
-  }
-  if (Array.isArray(obj)) {
-    if (obj.length === 0) return { type: 'array', items: 'unknown' };
-    const first = obj[0];
-    return {
-      type: 'array',
-      items: typeof first === 'object' && first !== null ? inferRecursiveJsonShape(first, depth + 1) : typeof first,
-    };
-  }
-  if (typeof obj === 'object') {
-    const shape: Record<string, any> = {};
-    for (const [k, v] of Object.entries(obj as Record<string, any>)) {
-      if (v === null || v === undefined) {
-        shape[k] = 'nullable';
-      } else if (Array.isArray(v)) {
-        if (v.length === 0) {
-          shape[k] = 'array[]';
-        } else {
-          const item = v[0];
-          shape[k] =
-            typeof item === 'object' && item !== null
-              ? [inferRecursiveJsonShape(item, depth + 1)]
-              : `${typeof item}[]`;
-        }
-      } else if (typeof v === 'object') {
-        shape[k] = inferRecursiveJsonShape(v, depth + 1);
-      } else {
-        shape[k] = typeof v;
-      }
-    }
-    return shape;
-  }
-  return { type: typeof obj };
+  return inferJsonSchema(obj, depth);
 }
 
 export async function runDeepSpaHarvester(
@@ -219,7 +179,7 @@ export async function runDeepSpaHarvester(
   let browser: any = null;
 
   try {
-    browser = await pw.chromium.launch({ headless: true });
+    browser = await launchResilientChromium({ headless: true });
 
     // Map untuk mengumpulkan seluruh API, Tabel DB dari JSON nyata, Rute dari JSON, dan Modul
     const apiMap = new Map<string, DiscoveredApiEndpoint>();
@@ -608,6 +568,9 @@ export async function runDeepSpaHarvester(
     });
 
     const page = await context.newPage();
+    const sandboxSlug = (initialResult.appName || 'onespec-project').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    const sandboxRecorder = new SandboxSnapshotRecorder(sandboxSlug, rawUrl);
+    sandboxRecorder.attachToPage(page);
     await page.goto(rawUrl, { waitUntil: 'domcontentloaded', timeout: 15000 }).catch(() => {});
     await page.waitForTimeout(1200);
 
@@ -1077,10 +1040,16 @@ export async function runDeepSpaHarvester(
     await waitForSpaDataReady(page, 2500);
 
     // 2A. 3-Putaran Buka Semua Accordion Grup Menu Sidebar + Smooth Scroll + Vue/Nuxt Router Memory + JS Bundles
-    const accordionRoutes = await page
+    const accordionEvalResult = await page
       .evaluate(`(async () => {
+        const collected = new Set();
+        const addRoute = (r) => {
+          if (typeof r === 'string' && r.startsWith('/') && !r.includes('undefined') && r.length < 140) {
+            collected.add(r);
+          }
+        };
         const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-        const collected = new Set([window.location.pathname]);
+        collected.add(window.location.pathname);
 
         const harvestAnchors = () => {
           document.querySelectorAll('a[href], [data-route], [data-path], [to]').forEach((a) => {
@@ -1195,7 +1164,8 @@ export async function runDeepSpaHarvester(
           }
         } catch {}
 
-        // Ekstrak rute dari file JavaScript Bundles (/_nuxt/*.js, /_next/*.js, /assets/*.js)
+        // Kumpulkan URL file JavaScript Bundles (/_nuxt/*.js, /_next/*.js, /assets/*.js) untuk dipindai lewat guardedFetch di Node
+        const scriptUrlsList: string[] = [];
         try {
           const scriptUrls = new Set();
           document.querySelectorAll('script[src], link[rel="modulepreload"][href], link[rel="preload"][as="script"][href]').forEach((el) => {
@@ -1207,36 +1177,57 @@ export async function runDeepSpaHarvester(
               } catch {}
             }
           });
-          const scriptUrlsList = Array.from(scriptUrls).slice(0, 15);
-          for (const sUrl of scriptUrlsList) {
-            try {
-              const fetchPromise = fetch(sUrl).then((r) => r.text());
-              const timeoutPromise = new Promise((_, reject) =>
-                setTimeout(() => reject(new Error('timeout')), 2500)
-              );
-              const code = await Promise.race([fetchPromise, timeoutPromise]);
-              if (typeof code === 'string') {
-                const regexes = [
-                  /path\s*:\s*["'](\/[a-zA-Z0-9_\-/]+)["']/g,
-                  /route\s*:\s*["'](\/[a-zA-Z0-9_\-/]+)["']/g,
-                  /to\s*:\s*["'](\/[a-zA-Z0-9_\-/]+)["']/g,
-                  /["'](\/[a-zA-Z0-9_\-]+(?:\/[a-zA-Z0-9_\-]+)+)["']/g
-                ];
-                for (const rx of regexes) {
-                  for (const m of code.matchAll(rx)) {
-                    if (m[1] && m[1].length > 1 && !/^\/(api|_nuxt|_next|static|assets|images)/i.test(m[1])) {
-                      collected.add(m[1]);
-                    }
-                  }
-                }
-              }
-            } catch {}
-          }
+          scriptUrlsList.push(...Array.from(scriptUrls).slice(0, 15));
         } catch {}
 
-        return Array.from(collected);
+        return { routes: Array.from(collected), scriptUrls: scriptUrlsList };
       })()`)
-      .catch(() => []);
+      .catch(() => ({ routes: [], scriptUrls: [] }));
+
+    const accordionRouteSet = new Set<string>(
+      Array.isArray(accordionEvalResult?.routes) ? accordionEvalResult.routes : []
+    );
+    const scriptUrlsToScan: string[] = Array.isArray(accordionEvalResult?.scriptUrls)
+      ? accordionEvalResult.scriptUrls.slice(0, 15)
+      : [];
+
+    if (scriptUrlsToScan.length > 0) {
+      let currentOrigin = rawUrl;
+      try {
+        currentOrigin = new URL(page.url()).origin;
+      } catch {}
+      const regexes = [
+        /path\s*:\s*["'](\/[a-zA-Z0-9_\-/]+)["']/g,
+        /route\s*:\s*["'](\/[a-zA-Z0-9_\-/]+)["']/g,
+        /to\s*:\s*["'](\/[a-zA-Z0-9_\-/]+)["']/g,
+        /["'](\/[a-zA-Z0-9_-]+(?:\/[a-zA-Z0-9_-]+)+)["']/g,
+      ];
+      for (const sUrl of scriptUrlsToScan) {
+        try {
+          const res = await guardedFetch(sUrl, {
+            method: 'GET',
+            allowedHosts: [currentOrigin, ...Array.from(knownOrigins)],
+            signal: AbortSignal.timeout(2500),
+          });
+          if (!res.ok) continue;
+          const code = await res.text();
+          if (typeof code === 'string' && code.length < 4_000_000) {
+            for (const rx of regexes) {
+              rx.lastIndex = 0;
+              for (const m of code.matchAll(rx)) {
+                if (m[1] && m[1].length > 1 && !/^\/(api|_nuxt|_next|static|assets|images)/i.test(m[1])) {
+                  accordionRouteSet.add(m[1]);
+                }
+              }
+            }
+          }
+        } catch {
+          // Blocked by SSRF guard or network timeout
+        }
+      }
+    }
+
+    const accordionRoutes: string[] = Array.from(accordionRouteSet);
 
     // 2B. Interactive Sidebar Click-Probe: Untuk item menu di sidebar yang tidak memiliki atribut href (hanya @click Vue/React)
     const clickDiscoveredRoutes: string[] = [];
@@ -1865,7 +1856,7 @@ export async function runDeepSpaHarvester(
       ),
     ];
 
-    return {
+    const finalResult: BlindCrawlResult = {
       ...initialResult,
       durationMs: Date.now() - startTime + (initialResult.durationMs || 0),
       discoveredPages: mergedPages,
@@ -1876,10 +1867,44 @@ export async function runDeepSpaHarvester(
       discoveredFeatureModules: featureModules,
       discoveredAuthContext: discoveredAuthContext || initialResult.discoveredAuthContext,
     };
+
+    try {
+      finalResult.systemIr = convertToSystemIr(finalResult, {
+        targetUrl: initialResult.targetUrl,
+      });
+    } catch {}
+
+    try {
+      const replaySlug = (initialResult.appName || 'onespec-project').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+      const replayItems = Array.from(apiMap.values()).map((ep) => ({
+        method: ep.method,
+        path: ep.path,
+        status: 200,
+        responseJson: ep.responseSchema || { status: 'success', path: ep.path },
+        latencyMs: 30,
+      }));
+      recordReplayBundle({
+        projectSlug: replaySlug,
+        targetUrl: initialResult.targetUrl,
+        items: replayItems,
+      });
+      try {
+        sandboxRecorder.flushToDisk();
+      } catch {}
+    } catch {}
+
+    return finalResult;
   } catch (err) {
     if (browser) {
       try {
         await browser.close();
+      } catch {}
+    }
+    if (!initialResult.systemIr) {
+      try {
+        initialResult.systemIr = convertToSystemIr(initialResult, {
+          targetUrl: initialResult.targetUrl,
+        });
       } catch {}
     }
     return initialResult;

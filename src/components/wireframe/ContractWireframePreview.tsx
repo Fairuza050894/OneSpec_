@@ -64,14 +64,15 @@ export function ContractWireframePreview({
         ];
   }, [validationRules]);
 
-  // Realistic Domain Sample Value Generator (T-17 / F-26: uses controlKind classifier)
+  // Realistic Domain Sample Value Generator (T-17 / F-26 / V3-14: uses controlKind classifier)
   const getDomainSampleValue = (fieldName: string, dataType?: string): string => {
     const sample = getSampleValueForControl({ name: fieldName, type: dataType });
     if (sample.valid !== undefined && sample.valid !== 'Sample Text') {
       return String(sample.valid);
     }
     const lower = fieldName.toLowerCase();
-    if (/rows?-?per-?page|page-?size|limit|pagination/i.test(lower)) return '25';
+    if (/rows?-?per-?page|page-?size|limit|pagination/i.test(lower)) return '10';
+    if (/search|cari|pencarian/i.test(lower)) return 'Query Data';
     if (lower.includes('pass') || lower.includes('sandi')) return 'ValidPass123!';
     if (/date|tanggal|dd\/mm\/yyyy/i.test(lower)) return '2026-11-20';
     if (lower.includes('origin') || lower.includes('asal')) return 'Origin Location';
@@ -82,7 +83,7 @@ export function ContractWireframePreview({
     if (lower.includes('unit') || lower.includes('bu') || lower.includes('business')) return 'Operational Unit';
     if (lower.includes('user') || lower.includes('email') || lower.includes('login') || lower.includes('username')) return 'operator_enterprise';
     if (dataType === 'number' || lower.includes('amount') || lower.includes('qty') || lower.includes('nominal') || lower.includes('harga')) return '100';
-    return '10';
+    return 'Valid Input';
   };
 
   // Dynamic Form Field State mapping

@@ -42,16 +42,30 @@ export function determineControlKind(attrs: ControlElementAttributes): ControlKi
   const roleStr = (attrs.role || '').toLowerCase();
   const placeholderStr = (attrs.placeholder || '').toLowerCase();
 
-  // 1. Pagination / Page size / Rows per page (MUST be checked before generic number/select)
+  // 1. Pagination / Page / Page size / Rows per page (MUST be checked before generic number/select)
+  const rawNameTrimmed = (attrs.name || '').trim();
   if (
+    /^(?:page|limit|per[-_ ]?page)$/i.test(rawNameTrimmed) ||
     /rows?-?per-?page|page-?size|pagination|table-?limit/i.test(nameStr) ||
     /rows?-?per-?page|page-?size/i.test(placeholderStr)
   ) {
     return 'PAGINATION_LIMIT';
   }
 
-  // 2. Searchbox (role=searchbox or type=search or explicit search inputs)
-  if (roleStr === 'searchbox' || typeStr === 'search' || /searchbox/i.test(roleStr)) {
+  // 2. Searchbox (role=searchbox, type=search, or search-named inputs like Catalog-Search-Input)
+  const searchCorpus = `${nameStr} ${placeholderStr}`.trim();
+  if (
+    roleStr === 'searchbox' ||
+    typeStr === 'search' ||
+    /searchbox/i.test(roleStr) ||
+    (/search[-_ ]?(?:input|box|bar|field|query)|(?:catalog|table|global|list)[-_ ]?search|\bsearch\b|\bcari\b|pencarian/i.test(
+      searchCorpus
+    ) &&
+      typeStr !== 'password' &&
+      typeStr !== 'date' &&
+      typeStr !== 'number' &&
+      typeStr !== 'email')
+  ) {
     return 'SEARCHBOX';
   }
 
@@ -105,6 +119,11 @@ export interface ControlSampleValues {
     belowMin: number | string;
     exactN: number | string;
     overLimit: number | string;
+    boundaryTags?: {
+      belowMinLabel: 'N-1';
+      exactLabel: 'N';
+      overLimitLabel: 'N+1';
+    };
   };
 }
 
@@ -113,28 +132,38 @@ export function getSampleValueForControl(attrs: ControlElementAttributes): Contr
 
   switch (kind) {
     case 'PAGINATION_LIMIT': {
-      // Numerical enum [10, 25, 50, 100] or real option. NEVER arbitrary string like JKT-SUB-001!
+      // Numerical enum [10, 25, 50, 100] from real options, never boundary/text. Default 25 when options absent.
       let validVal = 25;
+      let maxOpt = 100;
       if (attrs.options && attrs.options.length > 0) {
-        const parsed = Number(attrs.options[0]);
-        if (!isNaN(parsed) && parsed > 0) {
-          validVal = parsed;
+        const numericOpts = attrs.options
+          .map((opt) => Number(opt))
+          .filter((n) => Number.isFinite(n) && n > 0);
+        if (numericOpts.length > 0) {
+          validVal = numericOpts[0];
+          maxOpt = Math.max(...numericOpts);
         }
       }
+      const exactN = Math.max(maxOpt, validVal + 1);
       return {
         valid: validVal,
         invalid: -1,
         boundary: {
           belowMin: 0,
-          exactN: 100,
-          overLimit: 101,
+          exactN,
+          overLimit: exactN + 1,
+          boundaryTags: {
+            belowMinLabel: 'N-1',
+            exactLabel: 'N',
+            overLimitLabel: 'N+1',
+          },
         },
       };
     }
     case 'NUMBER_SPINBUTTON': {
       const min = attrs.min !== undefined ? attrs.min : 1;
       const max = attrs.max !== undefined ? attrs.max : 1000;
-      const validVal = Math.round((min + max) / 2);
+      const validVal = Math.min(max - 1, Math.max(min, Math.round((min + max) / 2)));
       return {
         valid: validVal,
         invalid: min - 1,
@@ -142,6 +171,11 @@ export function getSampleValueForControl(attrs: ControlElementAttributes): Contr
           belowMin: min - 1,
           exactN: max,
           overLimit: max + 1,
+          boundaryTags: {
+            belowMinLabel: 'N-1',
+            exactLabel: 'N',
+            overLimitLabel: 'N+1',
+          },
         },
       };
     }

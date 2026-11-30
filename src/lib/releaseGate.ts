@@ -11,14 +11,29 @@
  */
 
 import type { AssertionLevel } from '@/types/sdlc';
+import type { Provenance } from '@/types/provenance';
 
 export type ReleaseGateStatus = 'NOT_EXECUTED' | 'NO_GO' | 'CONDITIONAL_GO' | 'PRODUCTION_GO';
+
+export function isReplayOrMirrorProvenance(provenance?: Provenance | string | null): boolean {
+  return (
+    provenance === 'REPLAY' ||
+    provenance === 'RECORDED_REPLAY_FIXTURE' ||
+    provenance === 'OFFLINE_SANDBOX_MIRROR'
+  );
+}
 
 export interface GateInputRow {
   verdict?: 'PASSED' | 'FAILED' | 'BOTTLENECK' | 'WARNING' | 'NOT_RUN' | 'OBSERVED_NO_LIMIT' | null;
   executionVerdict?: 'PASSED' | 'FAILED' | 'BOTTLENECK' | 'WARNING' | 'NOT_RUN' | 'OBSERVED_NO_LIMIT' | null;
   assertionLevel?: AssertionLevel | null;
   executionPriorityTier?: 'P0_CRITICAL_SMOKE' | 'P1_CORE_REGRESSION' | 'P2_EDGE_AND_BVA' | string | null;
+  provenance?: Provenance | string | null;
+}
+
+export interface ReleaseGateEvaluationOptions {
+  provenance?: Provenance | string | null;
+  isReplayOrMirror?: boolean;
 }
 
 export interface ExecutionCounts {
@@ -79,7 +94,10 @@ export function computeExecutionCounts(rows: ReadonlyArray<GateInputRow>): Execu
   };
 }
 
-export function evaluateReleaseGate(rows: ReadonlyArray<GateInputRow>): ReleaseGateStatus {
+export function evaluateReleaseGate(
+  rows: ReadonlyArray<GateInputRow>,
+  options?: ReleaseGateEvaluationOptions
+): ReleaseGateStatus {
   const counts = computeExecutionCounts(rows);
   if (counts.total === 0 || counts.executedCount === 0) {
     return 'NOT_EXECUTED';
@@ -87,11 +105,17 @@ export function evaluateReleaseGate(rows: ReadonlyArray<GateInputRow>): ReleaseG
   if (counts.failedCount > 0) {
     return 'NO_GO';
   }
+  const hasReplayConstraint =
+    Boolean(options?.isReplayOrMirror) ||
+    isReplayOrMirrorProvenance(options?.provenance) ||
+    rows.some((r) => isReplayOrMirrorProvenance(r.provenance));
+
   if (
     counts.notRunCount > 0 ||
     counts.warningCount > 0 ||
     counts.bottleneckCount > 0 ||
-    counts.passRatePercent < 95
+    counts.passRatePercent < 95 ||
+    hasReplayConstraint
   ) {
     return 'CONDITIONAL_GO';
   }

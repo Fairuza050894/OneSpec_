@@ -34,6 +34,126 @@ export interface DomainInferredInvariantItem {
   origin: 'TEMPLATE_HEURISTIC';
   domainPackId?: string;
   templateSourceLabel: string;
+  controlKey?: string;
+  occurrenceCount?: number;
+}
+
+export interface ControlInvariantCandidate {
+  controlKind?: ControlKind | string;
+  name: string;
+  constraint: string;
+  type?: string;
+  role?: string;
+  placeholder?: string;
+  options?: string[];
+  moduleName?: string;
+}
+
+export interface DeduplicatedControlInvariant {
+  controlKey: string;
+  controlKind: ControlKind;
+  name: string;
+  constraint: string;
+  occurrenceCount: number;
+  multiplierLabel: string;
+  statement: string;
+  sampleValid: string | number;
+  sampleBoundary?: {
+    belowMin: number | string;
+    exactN: number | string;
+    overLimit: number | string;
+  };
+}
+
+/**
+ * Deduplicates control invariants strictly by (controlKind, normalizedName, normalizedConstraint)
+ * and annotates repeated invariants with an explicit ×N multiplier (e.g. ×2, ×4).
+ */
+export function deduplicateControlInvariants(
+  controls: ReadonlyArray<ControlInvariantCandidate>
+): DeduplicatedControlInvariant[] {
+  const buckets = new Map<
+    string,
+    {
+      controlKind: ControlKind;
+      displayName: string;
+      constraint: string;
+      count: number;
+      firstSpec: ControlInvariantCandidate;
+    }
+  >();
+
+  for (const item of controls) {
+    const resolvedKind =
+      item.controlKind &&
+      [
+        'PAGINATION_LIMIT',
+        'SEARCHBOX',
+        'DATE_PICKER',
+        'NUMBER_SPINBUTTON',
+        'SELECT_COMBOBOX',
+        'PASSWORD_INPUT',
+        'EMAIL_INPUT',
+        'CHECKBOX_RADIO',
+        'TEXT_INPUT',
+      ].includes(String(item.controlKind))
+        ? (item.controlKind as ControlKind)
+        : determineControlKind({
+            name: item.name,
+            type: item.type,
+            role: item.role,
+            placeholder: item.placeholder,
+            options: item.options,
+          });
+
+    const normName = (item.name || 'control').trim().toLowerCase().replace(/\s+/g, '_');
+    const normConstraint = (item.constraint || 'default').trim();
+    const key = `${resolvedKind}::${normName}::${normConstraint.toLowerCase()}`;
+
+    const existing = buckets.get(key);
+    if (existing) {
+      existing.count += 1;
+    } else {
+      buckets.set(key, {
+        controlKind: resolvedKind,
+        displayName: (item.name || 'control').trim(),
+        constraint: normConstraint,
+        count: 1,
+        firstSpec: item,
+      });
+    }
+  }
+
+  return Array.from(buckets.entries()).map(([controlKey, b]) => {
+    const multiplierLabel = b.count > 1 ? `×${b.count}` : '';
+    const sample = getSampleValueForControl({
+      name: b.displayName,
+      type: b.firstSpec.type,
+      role: b.firstSpec.role,
+      placeholder: b.firstSpec.placeholder,
+      options: b.firstSpec.options,
+    });
+    const badge = multiplierLabel ? ` ${multiplierLabel}` : '';
+    const statement = `[KONTROL ${b.controlKind}${badge}] "${b.displayName}" wajib memenuhi kendala (${b.constraint}); nilai sampel sah: ${JSON.stringify(sample.valid)}.`;
+
+    return {
+      controlKey,
+      controlKind: b.controlKind,
+      name: b.displayName,
+      constraint: b.constraint,
+      occurrenceCount: b.count,
+      multiplierLabel,
+      statement,
+      sampleValid: sample.valid,
+      sampleBoundary: sample.boundary
+        ? {
+            belowMin: sample.boundary.belowMin,
+            exactN: sample.boundary.exactN,
+            overLimit: sample.boundary.overLimit,
+          }
+        : undefined,
+    };
+  });
 }
 
 export type BusinessDomainPattern =
@@ -1093,14 +1213,76 @@ export class DomainLogicBrainService {
     const csvHeader = ['dataset_type', ...csvKeys].join(',');
     const csvValidRow = ['VALID_PRODUCTION', ...csvKeys.map((k) => `"${String(validProductionDataset[k]).replace(/"/g, '""')}"`)].join(',');
     const csvNegRow = ['NEGATIVE_INJECTION', ...csvKeys.map((k) => `"${String(negativeAndInjectionDataset[k] ?? '').replace(/"/g, '""')}"`)].join(',');
+    const csvReadyRows = [csvHeader, csvValidRow, csvNegRow].join('\n');
     const syntheticTestDataFactory: SyntheticDataFactoryBundle = {
       moduleId: mod.moduleId,
       moduleName: mod.moduleName,
       validProductionDataset,
       boundary3PointDataset,
       negativeAndInjectionDataset,
-      csvReadyRows: [csvHeader, csvValidRow, csvNegRow].join('\n'),
+      csvReadyRows,
     };
+
+    // Deduplicate UI control invariants by (controlKind, name, constraint) with ×N multiplier
+    const controlCandidates: ControlInvariantCandidate[] = [];
+    for (const inp of modInputs) {
+      const resolvedKind =
+        inp.controlKind ||
+        determineControlKind({
+          name: inp.name || inp.id || '',
+          id: inp.id,
+          type: inp.type,
+          role: inp.role,
+          placeholder: inp.placeholder,
+          labelText: inp.labelText,
+          ariaLabel: inp.ariaLabel,
+          optionsCount: inp.optionsCount,
+          options: inp.options,
+        });
+      const constraint =
+        inp.options && inp.options.length > 0
+          ? `enum:[${inp.options.slice(0, 6).join(',')}]`
+          : inp.min !== undefined || inp.max !== undefined
+          ? `range:[${inp.min ?? '-inf'}..${inp.max ?? 'inf'}]`
+          : inp.required
+          ? 'required'
+          : inp.type || 'string';
+      controlCandidates.push({
+        controlKind: resolvedKind,
+        name: inp.name || inp.labelText || inp.placeholder || 'control',
+        constraint,
+        type: inp.type,
+        role: inp.role,
+        placeholder: inp.placeholder,
+        options: inp.options,
+        moduleName: mod.moduleName,
+      });
+    }
+    if (controlCandidates.length === 0 && controlsList.length > 0) {
+      for (const sc of controlsList) {
+        const mappedKind = determineControlKind({
+          name: sc.controlName,
+          type: sc.controlType === 'SEARCH_INPUT' ? 'search' : undefined,
+        });
+        controlCandidates.push({
+          controlKind: mappedKind,
+          name: sc.controlName,
+          constraint: sc.availableOptionsOrSample || sc.controlType,
+          moduleName: mod.moduleName,
+        });
+      }
+    }
+    for (const dedupInv of deduplicateControlInvariants(controlCandidates)) {
+      domainInvariants.push({
+        category: 'DATA_INTEGRITY',
+        statement: dedupInv.statement,
+        targetKpi: '—',
+        origin: 'TEMPLATE_HEURISTIC',
+        templateSourceLabel: `Saran kontrak kontrol ${dedupInv.controlKind} (${mod.moduleName}: ${mod.routePath})`,
+        controlKey: dedupInv.controlKey,
+        occurrenceCount: dedupInv.occurrenceCount,
+      });
+    }
 
     return {
       syntheticTestDataFactory,
