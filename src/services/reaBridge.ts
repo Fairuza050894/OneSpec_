@@ -1,12 +1,15 @@
 import { spawn } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { regexRouteAnalyzer } from './ast/regexRouteAnalyzer';
 
 export interface ReaRouteDeclaration {
   method: 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH' | 'ALL';
   path: string;
   controllerPath: string;
   lineNumber: number;
+  fileLine?: string;
+  confidence?: number;
   handlerName?: string;
   validationSchema?: Record<string, unknown> | null;
   authRequired?: boolean;
@@ -93,6 +96,16 @@ export interface ReaApplicationAnalysis {
   domSelectors: ReaDomSelector[];
   dependencies: Record<string, string>;
   rawOutput?: string;
+  astCoverage?: {
+    totalFilesScanned: number;
+    parsedFilesCount: number;
+    skippedFilesCount: number;
+    skippedFiles: Array<{ file: string; reason: string }>;
+    detectedRoutesCount: number;
+    grepRouteCandidateCount: number;
+    supportedFrameworks: readonly string[];
+    frameworkCounts: Record<string, number>;
+  };
 }
 
 export interface ReaWebsiteAnalysis {
@@ -1761,6 +1774,51 @@ export class ReaBridgeService {
       detectedFramework = 'Java / Spring Boot';
     }
 
+    let astCoverage: ReaApplicationAnalysis['astCoverage'];
+    try {
+      const astReport = await regexRouteAnalyzer.analyzeDirectory(dirPath);
+      astCoverage = astReport.coverage;
+      for (const astRoute of astReport.routes) {
+        const existingIdx = routes.findIndex(
+          (r) => r.method === astRoute.method && (r.path === astRoute.path || r.path === astRoute.rawPath)
+        );
+        if (existingIdx !== -1) {
+          routes[existingIdx].path = astRoute.path;
+          routes[existingIdx].sourceSnippet = astRoute.snippet;
+          routes[existingIdx].controllerPath = astRoute.sourceFile;
+          routes[existingIdx].lineNumber = astRoute.lineNumber;
+          routes[existingIdx].fileLine = astRoute.fileLine;
+          routes[existingIdx].confidence = astRoute.confidence;
+        } else {
+          routes.push({
+            method: astRoute.method as ReaRouteDeclaration['method'],
+            path: astRoute.path,
+            controllerPath: astRoute.sourceFile,
+            lineNumber: astRoute.lineNumber,
+            fileLine: astRoute.fileLine,
+            confidence: astRoute.confidence,
+            sourceSnippet: astRoute.snippet,
+            handlerName: astRoute.handlerName,
+          });
+        }
+
+        if (astRoute.boundDtoFields) {
+          for (const f of astRoute.boundDtoFields) {
+            extractedBackendRules.push({
+              sourceFile: astRoute.sourceFile,
+              lineNumber: astRoute.lineNumber,
+              fieldOrGuardName: f.name,
+              ruleCategory: 'ZOD_JOI_DTO',
+              constraintExpression: f.constraintExpression,
+              httpStatus: 422,
+              errorMessage: f.errorMessage || `[AST ${astRoute.sourceFile}:${astRoute.lineNumber}] DTO Validation: ${f.name} must satisfy ${f.constraintExpression}`,
+              sourceSnippet: astRoute.snippet,
+            });
+          }
+        }
+      }
+    } catch {}
+
     return {
       projectPath: dirPath,
       analyzedAt: new Date().toISOString(),
@@ -1771,6 +1829,7 @@ export class ReaBridgeService {
       dependencies,
       extractedBackendRules,
       discoveredUiSurfaces,
+      astCoverage,
     };
   }
 

@@ -384,6 +384,8 @@ export interface StudioCopy {
     tabReport: string;
     runProbe: string;
     probing: string;
+    potentialImpactLabel: string;
+    scopeNotice: string;
   };
   step10: {
     title: string;
@@ -452,6 +454,17 @@ export interface StudioCopy {
     copyBookMd: string;
     copyCurl: string;
     copied: string;
+  };
+  coverageModel: {
+    title: string;
+    subtitle: string;
+    capabilityLabel: string;
+    verifiedLabel: string;
+    ceilingLabel: string;
+    missingInputsTitle: string;
+    basisTitle: string;
+    expandLayers: string;
+    collapseLayers: string;
   };
 }
 
@@ -524,7 +537,7 @@ export const EN_COPY: StudioCopy = {
       { step: 6, label: '06. Spec-to-Code Gap Audit', title: '06. Spec-to-Code Gap Audit' },
       { step: 7, label: '07. Live Runner & Bottlenecks', title: '07. Live Runner & Bottlenecks (Playwright & k6)' },
       { step: 8, label: '08. GRC, Risk & Merkle Vault', title: '08. Enterprise GRC, ISO 31000 & Merkle Vault' },
-      { step: 9, label: '09. OWASP API Top 10 DAST', title: '09. OWASP API Top 10 DAST Prober' },
+      { step: 9, label: '09. Automated Security (DAST-lite)', title: '09. Automated Security Check (DAST-lite)' },
       { step: 10, label: '10. SMT Z3 Formal Proofs', title: '10. SMT Z3 Formal Proofs' },
       { step: 11, label: '11. Delphi ARB Consensus', title: '11. Delphi ARB Consensus' },
       { step: 12, label: '12. Executive Summary & Graph', title: '12. Executive Summary & Graph' },
@@ -840,14 +853,16 @@ export const EN_COPY: StudioCopy = {
     sealScopeTag: 'Self-signed ECDSA · Local key only',
   },
   step09: {
-    title: '09. OWASP API Top 10 Security & DAST Auditor',
-    subtitle: 'Automated Ingress Security Probing, Header Hardening & CORS Vulnerability Matrix (OWASP ASVS v4.0 · ISO 27001)',
-    subtitleSuffix: '· OWASP API Top 10 DAST',
+    title: '09. Automated Security Check (DAST-lite)',
+    subtitle: 'Automated Staging Checks via guardedFetch (Headers, CORS, HTTP Methods, Unauth GET, Error Leakage, Rate Limit). Manual Pentest by authorized testers still required.',
+    subtitleSuffix: '· Automated Security (DAST-lite)',
     tabMatrix: 'Vulnerability Matrix',
     tabHeadersCors: 'Headers & CORS',
     tabReport: 'DAST Report (.md)',
-    runProbe: 'Run Live OWASP DAST Probe',
+    runProbe: 'Run DAST-lite Probe',
     probing: 'Probing Target Ingress...',
+    potentialImpactLabel: 'Potensi dampak jika terbuka',
+    scopeNotice: 'DAST-lite only (excludes injection, business logic, advanced authorization). Manual pentest required.',
   },
   step10: {
     title: '10. Formal Logic & Invariant Prover (Z3 SMT)',
@@ -916,6 +931,17 @@ export const EN_COPY: StudioCopy = {
     copyBookMd: 'Copy Book (.md)',
     copyCurl: 'Copy cURL',
     copied: 'Copied',
+  },
+  coverageModel: {
+    title: 'Self-Measured Coverage Model (10 Layers · Weight 100)',
+    subtitle: 'Separates available capability from evidence-backed verification given current inputs',
+    capabilityLabel: 'Capability',
+    verifiedLabel: 'Verified (Evidence)',
+    ceilingLabel: 'Input Ceiling',
+    missingInputsTitle: 'Missing Inputs to Raise Ceiling',
+    basisTitle: 'Measured Basis',
+    expandLayers: 'Show 10-Layer Breakdown',
+    collapseLayers: 'Hide 10-Layer Breakdown',
   },
 };
 
@@ -988,7 +1014,7 @@ export const ID_COPY: StudioCopy = {
       { step: 6, label: '06. Spec-to-Code Gap Audit', title: '06. Spec-to-Code Gap Audit' },
       { step: 7, label: '07. Live Runner & Bottlenecks', title: '07. Live Runner & Bottlenecks (Playwright & k6)' },
       { step: 8, label: '08. GRC, Risk & Merkle Vault', title: '08. Enterprise GRC, ISO 31000 & Merkle Vault' },
-      { step: 9, label: '09. OWASP API Top 10 DAST', title: '09. OWASP API Top 10 DAST Prober' },
+      { step: 9, label: '09. Automated Security (DAST-lite)', title: '09. Automated Security Check (DAST-lite)' },
       { step: 10, label: '10. SMT Z3 Formal Proofs', title: '10. SMT Z3 Formal Proofs' },
       { step: 11, label: '11. Delphi ARB Consensus', title: '11. Delphi ARB Consensus' },
       { step: 12, label: '12. Executive Summary & Graph', title: '12. Executive Summary & Graph' },
@@ -1304,14 +1330,16 @@ export const ID_COPY: StudioCopy = {
     sealScopeTag: 'Self-signed ECDSA · Kunci lokal',
   },
   step09: {
-    title: '09. Auditor Keamanan & DAST OWASP API Top 10',
-    subtitle: 'Pengujian Keamanan Ingress Otomatis, Audit Header & Matriks Kerentanan CORS (OWASP ASVS v4.0 · ISO 27001)',
-    subtitleSuffix: '· Penguji DAST OWASP API Top 10',
+    title: '09. Pemeriksaan Keamanan Otomatis (DAST-lite)',
+    subtitle: 'Pemeriksaan Staging Otomatis via guardedFetch (Header, CORS, Metode HTTP, Akses Tanpa Auth, Galat Rinci, Rate Limit). Pentest hanya oleh penguji berwenang.',
+    subtitleSuffix: '· Pemeriksaan Keamanan (DAST-lite)',
     tabMatrix: 'Matriks Kerentanan',
     tabHeadersCors: 'Header & CORS',
     tabReport: 'Laporan DAST (.md)',
-    runProbe: 'Jalankan Uji DAST OWASP',
+    runProbe: 'Jalankan DAST-lite',
     probing: 'Menguji Ingress Target...',
+    potentialImpactLabel: 'Potensi dampak jika terbuka',
+    scopeNotice: 'Tidak mencakup injeksi, logika bisnis, otorisasi lanjutan. Pentest manual tetap diperlukan.',
   },
   step10: {
     title: '10. Pembukti Logika Formal & Invarian (Z3 SMT)',
@@ -1380,6 +1408,17 @@ export const ID_COPY: StudioCopy = {
     copyBookMd: 'Salin Buku (.md)',
     copyCurl: 'Salin cURL',
     copied: 'Tersalin',
+  },
+  coverageModel: {
+    title: 'Model Cakupan Terukur Mandiri (10 Lapisan · Bobot 100)',
+    subtitle: 'Memisahkan kemampuan teoretis vs porsi terbukti berbasis bukti untuk input saat ini',
+    capabilityLabel: 'Kemampuan',
+    verifiedLabel: 'Terbukti',
+    ceilingLabel: 'Batas Atas Input',
+    missingInputsTitle: 'Input Kurang untuk Menaikkan Cakupan',
+    basisTitle: 'Fakta Dasar Pengukuran',
+    expandLayers: 'Lihat Rincian 10 Lapisan',
+    collapseLayers: 'Tutup Rincian Lapisan',
   },
 };
 

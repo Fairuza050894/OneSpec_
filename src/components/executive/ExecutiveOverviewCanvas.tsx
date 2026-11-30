@@ -19,6 +19,7 @@ import type { CompiledSdlcState } from '@/services/sdlcCompiler';
 import { computeUnifiedQualityMetrics } from '@/services/sdlcCompiler';
 import { EvidenceChip } from '@/components/ui/EvidenceChip';
 import { GateBanner } from '@/components/ui/GateBanner';
+import { CoverageCard } from '@/components/ui/CoverageCard';
 import { ExportBundleDropdown } from '@/components/shared/ExportBundleDropdown';
 import { useStudioLocale } from '@/lib/i18n';
 
@@ -264,6 +265,15 @@ export function ExecutiveOverviewCanvas({
           </div>
         </div>
       </div>
+
+      {/* 2B. Platform Self-Measured Coverage Model (V3-13) */}
+      <CoverageCard
+        compact={true}
+        input={{
+          discoveryResult: compiledState?.discoveryResult,
+          compiledState,
+        }}
+      />
 
       {/* 3. Top 5 Prioritized Risks */}
       <div

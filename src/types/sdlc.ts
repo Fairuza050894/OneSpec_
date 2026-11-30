@@ -815,6 +815,8 @@ export interface DiscoveredApiEndpoint {
   linkedTestCaseIds: string[]; // e.g. ["TC-001", "TC-002", "TC-003"]
   linkedRequirementId: string; // e.g. "REQ-US-01"
   authRequired?: boolean;
+  fileLine?: string;
+  confidence?: number;
   triggerPhase?: 'INITIAL_LOAD' | 'SUB_TAB_SWITCH' | 'ACTION_BUTTON_CLICK';
   triggerAction?: string;
 }
@@ -871,6 +873,16 @@ export interface TriModalDiscoveryResult {
   dbProvenance?: DbSchemaProvenance;
   domTraceability: DomTraceabilityBinding[];
   executedEngines?: ExecutedEngineRecord[];
+  astCoverage?: {
+    totalFilesScanned: number;
+    parsedFilesCount: number;
+    skippedFilesCount: number;
+    skippedFiles: Array<{ file: string; reason: string }>;
+    detectedRoutesCount: number;
+    grepRouteCandidateCount: number;
+    supportedFrameworks: readonly string[];
+    frameworkCounts: Record<string, number>;
+  };
 }
 
 /* =========================================================================

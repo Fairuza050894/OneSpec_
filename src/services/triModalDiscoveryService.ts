@@ -13,7 +13,7 @@ import { execFileSync } from 'node:child_process';
 import { reaBridge, type DiscoveredUiSurface, type ReaRouteDeclaration, type ReaTableDefinition } from './reaBridge';
 import { synthesizeFullSdlcFromCrawl, type CompiledSdlcState } from './sdlcCompiler';
 import { blindCrawlerService } from './blindCrawlerService';
-import { polyglotTreeSitterAnalyzer } from './ast/treeSitterAnalyzer';
+import { regexRouteAnalyzer } from './ast/regexRouteAnalyzer';
 import { introspectDatabase } from './db/liveDbIntrospector';
 import { parameterizeRoutePath } from './crawler/navigation';
 import { convertToSystemIr } from './crawler/systemIrConverter';
@@ -175,6 +175,7 @@ export class TriModalDiscoveryService {
         openApiSpec,
         databaseTables,
         domTraceability,
+        astCoverage: baseAnalysis.astCoverage,
         executedEngines: [
           {
             name: 'morluto/rea',
@@ -364,6 +365,7 @@ export class TriModalDiscoveryService {
       openApiSpec,
       databaseTables,
       domTraceability,
+      astCoverage: baseAnalysis.astCoverage,
       executedEngines: [
         {
           name: 'morluto/rea',
@@ -575,7 +577,7 @@ export class TriModalDiscoveryService {
           if (localScanPath) {
             try {
               const astAnalysis = await reaBridge.performHeuristicAstScan(localScanPath);
-              const astReport = await polyglotTreeSitterAnalyzer.analyzeDirectory(localScanPath);
+              const astReport = await regexRouteAnalyzer.analyzeDirectory(localScanPath);
 
               // 1. Fallback ORM database tables if not yet populated
               if (!crawl.databaseTables || crawl.databaseTables.length === 0) {
@@ -595,6 +597,8 @@ export class TriModalDiscoveryService {
                 if (matchedApi) {
                   matchedApi.controllerPath = astRoute.sourceFile;
                   matchedApi.lineNumber = astRoute.lineNumber;
+                  matchedApi.fileLine = astRoute.fileLine;
+                  matchedApi.confidence = astRoute.confidence;
                   (matchedApi as any).snippet = astRoute.snippet;
                   if (astRoute.boundDtoFields && astRoute.boundDtoFields.length > 0) {
                     const schemaProps: Record<string, any> = {};
@@ -616,6 +620,8 @@ export class TriModalDiscoveryService {
                     path: astRoute.path,
                     controllerPath: astRoute.sourceFile,
                     lineNumber: astRoute.lineNumber,
+                    fileLine: astRoute.fileLine,
+                    confidence: astRoute.confidence,
                     summary: `${astRoute.method} ${astRoute.path} (static AST)`,
                     linkedTestCaseIds: [],
                     linkedRequirementId: 'REQ-US-01',
@@ -800,7 +806,15 @@ export class TriModalDiscoveryService {
    * Synthesize DiscoveredApiEndpoint items strictly from real AST routes
    */
   private synthesizeApiEndpoints(
-    rawRoutes: Array<{ method: string; path: string; controllerPath: string; lineNumber: number; handlerName?: string }>,
+    rawRoutes: Array<{
+      method: string;
+      path: string;
+      controllerPath: string;
+      lineNumber: number;
+      fileLine?: string;
+      confidence?: number;
+      handlerName?: string;
+    }>,
     appName: string
   ): DiscoveredApiEndpoint[] {
     const endpoints: DiscoveredApiEndpoint[] = [];
@@ -822,6 +836,8 @@ export class TriModalDiscoveryService {
             path: r.path,
             controllerPath: r.controllerPath || 'routes.ts',
             lineNumber: r.lineNumber || 1,
+            fileLine: r.fileLine || `${r.controllerPath || 'routes.ts'}:${r.lineNumber || 1}`,
+            confidence: r.confidence,
             handlerName: r.handlerName || `${method.toLowerCase()}_${r.path.replace(/[^a-zA-Z0-9]/g, '_')}`,
             summary: `${method} handler for ${r.path}`,
             description: `Auto-extracted by static AST analyzer from ${r.controllerPath}:${r.lineNumber}`,

@@ -25,6 +25,7 @@ import {
   classifyApiOwnership,
   formatExecutedEnginesSummary,
 } from '@/lib/apiDiscoveryMetadata';
+import { CoverageCard } from '@/components/ui/CoverageCard';
 
 const DatabaseErdCanvas = dynamic(
   () => import('@/components/discovery/DatabaseErdCanvas').then((m) => m.DatabaseErdCanvas),
@@ -362,6 +363,16 @@ export function Step05TechnicalDiscoveryWorkbench({
         }}
         isScanning={isBlindCrawling}
         lastResult={discoveryResult}
+      />
+
+      {/* Self-Measured Platform Coverage Model (V3-13) */}
+      <CoverageCard
+        compact={true}
+        input={{
+          discoveryResult,
+          blindCrawlResult,
+          compiledState: compiledSdlcState,
+        }}
       />
 
       {/* View 1: API Contract Explorer */}

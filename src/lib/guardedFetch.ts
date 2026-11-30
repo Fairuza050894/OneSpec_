@@ -72,6 +72,51 @@ export async function guardedFetch(
       }
     }
 
+    if (rest.method?.toUpperCase() === 'TRACE' && fetchFn === fetch && typeof window === 'undefined') {
+      const targetParsed = v.parsedUrl;
+      const traceRes = await new Promise<Response>((resolve, reject) => {
+        const modName = targetParsed.protocol === 'https:' ? 'node:https' : 'node:http';
+        const loadMod = new Function(`return import("${modName}")`);
+        loadMod()
+          .then((mod: { default?: typeof import('node:http'); request?: typeof import('node:http').request }) => {
+            const reqFn = mod.request || mod.default?.request;
+            if (!reqFn) {
+              reject(new Error('HTTP module unavailable for TRACE probe'));
+              return;
+            }
+            const req = reqFn(
+              targetParsed,
+              {
+                method: 'TRACE',
+                headers: (rest.headers as Record<string, string>) || {},
+                timeout: 2500,
+              },
+              (incoming) => {
+                const chunks: Buffer[] = [];
+                incoming.on('data', (c: Buffer) => chunks.push(c));
+                incoming.on('end', () => {
+                  const resHeaders = new Headers();
+                  Object.entries(incoming.headers || {}).forEach(([k, val]) => {
+                    if (typeof val === 'string') resHeaders.set(k, val);
+                    else if (Array.isArray(val)) resHeaders.set(k, val.join(', '));
+                  });
+                  const status = incoming.statusCode || 500;
+                  const body = status === 204 || status === 304 ? null : Buffer.concat(chunks).toString('utf8');
+                  resolve(new Response(body, { status, headers: resHeaders }));
+                });
+              }
+            );
+            req.on('timeout', () => {
+              req.destroy(new Error('TRACE probe timed out'));
+            });
+            req.on('error', reject);
+            req.end();
+          })
+          .catch(reject);
+      });
+      return traceRes;
+    }
+
     const res = await fetchFn(current, { ...rest, redirect: 'manual' });
     const loc = res.headers.get('location');
     if (res.status >= 300 && res.status < 400 && loc) {

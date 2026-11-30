@@ -76,6 +76,11 @@ export function OwaspDastWorkbench({
 
   const filteredFindings = useMemo(() => {
     if (selectedSeverity === 'ALL') return assessment.findings;
+    if (selectedSeverity === 'SECURE_OBSERVED') {
+      return assessment.findings.filter(
+        (f) => f.status === 'SECURE_OBSERVED' || f.status === 'VERIFIED_SECURE'
+      );
+    }
     return assessment.findings.filter((f) => f.severity === selectedSeverity || f.status === selectedSeverity);
   }, [assessment.findings, selectedSeverity]);
 
@@ -133,61 +138,11 @@ export function OwaspDastWorkbench({
   }, [targetUrl, appName, apiEndpoints, databaseTables, validationRules, onAppendLog]);
 
   const securityReportMarkdown = useMemo(() => {
-    return `# ${appName} — OWASP API Security Top 10 (2023) DAST Audit Report
-**Target System Host:** \`${targetUrl}\`
-**Security Posture Grade:** **${assessment.securityPostureGrade}**
-**Audited At:** ${assessment.testedAt}
-**Engine:** OneSpec Autonomous DAST Prober & CVSS v3.1 Matrix
-
----
-
-## 1. Vulnerability Findings Matrix (${assessment.findings.length})
-| Finding ID | OWASP Category | Severity & CVSS | Target Endpoint | Status |
-| :--- | :--- | :--- | :--- | :--- |
-${assessment.findings
-  .map(
-    (f) =>
-      `| \`${f.id}\` | **${f.owaspCategory}** (${f.categoryName}) | \`${f.severity}\` (CVSS ${f.cvssScore}) | \`${f.endpoint}\` | \`${f.status}\` |`
-  )
-  .join('\n')}
-
----
-
-## 2. Security Headers & CORS Audit
-| Header Name | Audit Status | Measured Value | Standard Recommendation |
-| :--- | :--- | :--- | :--- |
-${assessment.securityHeadersAudit
-  .map(
-    (h) =>
-      `| **${h.headerName}** | ${h.isPresent ? 'PASS' : 'FAIL'} | \`${h.actualValue || 'None'}\` | \`${h.recommendedValue}\` |`
-  )
-  .join('\n')}
-
----
-
-## 3. Remediation Action Patches
-${assessment.findings
-  .map(
-    (f) => `### [${f.id}] ${f.title}
-- **Category:** ${f.owaspCategory} (${f.categoryName})
-- **CWE:** ${f.cweMapping}
-- **CVSS Score:** \`${f.cvssScore}\` (\`${f.severity}\`)
-- **Status:** \`${f.status}\` (\`${f.provenance}\`)
-${
-  f.evidence
-    ? `- **Empirical Evidence:** \`${f.evidence.request.method} ${f.evidence.request.url}\` → HTTP \`${f.evidence.response.status}\` (${f.evidence.probedAt})`
-    : '- **Empirical Evidence:** None (NOT_RUN)'
-}
-- **Observed Response:** ${f.observedResponse}
-- **Remediation Action:** ${f.remediationAction}
-\`\`\`typescript
-${f.remediationPatchSnippet}
-\`\`\`
-`
-  )
-  .join('\n')}
-`;
-  }, [appName, targetUrl, assessment]);
+    if (assessment.dastReportMarkdown) {
+      return assessment.dastReportMarkdown;
+    }
+    return owaspDastService.generateDastReportMarkdown(assessment, appName);
+  }, [appName, assessment]);
 
   const handleDownloadReport = () => {
     const slug = appName.toLowerCase().replace(/[^a-z0-9]/g, '_');
@@ -209,7 +164,10 @@ ${f.remediationPatchSnippet}
           <span className="text-[#EDEDED] font-bold uppercase tracking-wide truncate max-w-[150px]" title={appName}>
             {appName}
           </span>
-          <span className="text-[#707070] hidden xl:inline whitespace-nowrap">{copy.step09.subtitleSuffix}</span>
+          <span className="text-[#A1A1A1] hidden xl:inline whitespace-nowrap">{copy.step09.title}</span>
+          <span className="text-[#707070] hidden 2xl:inline whitespace-nowrap" title={copy.step09.scopeNotice}>
+            {copy.step09.subtitleSuffix}
+          </span>
           <span
             className={`badge-tag px-1.5 py-0.2 font-bold text-xs ${
               assessment.securityPostureGrade === 'A+' || assessment.securityPostureGrade === 'A'
@@ -321,7 +279,7 @@ ${f.remediationPatchSnippet}
           <div className="p-3 bg-[#111317] border border-[#22262E] rounded-[3px] flex flex-col justify-between">
             <span className="text-xs text-[#707070] uppercase font-bold">Coverage</span>
             <span className="text-[18px] font-bold text-[#3B82F6] tabular-nums">
-              {assessment.testedVectorsCount ?? 0} / {assessment.totalVectorsCount ?? 10}
+              {assessment.coverageShortText || `Cakupan ${assessment.testedVectorsCount ?? 0}/${assessment.totalVectorsCount ?? 10}`}
             </span>
             <span className="text-xs text-[#A1A1A1]">
               {assessment.coverageTestedText || `Cakupan diuji: ${assessment.testedVectorsCount ?? 0} dari 10`}
@@ -344,7 +302,7 @@ ${f.remediationPatchSnippet}
             {/* Filter buttons */}
             <div className="flex items-center justify-between pb-2 border-b border-[#22262E]">
               <div className="flex items-center gap-1 bg-[#111317] border border-[#22262E] p-0.5 rounded-[3px] text-xs">
-                {(['ALL', 'CRITICAL', 'HIGH', 'POTENTIAL_RISK', 'VERIFIED_SECURE', 'NOT_TESTED'] as const).map((s) => (
+                {(['ALL', 'CRITICAL', 'HIGH', 'POTENTIAL_RISK', 'SECURE_OBSERVED', 'NOT_TESTED'] as const).map((s) => (
                   <button
                     key={s}
                     onClick={() => setSelectedSeverity(s)}
@@ -388,17 +346,25 @@ ${f.remediationPatchSnippet}
                         <div className="text-xs text-[#A1A1A1]">{f.categoryName}</div>
                       </td>
                       <td className="p-2.5 border-r border-[#22262E]">
-                        <span
-                          className={`badge-tag px-1.5 py-0.2 rounded font-bold text-xs ${
-                            f.severity === 'CRITICAL'
-                              ? 'bg-[#DC2626]/20 text-[#EF4444]'
-                              : f.severity === 'HIGH'
-                              ? 'bg-[#F97316]/20 text-[#F97316]'
-                              : 'bg-[#D97706]/20 text-[#F59E0B]'
-                          }`}
-                        >
-                          {f.cvssScore} {f.severity}
-                        </span>
+                        {f.status === 'VULNERABLE' && f.cvssScore !== null ? (
+                          <span
+                            className={`badge-tag px-1.5 py-0.2 rounded font-bold text-xs ${
+                              f.severity === 'CRITICAL'
+                                ? 'bg-[#DC2626]/20 text-[#EF4444]'
+                                : f.severity === 'HIGH'
+                                ? 'bg-[#F97316]/20 text-[#F97316]'
+                                : 'bg-[#D97706]/20 text-[#F59E0B]'
+                            }`}
+                          >
+                            {f.cvssScore} {f.severity}
+                          </span>
+                        ) : (
+                          <span className="text-xs text-[#A1A1A1] font-mono">
+                            {f.status === 'NOT_TESTED'
+                              ? (f.potentialImpactIfExposed || copy.step09.potentialImpactLabel)
+                              : '—'}
+                          </span>
+                        )}
                       </td>
                       <td className="p-2.5 font-bold text-[#8B5CF6] border-r border-[#22262E]">{f.endpoint}</td>
                       <td className="p-2.5 border-r border-[#22262E] text-[#A1A1A1] text-xs">
@@ -420,7 +386,7 @@ ${f.remediationPatchSnippet}
                       <td className="p-2.5">
                         <span
                           className={`badge-tag px-1.5 py-0.2 rounded-[2px] font-bold text-xs ${
-                            f.status === 'VERIFIED_SECURE'
+                            f.status === 'VERIFIED_SECURE' || f.status === 'SECURE_OBSERVED'
                               ? 'bg-[#059669]/20 text-[#10B981]'
                               : f.status === 'POTENTIAL_RISK'
                               ? 'bg-[#D97706]/20 text-[#F59E0B]'
