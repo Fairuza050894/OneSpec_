@@ -6,6 +6,8 @@ import type { CompiledSdlcState } from './sdlcCompiler';
 import type { DiscoveredApiEndpoint, ValidationRuleContract, FeatureSurfaceAnomaly } from '@/types/sdlc';
 import { rbacDifferentialMatrixService } from './rbacDifferentialMatrixService';
 import { aiAugmentedQaService } from './aiAugmentedQaService';
+import { generateIsoConformanceStatementMarkdown } from '@/lib/isoClaims';
+import { computeExecutionCounts } from '@/lib/releaseGate';
 
 export class AutomationBundleExportService {
   private static instance: AutomationBundleExportService;
@@ -690,6 +692,28 @@ telemetry:
   public generateAiQaBlueprintJson(state: CompiledSdlcState): string {
     const report = aiAugmentedQaService.evaluateAiQaCapabilities(state);
     return JSON.stringify(report, null, 2);
+  }
+
+  /**
+   * Generates honest ISO conformance scope & human responsibility statement (ISO_CONFORMANCE_STATEMENT.md)
+   */
+  public generateIsoConformanceStatementMd(
+    state: CompiledSdlcState,
+    locale: 'id' | 'en' = 'id'
+  ): string {
+    const counts = computeExecutionCounts(state.rtmRows || []);
+    const dastTestedCount = state.owaspDastSummary?.testedVectorsCount ?? 0;
+
+    return generateIsoConformanceStatementMarkdown({
+      appName: state.appName,
+      targetUrl: state.targetUrl,
+      locale,
+      hasStakeholderNotes: Boolean(state.hasSourceRequirements),
+      executedTestsCount: counts.executedCount,
+      functionalTestsCount: counts.functionalCount,
+      dastTestedCount,
+      hasLiveDb: state.dbProvenance === 'LIVE_INTROSPECTION',
+    });
   }
 }
 

@@ -74,6 +74,10 @@ import type { RegressionDiffSummary } from './workspaceVaultService';
 import { domainLogicBrainService } from './domainLogicBrainService';
 import { ensureCompleteFeatureModuleCoverage } from '@/lib/featureModuleCoverage';
 import {
+  classifyApiOwnership,
+  resolveExecutedEngines,
+} from '@/lib/apiDiscoveryMetadata';
+import {
   computeExecutionCounts,
   evaluateReleaseGate,
   type ReleaseGateStatus,
@@ -600,8 +604,14 @@ export function synthesizeFullSdlcFromCrawl(
   const findRealApiEvidence = (modApis?: Array<{ method: string; path: string }>, routeHint?: string) => {
     const httpApis = apis.filter(
       (a) =>
+        Boolean(a.observedUrl && /^https?:\/\//i.test(a.observedUrl)) ||
         Boolean(a.controllerPath && /^https?:\/\//i.test(a.controllerPath)) ||
-        Boolean(a.responseSchemas && Object.keys(a.responseSchemas).some((k) => /^\d+$/.test(k) && !a.controllerPath?.startsWith('form:') && a.controllerPath !== 'client-bundle-ast'))
+        Boolean(
+          a.responseSchemas &&
+            Object.keys(a.responseSchemas).some(
+              (k) => /^\d+$/.test(k) && !a.controllerPath?.startsWith('form:') && a.controllerPath !== 'client-bundle-ast'
+            )
+        )
     );
     if (modApis && modApis.length > 0) {
       for (const ma of modApis) {
@@ -643,7 +653,7 @@ export function synthesizeFullSdlcFromCrawl(
         ? Number(Object.keys(modApi.responseSchemas).find((k) => /^\d+$/.test(k)) || 200)
         : undefined;
       return {
-        url: matchingMod?.fullUrl || modApi?.controllerPath || targetUrl,
+        url: matchingMod?.fullUrl || modApi?.observedUrl || (modApi?.controllerPath && /^https?:\/\//i.test(modApi.controllerPath) ? modApi.controllerPath : targetUrl),
         selector: modSelector || matchingForm?.inputs?.[0]?.selector || matchingForm?.submitSelector,
         harId: modApi?.id,
         responseStatus: statusNum,
@@ -944,7 +954,7 @@ export function synthesizeFullSdlcFromCrawl(
     });
 
   // Step 6A placeholder moved below discoveryResult & auditResult so all 4 QA deliverables include live APIs + Gap Audit
-  const defaultApiEndpoints: DiscoveredApiEndpoint[] = canonicalizeAndReindexEndpoints(
+  const rawDefaultApiEndpoints: DiscoveredApiEndpoint[] = canonicalizeAndReindexEndpoints(
     apis.length > 0
       ? apis
       : [
@@ -952,18 +962,20 @@ export function synthesizeFullSdlcFromCrawl(
             id: 'EP-01',
             method: 'GET',
             path: '/',
-            controllerPath: `${targetUrl}`,
+            controllerPath: 'Tidak tersedia (black-box)',
+            observedUrl: targetUrl,
             lineNumber: 1,
-            handlerName: 'getRoot',
             summary: `Root ingress on ${appName}`,
             description: `Discovered from live navigation on ${targetUrl}`,
-            responseSchemas: { 200: { description: 'HTML document rendered' } },
+            responseSchemas: { 200: { description: 'HTML document rendered', example: '—' } },
             linkedTestCaseIds: ['TC-001'],
             linkedRequirementId: 'REQ-US-01',
             authRequired: false,
           },
         ]
   );
+  const ownershipSummary = classifyApiOwnership(rawDefaultApiEndpoints, targetUrl);
+  const defaultApiEndpoints = ownershipSummary.classifiedEndpoints;
 
   const openApiPaths: Record<string, any> = {};
   for (const ep of defaultApiEndpoints) {
@@ -1021,14 +1033,19 @@ export function synthesizeFullSdlcFromCrawl(
       responses,
     };
   }
+  const executedEngines = resolveExecutedEngines(crawlResult.executedEngines, 'MODE_C_STAGING');
+  const hasExecutedAst = executedEngines.some((e) => e.executed && /ast|rea/i.test(e.name));
   const discoveryResult: TriModalDiscoveryResult = {
     mode: 'MODE_C_STAGING',
     targetIdentifier: targetUrl,
     branchOrDatabase: 'crawled:har',
     discoveredAt: crawlResult.crawledAt || new Date().toISOString(),
     durationMs: crawlResult.durationMs || 420,
-    framework: 'Playwright Live Harvester & AST Engine',
+    framework: hasExecutedAst
+      ? 'Playwright HAR & Static AST Engine'
+      : 'Playwright Live HAR & DOM Crawler',
     apiEndpoints: defaultApiEndpoints,
+    executedEngines,
     openApiSpec: {
       openapi: '3.1.0',
       info: { title: `${appName} API Contract`, version: '1.0.0' },

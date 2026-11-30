@@ -165,6 +165,7 @@ async function handleExportBundle(req: NextRequest) {
         { filename: `05_OneSpec_RBAC_Matrix_${slug}.json`, description: 'Multi-Persona RBAC Differential Security Matrix' },
         { filename: `06_OneSpec_OpenAPI_3.1_${slug}.json`, description: 'Canonical OpenAPI 3.1.0 Endpoint Specification' },
         { filename: `07_OneSpec_Remediation_Patch_${slug}.patch`, description: 'Unified Git Remediation Patch & Runbook (.patch)' },
+        { filename: 'ISO_CONFORMANCE_STATEMENT.md', description: 'ISO Conformance Scope & Human Actions Statement (Aligned / References)' },
       ],
       metrics: {
         featureModulesCount: (exportState.discoveredFeatureModules || []).length,
@@ -174,10 +175,16 @@ async function handleExportBundle(req: NextRequest) {
       },
     };
 
+    const isoConformanceStatement = automationBundleExportService.generateIsoConformanceStatementMd(
+      exportState,
+      activeLocale
+    );
+
     if (format === 'json') {
       return NextResponse.json({
         success: true,
         manifest,
+        isoConformanceStatementMarkdown: isoConformanceStatement,
         playwrightSpec,
         postmanCollection: JSON.parse(postmanJson),
         rbacMatrix,
@@ -199,6 +206,7 @@ async function handleExportBundle(req: NextRequest) {
       { name: `07_OneSpec_Contoh_Patch_Ilustratif_${slug}.patch`, content: remediationPatch },
       { name: `08_OneSpec_Remediation_Runbook_${slug}.md`, content: remediationRunbook },
       { name: `00_ISO_Audit_Handover_Manifest_${slug}.json`, content: JSON.stringify(manifest, null, 2) },
+      { name: 'ISO_CONFORMANCE_STATEMENT.md', content: isoConformanceStatement },
     ];
 
     const zipBuffer = createZip(zipFiles);

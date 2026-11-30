@@ -172,6 +172,17 @@ export async function GET(request: Request) {
       });
     }
 
+    if (format === 'iso-conformance' || format === 'iso-statement') {
+      const statement = automationBundleExportService.generateIsoConformanceStatementMd(state);
+      return new NextResponse(statement, {
+        status: 200,
+        headers: {
+          'Content-Type': 'text/markdown; charset=utf-8',
+          'Content-Disposition': `attachment; filename="ISO_CONFORMANCE_STATEMENT.md"`,
+        },
+      });
+    }
+
     const specTs = automationBundleExportService.generatePlaywrightSpecTs(state);
     return new NextResponse(specTs, {
       status: 200,

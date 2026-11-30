@@ -321,6 +321,9 @@ export function validateClaimWording(text: string): { isValid: boolean; violatio
     { regex: /ISO\s*5055\s*SRE/i, msg: 'ISO 5055 tidak boleh dikaitkan dengan skor kesiapan SRE.' },
     { regex: /tersertifikasi\s+ISO/i, msg: 'Frasa "tersertifikasi ISO" dilarang. Gunakan "mengacu pada" atau "selaras dengan".' },
     { regex: /ISO\s+certified/i, msg: 'Phrase "ISO certified" is forbidden. Use "aligned with" or "refers to".' },
+    { regex: /(?<!tidak\s|belum\s|bukan\s|tanpa\s|not\s)\bcertified\b/i, msg: 'Istilah "certified" tanpa sertifikasi independen dilarang. Gunakan "mengacu pada" atau "selaras dengan".' },
+    { regex: /(?<!tidak\s|not\s|does\snot\s|do\snot\s|cannot\s|never\s)\b(?:comply|complies)\b/i, msg: 'Term "comply/complies" without process proof is forbidden. Use "aligned with" or "references".' },
+    { regex: /(?<!tidak\s|belum\s|bukan\s|tanpa\s)\bmemenuhi\b/i, msg: 'Kata "memenuhi" tanpa bukti proses organisasi dilarang. Gunakan "mengacu pada" atau "selaras dengan".' },
   ];
 
   for (const { regex, msg } of deceptivePatterns) {
@@ -333,4 +336,124 @@ export function validateClaimWording(text: string): { isValid: boolean; violatio
     isValid: violations.length === 0,
     violations,
   };
+}
+
+export interface IsoConformanceStatementRow {
+  standard: string;
+  clausesReferenced: string;
+  alignmentPhrase: string;
+  toolGeneratedEvidence: string;
+  humanActionsRequired: string;
+}
+
+export interface IsoConformanceStatementInput {
+  appName?: string;
+  targetUrl?: string;
+  locale?: 'id' | 'en';
+  evaluatedAt?: string;
+  hasStakeholderNotes?: boolean;
+  executedTestsCount?: number;
+  functionalTestsCount?: number;
+  dastTestedCount?: number;
+  hasLiveDb?: boolean;
+}
+
+/**
+ * Generates an honest ISO conformance statement (ISO_CONFORMANCE_STATEMENT.md)
+ * strictly using "mengacu pada" / "selaras dengan" phrasing and enumerating
+ * human & organizational process obligations required beyond tool outputs.
+ */
+export function generateIsoConformanceStatementMarkdown(
+  input: IsoConformanceStatementInput = {}
+): string {
+  const appName = input.appName || 'Target Application';
+  const targetUrl = input.targetUrl || '—';
+  const generatedAt = input.evaluatedAt || new Date().toISOString();
+  const hasNotes = Boolean(input.hasStakeholderNotes);
+  const executedTests = typeof input.executedTestsCount === 'number' ? input.executedTestsCount : 0;
+  const functionalTests = typeof input.functionalTestsCount === 'number' ? input.functionalTestsCount : 0;
+  const dastTested = typeof input.dastTestedCount === 'number' ? input.dastTestedCount : 0;
+
+  const rows: IsoConformanceStatementRow[] = [
+    {
+      standard: 'ISO/IEC/IEEE 29148:2018',
+      clausesReferenced: 'Klausul 5.2, 6, 8 (StRS / SyRS / StRS-to-SyRS Traceability)',
+      alignmentPhrase: 'Selaras dengan / Mengacu pada struktur spesifikasi persyaratan',
+      toolGeneratedEvidence: hasNotes
+        ? 'Draf BRD/SyRS dari notulen pemangku kepentingan dan aturan teramati/heuristik.'
+        : 'Draf aturan as-built/saran template (0 notulen pemangku kepentingan terunggah).',
+      humanActionsRequired:
+        'Peninjauan, validasi kebutuhan bisnis, dan persetujuan resmi oleh Product Owner / Business Analyst & pemangku kepentingan.',
+    },
+    {
+      standard: 'ISO/IEC/IEEE 29119-3:2021',
+      clausesReferenced: 'Klausul 7 & 8 (Test Plan, Test Case Spec, Test Completion Report)',
+      alignmentPhrase: 'Mengacu pada struktur dokumentasi pengujian',
+      toolGeneratedEvidence: `Matriks RTM & eksekusi runner (${executedTests} kasus tereksekusi, ${functionalTests} berlevel FUNCTIONAL).`,
+      humanActionsRequired:
+        'Penyusunan Test Plan organisasi, verifikasi hasil uji negatif/logika bisnis, serta penandatanganan Test Completion Report oleh penguji/QA Lead berwenang.',
+    },
+    {
+      standard: 'ISO/IEC/IEEE 26514:2022',
+      clausesReferenced: 'Klausul 7 & 8 (Struktur Informasi Pengguna & Prosedur Tugas)',
+      alignmentPhrase: 'Mengacu pada desain informasi pengguna 9 bagian',
+      toolGeneratedEvidence: 'Draf panduan pengguna (.docx / HTML) beserta tangkapan layar & glosarium.',
+      humanActionsRequired:
+        'Editorial review, verifikasi terminologi operasional aktual, serta persetujuan rilis manual oleh Technical Writer / pemilik produk.',
+    },
+    {
+      standard: 'ISO/IEC 27001:2022',
+      clausesReferenced: 'Annex A.8.25, A.8.26 (Siklus Hidup Pengembangan & Uji Keamanan)',
+      alignmentPhrase: 'Selaras dengan kontrol teknis terpilih (2 dari 93 kontrol Annex A)',
+      toolGeneratedEvidence: `Pemeriksaan keamanan otomatis DAST-lite (cakupan teruji: ${dastTested} dari 10 kategori) & segel tanda tangan lokal self-signed.`,
+      humanActionsRequired:
+        'Penerapan ISMS organisasi penuh (kebijakan, klasifikasi aset, manajemen insiden, tinjauan manajemen, manajemen kunci KRA/PKI), serta audit eksternal independen.',
+    },
+    {
+      standard: 'ISO 9001:2015',
+      clausesReferenced: 'Klausul 7.5 (Informasi Terdokumentasi)',
+      alignmentPhrase: 'Mengacu pada praktik pengendalian dokumen rekayasa',
+      toolGeneratedEvidence: 'Riwayat snapshot vault workspace, checksum SHA-256 lokal, dan katalog artefak ekspor.',
+      humanActionsRequired:
+        'Pengendalian dokumen tingkat organisasi (persetujuan formal, distribusi terkendali, masa retensi, disposisi arsip, dan audit mutu internal).',
+    },
+    {
+      standard: 'ISO/IEC 25010:2023 & ISO 31000:2018',
+      clausesReferenced: 'Taksonomi Karakteristik Kualitas & Matriks Risiko 5x5',
+      alignmentPhrase: 'Selaras dengan struktur taksonomi kualitas & register risiko teknis',
+      toolGeneratedEvidence: `Pemodelan atribut kualitas serta register risiko teknis (${input.hasLiveDb ? 'dengan introspeksi skema DB live' : 'skema terinferensi/tanpa DB live'}).`,
+      humanActionsRequired:
+        'Penetapan selera risiko (risk appetite), perlakuan risiko bisnis/operasional, dan tinjauan berkala oleh Risk Owner organisasi.',
+    },
+  ];
+
+  const tableLines = rows
+    .map(
+      (r) =>
+        `| ${r.standard} | ${r.clausesReferenced} | ${r.alignmentPhrase} | ${r.toolGeneratedEvidence} | ${r.humanActionsRequired} |`
+    )
+    .join('\n');
+
+  return `# PERNYATAAN KESESUAIAN STANDAR ISO (ISO CONFORMANCE STATEMENT)
+
+- **Proyek / Target:** ${appName} (\`${targetUrl}\`)
+- **Tanggal Dibuat:** ${generatedAt}
+- **Sifat Pernyataan:** Draf teknis otomatis yang **selaras dengan** dan **mengacu pada** struktur standar berikut. Dokumen ini **tidak** menyatakan sertifikasi organisasi dan **bukan** pengganti audit pihak ketiga independen.
+
+---
+
+## Ringkasan Ruang Lingkup & Tindakan Manusia yang Diperlukan
+
+| Standar | Klausa yang dirujuk | Frasa keterkaitan | Bukti yang dihasilkan alat | Tindakan manusia yang diperlukan |
+| :--- | :--- | :--- | :--- | :--- |
+${tableLines}
+
+---
+
+## Catatan Batasan Alat Otomatis
+
+1. Seluruh artefak di dalam bundel ekspor OneSpec merupakan **draf pendukung rekayasa** yang disusun mengacu pada struktur dokumen ISO/IEC/IEEE 29148, 29119-3, 26514, 27001 (A.8), 9001 (7.5), 25010, dan 31000.
+2. Segel tanda tangan pada laporan tata kelola menggunakan **kunci ECDSA P-256 lokal (self-signed)** sebagai bukti integritas file lokal, dan tidak menggantikan non-repudiation dari otoritas sertifikat eksternal (CA/TSA).
+3. Keputusan kelayakan rilis dan kepatuhan regulasi sepenuhnya menjadi tanggung jawab peran manusia yang berwenang di organisasi.
+`;
 }

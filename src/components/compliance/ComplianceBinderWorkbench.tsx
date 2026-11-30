@@ -27,7 +27,7 @@ import type {
   TestSuiteExecutionTrace,
 } from '@/types/sdlc';
 import type { SynthesizedRtmRow } from '@/services/rtmSynthesizer';
-import { useStudioLocale } from '@/lib/i18n';
+import { getTranslation, useStudioLocale } from '@/lib/i18n';
 const MonacoEditor = dynamic(() => import('@monaco-editor/react'), {
   ssr: false,
   loading: () => (
@@ -49,10 +49,13 @@ interface ComplianceBinderWorkbenchProps {
   rtmRows?: SynthesizedRtmRow[];
   executionTraces?: TestSuiteExecutionTrace[];
   onAppendLog?: (msg: string) => void;
+  locale?: 'en' | 'id';
 }
 
 export function ComplianceBinderWorkbench(props: ComplianceBinderWorkbenchProps) {
-  const { copy, locale } = useStudioLocale();
+  const studioCtx = useStudioLocale();
+  const locale = props.locale || studioCtx.locale;
+  const copy = props.locale ? getTranslation(props.locale) : studioCtx.copy;
   const isId = locale === 'id';
   const [activeTab, setActiveTab] = useState<'SCORECARD' | 'MATRIX' | 'SIGNED_BINDER'>('SCORECARD');
   const [selectedFramework, setSelectedFramework] = useState<RegulatoryFramework | 'ALL'>('ALL');
@@ -269,14 +272,24 @@ export function ComplianceBinderWorkbench(props: ComplianceBinderWorkbenchProps)
               </div>
             </div>
 
-            {/* Cryptographic Tamper-Evident Integrity Seal */}
+            {/* Local Self-Signed Tamper-Evident Integrity Seal */}
             <div className="p-4 bg-[#111317] border border-[#22262E] rounded-[3px] space-y-2">
               <div className="flex items-center justify-between pb-1 border-b border-[#22262E]">
-                <div className="flex items-center gap-2">
+                <div
+                  className="flex items-center gap-2 cursor-help"
+                  title={copy.step08.sealTooltip}
+                >
                   <Key className="h-4 w-4 text-[#3B82F6]" />
-                  <span className="text-[#EDEDED] font-bold">Cryptographic Integrity Seal &amp; Non-Repudiation Proof</span>
+                  <span className="text-[#EDEDED] font-bold">
+                    {copy.step08.sealTitle}
+                  </span>
                 </div>
-                <span className="text-xs text-[#707070]">POJK 11 / ISO 27001 Sealed</span>
+                <span
+                  className="text-xs text-[#707070]"
+                  title={copy.step08.sealTooltip}
+                >
+                  {copy.step08.sealScopeTag}
+                </span>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-1">

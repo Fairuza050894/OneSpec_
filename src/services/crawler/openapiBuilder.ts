@@ -15,6 +15,10 @@ import {
   formatEvidenceSourceLine,
   hasValidObservedEvidence,
 } from '@/lib/businessRuleProvenance';
+import {
+  extractUrlOrigin,
+  redactSensitiveSample,
+} from '@/lib/apiDiscoveryMetadata';
 import { generateCanonicalBpmn2Xml } from '../bpmnXmlGenerator';
 import { isNoiseUiControlOrInternalId } from '../sdlcCompiler';
 import { composeLoginFeatureModule, type LoginSurfaceSnapshot } from './auth';
@@ -313,6 +317,7 @@ export function buildFactualCrawlResult(params: BuildFactualCrawlResultParams): 
   };
 
   // 1. Build extractedApis strictly from real network requests + JS bundle matches (Deep JSON Schema & Query Params)
+  const targetOrigin = extractUrlOrigin(targetUrl) || extractUrlOrigin(finalUrl) || '';
   const extractedApis: DiscoveredApiEndpoint[] = [];
   const seenPaths = new Set<string>();
   const harEvidenceByKey = new Map<
@@ -359,15 +364,30 @@ export function buildFactualCrawlResult(params: BuildFactualCrawlResultParams): 
             }
           : undefined;
 
+      const redactedResponseJson =
+        net.responseJson !== undefined ? redactSensitiveSample(net.responseJson) : undefined;
+      const rawSnippetClean = net.responseSnippet ? net.responseSnippet.trim() : '';
+      const hasMeaningfulSnippet =
+        Boolean(rawSnippetClean) && rawSnippetClean.toUpperCase() !== 'OK';
+      const redactedSnippet = hasMeaningfulSnippet
+        ? redactSensitiveSample(rawSnippetClean)
+        : undefined;
+
       const responseSchemaObj =
-        net.responseJson !== undefined
+        redactedResponseJson !== undefined
           ? {
               description: `HTTP ${net.status || 200} JSON payload`,
-              schema: inferJsonSchema(net.responseJson),
-              example: net.responseJson,
+              schema: inferJsonSchema(redactedResponseJson),
+              example: redactedResponseJson,
+            }
+          : redactedSnippet !== undefined
+          ? {
+              description: `HTTP ${net.status || 200}`,
+              example: redactedSnippet,
             }
           : {
-              description: `HTTP ${net.status || 200} response snippet: ${net.responseSnippet || 'OK'}`,
+              description: `HTTP ${net.status || 200}`,
+              example: '—',
             };
 
       const targetMod =
@@ -379,13 +399,19 @@ export function buildFactualCrawlResult(params: BuildFactualCrawlResultParams): 
         targetMod.apis.push({ method: net.method, path: net.path, status: net.status });
       }
 
+      const netOrigin = extractUrlOrigin(net.url);
+      const isThirdParty = Boolean(targetOrigin && netOrigin && netOrigin !== targetOrigin);
+
       extractedApis.push({
         id: epId,
         method: net.method as any,
         path: net.path,
-        controllerPath: net.url,
+        controllerPath: 'Tidak tersedia (black-box)',
+        observedUrl: net.url,
+        hostOrigin: netOrigin || targetOrigin || undefined,
+        isThirdParty,
         lineNumber: 1,
-        handlerName: `${net.method.toLowerCase()}_${net.path.replace(/[^a-zA-Z0-9]/g, '_').replace(/^_+|_+$/g, '') || 'root'}`,
+        handlerName: undefined,
         summary: `Captured ${net.method} request to ${net.path}`,
         description: `Discovered in module "${net.featureModule || targetMod?.moduleName || 'Portal'}" during crawl of ${targetUrl}. Status: ${net.status || 200}. Latency: ${net.latencyMs || 45}ms.`,
         featureModule: net.featureModule || targetMod?.moduleName,
@@ -418,13 +444,16 @@ export function buildFactualCrawlResult(params: BuildFactualCrawlResultParams): 
         id: epId,
         method: isPost ? 'POST' : 'GET',
         path: jsApi.path,
-        controllerPath: 'client-bundle-ast',
+        controllerPath: 'Tidak tersedia (black-box)',
+        observedUrl: `${(targetOrigin || targetUrl).replace(/\/$/, '')}${jsApi.path.startsWith('/') ? jsApi.path : `/${jsApi.path}`}`,
+        hostOrigin: targetOrigin || undefined,
+        isThirdParty: false,
         lineNumber: 1,
-        handlerName: `apiHandler_${jsApi.path.replace(/[^a-zA-Z0-9]/g, '_').replace(/^_+|_+$/g, '')}`,
+        handlerName: undefined,
         summary: `Discovered API path in client bundle: ${jsApi.path}`,
-        description: `Extracted from JS chunk ${jsApi.sourceChunk.split('/').pop()} via regex AST scanning.`,
+        description: `Extracted from JS chunk ${jsApi.sourceChunk.split('/').pop()} via script scanner.`,
         responseSchemas: {
-          200: { description: 'Successful JSON response' },
+          200: { description: 'HTTP 200', example: '—' },
         },
         linkedTestCaseIds: [`TC-${String(extractedApis.length + 1).padStart(3, '0')}`],
         linkedRequirementId: 'REQ-US-01',
@@ -456,13 +485,17 @@ export function buildFactualCrawlResult(params: BuildFactualCrawlResultParams): 
               example: inp.validationAttrs?.placeholder || 'test',
             };
           }
+          const formOrigin = extractUrlOrigin(form.action) || targetOrigin || '';
           extractedApis.push({
             id: epId,
             method: form.method as any,
             path: actionPath,
-            controllerPath: `form:${form.formId}`,
+            controllerPath: 'Tidak tersedia (black-box)',
+            observedUrl: form.action?.startsWith('http') ? form.action : `${targetUrl.replace(/\/$/, '')}${actionPath.startsWith('/') ? actionPath : `/${actionPath}`}`,
+            hostOrigin: formOrigin || undefined,
+            isThirdParty: Boolean(targetOrigin && formOrigin && formOrigin !== targetOrigin),
             lineNumber: 1,
-            handlerName: `submit_${form.formId.replace(/[^a-zA-Z0-9]/g, '_')}`,
+            handlerName: undefined,
             summary: `Form submission endpoint for ${form.formId}`,
             description: `Discovered from HTML <form action="${form.action}"> on ${targetUrl}`,
             requestBodySchema: {
@@ -471,8 +504,8 @@ export function buildFactualCrawlResult(params: BuildFactualCrawlResultParams): 
               required: form.inputs.filter((i) => i.required).map((i) => i.name),
             },
             responseSchemas: {
-              200: { description: 'Form submission processed' },
-              400: { description: 'Validation rejection' },
+              200: { description: 'HTTP 200', example: '—' },
+              400: { description: 'HTTP 400', example: '—' },
             },
             linkedTestCaseIds: [`TC-${String(extractedApis.length + 1).padStart(3, '0')}`],
             linkedRequirementId: 'REQ-US-01',
@@ -490,13 +523,16 @@ export function buildFactualCrawlResult(params: BuildFactualCrawlResultParams): 
             id: epId,
             method: 'GET',
             path: pagePath,
-            controllerPath: `${targetUrl}${pagePath.replace(/^\//, '')}`,
+            controllerPath: 'Tidak tersedia (black-box)',
+            observedUrl: `${targetUrl.replace(/\/$/, '')}${pagePath.startsWith('/') ? pagePath : `/${pagePath}`}`,
+            hostOrigin: targetOrigin || undefined,
+            isThirdParty: false,
             lineNumber: 1,
-            handlerName: `get_${pagePath.replace(/[^a-zA-Z0-9]/g, '_') || 'root'}`,
+            handlerName: undefined,
             summary: `Page route ${pagePath} on ${appName}`,
             description: `Discovered from live navigation on ${targetUrl}`,
             responseSchemas: {
-              200: { description: 'HTML document returned' },
+              200: { description: 'HTML document returned', example: '—' },
             },
             linkedTestCaseIds: [`TC-${String(extractedApis.length + 1).padStart(3, '0')}`],
             linkedRequirementId: resolveStoryId(undefined, pagePath),
@@ -1307,6 +1343,26 @@ Standards Alignment:
               })),
           })),
     scrapedHeadings,
+    executedEngines: [
+      {
+        name: 'Playwright HAR & DOM Crawler',
+        version: 'playwright',
+        executed: true,
+        role: 'Browser Crawl & Network Capture',
+      },
+      {
+        name: 'Client JS Chunk Scanner',
+        version: 'builtin',
+        executed: (params.discoveredJsChunks?.length ?? 0) > 0,
+        role: 'Client Bundle Endpoint Discovery',
+      },
+      {
+        name: 'Repository Static AST Analyzer',
+        version: 'N/A',
+        executed: false,
+        role: 'Requires repository access',
+      },
+    ],
   };
 
   try {

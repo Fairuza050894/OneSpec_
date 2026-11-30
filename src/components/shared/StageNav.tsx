@@ -81,6 +81,8 @@ function hasLiveDbOrStaticSource(state: CompiledSdlcState): boolean {
       (ep) =>
         Boolean(ep.controllerPath) &&
         !/^https?:\/\//i.test(ep.controllerPath) &&
+        !/black-box|tidak tersedia|not available|^form:/i.test(ep.controllerPath) &&
+        ep.controllerPath !== 'routes.ts' &&
         ep.controllerPath !== 'client-bundle-ast' &&
         ep.controllerPath !== 'crawler-inference'
     )

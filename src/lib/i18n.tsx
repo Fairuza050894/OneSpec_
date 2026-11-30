@@ -266,6 +266,13 @@ export interface StudioCopy {
     executeDiscovery: string;
     launchGuided: string;
     errStagingUrl: string;
+    targetApisLabel: string;
+    thirdPartyApisLabel: string;
+    blackBoxSourceLabel: string;
+    enginesLabel: string;
+    filterAllApis: string;
+    filterTargetApis: string;
+    filterThirdPartyApis: string;
   };
   step06: {
     title: string;
@@ -362,6 +369,9 @@ export interface StudioCopy {
     tabMerkle: string;
     tabAuditReport: string;
     exportBinder: string;
+    sealTitle: string;
+    sealTooltip: string;
+    sealScopeTag: string;
   };
   step09: {
     title: string;
@@ -718,6 +728,13 @@ export const EN_COPY: StudioCopy = {
     executeDiscovery: 'Execute Auto-Discovery',
     launchGuided: 'Launch Guided Browser',
     errStagingUrl: 'Enter a staging or target URL before launching the guided browser.',
+    targetApisLabel: 'Target-owned',
+    thirdPartyApisLabel: 'Third-party',
+    blackBoxSourceLabel: 'Not available (black-box)',
+    enginesLabel: 'Engine',
+    filterAllApis: 'All',
+    filterTargetApis: 'Target',
+    filterThirdPartyApis: '3rd-Party',
   },
   step06: {
     title: '06. Spec-to-Code Gap Auditor',
@@ -814,6 +831,9 @@ export const EN_COPY: StudioCopy = {
     tabMerkle: 'Merkle Tree Vault',
     tabAuditReport: 'Audit Report (.md)',
     exportBinder: 'Export Binder',
+    sealTitle: 'Integrity seal (self-signed, local key)',
+    sealTooltip: 'Local signature proof, not third-party non-repudiation.',
+    sealScopeTag: 'Self-signed ECDSA · Local key only',
   },
   step09: {
     title: '09. OWASP API Top 10 Security & DAST Auditor',
@@ -1170,6 +1190,13 @@ export const ID_COPY: StudioCopy = {
     executeDiscovery: 'Jalankan Penemuan Otomatis',
     launchGuided: 'Buka Browser Terpandu',
     errStagingUrl: 'Masukkan URL staging atau target sebelum membuka browser terpandu.',
+    targetApisLabel: 'Milik target',
+    thirdPartyApisLabel: 'Pihak ketiga',
+    blackBoxSourceLabel: 'Tidak tersedia (black-box)',
+    enginesLabel: 'Engine',
+    filterAllApis: 'Semua',
+    filterTargetApis: 'Target',
+    filterThirdPartyApis: 'Pihak ke-3',
   },
   step06: {
     title: '06. Auditor Kesenjangan Spesifikasi vs Kode',
@@ -1266,6 +1293,9 @@ export const ID_COPY: StudioCopy = {
     tabMerkle: 'Brankas Pohon Merkle',
     tabAuditReport: 'Laporan Audit (.md)',
     exportBinder: 'Ekspor Berkas',
+    sealTitle: 'Segel integritas (self-signed, kunci lokal)',
+    sealTooltip: 'Bukti tanda tangan lokal, bukan non-repudiation pihak ketiga',
+    sealScopeTag: 'Self-signed ECDSA · Kunci lokal',
   },
   step09: {
     title: '09. Auditor Keamanan & DAST OWASP API Top 10',

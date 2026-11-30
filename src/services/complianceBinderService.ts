@@ -255,7 +255,7 @@ export class ComplianceBinderService {
         controlId: 'POJK-03',
         framework: 'POJK_BI',
         clauseReference: 'POJK 11/POJK.03/2022 Pasal 28 — Jejak Audit (Audit Trail)',
-        title: 'Pencatatan Log Transaksi Lengkap & Tak Dapat Diubah (Non-Repudiation)',
+        title: 'Pencatatan Log Transaksi Lengkap & Tahan Ubah (Tamper-Evident Audit Log)',
         requirementStatement: 'Sistem wajib menyediakan pencatatan jejak audit (audit log) atas setiap aktivitas perubahan data finansial dan identitas pengguna.',
         mappedArtifacts: {
           ...(databaseTables.find((t) => t.tableName.toLowerCase().includes('audit'))?.tableName
@@ -452,7 +452,8 @@ export class ComplianceBinderService {
 **Standard Governing Frameworks:** UU PDP No. 27/2022, POJK 11/POJK.03/2022, PADG PBI No. 23/2021, ISO/IEC 27001:2022 (A.8), & PCI-DSS v4.0
 **Target Identifier:** \`${targetUrl}\`
 **Audited At:** ${scorecard.auditCryptographicSignature.timestamp}
-**Cryptographic Integrity Seal:** \`${scorecard.auditCryptographicSignature.digestSha256}\`
+**Segel Integritas (Self-Signed, Kunci Lokal):** \`${scorecard.auditCryptographicSignature.digestSha256}\`
+**Catatan Segel:** Bukti tanda tangan lokal (kunci lokal self-signed), bukan non-repudiation pihak ketiga.
 **ECDSA Public Key Fingerprint:** \`${scorecard.auditCryptographicSignature.publicKeyFingerprint || 'N/A'}\`
 **Overall Audit Compliance Score:** **${scorecard.overallComplianceRate}%** (${scorecard.compliantCount}/${scorecard.totalControlsAudited} Controls Fully Satisfied)
 

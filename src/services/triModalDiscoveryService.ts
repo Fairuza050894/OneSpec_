@@ -175,6 +175,14 @@ export class TriModalDiscoveryService {
         openApiSpec,
         databaseTables,
         domTraceability,
+        executedEngines: [
+          {
+            name: 'morluto/rea',
+            version: '6.8.0',
+            executed: true,
+            role: 'Git Repository Static AST Analyzer',
+          },
+        ],
       };
 
       // 5. Build full BlindCrawlResult and pass through synthesizeFullSdlcFromCrawl so Steps 01..07 all update!
@@ -356,6 +364,14 @@ export class TriModalDiscoveryService {
       openApiSpec,
       databaseTables,
       domTraceability,
+      executedEngines: [
+        {
+          name: 'morluto/rea',
+          version: '6.8.0',
+          executed: true,
+          role: 'Local Workspace Static AST Analyzer',
+        },
+      ],
     };
 
     const localInputNames = baseAnalysis.domSelectors?.map((s) => s.testId).filter(Boolean) as string[] || [];

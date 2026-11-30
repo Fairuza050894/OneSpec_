@@ -162,7 +162,7 @@ export function ExportBundleDropdown({
                 <Archive className="w-3.5 h-3.5 text-zinc-400 group-hover:text-zinc-200" strokeWidth={1.5} />
                 <span>Unified Bundle (.zip)</span>
               </div>
-              <span className="text-xs text-zinc-400 font-mono">17 Files</span>
+              <span className="text-xs text-zinc-400 font-mono">10 Files</span>
             </a>
           )}
 
@@ -210,6 +210,20 @@ export function ExportBundleDropdown({
             </div>
             <span className="text-xs text-zinc-400 font-mono">ISO 26514</span>
           </button>
+
+          <a
+            href={`/api/sdlc/automation-bundle?format=iso-conformance${projectParam}`}
+            download="ISO_CONFORMANCE_STATEMENT.md"
+            onClick={() => setIsOpen(false)}
+            className="flex items-center justify-between px-2.5 py-1.5 rounded-[4px] hover:bg-white/[0.06] text-zinc-200 transition-colors cursor-pointer group"
+            title={locale === 'id' ? 'Pernyataan Ruang Lingkup Kesesuaian Standar ISO & Tindakan Manusia' : 'ISO Conformance Scope & Required Human Actions Statement'}
+          >
+            <div className="flex items-center gap-2">
+              <FileText className="w-3.5 h-3.5 text-zinc-400 group-hover:text-zinc-200" strokeWidth={1.5} />
+              <span>{locale === 'id' ? 'Pernyataan ISO (.md)' : 'ISO Statement (.md)'}</span>
+            </div>
+            <span className="text-xs text-zinc-400 font-mono">{locale === 'id' ? 'Ruang Lingkup ISO' : 'ISO Scope'}</span>
+          </a>
 
           <div className="h-px bg-white/[0.06] my-1" />
 

@@ -767,7 +767,15 @@ export interface BlindCrawlResult {
     jwtClaims?: Record<string, any>;
     storageSource?: 'localStorage' | 'sessionStorage' | 'pinia' | 'vuex' | 'nuxt' | 'next' | 'inertia' | string;
   };
+  executedEngines?: ExecutedEngineRecord[];
   systemIr?: import('./systemIr').SystemIR;
+}
+
+export interface ExecutedEngineRecord {
+  name: string;
+  version: string;
+  executed: boolean;
+  role?: string;
 }
 export interface GitDiscoveryConfig {
   repositoryUrl: string;
@@ -790,6 +798,9 @@ export interface DiscoveredApiEndpoint {
   method: 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH';
   path: string;
   controllerPath: string;
+  observedUrl?: string;
+  hostOrigin?: string;
+  isThirdParty?: boolean;
   lineNumber: number;
   handlerName?: string;
   summary: string;
@@ -857,6 +868,7 @@ export interface TriModalDiscoveryResult {
   databaseTables: DatabaseErdTable[];
   dbProvenance?: DbSchemaProvenance;
   domTraceability: DomTraceabilityBinding[];
+  executedEngines?: ExecutedEngineRecord[];
 }
 
 /* =========================================================================

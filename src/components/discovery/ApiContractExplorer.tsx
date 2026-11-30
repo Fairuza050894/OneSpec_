@@ -18,7 +18,15 @@ import {
   RotateCw,
   AlertTriangle,
 } from 'lucide-react';
-import type { DiscoveredApiEndpoint } from '@/types/sdlc';
+import type { DiscoveredApiEndpoint, ExecutedEngineRecord } from '@/types/sdlc';
+import { canonicalizeAndReindexEndpoints } from '@/lib/endpointCanonicalizer';
+import { getTranslation } from '@/lib/i18n';
+import {
+  classifyApiOwnership,
+  formatExecutedEnginesSummary,
+  isBlackBoxApiEndpoint,
+  redactSensitiveSample,
+} from '@/lib/apiDiscoveryMetadata';
 
 // Dynamic import of Scalar to prevent SSR issues
 const ApiReferenceReact = dynamic(
@@ -37,6 +45,9 @@ interface ApiContractExplorerProps {
   endpoints: DiscoveredApiEndpoint[];
   openApiSpec: Record<string, unknown>;
   targetUrl?: string;
+  locale?: 'en' | 'id';
+  mode?: string;
+  executedEngines?: ExecutedEngineRecord[];
   onEndpointSelect?: (endpoint: DiscoveredApiEndpoint) => void;
   onAppendLog?: (msg: string) => void;
   selectedEndpointId?: string;
@@ -46,14 +57,29 @@ export function ApiContractExplorer({
   endpoints,
   openApiSpec,
   targetUrl = 'http://127.0.0.1:3000',
+  locale = 'id',
+  mode,
+  executedEngines,
   onEndpointSelect,
   onAppendLog,
   selectedEndpointId,
 }: ApiContractExplorerProps) {
+  const copy = getTranslation(locale);
+  // Defensive deduplication, canonicalization & target vs 3rd-party host classification
+  const ownershipSummary = React.useMemo(() => {
+    return classifyApiOwnership(canonicalizeAndReindexEndpoints(endpoints || []), targetUrl);
+  }, [endpoints, targetUrl]);
+  const safeEndpoints = ownershipSummary.classifiedEndpoints;
+  const [ownershipFilter, setOwnershipFilter] = useState<'ALL' | 'TARGET' | 'THIRD_PARTY'>('ALL');
+  const activeEnginesFooter = React.useMemo(
+    () => formatExecutedEnginesSummary(executedEngines, mode),
+    [executedEngines, mode]
+  );
+
   const [viewMode, setViewMode] = useState<'SPLIT_INSPECTOR' | 'SCALAR_VIEW' | 'RAW_SPEC'>('SPLIT_INSPECTOR');
   const [searchQuery, setSearchQuery] = useState('');
   const [activeEndpointId, setActiveEndpointId] = useState<string>(
-    selectedEndpointId || endpoints[0]?.id || 'EP-001'
+    selectedEndpointId || safeEndpoints[0]?.id || 'EP-01'
   );
   const [copiedSpec, setCopiedSpec] = useState(false);
 
@@ -77,7 +103,7 @@ export function ApiContractExplorer({
     }
   }, [selectedEndpointId]);
 
-  const activeEndpoint = endpoints.find((ep) => ep.id === activeEndpointId) || endpoints[0];
+  const activeEndpoint = safeEndpoints.find((ep) => ep.id === activeEndpointId) || safeEndpoints[0];
 
   useEffect(() => {
     setSandboxResponse(null);
@@ -126,13 +152,19 @@ export function ApiContractExplorer({
       setIsSendingReq(false);
     }
   };
-  const filteredEndpoints = endpoints.filter(
-    (ep) =>
+  const filteredEndpoints = safeEndpoints.filter((ep) => {
+    if (ownershipFilter === 'TARGET' && ep.isThirdParty) return false;
+    if (ownershipFilter === 'THIRD_PARTY' && !ep.isThirdParty) return false;
+    const ctrlDisplay = isBlackBoxApiEndpoint(ep, mode)
+      ? copy.step05.blackBoxSourceLabel
+      : ep.controllerPath;
+    return (
       ep.path.toLowerCase().includes(searchQuery.toLowerCase()) ||
       ep.summary.toLowerCase().includes(searchQuery.toLowerCase()) ||
       ep.method.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      ep.controllerPath.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+      ctrlDisplay.toLowerCase().includes(searchQuery.toLowerCase())
+    );
+  });
 
   const getMethodBadgeClass = (method: string) => {
     switch (method.toUpperCase()) {
@@ -205,9 +237,15 @@ export function ApiContractExplorer({
             </button>
           </div>
 
-          <span className="text-xs text-[#707070] tabular-nums">
-            {endpoints.length} Endpoints Discovered
-          </span>
+          <div className="flex items-center gap-2 text-xs text-[#707070] tabular-nums">
+            <span>{safeEndpoints.length} Endpoints</span>
+            <span className="px-1.5 py-0.5 rounded-[2px] bg-[#059669]/15 text-[#10B981]">
+              {copy.step05.targetApisLabel}: {ownershipSummary.firstPartyCount}
+            </span>
+            <span className="px-1.5 py-0.5 rounded-[2px] bg-[#D97706]/15 text-[#F59E0B]">
+              {copy.step05.thirdPartyApisLabel}: {ownershipSummary.thirdPartyCount}
+            </span>
+          </div>
         </div>
 
         <div className="flex items-center gap-1.5">
@@ -236,7 +274,7 @@ export function ApiContractExplorer({
           <div className="w-full h-full grid grid-cols-12 divide-x divide-[#22262E]">
             {/* Left Column: Discovered Endpoints Master List */}
             <div className="col-span-5 flex flex-col bg-[#0E1015] overflow-hidden">
-              <div className="p-2 border-b border-[#22262E] bg-[#16191F]">
+              <div className="p-2 border-b border-[#22262E] bg-[#16191F] space-y-1.5">
                 <div className="flex items-center gap-1.5 bg-[#0B0C0E] border border-[#22262E] px-2 py-1 rounded-[2px]">
                   <Search className="h-3 w-3 text-[#707070]" />
                   <input
@@ -247,14 +285,35 @@ export function ApiContractExplorer({
                     className="bg-transparent border-none outline-none text-[#EDEDED] text-[11px] w-full font-mono"
                   />
                 </div>
+                <div className="flex items-center gap-1 text-xs">
+                  {(['ALL', 'TARGET', 'THIRD_PARTY'] as const).map((f) => (
+                    <button
+                      key={f}
+                      type="button"
+                      onClick={() => setOwnershipFilter(f)}
+                      className={`px-2 py-0.5 rounded-[2px] border cursor-pointer ${
+                        ownershipFilter === f
+                          ? 'bg-[#2563EB]/20 border-[#3B82F6] text-[#93C5FD] font-bold'
+                          : 'bg-[#0B0C0E] border-[#22262E] text-[#707070] hover:text-[#EDEDED]'
+                      }`}
+                    >
+                      {f === 'ALL'
+                        ? `${copy.step05.filterAllApis} (${safeEndpoints.length})`
+                        : f === 'TARGET'
+                        ? `${copy.step05.filterTargetApis} (${ownershipSummary.firstPartyCount})`
+                        : `${copy.step05.filterThirdPartyApis} (${ownershipSummary.thirdPartyCount})`}
+                    </button>
+                  ))}
+                </div>
               </div>
 
               <div className="flex-1 overflow-y-auto divide-y divide-[#22262E]">
-                {filteredEndpoints.map((ep) => {
+                {filteredEndpoints.map((ep, idx) => {
                   const isSelected = ep.id === activeEndpoint?.id;
+                  const itemKey = `${ep.id}::${ep.method}::${ep.path}::${idx}`;
                   return (
                     <div
-                      key={ep.id}
+                      key={itemKey}
                       onClick={() => {
                         setActiveEndpointId(ep.id);
                         onEndpointSelect?.(ep);
@@ -286,10 +345,29 @@ export function ApiContractExplorer({
                       </div>
 
                       <div className="flex items-center justify-between text-xs text-[#707070]">
-                        <span className="truncate max-w-[200px]" title={ep.controllerPath}>
-                          <code>{ep.controllerPath}:{ep.lineNumber}</code>
+                        <span
+                          className="truncate max-w-[200px]"
+                          title={
+                            isBlackBoxApiEndpoint(ep, mode)
+                              ? copy.step05.blackBoxSourceLabel
+                              : ep.controllerPath
+                          }
+                        >
+                          <code>
+                            {isBlackBoxApiEndpoint(ep, mode)
+                              ? copy.step05.blackBoxSourceLabel
+                              : `${ep.controllerPath}:${ep.lineNumber}`}
+                          </code>
                         </span>
                         <div className="flex items-center gap-1">
+                          {ep.isThirdParty && (
+                            <span
+                              className="badge-tag px-1 py-0.2 bg-[#D97706]/15 text-[#F59E0B] border border-[#F59E0B]/30 text-xs font-bold"
+                              title={ep.hostOrigin || copy.step05.thirdPartyApisLabel}
+                            >
+                              {copy.step05.filterThirdPartyApis}
+                            </span>
+                          )}
                           {ep.linkedTestCaseIds?.slice(0, 50).map((tc) => (
                             <span
                               key={tc}
@@ -348,13 +426,17 @@ export function ApiContractExplorer({
                       <div>
                         <span className="text-[#707070]">Controller Source: </span>
                         <code className="text-[#3B82F6] font-bold">
-                          {activeEndpoint.controllerPath}:{activeEndpoint.lineNumber}
+                          {isBlackBoxApiEndpoint(activeEndpoint, mode)
+                            ? copy.step05.blackBoxSourceLabel
+                            : `${activeEndpoint.controllerPath}:${activeEndpoint.lineNumber}`}
                         </code>
                       </div>
                       <div>
                         <span className="text-[#707070]">Handler Symbol: </span>
                         <code className="text-[#EDEDED]">
-                          {activeEndpoint.handlerName || 'anonymousHandler'}
+                          {isBlackBoxApiEndpoint(activeEndpoint, mode)
+                            ? '—'
+                            : activeEndpoint.handlerName || '—'}
                         </code>
                       </div>
                       <div>
@@ -520,7 +602,21 @@ export function ApiContractExplorer({
                                 </div>
                               </div>
                               <pre className="text-xs text-[#A1A1A1] bg-[#111317] p-2 border border-[#22262E] rounded-[2px] overflow-x-auto">
-                                {JSON.stringify(schema.schema || schema, null, 2)}
+                                {(() => {
+                                  const rawDesc = typeof schema?.description === 'string' ? schema.description : '';
+                                  const isLegacyOkSnippet = /response snippet:\s*OK\s*$/i.test(rawDesc);
+                                  if (schema?.example !== undefined && schema.example !== '—') {
+                                    const redacted = redactSensitiveSample(schema.example);
+                                    return typeof redacted === 'string' ? redacted : JSON.stringify(redacted, null, 2);
+                                  }
+                                  if (schema?.schema) {
+                                    return JSON.stringify(redactSensitiveSample(schema.schema), null, 2);
+                                  }
+                                  if (isLegacyOkSnippet) {
+                                    return '—';
+                                  }
+                                  return '—';
+                                })()}
                               </pre>
                             </div>
                           );
@@ -566,10 +662,15 @@ export function ApiContractExplorer({
       {/* Footer */}
       <div className="h-[24px] bg-[#16191F] border-t border-[#22262E] px-3 flex items-center justify-between text-xs font-mono text-[#707070] shrink-0">
         <div className="flex items-center gap-3">
-          <span>Engine: <strong className="text-[#EDEDED]">morluto/rea static AST &amp; Playwright HAR</strong></span>
+          <span>
+            {copy.step05.enginesLabel}: <strong className="text-[#EDEDED]">{activeEnginesFooter}</strong>
+          </span>
           <span>Spec: <strong className="text-[#059669]">OpenAPI 3.1.0 Validated</strong></span>
         </div>
         <div className="flex items-center gap-2">
+          <span>
+            {copy.step05.targetApisLabel}: {ownershipSummary.firstPartyCount} · {copy.step05.thirdPartyApisLabel}: {ownershipSummary.thirdPartyCount}
+          </span>
           <span>Target: <code className="text-[#A1A1A1]">{String((openApiSpec.servers as any)?.[0]?.url || '127.0.0.1:8080')}</code></span>
         </div>
       </div>
