@@ -96,7 +96,7 @@ function normalizeManualImgSrc(raw?: string | null, fallback = ''): string {
     }
     return s;
   }
-  if (s.startsWith('blob:') || s.startsWith('http://') || s.startsWith('https://')) {
+  if ((s.startsWith('/') && !s.startsWith('//')) || s.startsWith('blob:') || s.startsWith('http://') || s.startsWith('https://')) {
     return s;
   }
   return fallback;
@@ -2149,12 +2149,13 @@ export function UniversalKnowledgeGraphWorkbench({
                       {displayedBook1Manuals.map((guide, idx) => {
                         const manual = guide.iso26514Manual;
                         const rawShot = guide.screenshotDataUrl || manual?.screenshotDataUrl;
+                        const normalizedShot = normalizeManualImgSrc(rawShot);
                         const hasValidCapture =
-                          typeof rawShot === 'string' &&
-                          (rawShot.startsWith('/api/manual-assets/') ||
-                            (/^data:image\/(?:png|jpeg|jpg|webp);base64,/i.test(rawShot) && rawShot.length > 2500)) &&
-                          !isBlankOrMissingScreenshot(rawShot);
-                        const screenshotSrc = hasValidCapture ? rawShot : '';
+                          normalizedShot.length > 0 &&
+                          (normalizedShot.startsWith('/api/manual-assets/') ||
+                            (/^data:image\/(?:png|jpeg|jpg|webp);base64,/i.test(normalizedShot) && normalizedShot.length > 2500)) &&
+                          !isBlankOrMissingScreenshot(normalizedShot);
+                        const screenshotSrc = hasValidCapture ? normalizedShot : null;
                         return (
                           <div key={`${guide.routePath}-${idx}`} className="p-4 bg-[#111317] border border-[#22262E] rounded-[4px] space-y-3.5">
                             {/* Module Header & Status */}
@@ -2184,7 +2185,7 @@ export function UniversalKnowledgeGraphWorkbench({
                               const activePins: VisualCalloutPinItem[] =
                                 draftPinsByRoute[guide.routePath] || manual?.visualCalloutPins || [];
                               const isEditingThis = editingPinRoute === guide.routePath;
-                              const isImageBroken = Boolean(brokenBook1Routes[guide.routePath]) || !hasValidCapture;
+                              const isImageBroken = Boolean(brokenBook1Routes[guide.routePath]) || !hasValidCapture || !screenshotSrc;
                               const isImageLoaded = Boolean(loadedBook1Routes[guide.routePath]) && !isImageBroken;
 
                               if (isImageBroken) {
@@ -2336,7 +2337,7 @@ export function UniversalKnowledgeGraphWorkbench({
                                     }`}
                                   >
                                     <img
-                                      src={normalizeManualImgSrc(screenshotSrc)}
+                                      src={screenshotSrc || undefined}
                                       alt={guide.moduleName}
                                       className="w-full min-h-[260px] bg-slate-950 object-contain block pointer-events-none"
                                       onLoad={() => {

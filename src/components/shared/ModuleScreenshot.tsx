@@ -78,7 +78,7 @@ export function ModuleScreenshot({
   return (
     <div className="relative w-full min-h-[260px] bg-slate-950 flex items-center justify-center">
       <img
-        src={resolvedSrc}
+        src={resolvedSrc && resolvedSrc.trim() ? resolvedSrc : undefined}
         alt={alt}
         title={title}
         data-screenshot-source={usedBlueprint ? 'blueprint' : 'capture'}

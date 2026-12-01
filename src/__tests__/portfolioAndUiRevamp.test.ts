@@ -331,27 +331,28 @@ test('V3-17: Step 01 defaults, Design Tokens, RTM Grouping + Humanized Categorie
 
   // 5. Step 12 Book 1 missing/broken image renders EmptyState with Re-Capture Screenshots and hides pins
   const baseMod = st.discoveredFeatureModules![0]!;
+  const baseIsoManual = {
+    moduleId: 'MOD-01',
+    moduleName: 'Shipments',
+    routePath: '/shipments',
+    screenshotDataUrl: undefined as string | undefined,
+    visualCalloutPins: [{ calloutNumber: 1, label: 'Filter', kind: 'FILTER', xPercent: 20, yPercent: 20, summary: 'Filter' }],
+    section1_OverviewAndPurpose: { heading: 'Overview', purposeSummary: 'S', targetUsers: 'Ops', displayedBusinessData: 'Rows' },
+    section2_AccessAndNavigation: { heading: 'Nav', navigationPath: 'Sidebar', accessRole: 'Ops' },
+    section3_ButtonsAndIconsDictionary: { heading: 'Buttons', buttons: [] },
+    section4_SearchAndFiltersDictionary: { heading: 'Filters', filters: [] },
+    section5_TabsAndSubViewsDictionary: { heading: 'Tabs', subTabs: [] },
+    section6_StepByStepSops: { heading: 'SOP', happyPathSops: [] },
+    section7_DataValidationRulesAndErrors: { heading: 'Validation', fieldConstraints: [] },
+    section8_BusinessGlossaryAndFaq: { heading: 'Glossary', terms: [] },
+    section9_CrossSystemDependencies: { heading: 'Deps', summary: '', apiEndpoints: [] },
+  };
   const stNoShot = makeMinimalState({
     discoveredFeatureModules: [
       {
         ...baseMod,
         screenshotDataUrl: undefined,
-        iso26514Manual: {
-          moduleId: 'MOD-01',
-          moduleName: 'Shipments',
-          routePath: '/shipments',
-          screenshotDataUrl: undefined,
-          visualCalloutPins: [{ calloutNumber: 1, label: 'Filter', kind: 'FILTER', xPercent: 20, yPercent: 20, summary: 'Filter' }],
-          section1_OverviewAndPurpose: { heading: 'Overview', purposeSummary: 'S', targetUsers: 'Ops', displayedBusinessData: 'Rows' },
-          section2_AccessAndNavigation: { heading: 'Nav', navigationPath: 'Sidebar', accessRole: 'Ops' },
-          section3_ButtonsAndIconsDictionary: { heading: 'Buttons', buttons: [] },
-          section4_SearchAndFiltersDictionary: { heading: 'Filters', filters: [] },
-          section5_TabsAndSubViewsDictionary: { heading: 'Tabs', subTabs: [] },
-          section6_StepByStepSops: { heading: 'SOP', happyPathSops: [] },
-          section7_DataValidationRulesAndErrors: { heading: 'Validation', fieldConstraints: [] },
-          section8_BusinessGlossaryAndFaq: { heading: 'Glossary', terms: [] },
-          section9_CrossSystemDependencies: { heading: 'Deps', summary: '', apiEndpoints: [] },
-        },
+        iso26514Manual: baseIsoManual,
       } as unknown as NonNullable<CompiledSdlcState['discoveredFeatureModules']>[number],
     ],
   });
@@ -377,6 +378,43 @@ test('V3-17: Step 01 defaults, Design Tokens, RTM Grouping + Humanized Categorie
   assert.ok(book1Html.includes('data-testid="empty-state"'));
   assert.ok(book1Html.includes('Re-Capture Screenshots') || book1Html.includes('Potret Ulang Screenshot'));
   assert.ok(!book1Html.includes('data-callout-pin="true"'), 'Pins must stay hidden when Book 1 screenshot is missing/broken');
+  assert.ok(!book1Html.includes('src=""'), 'Empty image src attribute must never be rendered');
+
+  const stAssetShot = makeMinimalState({
+    discoveredFeatureModules: [
+      {
+        ...baseMod,
+        screenshotDataUrl: '/api/manual-assets/demo/shipments.png',
+        iso26514Manual: {
+          ...baseIsoManual,
+          screenshotDataUrl: '/api/manual-assets/demo/shipments.png',
+        },
+      } as unknown as NonNullable<CompiledSdlcState['discoveredFeatureModules']>[number],
+    ],
+  });
+  const book1AssetHtml = renderToStaticMarkup(
+    React.createElement(
+      StudioLocaleProvider,
+      null,
+      React.createElement(UniversalKnowledgeGraphWorkbench, {
+        appName: stAssetShot.appName,
+        targetUrl: stAssetShot.targetUrl,
+        apiEndpoints: stAssetShot.discoveryResult!.apiEndpoints,
+        databaseTables: [],
+        validationRules: [],
+        businessRules: [],
+        rtmRows: stAssetShot.rtmRows,
+        discoveredFeatureModules: stAssetShot.discoveredFeatureModules,
+        compiledState: stAssetShot,
+        initialTab: 'AZ_LIBRARY',
+      })
+    )
+  );
+  assert.ok(
+    book1AssetHtml.includes('src="/api/manual-assets/demo/shipments.png"'),
+    'Externalized /api/manual-assets/... screenshot URLs must survive normalizeManualImgSrc without emptying src'
+  );
+  assert.ok(!book1AssetHtml.includes('src=""'), 'Externalized screenshot render must never produce src=""');
 });
 
 test('V3-17 Responsive Playwright Check (1280 / 1440 / 1920): Zero clipped tabs or sub-12px computed fonts', async () => {

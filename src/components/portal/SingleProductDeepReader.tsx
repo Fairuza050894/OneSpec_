@@ -151,7 +151,7 @@ export function ModuleVisualViewer({
   return (
     <div className="relative w-full min-h-[260px] overflow-hidden rounded-[2px] border border-[#22262E] bg-slate-950 flex items-center justify-center">
       <img
-        src={screenshotSrc as string}
+        src={screenshotSrc && screenshotSrc.trim() ? screenshotSrc : undefined}
         alt={moduleName}
         className="w-full min-h-[260px] bg-slate-950 object-contain block"
         onLoad={() => {
