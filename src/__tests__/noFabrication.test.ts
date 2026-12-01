@@ -349,6 +349,110 @@ test('V4-P0: liveMultiToolExecutorService scopes visual parity to active project
   assert.equal(measuredReport.engine3VisualDomDiff.visualParityPercent, 75);
 });
 
+test('P0-A: sharp pixel diff normalizes different heights, RGB vs RGBA channels, and handles corrupt buffers cleanly', async () => {
+  const sharp = (await import('sharp')).default;
+  const { liveMultiToolExecutorService } = await import('../services/liveMultiToolExecutorService');
+  const { compileGreenfieldFromMoM } = await import('../services/sdlcCompiler');
+
+  const greenfield = compileGreenfieldFromMoM('Sharp Pixel Normalization', '1. Operator inspects dashboard.');
+  const baseModule = greenfield.discoveredFeatureModules?.[0] || {
+    moduleId: 'MOD-01',
+    moduleName: 'Dashboard',
+    toolbarButtons: [],
+    formInputs: [],
+    tables: [],
+  };
+
+  // 1. Different full-page heights: 2x4 (8 pixels) baseline vs 2x2 (4 pixels) current; intersection (0,0,2,2) has 1 changed pixel -> 75% parity
+  const base2x4Raw = Buffer.from([
+    0, 0, 0, 255,   0, 0, 0, 255,
+    0, 0, 0, 255,   0, 0, 0, 255,
+    255, 0, 0, 255, 255, 0, 0, 255,
+    255, 0, 0, 255, 255, 0, 0, 255,
+  ]);
+  const curr2x2Raw = Buffer.from([
+    255, 255, 255, 255, 0, 0, 0, 255,
+    0, 0, 0, 255,       0, 0, 0, 255,
+  ]);
+  const base2x4Png = await sharp(base2x4Raw, { raw: { width: 2, height: 4, channels: 4 } }).png().toBuffer();
+  const curr2x2Png = await sharp(curr2x2Raw, { raw: { width: 2, height: 2, channels: 4 } }).png().toBuffer();
+
+  const heightDiffReport = await liveMultiToolExecutorService.executeInAppMultiToolSuite(
+    {
+      ...greenfield,
+      projectId: 'p0a-height-diff',
+      discoveredFeatureModules: [
+        { ...baseModule, routePath: '/dashboard', screenshotDataUrl: `data:image/png;base64,${curr2x2Png.toString('base64')}` },
+      ],
+      visualBaselineScreenshots: {
+        '/dashboard': `data:image/png;base64,${base2x4Png.toString('base64')}`,
+      },
+    } as any,
+    'p0a-height-diff'
+  );
+  assert.equal(heightDiffReport.engine3VisualDomDiff.status, 'MEASURED_PIXEL_DIFF');
+  assert.equal(heightDiffReport.engine3VisualDomDiff.provenance, 'MEASURED_PIXEL_DIFF');
+  assert.equal(heightDiffReport.engine3VisualDomDiff.totalPixels, 4);
+  assert.equal(heightDiffReport.engine3VisualDomDiff.diffPixels, 1);
+  assert.equal(heightDiffReport.engine3VisualDomDiff.visualParity, 75);
+  assert.deepEqual(heightDiffReport.engine3VisualDomDiff.dimensionDelta, {
+    baseline: { width: 2, height: 4 },
+    current: { width: 2, height: 2 },
+    widthDiff: 0,
+    heightDiff: 2,
+  });
+
+  // 2. 3-channel RGB PNG vs 4-channel RGBA PNG of identical colors -> 100% parity without channel mismatch throw
+  const rgbRaw = Buffer.from([
+    10, 20, 30,  40, 50, 60,
+    70, 80, 90,  100, 110, 120,
+  ]);
+  const rgbaRaw = Buffer.from([
+    10, 20, 30, 255,  40, 50, 60, 255,
+    70, 80, 90, 255,  100, 110, 120, 255,
+  ]);
+  const rgbPng = await sharp(rgbRaw, { raw: { width: 2, height: 2, channels: 3 } }).png().toBuffer();
+  const rgbaPng = await sharp(rgbaRaw, { raw: { width: 2, height: 2, channels: 4 } }).png().toBuffer();
+
+  const channelReport = await liveMultiToolExecutorService.executeInAppMultiToolSuite(
+    {
+      ...greenfield,
+      projectId: 'p0a-channel-norm',
+      discoveredFeatureModules: [
+        { ...baseModule, routePath: '/dashboard', screenshotDataUrl: `data:image/png;base64,${rgbaPng.toString('base64')}` },
+      ],
+      visualBaselineScreenshots: {
+        '/dashboard': `data:image/png;base64,${rgbPng.toString('base64')}`,
+      },
+    } as any,
+    'p0a-channel-norm'
+  );
+  assert.equal(channelReport.engine3VisualDomDiff.status, 'MEASURED_PIXEL_DIFF');
+  assert.equal(channelReport.engine3VisualDomDiff.provenance, 'MEASURED_PIXEL_DIFF');
+  assert.equal(channelReport.engine3VisualDomDiff.diffPixels, 0);
+  assert.equal(channelReport.engine3VisualDomDiff.visualParity, 100);
+
+  // 3. Corrupt image buffer -> status FAILED, visualParity null, explicit reason
+  const corruptShot = `data:image/png;base64,${Buffer.from('corrupt-non-png-bytes').toString('base64')}`;
+  const corruptReport = await liveMultiToolExecutorService.executeInAppMultiToolSuite(
+    {
+      ...greenfield,
+      projectId: 'p0a-corrupt',
+      discoveredFeatureModules: [
+        { ...baseModule, routePath: '/dashboard', screenshotDataUrl: corruptShot },
+      ],
+      visualBaselineScreenshots: {
+        '/dashboard': `data:image/png;base64,${rgbaPng.toString('base64')}`,
+      },
+    } as any,
+    'p0a-corrupt'
+  );
+  assert.equal(corruptReport.engine3VisualDomDiff.status, 'FAILED');
+  assert.equal(corruptReport.engine3VisualDomDiff.visualParity, null);
+  assert.equal(corruptReport.engine3VisualDomDiff.visualParityPercent, null);
+  assert.ok((corruptReport.engine3VisualDomDiff.reason || '').length > 10);
+});
+
 test('V4-P0: Non-Playwright scripts and Runner tool probes tag unexecuted templates as TEMPLATE_UNVALIDATED', async () => {
   const { automationBundleExportService } = await import('../services/automationBundleExportService');
   const { automationSynthesizerService } = await import('../services/automationSynthesizer');

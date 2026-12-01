@@ -596,19 +596,32 @@ export function RunnerTelemetryTab({
         </div>
 
         {/* Engine 03 */}
-        <div className="bg-[#101217] border border-white/[0.07] rounded-lg p-2.5 flex flex-col gap-1.5">
+        <div
+          title={e3?.reason || undefined}
+          className="bg-[#101217] border border-white/[0.07] rounded-lg p-2.5 flex flex-col gap-1.5"
+        >
           <div className="flex items-center justify-between border-b border-white/[0.07] pb-1.5">
             <span className="text-xs font-semibold text-zinc-100 flex items-center gap-1.5 whitespace-nowrap">
               <Layers className="w-3.5 h-3.5 text-purple-400 shrink-0" />
               <span>Visual DOM Diff</span>
             </span>
-            <EvidenceChip
-              provenance={
-                e3?.provenance === 'MEASURED_PIXEL_DIFF' && visualParityPercent !== null
-                  ? 'MEASURED_PIXEL_DIFF'
-                  : 'NOT_RUN'
-              }
-            />
+            {e3?.status === 'FAILED' ? (
+              <span
+                role="status"
+                aria-label={e3?.reason || 'Visual diff failed'}
+                className="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-sans border tracking-wide font-semibold select-none text-rose-300 bg-rose-950/60 border-rose-800/60"
+              >
+                FAILED
+              </span>
+            ) : (
+              <EvidenceChip
+                provenance={
+                  e3?.provenance === 'MEASURED_PIXEL_DIFF' && visualParityPercent !== null
+                    ? 'MEASURED_PIXEL_DIFF'
+                    : 'NOT_RUN'
+                }
+              />
+            )}
           </div>
           <div className="space-y-1">
             <div className="flex items-center justify-between gap-2 text-xs leading-5">

@@ -94,7 +94,7 @@ export interface Engine2ApiBvaFuzzingReport {
 }
 
 export interface Engine3VisualDomDiffReport {
-  status: 'MEASURED_PIXEL_DIFF' | 'NOT_RUN';
+  status: 'MEASURED_PIXEL_DIFF' | 'NOT_RUN' | 'FAILED';
   provenance: 'MEASURED_PIXEL_DIFF' | 'NOT_RUN';
   projectId: string | null;
   baselineSnapshotId: string | null;
@@ -104,6 +104,12 @@ export interface Engine3VisualDomDiffReport {
   buttonInventoryDelta: { added: number; removed: number; unchanged: number };
   sharpImageBufferVerified: boolean;
   imageDimensions?: { width: number; height: number; format: string; channels: number };
+  dimensionDelta?: {
+    baseline: { width: number; height: number };
+    current: { width: number; height: number };
+    widthDiff: number;
+    heightDiff: number;
+  };
   diffPixels?: number;
   totalPixels?: number;
   visualParity: number | null;
@@ -681,7 +687,10 @@ export class LiveMultiToolExecutorService {
           };
         }
       } catch (sharpErr) {
-        console.warn('[LiveMultiToolExecutor] Sharp metadata probe notice:', sharpErr);
+        console.warn(
+          '[LiveMultiToolExecutor] Sharp metadata probe notice:',
+          sharpErr instanceof Error ? sharpErr.message : String(sharpErr)
+        );
       }
     }
 
@@ -742,6 +751,8 @@ export class LiveMultiToolExecutorService {
     let diffPixelsTotal = 0;
     let totalPixelsCompared = 0;
     let comparisonsExecuted = 0;
+    let dimensionDelta: Engine3VisualDomDiffReport['dimensionDelta'];
+    let decodeFailureReason: string | null = null;
 
     for (const [route, currShot] of currentShotsByRoute.entries()) {
       const baseShot = baselineShotsByRoute.get(route);
@@ -753,25 +764,61 @@ export class LiveMultiToolExecutorService {
 
       const baseBuf = this.decodeScreenshotBuffer(baseShot);
       const currBuf = this.decodeScreenshotBuffer(currShot);
-      if (!baseBuf || !currBuf) continue;
+      if (!baseBuf || !currBuf) {
+        decodeFailureReason = 'Unsupported or empty image buffer payload';
+        continue;
+      }
 
       try {
         const baseMeta = await sharp(baseBuf).metadata();
-        const w = baseMeta.width || 0;
-        const h = baseMeta.height || 0;
-        if (w <= 0 || h <= 0) continue;
+        const currMeta = await sharp(currBuf).metadata();
+        const w1 = baseMeta.width || 0;
+        const h1 = baseMeta.height || 0;
+        const w2 = currMeta.width || 0;
+        const h2 = currMeta.height || 0;
+        if (w1 <= 0 || h1 <= 0 || w2 <= 0 || h2 <= 0) {
+          decodeFailureReason = `Invalid decoded image dimensions (${w1}x${h1} vs ${w2}x${h2})`;
+          continue;
+        }
 
-        const basePixels = await sharp(baseBuf).ensureAlpha().raw().toBuffer();
-        const currPixels = await sharp(currBuf)
-          .ensureAlpha()
-          .resize(w, h, { fit: 'fill' })
-          .raw()
-          .toBuffer();
+        const targetW = Math.min(w1, w2);
+        const targetH = Math.min(h1, h2);
+        const routeDimDelta = {
+          baseline: { width: w1, height: h1 },
+          current: { width: w2, height: h2 },
+          widthDiff: Math.abs(w1 - w2),
+          heightDiff: Math.abs(h1 - h2),
+        };
+        if (
+          !dimensionDelta ||
+          routeDimDelta.widthDiff > dimensionDelta.widthDiff ||
+          routeDimDelta.heightDiff > dimensionDelta.heightDiff
+        ) {
+          dimensionDelta = routeDimDelta;
+        }
 
-        const pixelCount = w * h;
+        const basePipeline =
+          w1 !== targetW || h1 !== targetH
+            ? sharp(baseBuf).extract({ left: 0, top: 0, width: targetW, height: targetH })
+            : sharp(baseBuf);
+        const currPipeline =
+          w2 !== targetW || h2 !== targetH
+            ? sharp(currBuf).extract({ left: 0, top: 0, width: targetW, height: targetH })
+            : sharp(currBuf);
+
+        const basePixels = await basePipeline.ensureAlpha().raw().toBuffer();
+        const currPixels = await currPipeline.ensureAlpha().raw().toBuffer();
+
+        const pixelCount = targetW * targetH;
+        const expectedBytes = pixelCount * 4;
+        if (basePixels.length < expectedBytes || currPixels.length < expectedBytes) {
+          decodeFailureReason = `Normalized RGBA byte length mismatch (${basePixels.length}/${currPixels.length} < ${expectedBytes})`;
+          continue;
+        }
+
         let routeDiffPixels = 0;
         const channelThreshold = 16;
-        for (let i = 0; i < pixelCount * 4; i += 4) {
+        for (let i = 0; i < expectedBytes; i += 4) {
           const dr = Math.abs(basePixels[i] - currPixels[i]);
           const dg = Math.abs(basePixels[i + 1] - currPixels[i + 1]);
           const db = Math.abs(basePixels[i + 2] - currPixels[i + 2]);
@@ -789,11 +836,36 @@ export class LiveMultiToolExecutorService {
         totalPixelsCompared += pixelCount;
         comparisonsExecuted++;
       } catch (diffErr) {
-        console.warn('[LiveMultiToolExecutor] Pixel diff failed for route:', route, diffErr);
+        const msg = diffErr instanceof Error ? diffErr.message : String(diffErr);
+        decodeFailureReason = msg || 'Corrupt screenshot image buffer';
+        console.warn('[LiveMultiToolExecutor] Pixel diff failed for route:', route, msg);
       }
     }
 
     if (comparisonsExecuted === 0 || totalPixelsCompared === 0) {
+      if (decodeFailureReason) {
+        return {
+          status: 'FAILED',
+          provenance: 'NOT_RUN',
+          projectId: resolvedProjectId || null,
+          baselineSnapshotId: baselineSnapshot?.snapshotId || (explicitBaselines ? 'EXPLICIT-BASELINE' : null),
+          comparedSnapshotId: comparedSnapshot?.snapshotId || null,
+          modulesChecked: modules.length,
+          visualCalloutPinsShifted: 0,
+          buttonInventoryDelta: {
+            added: addedButtons,
+            removed: removedButtons,
+            unchanged: unchangedButtons,
+          },
+          sharpImageBufferVerified: false,
+          imageDimensions,
+          dimensionDelta,
+          visualParity: null,
+          visualParityPercent: null,
+          reason: `Gagal mendekode gambar untuk diff piksel: ${decodeFailureReason}`,
+        };
+      }
+
       return {
         status: 'NOT_RUN',
         provenance: 'NOT_RUN',
@@ -834,6 +906,7 @@ export class LiveMultiToolExecutorService {
       },
       sharpImageBufferVerified: sharpVerified,
       imageDimensions,
+      dimensionDelta,
       diffPixels: diffPixelsTotal,
       totalPixels: totalPixelsCompared,
       visualParity: measuredParity,
