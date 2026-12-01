@@ -11,6 +11,8 @@ import * as crypto from 'node:crypto';
 import type { CompiledSdlcState } from './sdlcCompiler';
 import type { ReleaseAuditSignatureRecord, ReleaseSignOffCertificate } from '@/types/sdlc';
 import { CURRENT_ENGINE_BUILD_ID } from '@/lib/workspaceCache';
+import { externalizeStateScreenshots } from './assetStoreService';
+import { canonicalizeAndReindexEndpoints } from '@/lib/endpointCanonicalizer';
 
 export interface ReleaseSignOffPrerequisites {
   gateVerdict: 'GO' | 'CONDITIONAL_GO' | 'NO_GO';
@@ -177,6 +179,7 @@ export interface SavedProjectRecord {
   projectName: string;
   targetUrl: string;
   projectType: VaultProjectType;
+  isFixture?: boolean;
   updatedAt: string;
   latestState: CompiledSdlcState;
   snapshots: ProjectHistoricalSnapshot[];
@@ -189,6 +192,7 @@ export interface ProjectIndexEntry {
   projectName: string;
   targetUrl: string;
   projectType: VaultProjectType;
+  isFixture?: boolean;
   updatedAt: string;
   snapshotCount: number;
   latestPassRatePercent: number;
@@ -822,10 +826,12 @@ export class WorkspaceVaultService {
     }
   }
 
-  public listProjects(): ProjectIndexEntry[] {
+  public listProjects(options?: { includeFixtures?: boolean }): ProjectIndexEntry[] {
     this.bootstrapFromLegacyCacheIfEmpty();
     this.compactDuplicateEntries();
-    return this.readIndexFile().sort(
+    const includeFixtures = options?.includeFixtures ?? true;
+    const entries = this.readIndexFile().filter((entry) => includeFixtures || !entry.isFixture);
+    return entries.sort(
       (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
     );
   }
@@ -867,6 +873,7 @@ export class WorkspaceVaultService {
     projectName?: string;
     targetUrl?: string;
     projectType?: VaultProjectType;
+    isFixture?: boolean;
     compiledState: CompiledSdlcState;
     createSnapshot?: boolean;
     versionLabel?: string;
@@ -897,14 +904,18 @@ export class WorkspaceVaultService {
     // Peta screenshot valid dari state sebelumnya berdasarkan rute ternormalisasi
     const prevShotsByRoute = new Map<string, string>();
     const normalizeKey = (r?: string) => (r || '').toLowerCase().replace(/^\/?#\/?/, '/').replace(/\/$/, '') || '/';
+    const isUsableShot = (s?: string): s is string =>
+      typeof s === 'string' &&
+      (s.startsWith('/api/manual-assets/') || (s.startsWith('data:image/') && s.length > 2500));
+
     if (existingRecord?.latestState) {
       for (const m of existingRecord.latestState.discoveredFeatureModules || []) {
-        if (typeof m.screenshotDataUrl === 'string' && m.screenshotDataUrl.startsWith('data:image/') && m.screenshotDataUrl.length > 2500) {
+        if (isUsableShot(m.screenshotDataUrl)) {
           prevShotsByRoute.set(normalizeKey(m.routePath), m.screenshotDataUrl);
         }
       }
       for (const um of (existingRecord.latestState as any).userManuals || []) {
-        if (typeof um.screenshotDataUrl === 'string' && um.screenshotDataUrl.startsWith('data:image/') && um.screenshotDataUrl.length > 2500) {
+        if (isUsableShot(um.screenshotDataUrl)) {
           prevShotsByRoute.set(normalizeKey(um.routePath), um.screenshotDataUrl);
         }
       }
@@ -928,13 +939,12 @@ export class WorkspaceVaultService {
         }
       }
 
-      // Monotonically enrich apiEndpoints
+      // Monotonically enrich and canonicalize apiEndpoints (100% unique EP-xx keys)
       const prevApis = existingRecord.latestState.discoveryResult?.apiEndpoints || (existingRecord.latestState as any).apiEndpoints || [];
       const currApis = compiledState.discoveryResult?.apiEndpoints || (compiledState as any).apiEndpoints || [];
-      const currApiKeys = new Set(currApis.map((a: any) => `${a.method || ''} ${(a.path || a.endpoint || '').toLowerCase()}`));
-      const missingApis = prevApis.filter((a: any) => !currApiKeys.has(`${a.method || ''} ${(a.path || a.endpoint || '').toLowerCase()}`));
-      if (missingApis.length > 0) {
-        const enrichedApis = [...currApis, ...missingApis];
+      const combinedApis = [...currApis, ...prevApis];
+      const enrichedApis = canonicalizeAndReindexEndpoints(combinedApis);
+      if (enrichedApis.length > 0) {
         if (compiledState.discoveryResult) {
           compiledState.discoveryResult.apiEndpoints = enrichedApis;
         }
@@ -967,7 +977,7 @@ export class WorkspaceVaultService {
     // Wariskan screenshot valid ke discoveredFeatureModules & userManuals jika saat ini kosong/tidak valid
     if (compiledState.discoveredFeatureModules) {
       for (const m of compiledState.discoveredFeatureModules) {
-        if (!m.screenshotDataUrl || !m.screenshotDataUrl.startsWith('data:image/') || m.screenshotDataUrl.length < 2500) {
+        if (!isUsableShot(m.screenshotDataUrl)) {
           const inherited = prevShotsByRoute.get(normalizeKey(m.routePath));
           if (inherited) m.screenshotDataUrl = inherited;
         }
@@ -975,7 +985,7 @@ export class WorkspaceVaultService {
     }
     if ((compiledState as any).userManuals) {
       for (const um of (compiledState as any).userManuals) {
-        if (!um.screenshotDataUrl || !um.screenshotDataUrl.startsWith('data:image/') || um.screenshotDataUrl.length < 2500) {
+        if (!isUsableShot(um.screenshotDataUrl)) {
           const inherited = prevShotsByRoute.get(normalizeKey(um.routePath));
           if (inherited) um.screenshotDataUrl = inherited;
         }
@@ -1069,11 +1079,13 @@ export class WorkspaceVaultService {
     }
 
     const updatedAt = new Date().toISOString();
+    const isFixture = params.isFixture ?? existingRecord?.isFixture ?? false;
     const record: SavedProjectRecord = {
       projectId,
       projectName,
       targetUrl,
       projectType,
+      isFixture,
       updatedAt,
       latestState: compiledState,
       snapshots: updatedSnapshots,
@@ -1081,7 +1093,8 @@ export class WorkspaceVaultService {
       auditSignatures: mergedSignatures,
     };
 
-    fs.writeFileSync(projectFilePath, JSON.stringify(record, null, 2), 'utf8');
+    const externalizedRecord = externalizeStateScreenshots(record, projectId);
+    fs.writeFileSync(projectFilePath, JSON.stringify(externalizedRecord, null, 2), 'utf8');
 
     // Sync projects-index.json
     const metrics = this.extractMetricsFromState(compiledState);
@@ -1091,6 +1104,7 @@ export class WorkspaceVaultService {
       projectName,
       targetUrl,
       projectType,
+      isFixture,
       updatedAt,
       snapshotCount: updatedSnapshots.length,
       latestPassRatePercent: metrics.passRatePercent,
@@ -1106,10 +1120,10 @@ export class WorkspaceVaultService {
 
     // Maintain legacy single cache compatibility
     try {
-      fs.writeFileSync(LEGACY_CACHE_FILE_PATH, JSON.stringify(compiledState, null, 2), 'utf8');
+      fs.writeFileSync(LEGACY_CACHE_FILE_PATH, JSON.stringify(externalizedRecord.latestState, null, 2), 'utf8');
     } catch {}
 
-    return record;
+    return externalizedRecord;
   }
 
   public appendAuditSignature(projectId: string, signature: ReleaseAuditSignatureRecord): SavedProjectRecord | null {
@@ -1174,14 +1188,15 @@ export class WorkspaceVaultService {
 
     record.latestState.releaseSignOff = cert;
     record.updatedAt = new Date().toISOString();
+    const externalizedRecord = externalizeStateScreenshots(record, projectId);
     const projectFilePath = path.join(PROJECTS_DIR, `${projectId}.json`);
-    fs.writeFileSync(projectFilePath, JSON.stringify(record, null, 2), 'utf8');
+    fs.writeFileSync(projectFilePath, JSON.stringify(externalizedRecord, null, 2), 'utf8');
 
     try {
-      fs.writeFileSync(LEGACY_CACHE_FILE_PATH, JSON.stringify(record.latestState, null, 2), 'utf8');
+      fs.writeFileSync(LEGACY_CACHE_FILE_PATH, JSON.stringify(externalizedRecord.latestState, null, 2), 'utf8');
     } catch {}
 
-    return record;
+    return externalizedRecord;
   }
 
   /**
@@ -1264,16 +1279,17 @@ export class WorkspaceVaultService {
     record.latestState.releaseSignOff = cert;
     record.updatedAt = new Date().toISOString();
 
+    const externalizedRecord = externalizeStateScreenshots(record, projectId);
     const projectFilePath = path.join(PROJECTS_DIR, `${projectId}.json`);
-    fs.writeFileSync(projectFilePath, JSON.stringify(record, null, 2), 'utf8');
+    fs.writeFileSync(projectFilePath, JSON.stringify(externalizedRecord, null, 2), 'utf8');
 
     try {
-      fs.writeFileSync(LEGACY_CACHE_FILE_PATH, JSON.stringify(record.latestState, null, 2), 'utf8');
+      fs.writeFileSync(LEGACY_CACHE_FILE_PATH, JSON.stringify(externalizedRecord.latestState, null, 2), 'utf8');
     } catch {}
 
     return {
       success: true,
-      record,
+      record: externalizedRecord,
       certificate: cert,
     };
   }

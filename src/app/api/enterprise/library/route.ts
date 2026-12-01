@@ -5,13 +5,14 @@ import { enterpriseLibraryPortalService } from '@/services/enterpriseLibraryPort
 export async function GET(req: NextRequest) {
   try {
     const query = req.nextUrl.searchParams.get('q') || '';
-    const indexEntries = workspaceVaultService.listProjects();
+    const includeFixtures = req.nextUrl.searchParams.get('includeFixtures') === 'true';
+    const indexEntries = workspaceVaultService.listProjects({ includeFixtures });
     const records: SavedProjectRecord[] = indexEntries
       .map((entry) => workspaceVaultService.getProject(entry.projectId))
       .filter((r): r is SavedProjectRecord => Boolean(r));
 
     if (query.trim().length >= 2) {
-      const results = enterpriseLibraryPortalService.searchAcrossProjects(records, query);
+      const results = enterpriseLibraryPortalService.searchAcrossProjects(records, query, { includeFixtures });
       return NextResponse.json({
         success: true,
         query,
@@ -20,7 +21,7 @@ export async function GET(req: NextRequest) {
       });
     }
 
-    const portfolio = enterpriseLibraryPortalService.buildEnterprisePortfolioSummary(records);
+    const portfolio = enterpriseLibraryPortalService.buildEnterprisePortfolioSummary(records, null, { includeFixtures });
     const docControls = Object.fromEntries(
       records.map((rec) => [rec.projectId, enterpriseLibraryPortalService.buildIsoDocumentControlSheet(rec)])
     );

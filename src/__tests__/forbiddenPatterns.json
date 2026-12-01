@@ -1,0 +1,111 @@
+{
+  "version": "1.0.0",
+  "excludedDirectories": [
+    "src/__tests__",
+    "src/domainPacks",
+    "node_modules",
+    ".next"
+  ],
+  "excludedFileSuffixes": [
+    ".test.ts",
+    ".test.tsx",
+    ".spec.ts",
+    ".fixture.ts",
+    ".fixture.tsx",
+    ".fixture.json"
+  ],
+  "rules": [
+    {
+      "id": "NO_MATH_RANDOM",
+      "description": "Prohibits Math.random in production src/ code; use node:crypto / Web Crypto",
+      "pattern": "\\bMath\\.random\\s*\\(",
+      "flags": "g",
+      "allowedFiles": []
+    },
+    {
+      "id": "NO_DEFAULT_PASSED_VERDICT",
+      "description": "Prohibits defaulting unexecuted/missing verdicts to 'PASSED'",
+      "pattern": "(?:executionVerdict|verdict)\\s*(?:\\|\\||\\?\\?)\\s*['\"]PASSED['\"]|r\\.executionVerdict\\s*===\\s*undefined",
+      "flags": "g",
+      "allowedFiles": []
+    },
+    {
+      "id": "NO_PRODUCTION_GO_LITERAL",
+      "description": "Prohibits legacy hardcoded 'PRODUCTION GO' banner/verdict text strings",
+      "pattern": "['\"`]PRODUCTION GO['\"`]|• PRODUCTION GO",
+      "flags": "g",
+      "allowedFiles": []
+    },
+    {
+      "id": "NO_UNANIMOUSLY_CLAIM",
+      "description": "Prohibits hardcoded 'Unanimously' consensus claim strings",
+      "pattern": "\\bUnanimously\\b",
+      "flags": "gi",
+      "allowedFiles": []
+    },
+    {
+      "id": "NO_FAKE_TRANSACTION_INTEGRITY_100",
+      "description": "Prohibits synthetic placeholder 'Integritas Transaksi 100%'",
+      "pattern": "Integritas Transaksi 100%",
+      "flags": "g",
+      "allowedFiles": []
+    },
+    {
+      "id": "NO_FAKE_MOM_LINE",
+      "description": "Prohibits synthetic placeholder 'MoM Ingestion Line'",
+      "pattern": "MoM Ingestion Line",
+      "flags": "g",
+      "allowedFiles": []
+    },
+    {
+      "id": "NO_FAKE_COMPLETION_CERT",
+      "description": "Prohibits fabricated 'Completion Certificate' text",
+      "pattern": "Completion Certificate",
+      "flags": "g",
+      "allowedFiles": []
+    },
+    {
+      "id": "NO_SYNTHETIC_RECORDS_TABLE",
+      "description": "Prohibits synthetic interpolated '*Records' database table names",
+      "pattern": "\\$\\{[^}]+\\}Records\\b",
+      "flags": "g",
+      "allowedFiles": []
+    },
+    {
+      "id": "NO_FAKE_SQL_INDEX",
+      "description": "Prohibits hardcoded demo index name 'idx_records_lookup'",
+      "pattern": "idx_records_lookup",
+      "flags": "g",
+      "allowedFiles": []
+    },
+    {
+      "id": "NO_FAKE_HANDLER_LINE",
+      "description": "Prohibits hardcoded demo handler file:line 'handler.ts:88'",
+      "pattern": "handler\\.ts:88",
+      "flags": "g",
+      "allowedFiles": []
+    },
+    {
+      "id": "NO_PLAYWRIGHT_CATCH_SWALLOW",
+      "description": "Prohibits swallowing Playwright spec assertions/actions with .catch(() => {}) inside generated specs",
+      "pattern": "(?:expect\\([^)]*\\)\\.[a-zA-Z]+\\([^)]*\\)|\\b(?:selectOption|triggerBtn\\.click|submitBtn\\.click)\\([^)]*\\))\\.catch\\(\\(\\)\\s*=>\\s*\\{\\s*\\}\\)",
+      "flags": "g",
+      "scopedPaths": [
+        "src/services/testing/playwrightRealRunner.ts",
+        "src/services/testing/authFlowRunner.ts",
+        "src/services/automationSynthesizer.ts",
+        "src/services/automationBundleExportService.ts"
+      ],
+      "allowedFiles": []
+    },
+    {
+      "id": "NO_STANDALONE_EMPIRICAL_BADGE",
+      "description": "Prohibits literal standalone 'EMPIRICAL' badge/provenance values outside legacy migration",
+      "pattern": ">EMPIRICAL<|['\"]EMPIRICAL['\"]",
+      "flags": "g",
+      "allowedFiles": [
+        "src/types/provenance.ts"
+      ]
+    }
+  ]
+}

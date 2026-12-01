@@ -40,13 +40,13 @@ export function CoverageCard({
           <Layers className="w-4 h-4 text-sky-400 mt-0.5 shrink-0" />
           <div className="min-w-0">
             <div className="text-xs font-semibold text-white">{copy.coverageModel.title}</div>
-            <div className="text-[11px] text-zinc-400">{copy.coverageModel.subtitle}</div>
+            <div className="text-xs text-zinc-400">{copy.coverageModel.subtitle}</div>
           </div>
         </div>
 
         <div className="flex items-center gap-4 shrink-0">
           <div className="text-right">
-            <div className="text-[11px] text-zinc-400">{copy.coverageModel.capabilityLabel}</div>
+            <div className="text-xs text-zinc-400">{copy.coverageModel.capabilityLabel}</div>
             <div
               data-testid="coverage-capability-pct"
               className="text-lg font-bold font-mono text-sky-400 tabular-nums"
@@ -56,7 +56,7 @@ export function CoverageCard({
           </div>
           <div className="h-7 w-px bg-white/[0.08]" />
           <div className="text-right">
-            <div className="text-[11px] text-zinc-400">{copy.coverageModel.verifiedLabel}</div>
+            <div className="text-xs text-zinc-400">{copy.coverageModel.verifiedLabel}</div>
             <div
               data-testid="coverage-verified-pct"
               className="text-lg font-bold font-mono text-emerald-400 tabular-nums"
@@ -67,7 +67,7 @@ export function CoverageCard({
           <button
             type="button"
             onClick={() => setExpanded((prev) => !prev)}
-            className="px-2 py-1 rounded bg-zinc-900 hover:bg-zinc-800 border border-zinc-700/60 text-zinc-300 text-[11px] font-mono inline-flex items-center gap-1 cursor-pointer"
+            className="px-2 py-1 rounded bg-zinc-900 hover:bg-zinc-800 border border-zinc-700/60 text-zinc-300 text-xs font-mono inline-flex items-center gap-1 cursor-pointer"
           >
             {expanded ? (
               <>
@@ -87,7 +87,7 @@ export function CoverageCard({
       {summary.allMissingInputs.length > 0 && (
         <div
           data-testid="coverage-missing-inputs"
-          className="px-2.5 py-1.5 rounded bg-amber-950/30 border border-amber-800/40 text-[11px] text-amber-200 flex flex-wrap items-center gap-x-2 gap-y-1"
+          className="px-2.5 py-1.5 rounded bg-amber-950/30 border border-amber-800/40 text-xs text-amber-200 flex flex-wrap items-center gap-x-2 gap-y-1"
         >
           <span className="inline-flex items-center gap-1 font-semibold text-amber-300">
             <AlertCircle className="w-3.5 h-3.5" />
@@ -113,7 +113,7 @@ export function CoverageCard({
                   <span className="font-semibold text-zinc-200">
                     {layer.layer} ({layer.weight}%)
                   </span>
-                  <span className="text-[11px] text-zinc-400 tabular-nums">
+                  <span className="text-xs text-zinc-400 tabular-nums">
                     {copy.coverageModel.capabilityLabel}: {capPct}% · {copy.coverageModel.verifiedLabel}: {verPct}% · {copy.coverageModel.ceilingLabel}: {ceilPct}%
                   </span>
                 </div>
@@ -127,11 +127,11 @@ export function CoverageCard({
                     style={{ width: `${Math.max(0, capPct - verPct)}%` }}
                   />
                 </div>
-                <div className="text-[11px] text-zinc-400 truncate" title={layer.basis.join(' | ')}>
+                <div className="text-xs text-zinc-400 truncate" title={layer.basis.join(' | ')}>
                   {copy.coverageModel.basisTitle}: {layer.basis.join(' · ')}
                 </div>
                 {layer.missingInputs.length > 0 && (
-                  <div className="text-[11px] text-amber-300/90 truncate" title={layer.missingInputs.join(' | ')}>
+                  <div className="text-xs text-amber-300/90 truncate" title={layer.missingInputs.join(' | ')}>
                     {layer.missingInputs[0]}
                   </div>
                 )}

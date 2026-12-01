@@ -70,13 +70,16 @@ export interface ProductCatalogCard {
   projectName: string;
   targetUrl: string;
   projectType: VaultProjectType;
+  isFixture?: boolean;
   detectedDomainLabel: string;
   documentControlId: string;
   versionNumber: string;
   lifecycleStatus: Iso9001DocumentControlSheet['lifecycleStatus'];
+  approvalLedgerHash?: string | null;
   healthScorePercent: number;
   deliveryReadinessPercent: number;
   auditCompliancePercent: number;
+  complianceIsMeasured?: boolean;
   qualityConfidencePercent: number;
   dataAsOf: string;
   environment: EnvironmentLabel;
@@ -94,8 +97,12 @@ export interface ProductCatalogCard {
   manHoursSaved: number;
   ctoGovernanceScorecard: {
     busFactorEliminationPercent: number;
+    busFactorProvenance: 'ESTIMATED';
+    busFactorFormula: string;
     documentationFreshnessSla: string;
+    freshnessFormula: string;
     manHoursSavedTotal: { ba: number; architect: number; sdetQa: number; techWriter: number };
+    hoursSavedFormula: string;
     estimatedCostSavingsIdr: number;
     estimatedCostSavingsUsd: number;
     p0SmokeReadinessStatus: string;
@@ -105,10 +112,13 @@ export interface ProductCatalogCard {
 
 export interface EnterprisePortfolioSummary {
   totalProductsCataloged: number;
+  hiddenFixturesCount: number;
   totalModulesDocumented: number;
   totalApisMapped: number;
   totalAutomatedTests: number;
   averageCompliancePercent: number;
+  averageComplianceFormula: string;
+  hoursSavedFormula: string;
   totalManHoursSaved: number;
   totalEstimatedSavingsIdr: number;
   totalEstimatedSavingsUsd: number;
@@ -155,10 +165,25 @@ export class EnterpriseLibraryPortalService {
 
     const bugs = state.bugReports || [];
     const criticalBugs = bugs.filter((b) => b.severity === 'CRITICAL').length;
+    const ledgerSignatures = [
+      ...(isRecord ? projectOrState.auditSignatures || [] : []),
+      ...(state.auditSignatures || []),
+      ...(state.releaseSignOff?.auditSignatures || []),
+    ];
+    const validLedgerEntry = ledgerSignatures.find(
+      (sig) =>
+        sig &&
+        typeof sig.snapshotHash === 'string' &&
+        /^[a-f0-9]{32,}$/i.test(sig.snapshotHash.trim()) &&
+        Boolean((sig.approverName || '').trim())
+    );
+    const hasSignOffWithHash =
+      state.releaseSignOff?.status === 'APPROVED_FOR_PRODUCTION' &&
+      Boolean(validLedgerEntry);
     const lifecycleStatus: Iso9001DocumentControlSheet['lifecycleStatus'] =
-      state.releaseSignOff?.status === 'APPROVED_FOR_PRODUCTION' || (bugs.length === 0 && (state.rtmRows?.length || 0) > 0)
+      hasSignOffWithHash
         ? 'APPROVED & RELEASED'
-        : criticalBugs === 0
+        : criticalBugs === 0 && (state.rtmRows?.length || 0) > 0
         ? 'IN TECHNICAL REVIEW'
         : 'WORKING DRAFT';
 
@@ -231,10 +256,13 @@ export class EnterpriseLibraryPortalService {
 
   public searchAcrossProjects(
     records: SavedProjectRecord[],
-    rawQuery: string
+    rawQuery: string,
+    options?: { includeFixtures?: boolean }
   ): FederatedSearchResultItem[] {
     const q = (rawQuery || '').trim().toLowerCase();
     if (!q || q.length < 2) return [];
+    const includeFixtures = options?.includeFixtures ?? false;
+    const scopedRecords = includeFixtures ? records : records.filter((r) => !r.isFixture);
 
     const results: FederatedSearchResultItem[] = [];
     const seen = new Set<string>();
@@ -245,7 +273,7 @@ export class EnterpriseLibraryPortalService {
       results.push(item);
     };
 
-    for (const rec of records) {
+    for (const rec of scopedRecords) {
       const st = rec.latestState;
       if (!st) continue;
 
@@ -393,15 +421,17 @@ export class EnterpriseLibraryPortalService {
 
   public buildEnterprisePortfolioSummary(
     records: SavedProjectRecord[],
-    activeState?: CompiledSdlcState | null
+    activeState?: CompiledSdlcState | null,
+    options?: { includeFixtures?: boolean }
   ): EnterprisePortfolioSummary {
-    const mergedRecords: SavedProjectRecord[] = [...records];
+    const includeFixtures = options?.includeFixtures ?? false;
+    const allRecords: SavedProjectRecord[] = [...records];
     if (activeState && activeState.appName) {
-      const exists = mergedRecords.some(
+      const exists = allRecords.some(
         (r) => r.projectName.toLowerCase() === activeState.appName.toLowerCase() || r.targetUrl === activeState.targetUrl
       );
       if (!exists) {
-        mergedRecords.unshift({
+        allRecords.unshift({
           projectId: 'active-workspace',
           projectName: activeState.appName,
           targetUrl: activeState.targetUrl,
@@ -410,9 +440,12 @@ export class EnterpriseLibraryPortalService {
           latestState: activeState,
           snapshots: [],
           regressionDiffSummary: activeState.regressionDiffSummary,
+          auditSignatures: activeState.auditSignatures || activeState.releaseSignOff?.auditSignatures,
         });
       }
     }
+    const hiddenFixturesCount = allRecords.filter((r) => Boolean(r.isFixture)).length;
+    const mergedRecords = includeFixtures ? allRecords : allRecords.filter((r) => !r.isFixture);
 
     let totalModulesDocumented = 0;
     let totalApisMapped = 0;
@@ -423,6 +456,14 @@ export class EnterpriseLibraryPortalService {
     const totalManHoursSavedByRole = { ba: 0, architect: 0, sdetQa: 0, techWriter: 0 };
     const productCatalogCards: ProductCatalogCard[] = [];
     const crossSystemDependencyGraph: CrossSystemDependencyNode[] = [];
+    const hoursSavedFormula =
+      'ESTIMATED: BA (2.5h × modules) + Arch (1.5h × (APIs + tables)) + QA (0.6h × tests) + TechWriter (3.0h × modules)';
+    const busFactorFormula =
+      'ESTIMATED: min(100, round(auditCompliancePercent × 0.5 + (documentedUnits > 0 ? 50 : 0)))';
+    const freshnessFormula =
+      'FRESH ≤ 7 hari · STALE ≤ 30 hari · OVERDUE > 30 hari dari updatedAt/lastScanAt';
+    const averageComplianceFormula =
+      'Rata-rata overallComplianceRate / gapAuditSummary.complianceRatePercent pada produk non-fixture';
 
     for (const rec of mergedRecords) {
       const st = rec.latestState;
@@ -435,7 +476,11 @@ export class EnterpriseLibraryPortalService {
       const testsCount = qm.totalCases || st.testScenarios?.length || 0;
       const passRatePercent = qm.passRatePercent;
       const openBugsCount = (st.bugReports || []).filter((b) => b.status === 'OPEN').length;
-      const compliancePct = st.complianceAssessment?.scorecard?.overallComplianceRate ?? st.gapAuditSummary?.complianceRatePercent ?? 85;
+      const rawCompliance =
+        st.complianceAssessment?.scorecard?.overallComplianceRate ??
+        st.gapAuditSummary?.complianceRatePercent;
+      const complianceIsMeasured = typeof rawCompliance === 'number' && Number.isFinite(rawCompliance);
+      const compliancePct = complianceIsMeasured ? Math.round(rawCompliance) : 0;
       const qualityConfidencePercent = qm.totalCases > 0 ? passRatePercent : (st.testScenarios?.length ? 85 : 0);
       const healthScorePercent = Math.round((qualityConfidencePercent * 0.65) + (compliancePct * 0.35));
       const lastScanAt = rec.updatedAt || docCtrl.effectiveDate || new Date(0).toISOString();
@@ -445,15 +490,23 @@ export class EnterpriseLibraryPortalService {
         lastScanAgeDays === null ? 'UNKNOWN' : lastScanAgeDays <= 7 ? 'FRESH' : lastScanAgeDays <= 30 ? 'STALE' : 'OVERDUE';
       const environment = getEnvironmentLabel(rec.targetUrl);
       const owner = docCtrl.approvedBy || docCtrl.preparedBy || (rec as SavedProjectRecord & { owner?: string }).owner || 'Unassigned';
+      const ledgerHash =
+        (rec.auditSignatures || st.auditSignatures || st.releaseSignOff?.auditSignatures || []).find(
+          (s) => s && typeof s.snapshotHash === 'string' && /^[a-f0-9]{32,}$/i.test(s.snapshotHash.trim())
+        )?.snapshotHash || null;
 
       // Engineering Efficiency Heuristic Estimate: BA (2.5h/mod) + Arch (1.5h/table+api) + QA (0.6h/test) + Tech Writer (3.0h/mod manual)
-      const manHoursSaved = Math.round(modulesCount * 5.5 + apisCount * 0.75 + tablesCount * 1.2 + testsCount * 0.5);
       const manHoursSavedTotal = {
         ba: Math.round(modulesCount * 2.5),
         architect: Math.round((tablesCount + apisCount) * 1.5),
         sdetQa: Math.round(testsCount * 0.6),
         techWriter: Math.round(modulesCount * 3),
       };
+      const manHoursSaved =
+        manHoursSavedTotal.ba +
+        manHoursSavedTotal.architect +
+        manHoursSavedTotal.sdetQa +
+        manHoursSavedTotal.techWriter;
       const documentedUnits = modulesCount + apisCount + tablesCount + testsCount;
       const p0Count = (st.rtmRows || []).filter((row) => row.executionPriorityTier === 'P0_CRITICAL_SMOKE').length;
 
@@ -477,13 +530,16 @@ export class EnterpriseLibraryPortalService {
         projectName: rec.projectName,
         targetUrl: rec.targetUrl,
         projectType: rec.projectType,
+        isFixture: Boolean(rec.isFixture),
         detectedDomainLabel: domainLabel,
         documentControlId: docCtrl.documentControlId,
         versionNumber: docCtrl.versionNumber,
         lifecycleStatus: docCtrl.lifecycleStatus,
+        approvalLedgerHash: ledgerHash,
         healthScorePercent,
         deliveryReadinessPercent: healthScorePercent,
         auditCompliancePercent: compliancePct,
+        complianceIsMeasured,
         qualityConfidencePercent,
         dataAsOf: lastScanAt,
         environment,
@@ -501,9 +557,13 @@ export class EnterpriseLibraryPortalService {
         manHoursSaved,
         ctoGovernanceScorecard: {
           busFactorEliminationPercent: Math.min(100, Math.round(compliancePct * 0.5 + (documentedUnits > 0 ? 50 : 0))),
+          busFactorProvenance: 'ESTIMATED',
+          busFactorFormula,
           documentationFreshnessSla:
             freshnessStatus === 'UNKNOWN' ? 'NO SCAN TIMESTAMP' : `${freshnessStatus} · ${lastScanAgeDays}d SINCE LAST SCAN`,
+          freshnessFormula,
           manHoursSavedTotal,
+          hoursSavedFormula,
           estimatedCostSavingsIdr: manHoursSaved * 450000,
           estimatedCostSavingsUsd: manHoursSaved * 75,
           p0SmokeReadinessStatus: p0Count > 0 ? `${p0Count} P0 tests documented` : 'P0 tests not present',
@@ -535,17 +595,20 @@ export class EnterpriseLibraryPortalService {
     }
 
     const totalProductsCataloged = mergedRecords.length;
-    const averageCompliancePercent = totalProductsCataloged > 0 ? Math.round(complianceSum / totalProductsCataloged) : 100;
+    const averageCompliancePercent = totalProductsCataloged > 0 ? Math.round(complianceSum / totalProductsCataloged) : 0;
     // Consulting/Engineering Blended Rate: $75/hr USD | Rp 450.000/hr IDR
     const totalEstimatedSavingsUsd = totalManHoursSaved * 75;
     const totalEstimatedSavingsIdr = totalManHoursSaved * 450000;
 
     return {
       totalProductsCataloged,
+      hiddenFixturesCount,
       totalModulesDocumented,
       totalApisMapped,
       totalAutomatedTests,
       averageCompliancePercent,
+      averageComplianceFormula,
+      hoursSavedFormula,
       totalManHoursSaved,
       totalManHoursSavedByRole,
       totalP0SmokeTests,

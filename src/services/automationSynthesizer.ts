@@ -141,7 +141,7 @@ export class AutomationSynthesizerService {
                         `    const filterSelect = page.locator('select:visible').first();`,
                         `    if (await filterSelect.isVisible().catch(() => false)) {`,
                         `      const optCount = await filterSelect.locator('option').count();`,
-                        `      if (optCount > 1) await filterSelect.selectOption({ index: 1 }).catch(() => {});`,
+                        `      if (optCount > 1) await filterSelect.selectOption({ index: 1 });`,
                         `    }`
                       );
                     } else if (titleLower.includes('submission') || titleLower.includes('reject') || titleLower.includes('validation') || titleLower.includes('bva')) {
@@ -149,7 +149,7 @@ export class AutomationSynthesizerService {
                       actionLines.push(
                         `    const triggerBtn = page.locator(\`button:has-text("${triggerBtnText}"), button[type="submit"]\`).first();`,
                         `    if (await triggerBtn.isVisible().catch(() => false)) {`,
-                        `      await triggerBtn.click().catch(() => {});`,
+                        `      await triggerBtn.click();`,
                         `    }`,
                         `    const visibleInput = page.locator('form input:visible:not([type="hidden"]), [role="dialog"] input:visible').first();`,
                         `    if (await visibleInput.isVisible().catch(() => false)) {`,
@@ -157,7 +157,7 @@ export class AutomationSynthesizerService {
                         `    }`,
                         `    const submitBtn = page.locator('button[type="submit"]:visible, [role="dialog"] button:has-text("Simpan"), [role="dialog"] button:has-text("Save")').first();`,
                         `    if (await submitBtn.isVisible().catch(() => false)) {`,
-                        `      await submitBtn.click().catch(() => {});`,
+                        `      await submitBtn.click();`,
                         `    }`
                       );
                     } else if (tc.selfHealingLocatorChain?.length || tc.domSelector) {

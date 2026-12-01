@@ -1486,8 +1486,8 @@ test('T-26 / U-08: Complete bilingual i18n coverage, locale change notice, and c
   const rtmPath = path.resolve(process.cwd(), 'src/components/rtm/RtmSpreadsheetGrid.tsx');
   const rtmSource = fs.readFileSync(rtmPath, 'utf-8');
   assert.ok(
-    rtmSource.includes("isId ? 'Fitur / Modul' : 'Feature / Module'"),
-    'RTM Grid must render bilingual column header for Feature / Module'
+    rtmSource.includes("isId ? 'Kategori Skenario' : 'Scenario Category'"),
+    'RTM Grid must render bilingual column header for Scenario Category'
   );
   assert.ok(
     rtmSource.includes("isId ? 'Judul Pengujian & Langkah Aksi' : 'Test Title & Step-by-Step Actions'"),

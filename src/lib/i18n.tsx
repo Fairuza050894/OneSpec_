@@ -779,7 +779,7 @@ export const EN_COPY: StudioCopy = {
     tabEcosystemHub: 'CI/CD & Integrations (16)',
     executeFullSuite: 'Run Test Suite',
     patchReport: 'Git Patch (.patch)',
-    gatePass: 'RELEASE GATE: PRODUCTION GO (SLOs PASS)',
+    gatePass: 'RELEASE GATE: READY FOR RELEASE (SLOs PASS)',
     gateFail: 'RELEASE GATE: NO-GO (Bottleneck / Failure)',
     applyFix: 'Apply DB Fix',
     runAll: 'Run All (E2E + k6)',

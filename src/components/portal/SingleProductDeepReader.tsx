@@ -390,7 +390,7 @@ export function SingleProductDeepReader({
     const rows = (record.latestState.rtmRows || []).slice(0, 40);
     if (tcVerdictFilter === 'ALL') return rows;
     return rows.filter((tc) => {
-      const v = (tc.executionVerdict || 'PASSED').toUpperCase();
+      const v = (tc.executionVerdict || 'NOT_RUN').toUpperCase();
       return tcVerdictFilter === 'PASSED' ? v.includes('PASS') : !v.includes('PASS');
     });
   }, [record.latestState.rtmRows, tcVerdictFilter]);
@@ -1054,8 +1054,7 @@ export function SingleProductDeepReader({
               const rawShot = guide.screenshotDataUrl || m.screenshotDataUrl;
               const hasValidCapture =
                 typeof rawShot === 'string' &&
-                rawShot.startsWith('data:image/') &&
-                rawShot.length > 2500 &&
+                (rawShot.startsWith('/api/manual-assets/') || (rawShot.startsWith('data:image/') && rawShot.length > 2500)) &&
                 !isBlankOrMissingScreenshot(rawShot);
               const screenshotSrc = hasValidCapture ? rawShot : blueprintDataUrl;
 
@@ -2066,10 +2065,10 @@ export function SingleProductDeepReader({
                           <strong className="block text-[#EDEDED]">{tc.testTitle}</strong>
                           <span className="text-xs text-[#A1A1A1]">{tc.expectedOutcome}</span>
                         </td>
-                        <td className="p-2 border-r border-[#22262E] font-sans text-[11px] text-[#10B981]">
-                          {tc.actualObservedResult || tc.expectedOutcome}
+                        <td className="p-2 border-r border-[#22262E] font-sans text-xs text-[#10B981]">
+                          {tc.actualObservedResult || '—'}
                         </td>
-                        <td className="p-2 font-bold text-[#10B981]">{tc.executionVerdict || 'PASSED'}</td>
+                        <td className="p-2 font-bold text-xs font-mono text-[#10B981]">{tc.executionVerdict || 'NOT_RUN'}</td>
                       </tr>
                     ))}
                   </tbody>

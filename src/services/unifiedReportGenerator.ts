@@ -1254,7 +1254,7 @@ ${executionTrace.stages
   <table>
     <thead><tr><th>Test ID</th><th>Module</th><th>Scenario</th><th>Title</th><th>BRD / VR Ref</th><th>Expected Outcome</th><th>Actual Observed Result</th><th>Verdict</th></tr></thead>
     <tbody>
-      ${params.rtmRows.map((r) => `<tr><td>${esc(r.testId)}</td><td>${esc(r.moduleName || 'Core')}</td><td>${esc(r.scenarioType)}</td><td>${esc(r.testTitle)}</td><td>${esc(r.brdRef)} / ${esc(r.validationRef)}</td><td>${esc(r.expectedOutcome)}</td><td>${esc(r.actualObservedResult || r.expectedOutcome)}</td><td>${esc(r.executionVerdict || 'PASSED')}</td></tr>`).join('')}
+      ${params.rtmRows.map((r) => `<tr><td>${esc(r.testId)}</td><td>${esc(r.moduleName || 'Core')}</td><td>${esc(r.scenarioType)}</td><td>${esc(r.testTitle)}</td><td>${esc(r.brdRef)} / ${esc(r.validationRef)}</td><td>${esc(r.expectedOutcome)}</td><td>${esc(r.actualObservedResult || '—')}</td><td>${esc(r.executionVerdict || 'NOT_RUN')}</td></tr>`).join('')}
     </tbody>
   </table>
 

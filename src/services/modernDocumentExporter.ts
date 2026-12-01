@@ -33,11 +33,13 @@ import { architectureDeconstructorService } from './architectureDeconstructor';
 import { architectureMapEngine } from './architectureMapEngine';
 import { enterpriseLibraryPortalService } from './enterpriseLibraryPortalService';
 import { productKnowledgeAndMonitoringService } from './productKnowledgeAndMonitoringService';
-import type { CompiledSdlcState } from './sdlcCompiler';
+import { computeUnifiedQualityMetrics, type CompiledSdlcState } from './sdlcCompiler';
+import { prepareCleanDocumentModel } from './docs/documentQualityGate';
 import type { RegressionDiffSummary } from './workspaceVaultService';
 import type { VisualCalloutPinItem } from '@/types/sdlc';
 import { buildFeatureModuleBlueprintSvgDataUrl } from '@/lib/featureModuleBlueprint';
 import { isBlankRasterDataUrl } from './screenshotIntegrityService';
+import { resolveAssetToBase64 } from './assetStoreService';
 
 const TABLE_BORDERS = {
   top: { style: BorderStyle.SINGLE, size: 4, color: 'CBD5E1' },
@@ -103,19 +105,20 @@ async function bakeCalloutPinsOntoImage(
   dataUrl: string | undefined,
   pins: VisualCalloutPinItem[] | undefined
 ): Promise<ImageRun | null> {
-  if (!dataUrl || !dataUrl.startsWith('data:image/')) return null;
+  const effectiveDataUrl = resolveAssetToBase64(dataUrl) || dataUrl;
+  if (!effectiveDataUrl || !effectiveDataUrl.startsWith('data:image/')) return null;
   try {
     // Raster captures arrive as base64 JPEG/PNG; ISO 26514 blueprint fallbacks arrive
     // as URL-encoded SVG. Rasterize the SVG so both produce a real DOCX image.
     let rawBuf: Buffer;
     let sourceType: 'png' | 'jpg';
-    const rasterMatch = dataUrl.match(/^data:image\/(png|jpeg|jpg);base64,(.+)$/i);
+    const rasterMatch = effectiveDataUrl.match(/^data:image\/(png|jpeg|jpg);base64,(.+)$/i);
     if (rasterMatch) {
       rawBuf = Buffer.from(rasterMatch[2], 'base64');
       sourceType = rasterMatch[1].toLowerCase() === 'png' ? 'png' : 'jpg';
     } else {
-      const svgMatch = dataUrl.match(/^data:image\/svg\+xml(?:;(?:charset=[\w-]+|utf8))?;base64,(.+)$/i);
-      const svgText = svgMatch ? Buffer.from(svgMatch[1], 'base64').toString('utf8') : decodeURIComponent(dataUrl.replace(/^data:image\/svg\+xml[^,]*,/i, ''));
+      const svgMatch = effectiveDataUrl.match(/^data:image\/svg\+xml(?:;(?:charset=[\w-]+|utf8))?;base64,(.+)$/i);
+      const svgText = svgMatch ? Buffer.from(svgMatch[1], 'base64').toString('utf8') : decodeURIComponent(effectiveDataUrl.replace(/^data:image\/svg\+xml[^,]*,/i, ''));
       if (!svgText.trim().startsWith('<svg')) return null;
       rawBuf = await sharp(Buffer.from(svgText)).png().toBuffer();
       sourceType = 'png';
@@ -209,33 +212,36 @@ export class ModernDocumentExporterService {
     locale: 'en' | 'id' = 'id'
   ): Promise<Buffer> {
     const isId = locale === 'id';
+    const { cleanState } = prepareCleanDocumentModel(compiledState, locale);
+    const qm = computeUnifiedQualityMetrics(cleanState);
+
     const summary = sdlcKnowledgeGraphService.buildUniversalGraph({
-      appName: compiledState.appName,
-      targetUrl: compiledState.targetUrl,
-      apiEndpoints: compiledState.discoveryResult?.apiEndpoints || (compiledState as any).discoveredApiEndpoints || [],
-      databaseTables: compiledState.databaseTables || compiledState.discoveryResult?.databaseTables || [],
-      validationRules: compiledState.validationRules,
-      businessRules: compiledState.brdMatrixRows,
-      rtmRows: compiledState.rtmRows,
-      discoveredFeatureModules: compiledState.discoveredFeatureModules,
-      discoveredModules: compiledState.discoveredModules,
-      testScenarios: compiledState.testScenarios,
-      bugReports: compiledState.bugReports,
-      uatFlows: compiledState.uatFlows,
-      gapAuditSummary: compiledState.gapAuditSummary,
-      gapAuditItems: compiledState.gapAuditItems,
-      owaspDastSummary: compiledState.owaspDastSummary,
-      complianceAssessment: compiledState.complianceAssessment,
-      isoRiskSummary: compiledState.isoRiskSummary,
-      smtVerificationSummary: compiledState.smtVerificationSummary,
-      delphiConsensusSummary: compiledState.delphiConsensusSummary,
-      executionTraces: compiledState.executionTraces,
-      deconstructedArchitecture: compiledState.deconstructedArchitecture,
+      appName: cleanState.appName,
+      targetUrl: cleanState.targetUrl,
+      apiEndpoints: cleanState.discoveryResult?.apiEndpoints || (cleanState as any).discoveredApiEndpoints || [],
+      databaseTables: cleanState.databaseTables || cleanState.discoveryResult?.databaseTables || [],
+      validationRules: cleanState.validationRules,
+      businessRules: cleanState.brdMatrixRows,
+      rtmRows: cleanState.rtmRows,
+      discoveredFeatureModules: cleanState.discoveredFeatureModules,
+      discoveredModules: cleanState.discoveredModules,
+      testScenarios: cleanState.testScenarios,
+      bugReports: cleanState.bugReports,
+      uatFlows: cleanState.uatFlows,
+      gapAuditSummary: cleanState.gapAuditSummary,
+      gapAuditItems: cleanState.gapAuditItems,
+      owaspDastSummary: cleanState.owaspDastSummary,
+      complianceAssessment: cleanState.complianceAssessment,
+      isoRiskSummary: cleanState.isoRiskSummary,
+      smtVerificationSummary: cleanState.smtVerificationSummary,
+      delphiConsensusSummary: cleanState.delphiConsensusSummary,
+      executionTraces: cleanState.executionTraces,
+      deconstructedArchitecture: cleanState.deconstructedArchitecture,
       regressionDiffSummary: regressionDiff,
       locale,
     });
 
-    const docControl = enterpriseLibraryPortalService.buildIsoDocumentControlSheet(compiledState);
+    const docControl = enterpriseLibraryPortalService.buildIsoDocumentControlSheet(cleanState);
     const digest = summary.laypersonExecutiveDigest;
     const lib = summary.azDocumentationLibrary;
     const children: Array<Paragraph | Table> = [];
@@ -322,7 +328,11 @@ export class ModernDocumentExporterService {
         isId ? ['Atribut Kendali Dokumen', 'Nilai / Informasi Resmi'] : ['Document Control Attribute', 'Official Value'],
         [
           ['Document Control ID', docControl.documentControlId],
-          [isId ? 'Nomor Versi & Status' : 'Version & Lifecycle Status', `${docControl.versionNumber} — ${docControl.lifecycleStatus}`],
+          [isId ? 'Nomor Versi SemVer' : 'SemVer Version', `${docControl.versionNumber} (${(cleanState as any).schemaVersion || '1.0.0'})`],
+          [isId ? 'Status Gerbang Kesiapan' : 'Release Gate Status', `${qm.releaseGateStatus}`],
+          [isId ? 'Tingkat Kelulusan Kualitas (Pass Rate)' : 'Quality Pass Rate', `${qm.passRatePercent}% (${qm.passedCases}/${qm.totalCases} Passed, ${qm.failedCases} Failed)`],
+          [isId ? 'Ringkasan Provenance Bukti' : 'Evidence Provenance Summary', `Assertions: ${qm.assertions.provenance} | Concurrency: ${qm.p95Latency.provenance} | Overall: ${qm.provenance}`],
+          [isId ? 'Snapshot SHA-256 Hash' : 'State SHA-256 Seal', (cleanState as any).stateHash || '-'],
           [isId ? 'Klasifikasi Dokumen' : 'Classification', docControl.classification],
           [isId ? 'Tanggal Efektif / Tinjauan Berikutnya' : 'Effective Date / Next Review', `${docControl.effectiveDate} -> ${docControl.nextReviewDate}`],
           [isId ? 'Disiapkan / Disetujui Oleh' : 'Prepared / Approved By', `${docControl.preparedBy} / ${docControl.approvedBy}`],
@@ -469,7 +479,7 @@ export class ModernDocumentExporterService {
 
       // A pixel-uniform capture carries no information; swap it for the ISO 26514
       // blueprint so the exported manual never shows a white page.
-      let visualDataUrl = guide.screenshotDataUrl;
+      let visualDataUrl = resolveAssetToBase64(guide.screenshotDataUrl) || guide.screenshotDataUrl;
       if (m && (await isBlankRasterDataUrl(visualDataUrl))) {
         visualDataUrl = buildFeatureModuleBlueprintSvgDataUrl(
           { moduleName: guide.moduleName, routePath: guide.routePath, pageHeading: guide.moduleName },
@@ -1003,8 +1013,8 @@ export class ModernDocumentExporterService {
           r.scenarioType,
           r.testTitle,
           r.expectedOutcome,
-          r.actualObservedResult || r.expectedOutcome,
-          r.executionVerdict || 'PASSED',
+          r.actualObservedResult || '—',
+          r.executionVerdict || 'NOT_RUN',
         ]),
         [10, 14, 12, 20, 18, 18, 8]
       )

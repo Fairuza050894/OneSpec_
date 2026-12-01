@@ -71,11 +71,9 @@ ${modTests
       // Expected Outcome: ${tc.expectedOutcome.replace(/'/g, "\\'")}
       await page.goto(BASE_URL + '${mod.routePath}', { waitUntil: 'domcontentloaded' });
       const primaryLocator = page.locator('${primarySelector}').first();
-      await expect(primaryLocator).toBeAttached({ timeout: 5000 }).catch(() => {});
-      const apiRes = await request.get(BASE_URL + '${targetApiPath}').catch(() => null);
-      if (apiRes) {
-        expect(apiRes.status()).toBeLessThan(500);
-      }
+      await expect(primaryLocator).toBeAttached({ timeout: 5000 });
+      const apiRes = await request.get(BASE_URL + '${targetApiPath}');
+      expect(apiRes.status()).toBeLessThan(500);
     });`;
   })
   .join('\n')}
@@ -105,8 +103,11 @@ test.describe('${appName.replace(/'/g, "\\'")} — Multi-Persona Login & RBAC Di
       await userField.fill(USERNAME);
       await passField.fill(PASSWORD);
       const selectEl = page.locator('select').first();
-      if (await selectEl.isVisible().catch(() => false)) {
-        await selectEl.selectOption({ label: '${ctx1}' }).catch(() => {});
+      if (await selectEl.isVisible()) {
+        const optionCount = await selectEl.locator('option', { hasText: '${ctx1}' }).count();
+        if (optionCount > 0) {
+          await selectEl.selectOption({ label: '${ctx1}' });
+        }
       }
     }
     expect(await page.title()).toBeDefined();

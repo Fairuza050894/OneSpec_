@@ -328,17 +328,18 @@ export class DomainLogicBrainService {
     const meta = this.getDomainMetadata(pattern);
     const appName = context?.appName || 'Enterprise Application';
     const targetUrl = context?.targetUrl || mod.fullUrl || 'http://localhost:3000/';
-    const primaryApi = mod.triggeredApis[0] || {
+    const primaryApi = (mod.triggeredApis || [])[0] || {
       method: 'GET',
       path: mod.routePath || '/',
       status: 200,
       latencyMs: 45,
     };
     const apiLabel = `${primaryApi.method} ${primaryApi.path}`;
-    const httpErr = mod.observedAnomalies.find((a) => a.type === 'HTTP_ERROR' || a.type === 'EMPTY_TABLE_ERROR');
-    const consoleErr = mod.observedAnomalies.find((a) => a.type === 'CONSOLE_ERROR');
-    const slowAnomaly = mod.observedAnomalies.find((a) => a.type === 'SLOW_RESPONSE');
-    const valAnomaly = mod.observedAnomalies.find((a) => a.type === 'MISSING_VALIDATION');
+    const anomalies = mod.observedAnomalies || [];
+    const httpErr = anomalies.find((a) => a.type === 'HTTP_ERROR' || a.type === 'EMPTY_TABLE_ERROR');
+    const consoleErr = anomalies.find((a) => a.type === 'CONSOLE_ERROR');
+    const slowAnomaly = anomalies.find((a) => a.type === 'SLOW_RESPONSE');
+    const valAnomaly = anomalies.find((a) => a.type === 'MISSING_VALIDATION');
 
     // 100% Data-Driven Sub-Tabs, Cards & Scraped Table Samples
     const subTabs = mod.subTabsCatalog && mod.subTabsCatalog.length > 0 ? mod.subTabsCatalog : [];

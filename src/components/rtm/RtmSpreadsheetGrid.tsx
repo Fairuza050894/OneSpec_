@@ -42,6 +42,8 @@ import type { CompiledSdlcState } from '@/services/sdlcCompiler';
 import { ModuleScreenshot } from '@/components/shared/ModuleScreenshot';
 import { buildFeatureModuleBlueprintSvgDataUrl } from '@/lib/featureModuleBlueprint';
 interface RtmSpreadsheetGridProps {
+  displayMode?: 'EXECUTIVE' | 'TECHNICAL';
+  initialTab?: 'SCENARIO_MATRIX' | 'DETAILED_CASES' | 'BUG_REPORTS' | 'UAT_SIGNOFF';
   data: SynthesizedRtmRow[];
   testScenarios?: TestScenarioItem[];
   bugReports?: BugReportTicket[];
@@ -61,7 +63,46 @@ interface RtmSpreadsheetGridProps {
   onMergeChangeRequest?: (report: ChangeImpactAnalysisReport) => void;
 }
 
+function humanizeScenarioCategory(raw: string, isId: boolean): string {
+  const k = (raw || '').toUpperCase().trim();
+  const map: Record<string, { id: string; en: string }> = {
+    AUTH_RENDER: { id: 'Autentikasi: Render', en: 'Authentication: Render' },
+    AUTH_NEGATIVE: { id: 'Autentikasi: Negatif', en: 'Authentication: Negative' },
+    AUTH_POSITIVE: { id: 'Autentikasi: Positif', en: 'Authentication: Positive' },
+    POSITIVE_HAPPY_PATH: { id: 'Positif: Alur Utama', en: 'Positive: Happy Path' },
+    POSITIVE_VIEW_TABLE: { id: 'Positif: Tampilan & Tabel', en: 'Positive: Table & View' },
+    NEGATIVE_VALIDATION: { id: 'Negatif: Validasi Input', en: 'Negative: Input Validation' },
+    NEGATIVE_MANDATORY_VALIDATION: { id: 'Negatif: Field Wajib', en: 'Negative: Required Fields' },
+    BOUNDARY_FORMAT: { id: 'Batas & Format (BVA)', en: 'Boundary & Format (BVA)' },
+    BOUNDARY_BVA: { id: 'Batas & Format (BVA)', en: 'Boundary Values (BVA)' },
+    BVA_PAGINATION: { id: 'Batas: Paginasi', en: 'Boundary: Pagination' },
+    STATE_TRANSITION: { id: 'Transisi State & Status', en: 'State Transition' },
+    CONCURRENCY_RACE: { id: 'Konkurensi & Idempotensi', en: 'Concurrency & Race Safety' },
+    SECURITY_INJECTION: { id: 'Keamanan: Injeksi & Sanitasi', en: 'Security: Injection & Sanitization' },
+    SECURITY_API_CONTRACT: { id: 'Keamanan: Kontrak API', en: 'Security: API Contract' },
+    API_CONTRACT_FUZZ: { id: 'Kontrak API & Fuzzing', en: 'API Contract & Fuzzing' },
+    RESILIENCE_TIMEOUT: { id: 'Ketahanan & Timeout', en: 'Resilience & Timeout' },
+    CARD_DETAIL_WORKFLOW: { id: 'Alur Detail & Kartu', en: 'Detail Card Workflow' },
+    MULTI_TAB_INTEGRITY: { id: 'Integritas Multi-Tab', en: 'Multi-Tab Integrity' },
+    FILTER_COMBINATION_MATRIX: { id: 'Kombinasi Filter & Cari', en: 'Filter & Search Matrix' },
+  };
+  if (map[k]) return isId ? map[k].id : map[k].en;
+  if (k.includes('AUTH') && k.includes('NEG')) return isId ? 'Autentikasi: Negatif' : 'Authentication: Negative';
+  if (k.includes('AUTH')) return isId ? 'Autentikasi: Render' : 'Authentication: Render';
+  if (k.startsWith('POSITIVE')) return isId ? 'Positif: Alur Fungsional' : 'Positive: Functional Flow';
+  if (k.startsWith('NEGATIVE')) return isId ? 'Negatif: Validasi & Penolakan' : 'Negative: Validation & Rejection';
+  if (k.includes('BOUNDARY') || k.includes('BVA')) return isId ? 'Batas & Format (BVA)' : 'Boundary Values (BVA)';
+  if (k.includes('SECURITY')) return isId ? 'Keamanan & Kontrak' : 'Security & Contract';
+  return k
+    .split('_')
+    .filter(Boolean)
+    .map((w) => w.charAt(0) + w.slice(1).toLowerCase())
+    .join(' ');
+}
+
 export function RtmSpreadsheetGrid({
+  displayMode = 'TECHNICAL',
+  initialTab = 'SCENARIO_MATRIX',
   data,
   testScenarios = [],
   bugReports = [],
@@ -82,7 +123,7 @@ export function RtmSpreadsheetGrid({
 }: RtmSpreadsheetGridProps) {
   const { locale, copy } = useStudioLocale();
   const isId = locale === 'id';
-  const [activeWorkbookTab, setActiveWorkbookTab] = useState<'SCENARIO_MATRIX' | 'DETAILED_CASES' | 'BUG_REPORTS' | 'UAT_SIGNOFF'>('SCENARIO_MATRIX');
+  const [activeWorkbookTab, setActiveWorkbookTab] = useState<'SCENARIO_MATRIX' | 'DETAILED_CASES' | 'BUG_REPORTS' | 'UAT_SIGNOFF'>(initialTab);
   const [selectedModuleFilter, setSelectedModuleFilter] = useState<string>('ALL');
   const [globalFilter, setGlobalFilter] = useState('');
   const [scenarioFilter, setScenarioFilter] = useState<string>('ALL');
@@ -221,7 +262,7 @@ export function RtmSpreadsheetGrid({
       {
         accessorKey: 'testId',
         header: 'TC ID',
-        size: 80,
+        size: 88,
         cell: (info) => (
           <span className="font-mono font-bold text-[#3B82F6] whitespace-nowrap">
             {info.getValue() as string}
@@ -229,53 +270,44 @@ export function RtmSpreadsheetGrid({
         ),
       },
       {
-        accessorKey: 'moduleName',
-        header: isId ? 'Fitur / Modul' : 'Feature / Module',
-        size: 145,
-        cell: (info) => (
-          <div className="space-y-0.5">
-            <span className="inline-block px-1.5 py-0.5 bg-[#2563EB]/15 border border-[#2563EB]/30 text-[#60A5FA] text-xs font-mono font-bold rounded-[2px] break-words">
-              {(info.getValue() as string) || 'Core'}
-            </span>
-            {info.row.original.scenarioId && (
-              <div className="text-xs text-[#707070] font-mono">{info.row.original.scenarioId}</div>
-            )}
-          </div>
-        ),
-      },
-      {
         accessorKey: 'scenarioType',
-        header: isId ? 'Tipe Skenario' : 'Scenario Type',
-        size: 135,
+        header: isId ? 'Kategori Skenario' : 'Scenario Category',
+        size: 165,
         cell: (info) => {
           const type = String(info.getValue() || '');
+          const humanLabel = humanizeScenarioCategory(type, isId);
           let badgeClass = 'bg-[#16191F] border-[#22262E] text-[#EDEDED]';
-          if (type.startsWith('POSITIVE')) badgeClass = 'bg-[#059669]/15 border-[#059669] text-[#059669]';
-          else if (type.includes('BOUNDARY')) badgeClass = 'bg-[#D97706]/15 border-[#D97706] text-[#D97706]';
-          else if (type.includes('NEGATIVE')) badgeClass = 'bg-[#DC2626]/15 border-[#DC2626] text-[#DC2626]';
+          if (type.startsWith('POSITIVE')) badgeClass = 'bg-[#059669]/15 border-[#059669] text-[#34D399]';
+          else if (type.includes('BOUNDARY')) badgeClass = 'bg-[#D97706]/15 border-[#D97706] text-[#FBBF24]';
+          else if (type.includes('NEGATIVE')) badgeClass = 'bg-[#DC2626]/15 border-[#DC2626] text-[#F87171]';
           else if (type === 'STATE_TRANSITION') badgeClass = 'bg-[#6366F1]/15 border-[#6366F1] text-[#818CF8]';
           else if (type === 'CONCURRENCY_RACE') badgeClass = 'bg-[#06B6D4]/15 border-[#06B6D4] text-[#22D3EE]';
           else if (type === 'SECURITY_INJECTION') badgeClass = 'bg-[#E11D48]/15 border-[#E11D48] text-[#FB7185]';
           else if (type === 'API_CONTRACT_FUZZ') badgeClass = 'bg-[#8B5CF6]/15 border-[#8B5CF6] text-[#A78BFA]';
           else if (type === 'RESILIENCE_TIMEOUT') badgeClass = 'bg-[#F97316]/15 border-[#F97316] text-[#FB923C]';
           return (
-            <span className={`inline-block px-1.5 py-0.5 border text-xs font-mono font-bold rounded-[2px] leading-tight whitespace-nowrap ${badgeClass}`}>
-              {type}
-            </span>
+            <div className="space-y-0.5">
+              <span className={`inline-block px-2 py-0.5 border text-xs font-sans font-semibold rounded-[2px] leading-tight whitespace-nowrap ${badgeClass}`}>
+                {humanLabel}
+              </span>
+              {displayMode === 'TECHNICAL' && (
+                <div className="text-xs font-mono text-[#8D94A5]">{type}</div>
+              )}
+            </div>
           );
         },
       },
       {
         accessorKey: 'testTitle',
         header: isId ? 'Judul Pengujian & Langkah Aksi' : 'Test Title & Step-by-Step Actions',
-        size: 270,
+        size: 290,
         cell: (info) => (
           <div className="space-y-1 py-0.5">
-            <div className="font-sans font-semibold text-[#EDEDED] text-[11.5px] leading-snug break-words whitespace-normal">
+            <div className="font-sans font-semibold text-[#EDEDED] text-xs leading-snug break-words whitespace-normal">
               {info.getValue() as string}
             </div>
             {info.row.original.manualSteps && info.row.original.manualSteps.length > 0 && (
-              <ol className="text-xs text-[#A1A1A1] font-sans space-y-0.5 pl-3 list-decimal">
+              <ol className="text-xs text-[#B4BAC8] font-sans space-y-0.5 pl-3 list-decimal">
                 {info.row.original.manualSteps.map((st) => (
                   <li key={st.stepNumber}>{st.action}</li>
                 ))}
@@ -287,7 +319,7 @@ export function RtmSpreadsheetGrid({
       {
         accessorKey: 'testDataInput',
         header: isId ? 'Data Uji' : 'Test Data',
-        size: 160,
+        size: 165,
         cell: (info) => (
           <code className="text-[#38BDF8] text-xs font-mono break-all py-0.5 block leading-tight whitespace-pre-wrap">
             {info.getValue() as string}
@@ -307,27 +339,29 @@ export function RtmSpreadsheetGrid({
       {
         accessorKey: 'actualObservedResult',
         header: isId ? 'Hasil Aktual (Observasi Live)' : 'Actual Result (Live Web)',
-        size: 230,
+        size: 220,
         cell: (info) => (
-          <div className="text-[#A1A1A1] text-xs leading-snug py-0.5 break-words whitespace-normal font-sans">
-            {(info.getValue() as string) || info.row.original.verificationLayers?.uiResult || 'Observed during crawl'}
+          <div className="text-[#B4BAC8] text-xs leading-snug py-0.5 break-words whitespace-normal font-sans">
+            {(info.getValue() as string) || info.row.original.verificationLayers?.uiResult || '—'}
           </div>
         ),
       },
       {
         accessorKey: 'executionVerdict',
         header: isId ? 'Verdict Hasil' : 'Verdict',
-        size: 95,
+        size: 105,
         cell: (info) => {
-          const verdict = (info.getValue() as string) || 'PASSED';
+          const verdict = (info.getValue() as string) || 'NOT_RUN';
           return (
             <span
-              className={`inline-block px-1.5 py-0.5 text-xs font-mono font-bold rounded-[2px] whitespace-nowrap border ${
-                verdict === 'FAILED'
-                  ? 'bg-[#DC2626]/20 text-[#EF4444] border-[#DC2626]'
+              className={`inline-block px-2 py-0.5 text-xs font-mono font-bold rounded-[2px] whitespace-nowrap border ${
+                verdict === 'PASSED'
+                  ? 'bg-[#059669]/20 text-[#34D399] border-[#059669]'
+                  : verdict === 'FAILED'
+                  ? 'bg-[#DC2626]/20 text-[#F87171] border-[#DC2626]'
                   : verdict === 'WARNING'
-                  ? 'bg-[#D97706]/20 text-[#F59E0B] border-[#D97706]'
-                  : 'bg-[#059669]/20 text-[#10B981] border-[#059669]'
+                  ? 'bg-[#D97706]/20 text-[#FBBF24] border-[#D97706]'
+                  : 'bg-zinc-800/80 text-[#8D94A5] border-zinc-600/50'
               }`}
             >
               {verdict}
@@ -336,7 +370,7 @@ export function RtmSpreadsheetGrid({
         },
       },
     ],
-    [isId, copy]
+    [isId, displayMode]
   );
 
   const table = useReactTable({
@@ -400,77 +434,77 @@ export function RtmSpreadsheetGrid({
 
   return (
     <div className="w-full h-full flex flex-col bg-[#111317] border border-[#22262E] rounded-[2px] overflow-hidden select-none">
-      {/* UNIFIED SINGLE ROW: 4-Tab Switcher (Left) + Clean Module Filter, Search & CR Simulation (Right) */}
-      <div className="h-10 min-h-[40px] px-3 bg-[#111317] border-b border-[#22262E] flex items-center justify-between gap-3 text-[11px] shrink-0 select-none">
-        {/* Left: Underline Style Sub-Tabs */}
-        <div className="flex items-center gap-1 sm:gap-2 h-full overflow-x-auto min-w-0">
+      {/* UNIFIED SINGLE ROW: 4-Tab Switcher (Left, scrollable without clipping) + Module Filter & Search (Right) */}
+      <div className="min-h-[42px] px-3 bg-[#111317] border-b border-[#22262E] flex items-center justify-between gap-2 text-xs font-sans shrink-0 select-none">
+        {/* Left: Underline Style Sub-Tabs (never shrink/clip "4. E2E & UAT") */}
+        <div className="flex items-center gap-1 sm:gap-2 h-10 overflow-x-auto min-w-0 flex-1">
           <button
             type="button"
             onClick={() => setActiveWorkbookTab('SCENARIO_MATRIX')}
-            className={`h-full px-2 sm:px-3 flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap text-[11px] border-b-2 -mb-px ${
+            className={`h-full px-2.5 flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 text-xs border-b-2 -mb-px ${
               activeWorkbookTab === 'SCENARIO_MATRIX'
                 ? 'border-blue-500 text-white font-semibold'
-                : 'border-transparent text-zinc-400 hover:text-zinc-200 font-medium'
+                : 'border-transparent text-[#B4BAC8] hover:text-white font-medium'
             }`}
           >
             <Layers className="h-3.5 w-3.5 text-blue-400 shrink-0" />
             <span>{copy.step04.tabScenarios}</span>
-            <span className="font-mono text-xs text-zinc-400">({filteredScenarios.length})</span>
+            <span className="font-mono text-xs text-[#8D94A5]">({filteredScenarios.length})</span>
           </button>
 
           <button
             type="button"
             onClick={() => setActiveWorkbookTab('DETAILED_CASES')}
-            className={`h-full px-2 sm:px-3 flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap text-[11px] border-b-2 -mb-px ${
+            className={`h-full px-2.5 flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 text-xs border-b-2 -mb-px ${
               activeWorkbookTab === 'DETAILED_CASES'
                 ? 'border-blue-500 text-white font-semibold'
-                : 'border-transparent text-zinc-400 hover:text-zinc-200 font-medium'
+                : 'border-transparent text-[#B4BAC8] hover:text-white font-medium'
             }`}
           >
             <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
             <span>{copy.step04.tabCases}</span>
-            <span className="font-mono text-xs text-zinc-400">({filteredData.length})</span>
+            <span className="font-mono text-xs text-[#8D94A5]">({filteredData.length})</span>
           </button>
 
           <button
             type="button"
             onClick={() => setActiveWorkbookTab('BUG_REPORTS')}
-            className={`h-full px-2 sm:px-3 flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap text-[11px] border-b-2 -mb-px ${
+            className={`h-full px-2.5 flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 text-xs border-b-2 -mb-px ${
               activeWorkbookTab === 'BUG_REPORTS'
                 ? 'border-red-500 text-white font-semibold'
-                : 'border-transparent text-zinc-400 hover:text-zinc-200 font-medium'
+                : 'border-transparent text-[#B4BAC8] hover:text-white font-medium'
             }`}
           >
-            <Bug className={`h-3.5 w-3.5 shrink-0 ${filteredBugs.length > 0 ? 'text-red-400' : 'text-zinc-500'}`} />
+            <Bug className={`h-3.5 w-3.5 shrink-0 ${filteredBugs.length > 0 ? 'text-red-400' : 'text-[#8D94A5]'}`} />
             <span>{copy.step04.tabDefects}</span>
-            <span className="font-mono text-xs text-zinc-400">({filteredBugs.length})</span>
+            <span className="font-mono text-xs text-[#8D94A5]">({filteredBugs.length})</span>
           </button>
 
           <button
             type="button"
             onClick={() => setActiveWorkbookTab('UAT_SIGNOFF')}
-            className={`h-full px-2 sm:px-3 flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap text-[11px] border-b-2 -mb-px ${
+            className={`h-full px-2.5 flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 text-xs border-b-2 -mb-px ${
               activeWorkbookTab === 'UAT_SIGNOFF'
                 ? 'border-amber-500 text-white font-semibold'
-                : 'border-transparent text-zinc-400 hover:text-zinc-200 font-medium'
+                : 'border-transparent text-[#B4BAC8] hover:text-white font-medium'
             }`}
           >
             <ShieldCheck className="h-3.5 w-3.5 text-amber-400 shrink-0" />
             <span>{copy.step04.tabUat}</span>
-            <span className="font-mono text-xs text-zinc-400">({filteredUats.length})</span>
+            <span className="font-mono text-xs text-[#8D94A5]">({filteredUats.length})</span>
           </button>
         </div>
 
         {/* Right: Clean Single Module Dropdown + Search Input + CR Simulation Button */}
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 shrink-0">
           {/* Module Filter Dropdown (single clean control, no duplicate static badge) */}
           <div className="flex items-center gap-1.5 bg-[#0B0C0E] border border-white/[0.08] px-2 py-1 rounded-[3px]">
-            <Filter className="h-3 w-3 text-zinc-400 shrink-0" />
+            <Filter className="h-3 w-3 text-[#8D94A5] shrink-0" />
             <select
               aria-label="Filter by Feature Module"
               value={selectedModuleFilter}
               onChange={(e) => setSelectedModuleFilter(e.target.value)}
-              className="bg-transparent text-zinc-200 text-[11px] font-medium outline-none cursor-pointer max-w-[170px] truncate"
+              className="bg-transparent text-zinc-200 text-xs font-medium outline-none cursor-pointer max-w-[140px] truncate"
             >
               <option value="ALL" className="bg-[#111317] text-white">
                 {copy.step04.allModules} ({moduleOptions.length})
@@ -485,13 +519,13 @@ export function RtmSpreadsheetGrid({
 
           {/* Global Search */}
           <div className="flex items-center gap-1 bg-[#0B0C0E] border border-white/[0.08] px-2 py-1 rounded-[3px]">
-            <Search className="h-3 w-3 text-zinc-400 shrink-0" />
+            <Search className="h-3 w-3 text-[#8D94A5] shrink-0" />
             <input
               type="text"
               value={globalFilter ?? ''}
               onChange={(e) => setGlobalFilter(e.target.value)}
               placeholder={copy.step04.searchPlaceholder}
-              className="bg-transparent border-none outline-none text-zinc-200 text-[11px] w-28 sm:w-36 font-sans placeholder:text-zinc-500"
+              className="bg-transparent border-none outline-none text-zinc-200 text-xs w-24 sm:w-32 font-sans placeholder:text-[#8D94A5]"
             />
           </div>
 
@@ -527,7 +561,7 @@ export function RtmSpreadsheetGrid({
 
       {/* COLLAPSIBLE CHANGE REQUEST (CR) & BLAST-RADIUS IMPACT ANALYZER */}
       {isCrOpen && (
-        <div className="bg-[#0B0C0E] border-b border-[#F59E0B]/40 px-3 py-2.5 space-y-2.5 font-mono text-[11px] shrink-0">
+        <div className="bg-[#0B0C0E] border-b border-[#F59E0B]/40 px-3 py-2.5 space-y-2.5 font-mono text-xs shrink-0">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-1.5 text-[#F59E0B] font-bold">
               <Zap className="h-3.5 w-3.5" />
@@ -607,20 +641,20 @@ export function RtmSpreadsheetGrid({
                   </button>
                 )}
               </div>
-              <p className="text-[#D4D4D8] font-sans text-[11.5px]">
+              <p className="text-[#D4D4D8] font-sans text-xs">
                 {isId ? crReport.plainImpactSummaryId : crReport.plainImpactSummaryEn}
               </p>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-2 text-xs">
                 <div className="p-2 bg-[#0B0C0E] border border-[#22262E] rounded-[2px]">
-                  <span className="text-[#707070] uppercase font-bold block">API Terdampak ({crReport.impactedApis.length})</span>
+                  <span className="text-[#8D94A5] uppercase font-bold block">API Terdampak ({crReport.impactedApis.length})</span>
                   <span className="text-[#60A5FA]">{crReport.impactedApis.join(', ')}</span>
                 </div>
                 <div className="p-2 bg-[#0B0C0E] border border-[#22262E] rounded-[2px]">
-                  <span className="text-[#707070] uppercase font-bold block">Tabel DB & BRD/VR</span>
+                  <span className="text-[#8D94A5] uppercase font-bold block">Tabel DB & BRD/VR</span>
                   <span className="text-[#10B981]">{crReport.impactedTables.join(', ')} · {crReport.impactedBrdAndVrIds.slice(0, 4).join(', ')}</span>
                 </div>
                 <div className="p-2 bg-[#0B0C0E] border border-[#22262E] rounded-[2px]">
-                  <span className="text-[#707070] uppercase font-bold block">Wajib Re-Test ({crReport.regressionTestCasesToReRun.length})</span>
+                  <span className="text-[#8D94A5] uppercase font-bold block">Wajib Re-Test ({crReport.regressionTestCasesToReRun.length})</span>
                   <span className="text-[#F59E0B]">{crReport.regressionTestCasesToReRun.slice(0, 6).map((r) => r.testId).join(', ')}</span>
                 </div>
               </div>
@@ -629,84 +663,109 @@ export function RtmSpreadsheetGrid({
         </div>
       )}
 
-      {/* TAB 1: Test Scenario Matrix (Per Fitur) */}
+      {/* TAB 1: Test Scenario Matrix (Grouped Per Module + Humanized Category) */}
       {activeWorkbookTab === 'SCENARIO_MATRIX' && (
         <div className="flex-1 overflow-auto bg-[#0E1015]">
-          <table className="w-full text-left font-mono text-[11px] border-collapse">
-            <thead className="bg-[#16191F] text-[#707070] border-b border-[#22262E] sticky top-0 z-10">
-              <tr className="h-[30px]">
-                <th className="py-1.5 px-3 w-[125px] border-r border-[#22262E] uppercase text-xs">{copy.step04.colScenarioId}</th>
-                <th className="py-1.5 px-3 w-[180px] border-r border-[#22262E] uppercase text-xs">{copy.step04.colFeatureModule}</th>
-                <th className="py-1.5 px-3 w-[185px] border-r border-[#22262E] uppercase text-xs">{copy.step04.colCategory}</th>
+          <table className="w-full text-left font-sans text-xs border-collapse">
+            <thead className="bg-[#16191F] text-[#B4BAC8] border-b border-[#22262E] sticky top-0 z-10">
+              <tr className="h-[32px]">
+                <th className="py-1.5 px-3 w-[135px] border-r border-[#22262E] uppercase text-xs">{copy.step04.colScenarioId}</th>
+                <th className="py-1.5 px-3 w-[200px] border-r border-[#22262E] uppercase text-xs">{copy.step04.colCategory}</th>
                 <th className="py-1.5 px-3 border-r border-[#22262E] uppercase text-xs">{copy.step04.colScenarioCoverage}</th>
-                <th className="py-1.5 px-3 w-[135px] uppercase text-xs">{copy.step04.colLinkedTcs}</th>
+                <th className="py-1.5 px-3 w-[145px] uppercase text-xs">{copy.step04.colLinkedTcs}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#22262E] bg-[#111317]">
-              {filteredScenarios.map((sc) => (
-                <tr
-                  key={sc.scenarioId}
-                  onClick={() => {
-                    const targetTc = data.find((r) => sc.linkedTestCaseIds.includes(r.testId));
-                    setActiveWorkbookTab('DETAILED_CASES');
-                    if (targetTc && onRowSelect) onRowSelect(targetTc, [targetTc]);
-                  }}
-                  className="hover:bg-[#16191F] cursor-pointer transition-colors"
-                >
-                  <td className="py-2 px-3 font-bold text-[#3B82F6] border-r border-[#22262E] whitespace-nowrap align-top">
-                    {sc.scenarioId}
-                  </td>
-                  <td className="py-2 px-3 border-r border-[#22262E] align-top">
-                    <div className="font-bold text-[#EDEDED]">{sc.moduleName}</div>
-                    <div className="text-xs text-[#707070]">{sc.routePath}</div>
-                  </td>
-                  <td className="py-2 px-3 border-r border-[#22262E] align-top">
-                    <span
-                      className={`inline-block px-1.5 py-0.5 text-xs font-bold rounded-[2px] border ${
-                        sc.category.startsWith('POSITIVE') || sc.category === 'CARD_DETAIL_WORKFLOW'
-                          ? 'bg-[#059669]/15 text-[#10B981] border-[#059669]/50'
-                          : sc.category.startsWith('NEGATIVE')
-                          ? 'bg-[#DC2626]/15 text-[#EF4444] border-[#DC2626]/50'
-                          : sc.category === 'BOUNDARY_FORMAT' || sc.category === 'BVA_PAGINATION'
-                          ? 'bg-[#D97706]/15 text-[#F59E0B] border-[#D97706]/50'
-                          : sc.category === 'MULTI_TAB_INTEGRITY' || sc.category === 'FILTER_COMBINATION_MATRIX'
-                          ? 'bg-[#2563EB]/15 text-[#60A5FA] border-[#2563EB]/50'
-                          : 'bg-[#8B5CF6]/15 text-[#A78BFA] border-[#8B5CF6]/50'
-                      }`}
-                    >
-                      {sc.category}
-                    </span>
-                  </td>
-                  <td className="py-2 px-3 border-r border-[#22262E] align-top font-sans">
-                    <div className="text-[#EDEDED] font-semibold text-[11.5px]">{sc.title}</div>
-                    <div className="text-[#A1A1A1] text-xs mt-0.5">{sc.description}</div>
-                  </td>
-                  <td className="py-2 px-3 align-top">
-                    <div className="flex flex-wrap gap-1">
-                      {sc.linkedTestCaseIds.map((tcId) => (
-                        <span key={tcId} className="px-1.5 py-0.5 bg-[#2563EB]/20 text-[#60A5FA] border border-[#2563EB]/40 rounded-[2px] text-xs font-bold">
-                          {tcId}
-                        </span>
-                      ))}
-                    </div>
-                  </td>
-                </tr>
-              ))}
+              {Array.from(
+                filteredScenarios.reduce((map, sc) => {
+                  const grp = `${sc.moduleName || 'Core'}||${sc.routePath || '/'}`;
+                  const list = map.get(grp) || [];
+                  list.push(sc);
+                  map.set(grp, list);
+                  return map;
+                }, new Map<string, TestScenarioItem[]>())
+              ).map(([groupKey, groupScenarios]) => {
+                const [modName, routePath] = groupKey.split('||');
+                return (
+                  <React.Fragment key={`sc-grp-${groupKey}`}>
+                    <tr className="bg-[#171B24] border-y border-[#262B36]">
+                      <td colSpan={4} className="py-2 px-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <Layers className="h-3.5 w-3.5 text-[#4C7DFF]" />
+                            <span className="font-semibold text-[#E8EAF0]">{modName}</span>
+                            <span className="text-xs font-mono text-[#8D94A5]">{routePath}</span>
+                          </div>
+                          <span className="text-xs font-mono text-[#8D94A5]">{groupScenarios.length} scenarios</span>
+                        </div>
+                      </td>
+                    </tr>
+                    {groupScenarios.map((sc) => (
+                      <tr
+                        key={sc.scenarioId}
+                        onClick={() => {
+                          const targetTc = data.find((r) => sc.linkedTestCaseIds.includes(r.testId));
+                          setActiveWorkbookTab('DETAILED_CASES');
+                          if (targetTc && onRowSelect) onRowSelect(targetTc, [targetTc]);
+                        }}
+                        className="hover:bg-[#16191F] cursor-pointer transition-colors"
+                      >
+                        <td className="py-2 px-3 font-mono font-bold text-[#3B82F6] border-r border-[#22262E] whitespace-nowrap align-top">
+                          {sc.scenarioId}
+                        </td>
+                        <td className="py-2 px-3 border-r border-[#22262E] align-top">
+                          <span
+                            className={`inline-block px-2 py-0.5 text-xs font-sans font-semibold rounded-[2px] border ${
+                              sc.category.startsWith('POSITIVE') || sc.category === 'CARD_DETAIL_WORKFLOW'
+                                ? 'bg-[#059669]/15 text-[#34D399] border-[#059669]/50'
+                                : sc.category.startsWith('NEGATIVE')
+                                ? 'bg-[#DC2626]/15 text-[#F87171] border-[#DC2626]/50'
+                                : sc.category === 'BOUNDARY_FORMAT' || sc.category === 'BVA_PAGINATION'
+                                ? 'bg-[#D97706]/15 text-[#FBBF24] border-[#D97706]/50'
+                                : sc.category === 'MULTI_TAB_INTEGRITY' || sc.category === 'FILTER_COMBINATION_MATRIX'
+                                ? 'bg-[#2563EB]/15 text-[#60A5FA] border-[#2563EB]/50'
+                                : 'bg-[#8B5CF6]/15 text-[#A78BFA] border-[#8B5CF6]/50'
+                            }`}
+                          >
+                            {humanizeScenarioCategory(sc.category, isId)}
+                          </span>
+                          {displayMode === 'TECHNICAL' && (
+                            <div className="text-xs font-mono text-[#8D94A5] mt-0.5">{sc.category}</div>
+                          )}
+                        </td>
+                        <td className="py-2 px-3 border-r border-[#22262E] align-top font-sans">
+                          <div className="text-[#EDEDED] font-semibold text-xs">{sc.title}</div>
+                          <div className="text-[#B4BAC8] text-xs mt-0.5">{sc.description}</div>
+                        </td>
+                        <td className="py-2 px-3 align-top">
+                          <div className="flex flex-wrap gap-1">
+                            {sc.linkedTestCaseIds.map((tcId) => (
+                              <span key={tcId} className="px-1.5 py-0.5 bg-[#2563EB]/20 text-[#60A5FA] border border-[#2563EB]/40 rounded-[2px] font-mono text-xs font-bold">
+                                {tcId}
+                              </span>
+                            ))}
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </React.Fragment>
+                );
+              })}
             </tbody>
           </table>
         </div>
       )}
 
-      {/* TAB 2: Detailed Test Cases & Test Report (Expected vs Actual) */}
+      {/* TAB 2: Detailed Test Cases & Test Report (Grouped Per Module, Zero Repeated Column) */}
       {activeWorkbookTab === 'DETAILED_CASES' && (
         <>
-          <div className="min-h-[30px] py-1 bg-[#111317] border-b border-[#22262E] px-3 flex flex-wrap items-center justify-between gap-2 font-mono text-xs shrink-0">
+          <div className="min-h-[34px] py-1.5 bg-[#111317] border-b border-[#22262E] px-3 flex flex-wrap items-center justify-between gap-2 font-sans text-xs shrink-0">
             <div className="flex items-center gap-1 bg-[#0B0C0E] border border-[#22262E] p-0.5 rounded-[2px] overflow-x-auto">
               <button
                 type="button"
                 aria-pressed={p0SmokeOnly}
                 onClick={() => setP0SmokeOnly((active) => !active)}
-                className={`px-2 py-0.5 rounded-[2px] text-xs font-mono font-bold whitespace-nowrap cursor-pointer ${p0SmokeOnly ? 'bg-[#059669] text-white' : 'text-[#A1A1A1] hover:text-white'}`}
+                className={`px-2 py-0.5 rounded-[2px] text-xs font-mono font-bold whitespace-nowrap cursor-pointer ${p0SmokeOnly ? 'bg-[#059669] text-white' : 'text-[#B4BAC8] hover:text-white'}`}
               >
                 P0 CRITICAL SMOKE {p0SmokeOnly ? 'ON' : 'OFF'}
               </button>
@@ -724,27 +783,27 @@ export function RtmSpreadsheetGrid({
                   className={`px-2 py-0.5 rounded-[2px] text-xs font-mono font-bold transition-colors whitespace-nowrap cursor-pointer ${
                     scenarioFilter === sc.id
                       ? 'bg-[#2563EB] text-white'
-                      : 'text-[#707070] hover:text-[#EDEDED]'
+                      : 'text-[#8D94A5] hover:text-[#EDEDED]'
                   }`}
                 >
                   {sc.label}
                 </button>
               ))}
             </div>
-            <span className="px-2 py-0.5 bg-[#0B0C0E] border border-[#22262E] text-xs font-bold text-[#3B82F6] rounded-[2px] tabular-nums">
+            <span className="px-2 py-0.5 bg-[#0B0C0E] border border-[#22262E] text-xs font-mono font-bold text-[#3B82F6] rounded-[2px] tabular-nums">
               {table.getRowModel().rows.length} / {data.length} TEST CASES
             </span>
           </div>
           <div className="flex-1 overflow-auto bg-[#0E1015] relative">
-            <table className="w-full text-left font-mono text-[11px] border-collapse">
-              <thead className="bg-[#16191F] text-[#707070] border-b border-[#22262E] sticky top-0 z-10 shadow-sm">
+            <table className="w-full text-left font-sans text-xs border-collapse">
+              <thead className="bg-[#16191F] text-[#B4BAC8] border-b border-[#22262E] sticky top-0 z-10 shadow-sm">
                 {table.getHeaderGroups().map((headerGroup) => (
-                  <tr key={headerGroup.id} className="h-[28px]">
+                  <tr key={headerGroup.id} className="h-[30px]">
                     {headerGroup.headers.map((header) => (
                       <th
                         key={header.id}
                         style={{ width: header.getSize() }}
-                        className="py-1 px-2.5 border-r border-[#22262E] font-semibold text-xs uppercase tracking-wider text-[#A1A1A1] truncate whitespace-nowrap"
+                        className="py-1.5 px-2.5 border-r border-[#22262E] font-semibold text-xs uppercase tracking-wider text-[#B4BAC8] truncate whitespace-nowrap"
                       >
                         {header.isPlaceholder ? null : flexRender(header.column.columnDef.header, header.getContext())}
                       </th>
@@ -755,29 +814,55 @@ export function RtmSpreadsheetGrid({
               <tbody className="divide-y divide-[#22262E] bg-[#111317]">
                 {table.getRowModel().rows.length === 0 ? (
                   <tr>
-                    <td colSpan={columns.length} className="text-center py-12 text-[#707070]">
+                    <td colSpan={columns.length} className="text-center py-12 text-[#8D94A5]">
                       {copy.step04.noMatchingCases}
                     </td>
                   </tr>
                 ) : (
-                  table.getRowModel().rows.map((row, idx) => {
-                    const isSelected = selectedRowId === row.original.testId || rowSelection[idx];
-                    return (
-                      <tr
-                        key={row.id}
-                        onClick={() => handleRowClick(row.original, idx)}
-                        className={`min-h-[36px] cursor-pointer transition-colors ${
-                          isSelected ? 'bg-[#16191F] border-l-2 border-l-[#2563EB]' : 'hover:bg-[#16191F]/60'
-                        }`}
-                      >
-                        {row.getVisibleCells().map((cell) => (
-                          <td key={cell.id} className="py-1.5 px-2.5 border-r border-[#22262E] align-top">
-                            {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                          </td>
-                        ))}
+                  Array.from(
+                    table.getRowModel().rows.reduce((groups, row, flatIdx) => {
+                      const modKey = row.original.moduleName || 'Core';
+                      const bucket = groups.get(modKey) || [];
+                      bucket.push({ row, flatIdx });
+                      groups.set(modKey, bucket);
+                      return groups;
+                    }, new Map<string, Array<{ row: ReturnType<typeof table.getRowModel>['rows'][number]; flatIdx: number }>>())
+                  ).map(([modName, groupedItems]) => (
+                    <React.Fragment key={`tc-grp-${modName}`}>
+                      <tr className="bg-[#171B24] border-y border-[#262B36]">
+                        <td colSpan={columns.length} className="py-2 px-3">
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-2">
+                              <Layers className="h-3.5 w-3.5 text-[#4C7DFF]" />
+                              <span className="font-semibold text-[#E8EAF0]">{modName}</span>
+                              {groupedItems[0]?.row.original.pagePath && (
+                                <span className="text-xs font-mono text-[#8D94A5]">{groupedItems[0].row.original.pagePath}</span>
+                              )}
+                            </div>
+                            <span className="text-xs font-mono text-[#8D94A5]">{groupedItems.length} test cases</span>
+                          </div>
+                        </td>
                       </tr>
-                    );
-                  })
+                      {groupedItems.map(({ row, flatIdx }) => {
+                        const isSelected = selectedRowId === row.original.testId || rowSelection[flatIdx];
+                        return (
+                          <tr
+                            key={row.id}
+                            onClick={() => handleRowClick(row.original, flatIdx)}
+                            className={`min-h-[36px] cursor-pointer transition-colors ${
+                              isSelected ? 'bg-[#16191F] border-l-2 border-l-[#2563EB]' : 'hover:bg-[#16191F]/60'
+                            }`}
+                          >
+                            {row.getVisibleCells().map((cell) => (
+                              <td key={cell.id} className="py-1.5 px-2.5 border-r border-[#22262E] align-top">
+                                {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                              </td>
+                            ))}
+                          </tr>
+                        );
+                      })}
+                    </React.Fragment>
+                  ))
                 )}
               </tbody>
             </table>
@@ -792,11 +877,11 @@ export function RtmSpreadsheetGrid({
             <div className="h-full flex flex-col items-center justify-center p-8 text-center font-mono space-y-2">
               <CheckCircle2 className="h-7 w-7 text-[#10B981]" />
               <div className="text-[#EDEDED] font-bold text-[12px]">{copy.step04.noDefectsTitle}</div>
-              <div className="text-[#707070] text-[11px]">{copy.step04.noDefectsDesc}</div>
+              <div className="text-[#8D94A5] text-xs">{copy.step04.noDefectsDesc}</div>
             </div>
           ) : (
-            <table className="w-full text-left font-mono text-[11px] border-collapse">
-              <thead className="bg-[#16191F] text-[#707070] border-b border-[#22262E] sticky top-0 z-10">
+            <table className="w-full text-left font-mono text-xs border-collapse">
+              <thead className="bg-[#16191F] text-[#8D94A5] border-b border-[#22262E] sticky top-0 z-10">
                 <tr className="h-[30px]">
                   <th className="py-1.5 px-3 w-[90px] border-r border-[#22262E] uppercase text-xs">{copy.step04.colBugId}</th>
                   <th className="py-1.5 px-3 w-[160px] border-r border-[#22262E] uppercase text-xs">{copy.step04.colFeatureModule}</th>
@@ -811,7 +896,7 @@ export function RtmSpreadsheetGrid({
                   <tr key={bug.bugId} className="hover:bg-[#16191F]">
                     <td className="py-2.5 px-3 font-bold text-[#EF4444] border-r border-[#22262E] align-top whitespace-nowrap">
                       {bug.bugId}
-                      <div className="text-xs text-[#707070] mt-0.5">{bug.priority}</div>
+                      <div className="text-xs text-[#8D94A5] mt-0.5">{bug.priority}</div>
                       <select
                         aria-label={`Bug status for ${bug.bugId}`}
                         value={bug.status}
@@ -847,7 +932,7 @@ export function RtmSpreadsheetGrid({
                       </span>
                     </td>
                     <td className="py-2.5 px-3 border-r border-[#22262E] align-top font-sans">
-                      <div className="text-[#EDEDED] font-semibold text-[11.5px]">{bug.title}</div>
+                      <div className="text-[#EDEDED] font-semibold text-xs">{bug.title}</div>
                       <ol className="text-xs text-[#A1A1A1] mt-1 pl-3.5 list-decimal space-y-0.5">
                         {bug.stepsToReproduce.map((s, i) => (
                           <li key={i}>{s}</li>
@@ -886,7 +971,7 @@ export function RtmSpreadsheetGrid({
               (fm) => fm.moduleId === uat.moduleId || fm.moduleName === uat.moduleName || fm.routePath === uat.routePath
             );
             return (
-            <div key={uat.uatId} className="bg-[#111317] border border-[#22262E] rounded-[3px] p-3 space-y-2.5 font-mono text-[11px]">
+            <div key={uat.uatId} className="bg-[#111317] border border-[#22262E] rounded-[3px] p-3 space-y-2.5 font-mono text-xs">
               <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#22262E]">
                 <div className="flex items-center gap-2">
                   <span className="font-bold text-[#3B82F6]">{uat.uatId}</span>
@@ -894,7 +979,7 @@ export function RtmSpreadsheetGrid({
                   <span className="text-xs text-[#60A5FA] bg-[#0B0C0E] px-1.5 py-0.5 border border-[#22262E] rounded-[2px]">
                     {uat.routePath}
                   </span>
-                  <span className="text-xs text-[#707070]">{uat.userRole}</span>
+                  <span className="text-xs text-[#8D94A5]">{uat.userRole}</span>
                 </div>
                 <select
                   aria-label={`UAT status for ${uat.uatId}`}
@@ -916,8 +1001,8 @@ export function RtmSpreadsheetGrid({
 
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 font-sans">
                 <div className={`${matchedModSurface?.screenshotDataUrl ? 'lg:col-span-4' : 'lg:col-span-6'} bg-[#0B0C0E] border border-[#22262E] p-2.5 rounded-[2px] space-y-1`}>
-                  <div className="font-mono text-xs text-[#707070] uppercase font-bold">{copy.step04.uatJourneyHeader}</div>
-                  <div className="text-[#EDEDED] font-semibold text-[11.5px]">{uat.businessScenarioTitle}</div>
+                  <div className="font-mono text-xs text-[#8D94A5] uppercase font-bold">{copy.step04.uatJourneyHeader}</div>
+                  <div className="text-[#EDEDED] font-semibold text-xs">{uat.businessScenarioTitle}</div>
                   <div className="space-y-0.5 text-xs text-[#A1A1A1] pt-1">
                     {uat.endToEndJourneySteps.map((st, idx) => (
                       <div key={idx}>{st}</div>
@@ -926,7 +1011,7 @@ export function RtmSpreadsheetGrid({
                 </div>
 
                 <div className={`${matchedModSurface?.screenshotDataUrl ? 'lg:col-span-5' : 'lg:col-span-6'} bg-[#0B0C0E] border border-[#22262E] p-2.5 rounded-[2px] space-y-1.5`}>
-                  <div className="font-mono text-xs text-[#707070] uppercase font-bold">{copy.step04.uatCriteriaHeader}</div>
+                  <div className="font-mono text-xs text-[#8D94A5] uppercase font-bold">{copy.step04.uatCriteriaHeader}</div>
                   {uat.acceptanceCriteria.map((ac, idx) => (
                     <div key={idx} className="flex items-start justify-between gap-2 text-xs border-b border-[#22262E]/60 pb-1 last:border-b-0">
                       <div className="min-w-0">
@@ -966,13 +1051,13 @@ export function RtmSpreadsheetGrid({
                 )}
               </div>
               <div className="flex flex-col sm:flex-row sm:items-center gap-2 text-xs text-[#A1A1A1] font-sans">
-                <strong className="font-mono text-xs text-[#707070] shrink-0">{copy.step04.uatTesterNotes}</strong>
+                <strong className="font-mono text-xs text-[#8D94A5] shrink-0">{copy.step04.uatTesterNotes}</strong>
                 <input
                   type="text"
                   aria-label={`Tester notes for ${uat.uatId}`}
                   value={uat.testerNotes}
                   onChange={(e) => onUpdateUat?.(uat.uatId, uat.uatStatus, e.target.value)}
-                  className="flex-1 bg-[#0B0C0E] border border-[#22262E] focus:border-[#3B82F6] text-[#EDEDED] px-2 py-1 rounded-[2px] outline-none text-[11px] select-text"
+                  className="flex-1 bg-[#0B0C0E] border border-[#22262E] focus:border-[#3B82F6] text-[#EDEDED] px-2 py-1 rounded-[2px] outline-none text-xs select-text"
                 />
               </div>
             </div>
@@ -982,7 +1067,7 @@ export function RtmSpreadsheetGrid({
       )}
 
       {/* Grid Footer Status Bar */}
-      <div className="min-h-[26px] py-1 bg-[#16191F] border-t border-[#22262E] px-3 flex items-center justify-between gap-3 text-xs font-mono text-[#707070] shrink-0">
+      <div className="min-h-[26px] py-1 bg-[#16191F] border-t border-[#22262E] px-3 flex items-center justify-between gap-3 text-xs font-mono text-[#8D94A5] shrink-0">
         <div className="flex items-center gap-3 tabular-nums whitespace-nowrap shrink-0">
           <span>ISO/IEC/IEEE 29119-3:2022</span>
           <span>{copy.step04.modulesStat} <strong className="text-[#3B82F6]">{moduleOptions.length}</strong> · {copy.step04.defectsStat} <strong className={filteredBugs.length > 0 ? 'text-[#EF4444]' : 'text-[#10B981]'}>{filteredBugs.length}</strong></span>

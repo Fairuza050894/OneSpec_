@@ -732,7 +732,7 @@ RETURN b.ruleId, inv.verdict, t.tableName, c.framework`,
         : 'CONDITIONAL STAGING'
       : isId
       ? 'SIAP RILIS (GO)'
-      : 'PRODUCTION GO';
+      : 'READY FOR RELEASE (GO)';
 
     const plainHeadline = isId
       ? isGateBlocked
@@ -1135,12 +1135,12 @@ RETURN b.ruleId, inv.verdict, t.tableName, c.framework`,
         if (mod.datePickers && mod.datePickers.length > 0) {
           controlsList.push(isId ? 'Pemilih Rentang Tanggal' : 'Date Range Picker');
         }
-        if (mod.hasDataTable && mod.tableColumns.length > 0) {
-          controlsList.push(isId ? `Tabel Data (${mod.tableColumns.join(', ')})` : `Data Table (${mod.tableColumns.join(', ')})`);
+        if (mod.hasDataTable && (mod.tableColumns || []).length > 0) {
+          controlsList.push(isId ? `Tabel Data (${(mod.tableColumns || []).join(', ')})` : `Data Table (${(mod.tableColumns || []).join(', ')})`);
         }
-        if (mod.formsAndModals.length > 0) {
-          const fieldLabels = mod.formsAndModals
-            .flatMap((f) => f.inputs.map((inp, idx) => this.humanizeFieldName(inp.name, inp.placeholder, inp.labelText, idx + 1, locale)))
+        if ((mod.formsAndModals || []).length > 0) {
+          const fieldLabels = (mod.formsAndModals || [])
+            .flatMap((f) => (f.inputs || []).map((inp, idx) => this.humanizeFieldName(inp.name, inp.placeholder, inp.labelText, idx + 1, locale)))
             .filter(Boolean);
           controlsList.push(isId ? `Form Isian (${Array.from(new Set(fieldLabels)).join(', ')})` : `Form Fields (${Array.from(new Set(fieldLabels)).join(', ')})`);
         }
@@ -1160,19 +1160,19 @@ RETURN b.ruleId, inv.verdict, t.tableName, c.framework`,
             ? `Halaman autentikasi pengguna untuk memverifikasi identitas akun sebelum mengakses layanan ${appName}.`
             : mod.hasDataTable
             ? `Halaman untuk melihat, mencari, menyaring, dan memantau data pada fitur "${mod.moduleName}".`
-            : mod.formsAndModals.length > 0
+            : (mod.formsAndModals || []).length > 0
             ? `Halaman pengisian dan pengelolaan data untuk fitur "${mod.moduleName}".`
             : `Halaman informasi dan navigasi operasional untuk fitur "${mod.moduleName}".`
           : isAuthPage
           ? `Sign-in gateway that verifies user credentials before granting access to ${appName}.`
           : mod.hasDataTable
           ? `Operational workspace for browsing, searching, filtering, and reviewing "${mod.moduleName}" records.`
-          : mod.formsAndModals.length > 0
+          : (mod.formsAndModals || []).length > 0
           ? `Data entry and workflow management screen for "${mod.moduleName}".`
           : `Operational view and navigation hub for "${mod.moduleName}".`;
 
         const authInputsList =
-          mod.formsAndModals[0]?.inputs
+          (mod.formsAndModals?.[0]?.inputs || [])
             .map((i, idx) => this.humanizeFieldName(i.name, i.placeholder, i.labelText, idx + 1, locale))
             .join(', ') || (isId ? 'Email & Kata Sandi' : 'Email & Password');
 
@@ -1181,39 +1181,39 @@ RETURN b.ruleId, inv.verdict, t.tableName, c.framework`,
             ? [
                 `Buka halaman ${mod.routePath} pada browser Anda.`,
                 `Isi kolom kredensial wajib (${authInputsList}).`,
-                `Klik tombol "${mod.formsAndModals[0]?.submitButtonText || 'Masuk'}" untuk membuka beranda.`,
+                `Klik tombol "${mod.formsAndModals?.[0]?.submitButtonText || 'Masuk'}" untuk membuka beranda.`,
               ]
             : [
                 `Pilih menu "${mod.moduleName}" (${mod.routePath}) pada navigasi kiri.`,
                 mod.hasDataTable
-                  ? `Periksa daftar data pada kolom ${mod.tableColumns.slice(0, 50).join(', ')}${mod.totalRowCountText ? ` (${mod.totalRowCountText})` : ''}.`
+                  ? `Periksa daftar data pada kolom ${(mod.tableColumns || []).slice(0, 50).join(', ')}${mod.totalRowCountText ? ` (${mod.totalRowCountText})` : ''}.`
                   : `Tinjau informasi dan status yang tampil di layar utama.`,
                 mod.hasSearchOrFilter
                   ? `Gunakan kolom pencarian${mod.datePickers?.length ? ' atau pemilih tanggal' : ''} untuk menyaring data.`
-                  : mod.formsAndModals.length > 0
-                  ? `Klik "${mod.formsAndModals[0].triggerButtonText || mod.formsAndModals[0].submitButtonText}" lalu isi kolom yang diminta.`
+                  : (mod.formsAndModals || []).length > 0
+                  ? `Klik "${mod.formsAndModals![0].triggerButtonText || mod.formsAndModals![0].submitButtonText}" lalu isi kolom yang diminta.`
                   : `Gunakan tombol aksi yang tersedia sesuai kebutuhan operasional.`,
               ]
           : isAuthPage
           ? [
               `Navigate to ${mod.routePath} in your browser.`,
               `Complete the required credential fields (${authInputsList}).`,
-              `Select "${mod.formsAndModals[0]?.submitButtonText || 'Sign In'}" to enter the workspace.`,
+              `Select "${mod.formsAndModals?.[0]?.submitButtonText || 'Sign In'}" to enter the workspace.`,
             ]
           : [
               `Select "${mod.moduleName}" (${mod.routePath}) from the sidebar navigation.`,
               mod.hasDataTable
-                ? `Review records across columns ${mod.tableColumns.slice(0, 50).join(', ')}${mod.totalRowCountText ? ` (${mod.totalRowCountText})` : ''}.`
+                ? `Review records across columns ${(mod.tableColumns || []).slice(0, 50).join(', ')}${mod.totalRowCountText ? ` (${mod.totalRowCountText})` : ''}.`
                 : `Review the status indicators and summary content on screen.`,
               mod.hasSearchOrFilter
                 ? `Use the search bar${mod.datePickers?.length ? ' or date range picker' : ''} to narrow down specific records.`
-                : mod.formsAndModals.length > 0
-                ? `Click "${mod.formsAndModals[0].triggerButtonText || mod.formsAndModals[0].submitButtonText}" and complete the required fields.`
+                : (mod.formsAndModals || []).length > 0
+                ? `Click "${mod.formsAndModals![0].triggerButtonText || mod.formsAndModals![0].submitButtonText}" and complete the required fields.`
                 : `Use the toolbar actions${mod.toolbarButtons?.length ? ` (${mod.toolbarButtons.join(', ')})` : ''} as needed.`,
             ];
 
         const hasModDefect =
-          mod.observedAnomalies.some((a) => a.type === 'HTTP_ERROR' || a.type === 'CONSOLE_ERROR' || a.type === 'EMPTY_TABLE_ERROR') ||
+          (mod.observedAnomalies || []).some((a) => a.type === 'HTTP_ERROR' || a.type === 'CONSOLE_ERROR' || a.type === 'EMPTY_TABLE_ERROR') ||
           bugReports.some((b) => b.moduleName === mod.moduleName && (b.severity === 'CRITICAL' || b.severity === 'MAJOR'));
 
         const iso26514Manual = iso26514UserManualService.generateModuleManual(

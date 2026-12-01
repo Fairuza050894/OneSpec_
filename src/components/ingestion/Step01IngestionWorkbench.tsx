@@ -349,7 +349,7 @@ export function Step01IngestionWorkbench({
           <h1 className="text-[17px] font-bold text-[#EDEDED] tracking-tight">
             {copy.step01.title}
           </h1>
-          <p className="text-[11.5px] text-[#94A3B8] font-mono mt-0.5">
+          <p className="text-xs text-[#94A3B8] font-mono mt-0.5">
             {copy.step01.subtitle}
           </p>
         </div>
@@ -357,7 +357,7 @@ export function Step01IngestionWorkbench({
           <button
             onClick={handleAnalyzeSourceAndBuildPipeline}
             disabled={isAnalyzingSource || isBlindCrawling}
-            className="h-8 px-3.5 bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-50 text-white text-[11.5px] font-mono font-bold rounded-[3px] flex items-center gap-2 transition-colors cursor-pointer shrink-0"
+            className="h-8 px-3.5 bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-50 text-white text-xs font-mono font-bold rounded-[3px] flex items-center gap-2 transition-colors cursor-pointer shrink-0"
             title={copy.step01.primaryCta}
           >
             {isAnalyzingSource || isBlindCrawling ? (
@@ -377,7 +377,7 @@ export function Step01IngestionWorkbench({
 
       {/* Live Human Recording Status Panel in Step 01 */}
       {interactiveSession.isRunning && (
-        <div className="bg-[#111317] border border-[#059669]/50 p-3 rounded-[4px] font-mono text-[11.5px] flex flex-col md:flex-row md:items-center justify-between gap-3 shrink-0">
+        <div className="bg-[#111317] border border-[#059669]/50 p-3 rounded-[4px] font-mono text-xs flex flex-col md:flex-row md:items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-3">
             <div className="h-2.5 w-2.5 rounded-full bg-[#10B981] animate-ping shrink-0" />
             <div className="flex flex-col">
@@ -406,7 +406,7 @@ export function Step01IngestionWorkbench({
               type="button"
               onClick={handleTriggerRobotExploration}
               disabled={interactiveSession.status === 'ROBOT_EXPLORING'}
-              className="h-8 px-3 bg-[#1E293B] hover:bg-[#334155] disabled:opacity-50 text-[#F59E0B] border border-[#F59E0B]/40 rounded-[3px] font-bold text-[11px] flex items-center gap-1.5 cursor-pointer transition-colors"
+              className="h-8 px-3 bg-[#1E293B] hover:bg-[#334155] disabled:opacity-50 text-[#F59E0B] border border-[#F59E0B]/40 rounded-[3px] font-bold text-xs flex items-center gap-1.5 cursor-pointer transition-colors"
             >
               <Cpu className="h-3.5 w-3.5" />
               <span>{copy.step01.autoTraverseBtn}</span>
@@ -415,7 +415,7 @@ export function Step01IngestionWorkbench({
             <button
               type="button"
               onClick={handleFinishInteractiveSession}
-              className="h-8 px-3 bg-[#059669] hover:bg-[#047857] text-white rounded-[3px] font-bold text-[11px] flex items-center gap-1.5 cursor-pointer transition-colors"
+              className="h-8 px-3 bg-[#059669] hover:bg-[#047857] text-white rounded-[3px] font-bold text-xs flex items-center gap-1.5 cursor-pointer transition-colors"
             >
               <Check className="h-3.5 w-3.5" />
               <span>{copy.step01.finishCompileBtn}</span>
@@ -425,12 +425,12 @@ export function Step01IngestionWorkbench({
       )}
 
       {/* 4 Unified Source Selection Tabs (Aligned with SDLC Lifecycle) */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-1 bg-[#111317] border border-[#22262E] p-1 rounded-[4px] font-mono text-[11px] shrink-0">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-1 bg-[#111317] border border-[#22262E] p-1 rounded-[4px] font-mono text-xs shrink-0">
         <button
           onClick={() => setStep1SourceTab('STAKEHOLDER_MOM')}
           className={`px-2.5 py-1.5 rounded-[3px] transition-colors cursor-pointer flex items-center justify-center gap-1.5 truncate ${
             step1SourceTab === 'STAKEHOLDER_MOM'
-              ? 'bg-[#8B5CF6] text-white font-bold'
+              ? 'bg-[#6D28D9] text-white font-bold'
               : 'text-[#A1A1A1] hover:text-[#EDEDED]'
           }`}
         >
@@ -474,8 +474,8 @@ export function Step01IngestionWorkbench({
 
       {/* Tab 1: Live Web URL */}
       {step1SourceTab === 'WEB_URL' && (
-        <div className="bg-[#111317] border border-[#22262E] p-3 rounded-[4px] font-mono text-[11.5px] space-y-2.5 shrink-0">
-          <div className="text-[11px] text-[#A1A1A1] flex items-center justify-between pb-1.5 border-b border-[#22262E] gap-2">
+        <div className="bg-[#111317] border border-[#22262E] p-3 rounded-[4px] font-mono text-xs space-y-2.5 shrink-0">
+          <div className="text-xs text-[#A1A1A1] flex items-center justify-between pb-1.5 border-b border-[#22262E] gap-2">
             <span className="font-bold text-[#EDEDED]">{copy.step01.scannerTitle}</span>
             <span className="text-[#60A5FA] truncate">{copy.step01.scannerHint}</span>
           </div>
@@ -483,7 +483,7 @@ export function Step01IngestionWorkbench({
           {/* STEP 1: Top URL Bar + Scan Button */}
           <div className="flex flex-col md:flex-row items-stretch md:items-center gap-2.5">
             <div className="flex items-center gap-2 flex-1 min-w-0">
-              <span className="text-[#94A3B8] text-[11px] whitespace-nowrap shrink-0">
+              <span className="text-[#94A3B8] text-xs whitespace-nowrap shrink-0">
                 {copy.step01.targetUrlLabel}
               </span>
               <input
@@ -514,7 +514,7 @@ export function Step01IngestionWorkbench({
               type="button"
               onClick={() => handleProbeLoginSurface()}
               disabled={isProbingSurface}
-              className="h-9 px-4 bg-[#16191F] hover:bg-[#1E242E] border border-[#3B82F6]/60 disabled:opacity-50 text-[#EDEDED] font-bold text-[11.5px] rounded-[3px] flex items-center justify-center gap-2 transition-colors cursor-pointer shrink-0"
+              className="h-9 px-4 bg-[#16191F] hover:bg-[#1E242E] border border-[#3B82F6]/60 disabled:opacity-50 text-[#EDEDED] font-bold text-xs rounded-[3px] flex items-center justify-center gap-2 transition-colors cursor-pointer shrink-0"
             >
               {isProbingSurface ? (
                 <>
@@ -539,11 +539,11 @@ export function Step01IngestionWorkbench({
                   <span className="font-bold text-[#F59E0B] uppercase tracking-wide">
                     {copy.step01.offlineReplayTitle}
                   </span>
-                  <span className="px-1.5 py-0.5 bg-[#F59E0B]/20 text-[#F59E0B] rounded text-[11px] font-mono font-semibold">
+                  <span className="px-1.5 py-0.5 bg-[#F59E0B]/20 text-[#F59E0B] rounded text-xs font-mono font-semibold">
                     {matchingReplay.endpointCount} {copy.step01.offlineReplayEndpointsReady}
                   </span>
                 </div>
-                <p className="text-[11px] text-[#A1A1A1] truncate">
+                <p className="text-xs text-[#A1A1A1] truncate">
                   {copy.step01.offlineReplayDesc} ({copy.step01.offlineReplayRecordedOn} {new Date(matchingReplay.recordedAt).toLocaleDateString()})
                 </p>
               </div>
@@ -561,7 +561,7 @@ export function Step01IngestionWorkbench({
                     setBlindTargetUrl(replayUrl);
                   }
                 }}
-                className={`px-3 py-1.5 rounded-[3px] font-bold text-[11px] transition-colors cursor-pointer shrink-0 ${
+                className={`px-3 py-1.5 rounded-[3px] font-bold text-xs transition-colors cursor-pointer shrink-0 ${
                   isCurrentlyReplayUrl
                     ? 'bg-[#F59E0B] text-black hover:bg-[#D97706]'
                     : 'bg-[#1E293B] hover:bg-[#334155] text-[#F59E0B] border border-[#F59E0B]/50'
@@ -585,7 +585,7 @@ export function Step01IngestionWorkbench({
                     {availableSandboxes.length}
                   </span>
                 </div>
-                <p className="text-[11px] text-[#A1A1A1]">
+                <p className="text-xs text-[#A1A1A1]">
                   {copy.step01.sandboxMirrorSubtitle}
                 </p>
               </div>
@@ -621,7 +621,7 @@ export function Step01IngestionWorkbench({
                         </span>
                       </div>
 
-                      <div className="flex items-center justify-between text-[11px] text-[#707070] font-mono">
+                      <div className="flex items-center justify-between text-xs text-[#8D94A5] font-mono">
                         <span>
                           {sb.assetCount} {copy.step01.sandboxAssetsCount} {'·'} {sb.apiCount} {copy.step01.sandboxApisCount}
                         </span>
@@ -635,7 +635,7 @@ export function Step01IngestionWorkbench({
                           type="button"
                           onClick={() => handleToggleSandbox(sb)}
                           disabled={isActionLoading}
-                          className={`px-2 py-1 rounded-[2px] font-bold text-[10.5px] flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-50 ${
+                          className={`px-2 py-1 rounded-[2px] font-bold text-xs flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-50 ${
                             sb.isRunning
                               ? 'bg-red-950/40 hover:bg-red-900/50 border border-red-800/60 text-red-300'
                               : 'bg-emerald-950/40 hover:bg-emerald-900/50 border border-emerald-800/60 text-emerald-300'
@@ -658,7 +658,7 @@ export function Step01IngestionWorkbench({
                             <button
                               type="button"
                               onClick={() => window.open(sb.url, '_blank')}
-                              className="px-2 py-1 rounded-[2px] font-bold text-[10.5px] bg-[#16191F] hover:bg-[#1E242E] border border-[#22262E] text-zinc-300 flex items-center gap-1 transition-colors cursor-pointer"
+                              className="px-2 py-1 rounded-[2px] font-bold text-xs bg-[#16191F] hover:bg-[#1E242E] border border-[#22262E] text-zinc-300 flex items-center gap-1 transition-colors cursor-pointer"
                               title={sb.url}
                             >
                               <ExternalLink className="h-3 w-3 text-cyan-400" />
@@ -668,7 +668,7 @@ export function Step01IngestionWorkbench({
                             <button
                               type="button"
                               onClick={() => setBlindTargetUrl(sb.url!)}
-                              className={`px-2 py-1 rounded-[2px] font-bold text-[10.5px] flex items-center gap-1 transition-colors cursor-pointer ${
+                              className={`px-2 py-1 rounded-[2px] font-bold text-xs flex items-center gap-1 transition-colors cursor-pointer ${
                                 isCurrentTarget
                                   ? 'bg-cyan-600 text-white'
                                   : 'bg-[#16191F] hover:bg-[#1E242E] border border-cyan-800/60 text-cyan-300'
@@ -704,7 +704,7 @@ export function Step01IngestionWorkbench({
             </div>
 
             {loginSurfaceProbe && !loginSurfaceProbe.requiresLogin && (
-              <div className="flex items-center gap-2 px-3 py-1.5 bg-[#059669]/15 border border-[#059669]/40 text-[#34D399] rounded-[3px] text-[11px] font-medium">
+              <div className="flex items-center gap-2 px-3 py-1.5 bg-[#059669]/15 border border-[#059669]/40 text-[#34D399] rounded-[3px] text-xs font-medium">
                 <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
                 <span>{copy.step01.publicPageBanner}</span>
               </div>
@@ -749,7 +749,7 @@ export function Step01IngestionWorkbench({
                                     }));
                                     setLoginAccessType(opt);
                                   }}
-                                  className={`px-3 py-1.5 rounded-[2px] text-[11px] transition-colors cursor-pointer ${
+                                  className={`px-3 py-1.5 rounded-[2px] text-xs transition-colors cursor-pointer ${
                                     isSelected
                                       ? 'bg-[#2563EB] text-white font-bold'
                                       : 'text-[#A1A1A1] hover:text-[#EDEDED] hover:bg-[#16191F]'
@@ -795,7 +795,7 @@ export function Step01IngestionWorkbench({
                           }
                         }}
                         placeholder="Username / NIP / Email..."
-                        className="w-full min-w-0 h-9 px-2.5 bg-[#111317] border border-[#22262E] focus:border-[#3B82F6] text-[#EDEDED] rounded-[3px] outline-none select-text text-[11.5px]"
+                        className="w-full min-w-0 h-9 px-2.5 bg-[#111317] border border-[#22262E] focus:border-[#3B82F6] text-[#EDEDED] rounded-[3px] outline-none select-text text-xs"
                       />
                     </div>
 
@@ -826,7 +826,7 @@ export function Step01IngestionWorkbench({
                             }
                           }}
                           placeholder={locale === 'id' ? 'Masukkan kata sandi...' : 'Enter password...'}
-                          className="w-full min-w-0 h-9 px-2.5 pr-8 bg-[#111317] border border-[#22262E] focus:border-[#3B82F6] text-[#EDEDED] rounded-[3px] outline-none select-text text-[11.5px]"
+                          className="w-full min-w-0 h-9 px-2.5 pr-8 bg-[#111317] border border-[#22262E] focus:border-[#3B82F6] text-[#EDEDED] rounded-[3px] outline-none select-text text-xs"
                         />
                         <button
                           type="button"
@@ -870,7 +870,7 @@ export function Step01IngestionWorkbench({
                               }
                             }
                           }}
-                          className="w-full min-w-0 h-9 px-2.5 bg-[#111317] border border-[#22262E] focus:border-[#3B82F6] text-[#EDEDED] rounded-[3px] outline-none cursor-pointer text-[11.5px]"
+                          className="w-full min-w-0 h-9 px-2.5 bg-[#111317] border border-[#22262E] focus:border-[#3B82F6] text-[#EDEDED] rounded-[3px] outline-none cursor-pointer text-xs"
                         >
                           <option value="Pancaran">Pancaran (Internal Domain)</option>
                           <option value="Eksternal">Eksternal (Partner / Vendor Domain)</option>
@@ -918,7 +918,7 @@ export function Step01IngestionWorkbench({
                               }))
                             }
                             placeholder={inp.placeholder || inp.label || inp.name}
-                            className="w-full min-w-0 h-9 px-2.5 bg-[#111317] border border-[#22262E] focus:border-[#3B82F6] text-[#EDEDED] rounded-[3px] outline-none select-text text-[11.5px]"
+                            className="w-full min-w-0 h-9 px-2.5 bg-[#111317] border border-[#22262E] focus:border-[#3B82F6] text-[#EDEDED] rounded-[3px] outline-none select-text text-xs"
                           />
                         </div>
                       ))}
@@ -933,7 +933,7 @@ export function Step01IngestionWorkbench({
             {/* MODE A: Autonomous Discovery */}
             <div className="bg-[#0B0C0E] border border-[#22262E] p-2.5 rounded-[3px] flex flex-col justify-between gap-2">
               <div className="space-y-0.5">
-                <div className="text-[11px] font-bold text-[#EDEDED]">{copy.step01.modeATitle}</div>
+                <div className="text-xs font-bold text-[#EDEDED]">{copy.step01.modeATitle}</div>
                 <p className="text-xs text-[#A1A1A1] font-sans leading-snug">
                   {copy.step01.modeADesc}
                 </p>
@@ -942,7 +942,7 @@ export function Step01IngestionWorkbench({
                 type="button"
                 onClick={handleRunAutoRobot}
                 disabled={isRunningAutoRobot || isBlindCrawling}
-                className="w-full h-8 px-3 bg-[#B45309] hover:bg-[#92400E] disabled:opacity-50 text-white font-bold text-[11px] rounded-[3px] flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                className="w-full h-8 px-3 bg-[#B45309] hover:bg-[#92400E] disabled:opacity-50 text-white font-bold text-xs rounded-[3px] flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
               >
                 {isRunningAutoRobot || isBlindCrawling ? (
                   <>
@@ -961,7 +961,7 @@ export function Step01IngestionWorkbench({
             {/* MODE B: Guided Browser Session */}
             <div className="bg-[#0B0C0E] border border-[#22262E] p-2.5 rounded-[3px] flex flex-col justify-between gap-2">
               <div className="space-y-0.5">
-                <div className="text-[11px] font-bold text-[#EDEDED]">{copy.step01.modeBTitle}</div>
+                <div className="text-xs font-bold text-[#EDEDED]">{copy.step01.modeBTitle}</div>
                 <p className="text-xs text-[#A1A1A1] font-sans leading-snug">
                   {copy.step01.modeBDesc}
                 </p>
@@ -971,7 +971,7 @@ export function Step01IngestionWorkbench({
                   type="button"
                   onClick={() => handleStartHumanSession()}
                   disabled={isStartingInteractive}
-                  className="flex-1 h-8 px-3 bg-[#16191F] hover:bg-[#1E242E] border border-[#3B82F6]/60 disabled:opacity-50 text-[#EDEDED] font-bold text-[11px] rounded-[3px] flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                  className="flex-1 h-8 px-3 bg-[#16191F] hover:bg-[#1E242E] border border-[#3B82F6]/60 disabled:opacity-50 text-[#EDEDED] font-bold text-xs rounded-[3px] flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                 >
                   {isStartingInteractive ? (
                     <>
@@ -990,7 +990,7 @@ export function Step01IngestionWorkbench({
                   <button
                     type="button"
                     onClick={handleFinishInteractiveSession}
-                    className="h-8 px-3 bg-[#059669] hover:bg-[#047857] text-white font-bold text-[11px] rounded-[3px] flex items-center justify-center gap-1.5 transition-colors cursor-pointer shrink-0"
+                    className="h-8 px-3 bg-[#059669] hover:bg-[#047857] text-white font-bold text-xs rounded-[3px] flex items-center justify-center gap-1.5 transition-colors cursor-pointer shrink-0"
                     title="Complete guided harvest and compile all 12 Steps"
                   >
                     <Check className="h-3.5 w-3.5" />
@@ -1005,7 +1005,7 @@ export function Step01IngestionWorkbench({
           {interactiveNotice && (
             <div
               role="alert"
-              className={`px-3 py-2 rounded-[3px] border text-[11px] flex items-center justify-between gap-2 ${
+              className={`px-3 py-2 rounded-[3px] border text-xs flex items-center justify-between gap-2 ${
                 interactiveNotice.type === 'error'
                   ? 'bg-[#DC2626]/10 border-[#DC2626]/50 text-[#FCA5A5]'
                   : interactiveNotice.type === 'warning'
@@ -1059,7 +1059,7 @@ export function Step01IngestionWorkbench({
       {/* Tab 2: Git Repository Connect */}
       {step1SourceTab === 'GIT_REPO' && (
         <div className="bg-[#111317] border border-[#22262E] p-4 rounded-[4px] font-mono text-[12px] space-y-4 shrink-0">
-          <div className="text-[11px] text-[#A1A1A1] flex items-center justify-between pb-2 border-b border-[#22262E]">
+          <div className="text-xs text-[#A1A1A1] flex items-center justify-between pb-2 border-b border-[#22262E]">
             <span className="font-bold text-[#EDEDED]">
               Real Git Clone &amp; Multi-Framework Static AST Scanner
             </span>
@@ -1082,7 +1082,7 @@ export function Step01IngestionWorkbench({
               </select>
             </div>
             <div className="col-span-12 md:col-span-5 flex items-center gap-2">
-              <span className="text-[#94A3B8] text-[11px] whitespace-nowrap">REPO URL:</span>
+              <span className="text-[#94A3B8] text-xs whitespace-nowrap">REPO URL:</span>
               <input
                 type="text"
                 aria-label="Git Repository URL"
@@ -1093,7 +1093,7 @@ export function Step01IngestionWorkbench({
               />
             </div>
             <div className="col-span-6 md:col-span-2 flex items-center gap-2">
-              <span className="text-[#94A3B8] text-[11px] whitespace-nowrap">BRANCH:</span>
+              <span className="text-[#94A3B8] text-xs whitespace-nowrap">BRANCH:</span>
               <input
                 type="text"
                 aria-label="Git Branch"
@@ -1104,7 +1104,7 @@ export function Step01IngestionWorkbench({
               />
             </div>
             <div className="col-span-6 md:col-span-3 flex items-center gap-2">
-              <span className="text-[#94A3B8] text-[11px] whitespace-nowrap">TOKEN:</span>
+              <span className="text-[#94A3B8] text-xs whitespace-nowrap">TOKEN:</span>
               <input
                 type="password"
                 aria-label="Git Authentication Token"
@@ -1121,13 +1121,13 @@ export function Step01IngestionWorkbench({
       {/* Tab 3: Upload .ZIP Archive / Local Folder */}
       {step1SourceTab === 'ZIP_FOLDER' && (
         <div className="bg-[#111317] border border-[#22262E] p-4 rounded-[4px] font-mono text-[12px] space-y-4 shrink-0">
-          <div className="text-[11px] text-[#A1A1A1] flex items-center justify-between pb-2 border-b border-[#22262E]">
+          <div className="text-xs text-[#A1A1A1] flex items-center justify-between pb-2 border-b border-[#22262E]">
             <span className="font-bold text-[#EDEDED]">Device Archive / Local Workspace Ingestion</span>
             <span className="text-[#10B981]">Direct Filesystem AST Inspection &amp; Route DTO Extraction</span>
           </div>
           <div className="grid grid-cols-12 gap-3 items-center">
             <div className="col-span-12 md:col-span-7 flex items-center gap-2">
-              <span className="text-[#94A3B8] text-[11px] whitespace-nowrap">LOCAL PATH:</span>
+              <span className="text-[#94A3B8] text-xs whitespace-nowrap">LOCAL PATH:</span>
               <input
                 type="text"
                 aria-label="Local Project Path"
@@ -1138,7 +1138,7 @@ export function Step01IngestionWorkbench({
               />
             </div>
             <div className="col-span-12 md:col-span-5 flex items-center gap-2">
-              <span className="text-[#94A3B8] text-[11px] whitespace-nowrap">OR UPLOAD:</span>
+              <span className="text-[#94A3B8] text-xs whitespace-nowrap">OR UPLOAD:</span>
               <input
                 type="file"
                 aria-label="Upload Project Archive"
@@ -1152,7 +1152,7 @@ export function Step01IngestionWorkbench({
                     );
                   }
                 }}
-                className="flex-1 text-[11px] text-[#A1A1A1] file:mr-2 file:py-1 file:px-2.5 file:rounded-[2px] file:border-0 file:text-[11px] file:bg-[#16191F] file:text-[#EDEDED] file:cursor-pointer"
+                className="flex-1 text-xs text-[#A1A1A1] file:mr-2 file:py-1 file:px-2.5 file:rounded-[2px] file:border-0 file:text-xs file:bg-[#16191F] file:text-[#EDEDED] file:cursor-pointer"
               />
             </div>
           </div>
@@ -1161,8 +1161,8 @@ export function Step01IngestionWorkbench({
 
       {/* Tab 4: Greenfield Stakeholder MoM / New Project From Zero */}
       {step1SourceTab === 'STAKEHOLDER_MOM' && (
-        <div className="bg-[#111317] border border-[#8B5CF6]/40 p-3.5 rounded-[4px] font-mono text-[11.5px] space-y-2.5 shrink-0">
-          <div className="text-[11px] text-[#A1A1A1] flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-[#22262E]">
+        <div className="bg-[#111317] border border-[#8B5CF6]/40 p-3.5 rounded-[4px] font-mono text-xs space-y-2.5 shrink-0">
+          <div className="text-xs text-[#A1A1A1] flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-[#22262E]">
             <span className="font-bold text-[#EDEDED]">{copy.step01.greenfieldNameLabel}</span>
             <span className="text-[#A78BFA]">{copy.step01.greenfieldHint}</span>
           </div>
@@ -1178,7 +1178,7 @@ export function Step01IngestionWorkbench({
               type="button"
               onClick={handleAnalyzeSourceAndBuildPipeline}
               disabled={isAnalyzingSource}
-              className="h-9 px-4 bg-[#8B5CF6] hover:bg-[#7C3AED] disabled:opacity-50 text-white font-bold text-[11.5px] rounded-[3px] flex items-center justify-center gap-2 cursor-pointer transition-colors shrink-0"
+              className="h-9 px-4 bg-[#6D28D9] hover:bg-[#5B21B6] disabled:opacity-50 text-white font-bold text-xs rounded-[3px] flex items-center justify-center gap-2 cursor-pointer transition-colors shrink-0"
             >
               <Zap className="h-3.5 w-3.5 fill-current" />
               <span>{isAnalyzingSource ? copy.step01.primaryCtaBusy : copy.step01.primaryCta}</span>
@@ -1188,7 +1188,7 @@ export function Step01IngestionWorkbench({
       )}
 
       {/* Part 3: Cross-Project Vault Integration Linker Bar in Step 01 */}
-      <div className="bg-[#111317] border border-[#22262E] p-3 rounded-[4px] font-mono text-[11px] flex flex-col md:flex-row md:items-center justify-between gap-2.5 shrink-0">
+      <div className="bg-[#111317] border border-[#22262E] p-3 rounded-[4px] font-mono text-xs flex flex-col md:flex-row md:items-center justify-between gap-2.5 shrink-0">
         <div className="flex items-center gap-2 min-w-0">
           <Link2 className="h-3.5 w-3.5 text-[#A78BFA] shrink-0" />
           <span className="font-bold text-[#EDEDED] whitespace-nowrap">
@@ -1207,7 +1207,7 @@ export function Step01IngestionWorkbench({
             aria-label="Link Integration Target from Saved Vault Projects"
             value={selectedIntegrationTargetId}
             onChange={(e) => setSelectedIntegrationTargetId(e.target.value)}
-            className="h-8 px-2.5 bg-[#0B0C0E] border border-[#22262E] focus:border-[#8B5CF6] text-[#EDEDED] rounded-[3px] outline-none text-[11px] cursor-pointer min-w-[200px]"
+            className="h-8 px-2.5 bg-[#0B0C0E] border border-[#22262E] focus:border-[#8B5CF6] text-[#EDEDED] rounded-[3px] outline-none text-xs cursor-pointer min-w-[200px]"
           >
             <option value="">
               {locale === 'id' ? 'Pilih Proyek dari Vault...' : 'Select Project from Vault...'}
@@ -1224,7 +1224,7 @@ export function Step01IngestionWorkbench({
             type="button"
             onClick={() => handleLinkVaultIntegrationProject()}
             disabled={!selectedIntegrationTargetId || isLinkingIntegration}
-            className="h-8 px-3 bg-[#8B5CF6] hover:bg-[#7C3AED] disabled:opacity-40 text-white font-bold rounded-[3px] flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
+            className="h-8 px-3 bg-[#6D28D9] hover:bg-[#5B21B6] disabled:opacity-40 text-white font-bold rounded-[3px] flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
           >
             <Link2 className="h-3.5 w-3.5" />
             <span>
@@ -1244,7 +1244,7 @@ export function Step01IngestionWorkbench({
                 <button
                   type="button"
                   onClick={() => setActiveNotesMode('HUMAN_MOM')}
-                  className={`px-2 py-0.5 text-[11px] font-mono rounded-[2px] transition-colors cursor-pointer ${
+                  className={`px-2 py-0.5 text-xs font-mono rounded-[2px] transition-colors cursor-pointer ${
                     activeNotesMode === 'HUMAN_MOM'
                       ? 'bg-[#2563EB] text-white font-bold'
                       : 'text-[#A1A1A1] hover:text-[#EDEDED]'
@@ -1255,7 +1255,7 @@ export function Step01IngestionWorkbench({
                 <button
                   type="button"
                   onClick={() => setActiveNotesMode('AUTONOMOUS_SUMMARY')}
-                  className={`px-2 py-0.5 text-[11px] font-mono rounded-[2px] transition-colors cursor-pointer flex items-center gap-1 ${
+                  className={`px-2 py-0.5 text-xs font-mono rounded-[2px] transition-colors cursor-pointer flex items-center gap-1 ${
                     activeNotesMode === 'AUTONOMOUS_SUMMARY'
                       ? 'bg-[#B45309] text-white font-bold'
                       : 'text-[#A1A1A1] hover:text-[#EDEDED]'
@@ -1316,12 +1316,12 @@ export function Step01IngestionWorkbench({
                 <textarea
                   readOnly
                   value={rawMoMNotes}
-                  className="flex-1 w-full min-h-[130px] bg-[#0B0C0E] border border-[#22262E] rounded-[3px] p-2.5 text-[11px] font-mono leading-[1.5] text-[#A1A1A1] resize-none outline-none cursor-default"
+                  className="flex-1 w-full min-h-[130px] bg-[#0B0C0E] border border-[#22262E] rounded-[3px] p-2.5 text-xs font-mono leading-[1.5] text-[#A1A1A1] resize-none outline-none cursor-default"
                 />
               </div>
             )}
 
-            <div className="px-2.5 py-1.5 bg-[#0B0C0E] border border-[#22262E] rounded-[3px] text-[11px] text-[#A1A1A1] font-mono flex items-center justify-between gap-2 shrink-0">
+            <div className="px-2.5 py-1.5 bg-[#0B0C0E] border border-[#22262E] rounded-[3px] text-xs text-[#A1A1A1] font-mono flex items-center justify-between gap-2 shrink-0">
               <span className="whitespace-nowrap">{copy.step01.activeScopeLabel}</span>
               <strong className="text-[#10B981] tabular-nums truncate">
                 {brdMatrixRows.length} {copy.step01.rulesUnit} · {validationRules.length}{' '}
@@ -1403,7 +1403,7 @@ export function Step01IngestionWorkbench({
                         {ent.type}
                       </span>
                     </td>
-                    <td className="py-2.5 px-3 font-mono font-bold text-[#EDEDED] border-r border-[#22262E] break-all text-[11.5px]">
+                    <td className="py-2.5 px-3 font-mono font-bold text-[#EDEDED] border-r border-[#22262E] break-all text-xs">
                       {ent.type === 'ACTOR' &&
                       /quotation|invoice|order|product|dashboard|report|catalog|billing|setting|menu|list|form|table/i.test(ent.identifier) &&
                       !/user|admin|operator|officer|manager|customer|partner|client|auditor|super/i.test(ent.identifier)
@@ -1413,7 +1413,7 @@ export function Step01IngestionWorkbench({
                     <td className="py-2.5 px-3 text-[#EDEDED] leading-relaxed border-r border-[#22262E] break-words">
                       {ent.label}
                     </td>
-                    <td className="py-2.5 px-3 text-[#94A3B8] text-[11.5px] font-mono italic break-words">
+                    <td className="py-2.5 px-3 text-[#94A3B8] text-xs font-mono italic break-words">
                       &ldquo;{ent.sourceText}&rdquo;
                     </td>
                   </tr>
@@ -1422,7 +1422,7 @@ export function Step01IngestionWorkbench({
             </table>
           </div>
 
-          <div className="text-[11px] font-mono text-[#94A3B8]">
+          <div className="text-xs font-mono text-[#94A3B8]">
             {copy.step01.entitiesTip}
           </div>
         </div>

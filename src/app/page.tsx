@@ -253,7 +253,7 @@ export default function OneSpecEngineeringWorkbench() {
   const [copiedSqlFix, setCopiedSqlFix] = useState<boolean>(false);
 
   // Step 1: Ingestion Hub & Source State
-  const [step1SourceTab, setStep1SourceTab] = useState<'WEB_URL' | 'GIT_REPO' | 'ZIP_FOLDER' | 'STAKEHOLDER_MOM'>('WEB_URL');
+  const [step1SourceTab, setStep1SourceTab] = useState<'WEB_URL' | 'GIT_REPO' | 'ZIP_FOLDER' | 'STAKEHOLDER_MOM'>('STAKEHOLDER_MOM');
   const [projectMode, setProjectMode] = useState<ProjectMode>('BLIND_URL');
   const [existingDomain, setExistingDomain] = useState<string>('http://localhost:3000');
 
@@ -263,7 +263,7 @@ export default function OneSpecEngineeringWorkbench() {
   const [isProbingSurface, setIsProbingSurface] = useState<boolean>(false);
   const [loginSurfaceProbe, setLoginSurfaceProbe] = useState<LoginSurfaceProbeResult | null>(null);
   const [dynamicFieldValues, setDynamicFieldValues] = useState<Record<string, string>>({});
-  const [loginUsername, setLoginUsername] = useState<string>('admin');
+  const [loginUsername, setLoginUsername] = useState<string>('');
   const [loginPassword, setLoginPassword] = useState<string>('');
   const [isMaskSensitiveData, setIsMaskSensitiveData] = useState<boolean>(false);
   const [loginAccessType, setLoginAccessType] = useState<string>('Pancaran');
@@ -1900,16 +1900,16 @@ Attendees: Head of Product, Lead QA Architect, Senior Backend Engineer, Security
         <div className="flex items-center gap-2.5 min-w-0 shrink-0">
           {/* Logo OneSpec */}
           <div className="flex items-center gap-2 pr-2.5 border-r border-white/[0.07] shrink-0">
-            <div className="h-5 w-5 bg-zinc-800 border border-white/[0.1] rounded-[3px] flex items-center justify-center text-white font-mono text-[11px] font-semibold shrink-0">
+            <div className="h-5 w-5 bg-zinc-800 border border-white/[0.1] rounded-[3px] flex items-center justify-center text-white font-mono text-xs font-semibold shrink-0">
               1S
             </div>
             <span className="font-semibold text-[13px] tracking-tight text-zinc-100 whitespace-nowrap">
-              OneSpec <span className="text-zinc-400 font-normal text-[11.5px]">SDLC Studio</span>
+              OneSpec <span className="text-zinc-400 font-normal text-xs">SDLC Studio</span>
             </span>
           </div>
 
           {/* Active Project Dropdown + New Project + Snapshot History */}
-          <div className="flex items-center gap-1 text-[11px] shrink-0">
+          <div className="flex items-center gap-1 text-xs shrink-0">
             <select
               aria-label="Active Project Workspace Vault Selector"
               value={activeVaultProjectId || ''}
@@ -1917,7 +1917,7 @@ Attendees: Head of Product, Lead QA Architect, Senior Backend Engineer, Security
                 const val = e.target.value;
                 if (val) handleSwitchVaultProject(val);
               }}
-              className="bg-[#101217] border border-white/[0.07] hover:border-zinc-500 text-zinc-200 px-2 h-7 rounded-[4px] outline-none text-[11px] cursor-pointer w-[130px] min-[1400px]:w-[155px] min-[1720px]:w-[185px] truncate"
+              className="bg-[#101217] border border-white/[0.07] hover:border-zinc-500 text-zinc-200 px-2 h-7 rounded-[4px] outline-none text-xs cursor-pointer w-[130px] min-[1400px]:w-[155px] min-[1720px]:w-[185px] truncate"
             >
               {vaultProjects.length === 0 && (
                 <option value="">
@@ -2160,7 +2160,7 @@ Attendees: Head of Product, Lead QA Architect, Senior Backend Engineer, Security
         <div
           role="alert"
           aria-live="polite"
-          className="w-full bg-amber-500/15 border-b border-amber-500/35 px-4 py-2.5 flex items-center justify-between text-[11.5px] font-mono text-amber-200 shrink-0 z-30 shadow-md"
+          className="w-full bg-amber-500/15 border-b border-amber-500/35 px-4 py-2.5 flex items-center justify-between text-xs font-mono text-amber-200 shrink-0 z-30 shadow-md"
         >
           <div className="flex items-center gap-2.5">
             <AlertTriangle className="h-4 w-4 text-amber-400 shrink-0" />
@@ -2176,7 +2176,7 @@ Attendees: Head of Product, Lead QA Architect, Senior Backend Engineer, Security
                 setActiveStep(1);
                 appendTerminalLog('[CACHE] Menavigasi ke Step 01 untuk menjalankan ulang pipeline kompilasi...');
               }}
-              className="px-2.5 py-1 bg-amber-500/25 hover:bg-amber-500/35 text-amber-100 border border-amber-500/50 hover:border-amber-400 rounded-[3px] text-[11px] font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+              className="px-2.5 py-1 bg-amber-500/25 hover:bg-amber-500/35 text-amber-100 border border-amber-500/50 hover:border-amber-400 rounded-[3px] text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
             >
               <RotateCw className="h-3 w-3 text-amber-300" />
               <span>Jalankan Ulang Pipeline</span>
@@ -2398,6 +2398,7 @@ Attendees: Head of Product, Lead QA Architect, Senior Backend Engineer, Security
             <Step04RtmWorkbench
               locale={locale}
               copy={copy}
+              displayMode={displayMode}
               handleRecaptureScreenshots={handleRecaptureScreenshots}
               isRecapturingScreenshots={isRecapturingScreenshots}
               rtmScenarioFilter={rtmScenarioFilter}
@@ -2476,25 +2477,25 @@ Attendees: Head of Product, Lead QA Architect, Senior Backend Engineer, Security
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
                   {auditResult.summary.isZeroDocMode || !auditResult.summary.hasSourceRequirements ? (
                     <>
-                      <span className="badge-tag px-2 py-0.5 bg-[#707070]/15 text-[#A1A1A1] border border-[#707070] text-[11px] font-bold tabular-nums">
+                      <span className="badge-tag px-2 py-0.5 bg-[#707070]/15 text-[#A1A1A1] border border-[#707070] text-xs font-bold tabular-nums">
                         {auditResult.summary.baselineMatchCount ?? auditResult.summary.totalAudited} BASELINE
                       </span>
-                      <span className="badge-tag px-2 py-0.5 bg-[#707070]/10 text-[#94A3B8] border border-[#707070]/40 text-[11px] font-mono">
+                      <span className="badge-tag px-2 py-0.5 bg-[#707070]/10 text-[#94A3B8] border border-[#707070]/40 text-xs font-mono">
                         Kepatuhan: N/A — tidak ada baseline requirement
                       </span>
                     </>
                   ) : (
                     <>
-                      <span className="badge-tag px-2 py-0.5 bg-[#059669]/15 text-[#059669] border border-[#059669] text-[11px] font-bold tabular-nums">
+                      <span className="badge-tag px-2 py-0.5 bg-[#059669]/15 text-[#059669] border border-[#059669] text-xs font-bold tabular-nums">
                         {auditResult.summary.compliantCount} COMPLIANT ({auditResult.summary.complianceRatePercent}%)
                       </span>
-                      <span className="badge-tag px-2 py-0.5 bg-[#DC2626]/15 text-[#DC2626] border border-[#DC2626] text-[11px] font-bold tabular-nums">
+                      <span className="badge-tag px-2 py-0.5 bg-[#DC2626]/15 text-[#DC2626] border border-[#DC2626] text-xs font-bold tabular-nums">
                         {auditResult.summary.missingInBackendCount} MISSING
                       </span>
-                      <span className="badge-tag px-2 py-0.5 bg-[#D97706]/15 text-[#D97706] border border-[#D97706] text-[11px] font-bold tabular-nums">
+                      <span className="badge-tag px-2 py-0.5 bg-[#D97706]/15 text-[#D97706] border border-[#D97706] text-xs font-bold tabular-nums">
                         {auditResult.summary.schemaMismatchCount} MISMATCH
                       </span>
-                      <span className="badge-tag px-2 py-0.5 bg-[#8B5CF6]/15 text-[#A78BFA] border border-[#8B5CF6] text-[11px] font-bold tabular-nums">
+                      <span className="badge-tag px-2 py-0.5 bg-[#8B5CF6]/15 text-[#A78BFA] border border-[#8B5CF6] text-xs font-bold tabular-nums">
                         {auditResult.summary.shadowApiCount} SHADOW
                       </span>
                     </>
@@ -2549,7 +2550,7 @@ Attendees: Head of Product, Lead QA Architect, Senior Backend Engineer, Security
                       <ShieldCheck className="h-4 w-4 text-[#10B981] shrink-0" />
                       <span>{copy.step08.title}</span>
                     </h1>
-                    <span className="badge-tag px-1.5 py-0.5 bg-[#059669]/20 text-[#10B981] font-mono text-[10px] font-bold whitespace-nowrap shrink-0">
+                    <span className="badge-tag px-1.5 py-0.5 bg-[#059669]/20 text-[#10B981] font-mono text-xs font-bold whitespace-nowrap shrink-0">
                       ISO/IEC 27001 · ISO 31000 · SOC 2
                     </span>
                   </div>
@@ -2557,18 +2558,18 @@ Attendees: Head of Product, Lead QA Architect, Senior Backend Engineer, Security
                     <a
                       href={`/api/sdlc/automation-bundle?format=git-patch${activeVaultProjectId ? `&projectId=${activeVaultProjectId}` : ''}`}
                       download={`${(compiledSdlcState?.appName || 'onespec').toLowerCase().replace(/[^a-z0-9]+/g, '-')}-contoh-patch-ilustratif.patch`}
-                      className="px-2.5 py-1 rounded text-[11px] font-mono font-semibold bg-emerald-950/80 text-emerald-300 border border-emerald-700/60 hover:bg-emerald-900/80 transition flex items-center gap-1"
+                      className="px-2.5 py-1 rounded text-xs font-mono font-semibold bg-emerald-950/80 text-emerald-300 border border-emerald-700/60 hover:bg-emerald-900/80 transition flex items-center gap-1"
                       title="Contoh Patch (ilustratif, tidak untuk diterapkan)"
                     >
                       <span>🩹</span>
                       <span>Contoh Patch (ilustratif)</span>
                     </a>
-                    <div className="text-[11px] font-mono text-[#94A3B8] hidden 2xl:inline whitespace-nowrap">
+                    <div className="text-xs font-mono text-[#94A3B8] hidden 2xl:inline whitespace-nowrap">
                       {copy.step08.subtitle}
                     </div>
                   </div>
                 </div>
-                <div className="flex items-center bg-[#111317] border border-[#22262E] p-0.5 rounded-[3px] gap-1 text-[11px] font-mono self-start overflow-x-auto">
+                <div className="flex items-center bg-[#111317] border border-[#22262E] p-0.5 rounded-[3px] gap-1 text-xs font-mono self-start overflow-x-auto">
                   <button
                     onClick={() => setStep8SubTab('REGULATORY_BINDER')}
                     className={`px-3 py-1 rounded-[2px] transition-colors cursor-pointer whitespace-nowrap ${
@@ -2641,7 +2642,7 @@ Attendees: Head of Product, Lead QA Architect, Senior Backend Engineer, Security
                   <h1 className="text-[17px] font-bold text-[#EDEDED] tracking-tight truncate">
                     {copy.step09.title}
                   </h1>
-                  <span className="badge-tag px-1.5 py-0.5 bg-[#EF4444]/15 text-[#EF4444] font-mono text-[10px] font-bold whitespace-nowrap shrink-0">
+                  <span className="badge-tag px-1.5 py-0.5 bg-[#EF4444]/15 text-[#EF4444] font-mono text-xs font-bold whitespace-nowrap shrink-0">
                     OWASP ASVS v4.0 · ISO 27001
                   </span>
                 </div>
@@ -2649,13 +2650,13 @@ Attendees: Head of Product, Lead QA Architect, Senior Backend Engineer, Security
                   <a
                     href={`/api/sdlc/automation-bundle?format=git-patch${activeVaultProjectId ? `&projectId=${activeVaultProjectId}` : ''}`}
                     download={`${(compiledSdlcState?.appName || 'onespec').toLowerCase().replace(/[^a-z0-9]+/g, '-')}-contoh-patch-ilustratif.patch`}
-                    className="px-2.5 py-1 rounded text-[11px] font-mono font-semibold bg-emerald-950/80 text-emerald-300 border border-emerald-700/60 hover:bg-emerald-900/80 transition flex items-center gap-1"
+                    className="px-2.5 py-1 rounded text-xs font-mono font-semibold bg-emerald-950/80 text-emerald-300 border border-emerald-700/60 hover:bg-emerald-900/80 transition flex items-center gap-1"
                     title="Contoh Patch (ilustratif, tidak untuk diterapkan)"
                   >
                     <span>🩹</span>
                     <span>Contoh Patch (ilustratif)</span>
                   </a>
-                  <p className="text-[11.5px] text-[#94A3B8] font-mono truncate hidden xl:inline">{copy.step09.subtitle}</p>
+                  <p className="text-xs text-[#94A3B8] font-mono truncate hidden xl:inline">{copy.step09.subtitle}</p>
                 </div>
               </div>
               <OwaspDastWorkbench
@@ -2680,11 +2681,11 @@ Attendees: Head of Product, Lead QA Architect, Senior Backend Engineer, Security
                   <h1 className="text-[17px] font-bold text-[#EDEDED] tracking-tight truncate">
                     {copy.step10.title}
                   </h1>
-                  <span className="badge-tag px-1.5 py-0.5 bg-[#059669]/20 text-[#10B981] font-mono text-[10px] font-bold whitespace-nowrap shrink-0">
+                  <span className="badge-tag px-1.5 py-0.5 bg-[#059669]/20 text-[#10B981] font-mono text-xs font-bold whitespace-nowrap shrink-0">
                     ISO/IEC 29119-2 · SMT-LIB v2
                   </span>
                 </div>
-                <p className="text-[11.5px] text-[#94A3B8] font-mono truncate">{copy.step10.subtitle}</p>
+                <p className="text-xs text-[#94A3B8] font-mono truncate">{copy.step10.subtitle}</p>
               </div>
               <SmtFormalVerifierWorkbench
                 appName={effectiveTargetAppName}
@@ -2709,11 +2710,11 @@ Attendees: Head of Product, Lead QA Architect, Senior Backend Engineer, Security
                   <h1 className="text-[17px] font-bold text-[#EDEDED] tracking-tight truncate">
                     {copy.step11.title}
                   </h1>
-                  <span className="badge-tag px-1.5 py-0.5 bg-[#2563EB]/20 text-[#3B82F6] font-mono text-[10px] font-bold whitespace-nowrap shrink-0">
+                  <span className="badge-tag px-1.5 py-0.5 bg-[#2563EB]/20 text-[#3B82F6] font-mono text-xs font-bold whitespace-nowrap shrink-0">
                     ISO/IEC/IEEE 42010 ARB
                   </span>
                 </div>
-                <p className="text-[11.5px] text-[#94A3B8] font-mono truncate">{copy.step11.subtitle}</p>
+                <p className="text-xs text-[#94A3B8] font-mono truncate">{copy.step11.subtitle}</p>
               </div>
               <DelphiConsensusWorkbench
                 appName={effectiveTargetAppName}
@@ -2778,6 +2779,8 @@ Attendees: Head of Product, Lead QA Architect, Senior Backend Engineer, Security
               onUpdateModulePins={handleUpdateModulePins}
               onApproveReleaseSignOff={handleApproveReleaseSignOff}
               onNavigateToStep={(stepId) => setActiveStep(stepId)}
+              onRecaptureScreenshots={handleRecaptureScreenshots}
+              isRecapturingScreenshots={isRecapturingScreenshots}
               initialView={step12View}
               isStale={isCacheStale}
             />

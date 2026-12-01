@@ -49,7 +49,7 @@ export function EmptyState({
           type="button"
           onClick={onAction}
           disabled={actionDisabled || actionLoading}
-          className="mt-2 h-7 px-3 bg-[#171A21] hover:bg-[#1E232B] disabled:opacity-50 text-[#EDEDED] border border-[#2E3440] hover:border-[#388BFD] font-mono text-[11px] font-medium rounded-[3px] cursor-pointer flex items-center gap-1.5 transition-colors shadow-sm"
+          className="mt-2 h-7 px-3 bg-[#171A21] hover:bg-[#1E232B] disabled:opacity-50 text-[#EDEDED] border border-[#2E3440] hover:border-[#388BFD] font-sans text-xs font-medium rounded-[3px] cursor-pointer flex items-center gap-1.5 transition-colors shadow-sm"
         >
           {actionLoading ? (
             <RefreshCw className="h-3 w-3 animate-spin text-[#388BFD]" />

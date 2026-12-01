@@ -113,39 +113,25 @@ export function ExecutiveOverviewCanvas({
       }
     }
 
-    // If still empty, add default baseline risk
-    if (list.length === 0) {
-      list.push({
-        id: 'SEC-01',
-        title: isId ? 'Verifikasi Endpoint Autentikasi Publik' : 'Public Authentication Endpoint Verification',
-        severity: 'MEDIUM',
-        layer: 'Authentication',
-        impact: isId ? 'Endpoint publik memerlukan audit berkala' : 'Public endpoints require periodic audit',
-        status: 'MITIGATED',
-        stepTarget: 9,
-      });
-    }
-
-    // Sort by severity (CRITICAL > HIGH > MEDIUM) and take top 5
+    // If still empty, return [] honestly rather than inventing a mitigated placeholder risk
     const severityWeight = { CRITICAL: 3, HIGH: 2, MEDIUM: 1 };
     list.sort((a, b) => (severityWeight[b.severity] || 0) - (severityWeight[a.severity] || 0));
     return list.slice(0, 5);
-  }, [compiledState, isId]);
+  }, [compiledState]);
 
-  // Requirement coverage derivation
+  // Requirement coverage derivation (strictly only executed PASSED rows count as verified)
   const reqCoverage = React.useMemo(() => {
     const totalReqs = compiledState?.brdMatrixRows?.length || 0;
     const rtmRows = compiledState?.rtmRows || [];
-    const coveredReqs = rtmRows.filter(
-      (r) => r.executionVerdict === 'PASSED' || r.executionVerdict === undefined
-    ).length;
+    const coveredReqs = rtmRows.filter((r) => r.executionVerdict === 'PASSED').length;
+    const denominator = totalReqs > 0 ? totalReqs : rtmRows.length;
     const coveragePercent =
-      totalReqs > 0 ? Math.round((coveredReqs / totalReqs) * 100) : 100;
+      denominator > 0 ? Math.min(100, Math.round((coveredReqs / denominator) * 100)) : 0;
 
     return {
-      total: totalReqs || rtmRows.length || 0,
-      covered: coveredReqs || rtmRows.length,
-      percent: Math.min(100, coveragePercent),
+      total: denominator,
+      covered: coveredReqs,
+      percent: coveragePercent,
       standard: 'ISO/IEC/IEEE 29148:2018',
     };
   }, [compiledState]);
@@ -258,7 +244,7 @@ export function ExecutiveOverviewCanvas({
                 style={{ width: `${reqCoverage.percent}%` }}
               />
             </div>
-            <div className="flex items-center justify-between text-xs text-zinc-500">
+            <div className="flex items-center justify-between text-xs text-[#8D94A5]">
               <span>{isId ? 'Standar Penyelarasan:' : 'Standard Alignment:'} {reqCoverage.standard}</span>
               <span className="font-mono text-zinc-400">{reqCoverage.covered} Passed / {reqCoverage.total - reqCoverage.covered} Gap</span>
             </div>
@@ -283,23 +269,30 @@ export function ExecutiveOverviewCanvas({
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <ShieldAlert className="w-4 h-4 text-amber-400" />
-            <h2 className="text-sm font-bold text-white uppercase tracking-wider font-mono">
+            <h2 className="text-sm font-bold text-white tracking-tight font-sans">
               {copy.executiveView.risksTitle}
             </h2>
           </div>
-          <span className="text-xs text-zinc-500 font-mono">
+          <span className="text-xs text-[#B4BAC8] font-mono">
             {topRisks.length} {isId ? 'risiko teridentifikasi' : 'risks identified'}
           </span>
         </div>
 
         <div className="space-y-2">
-          {topRisks.map((risk, idx) => (
+          {topRisks.length === 0 ? (
+            <div className="p-3 bg-zinc-900/50 border border-white/[0.06] rounded text-xs text-[#B4BAC8] font-sans">
+              {isId
+                ? 'Belum ada temuan risiko aktif dari DAST-lite, verifikasi formal SMT, atau audit kepatuhan.'
+                : 'No active risk findings recorded yet from DAST-lite, formal SMT verification, or compliance audit.'}
+            </div>
+          ) : (
+            topRisks.map((risk, idx) => (
             <div
               key={risk.id}
               className="p-2.5 bg-zinc-900/60 border border-white/[0.05] rounded flex items-center justify-between gap-3 text-xs"
             >
               <div className="flex items-center gap-3 min-w-0">
-                <span className="font-mono text-zinc-500 font-bold shrink-0">#{idx + 1}</span>
+                <span className="font-mono text-[#8D94A5] font-bold shrink-0">#{idx + 1}</span>
                 <span
                   className={`px-1.5 py-0.5 rounded text-xs font-semibold shrink-0 border ${
                     risk.severity === 'CRITICAL'
@@ -313,7 +306,7 @@ export function ExecutiveOverviewCanvas({
                 </span>
                 <div className="min-w-0">
                   <div className="font-medium text-white truncate">{risk.title}</div>
-                  <div className="text-zinc-500 truncate">{risk.impact} · {risk.layer}</div>
+                  <div className="text-[#8D94A5] truncate">{risk.impact} · {risk.layer}</div>
                 </div>
               </div>
 
@@ -337,7 +330,8 @@ export function ExecutiveOverviewCanvas({
                 </button>
               </div>
             </div>
-          ))}
+          ))
+          )}
         </div>
       </div>
 
@@ -349,11 +343,11 @@ export function ExecutiveOverviewCanvas({
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Lock className="w-4 h-4 text-blue-400" />
-            <h2 className="text-sm font-bold text-white uppercase tracking-wider font-mono">
+            <h2 className="text-sm font-bold text-white tracking-tight font-sans">
               {copy.executiveView.decisionsTitle}
             </h2>
           </div>
-          <span className="text-xs text-zinc-500 font-mono">ISO/IEC/IEEE 29119-3 Quality Gate</span>
+          <span className="text-xs text-[#B4BAC8] font-mono">ISO/IEC/IEEE 29119-3 Quality Gate</span>
         </div>
 
         {isGateBlocked ? (

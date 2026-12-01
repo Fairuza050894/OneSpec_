@@ -71,6 +71,7 @@ export function IsoLibraryPortal({
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [isExportingDocx, setIsExportingDocx] = useState<boolean>(false);
   const [copiedBlueprintId, setCopiedBlueprintId] = useState<string | null>(null);
+  const [showFixtureProjects, setShowFixtureProjects] = useState<boolean>(false);
 
   // Default project sync handler
   const handleDefaultSyncProject = async (rec: SavedProjectRecord) => {
@@ -118,7 +119,7 @@ export function IsoLibraryPortal({
     const loadLibrary = async () => {
       setIsLoading(true);
       try {
-        const res = await fetch('/api/enterprise/library');
+        const res = await fetch('/api/enterprise/library?includeFixtures=true');
         if (res.ok) {
           const json = (await res.json()) as { success?: boolean; records?: SavedProjectRecord[] };
           if (active && json.success && Array.isArray(json.records)) {
@@ -176,22 +177,33 @@ export function IsoLibraryPortal({
   }, [vaultRecords, activeState, activeVaultProjectId]);
 
   const portfolio: EnterprisePortfolioSummary = useMemo(
-    () => enterpriseLibraryPortalService.buildEnterprisePortfolioSummary(effectiveRecords, activeState),
-    [effectiveRecords, activeState]
+    () =>
+      enterpriseLibraryPortalService.buildEnterprisePortfolioSummary(effectiveRecords, activeState, {
+        includeFixtures: showFixtureProjects,
+      }),
+    [effectiveRecords, activeState, showFixtureProjects]
   );
 
   const searchResults: FederatedSearchResultItem[] = useMemo(
-    () => enterpriseLibraryPortalService.searchAcrossProjects(effectiveRecords, searchQuery),
-    [effectiveRecords, searchQuery]
+    () =>
+      enterpriseLibraryPortalService.searchAcrossProjects(effectiveRecords, searchQuery, {
+        includeFixtures: showFixtureProjects,
+      }),
+    [effectiveRecords, searchQuery, showFixtureProjects]
+  );
+
+  const visibleRecords: SavedProjectRecord[] = useMemo(
+    () => (showFixtureProjects ? effectiveRecords : effectiveRecords.filter((r) => !r.isFixture)),
+    [effectiveRecords, showFixtureProjects]
   );
 
   const selectedRecord: SavedProjectRecord | null = useMemo(() => {
     return (
-      effectiveRecords.find((r) => r.projectId === selectedProductId) ||
-      effectiveRecords[0] ||
+      visibleRecords.find((r) => r.projectId === selectedProductId) ||
+      visibleRecords[0] ||
       null
     );
-  }, [effectiveRecords, selectedProductId]);
+  }, [visibleRecords, selectedProductId]);
 
   const selectedDocControl = useMemo(() => {
     if (!selectedRecord) return null;
@@ -374,7 +386,7 @@ ${tables || '- Primary entity table'}
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+        <div className="flex flex-wrap items-center gap-1.5 text-xs">
           <button
             type="button"
             onClick={() => setPortalView('CATALOG')}
@@ -448,66 +460,100 @@ ${tables || '- Primary entity table'}
             {/* Executive ROI & Portfolio KPI Bar */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
               <div className="p-3.5 bg-[#101217] border border-white/[0.07] rounded-md space-y-1">
-                <span className="text-[11px] text-zinc-400 uppercase font-semibold block">
+                <span className="text-xs text-[#B4BAC8] uppercase font-semibold block">
                   {isId ? 'Produk / Web Terkatalog' : 'Cataloged Products'}
                 </span>
                 <div className="text-[22px] font-bold text-[#EDEDED] font-mono tabular-nums">
                   {portfolio.totalProductsCataloged}
                 </div>
-                <span className="text-[11.5px] text-[#3B82F6]">
+                <span className="text-xs text-[#3B82F6]">
                   {portfolio.totalModulesDocumented} {isId ? 'Modul Fitur Terdokumentasi' : 'Feature Modules Documented'}
                 </span>
               </div>
 
               <div className="p-3.5 bg-[#101217] border border-white/[0.07] rounded-md space-y-1">
-                <span className="text-[11px] text-zinc-400 uppercase font-semibold block">
-                  {isId ? 'API & Test Case Terpetakan' : 'APIs & Automated Tests'}
-                </span>
-                <div className="text-[22px] font-bold text-[#10B981] font-mono tabular-nums">
-                  {portfolio.totalApisMapped} APIs · {portfolio.totalAutomatedTests} TCs
-                </div>
-                <span className="text-[11.5px] text-zinc-300">
-                  {isId ? 'Rata-rata Kepatuhan ISO:' : 'Avg ISO Compliance:'} {portfolio.averageCompliancePercent}%
-                </span>
-              </div>
-
-              <div className="p-3.5 bg-[#101217] border border-white/[0.07] rounded-md space-y-1">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] text-zinc-400 uppercase font-semibold block">
-                    {isId ? 'Estimasi Efisiensi Rekayasa (Model Heuristik)' : 'Estimated Engineering Hours (Heuristic Model)'}
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs text-[#B4BAC8] uppercase font-semibold block">
+                    {isId ? 'API & Test Case Terpetakan' : 'APIs & Automated Tests'}
                   </span>
                   <span
-                    title="(jumlah kontrak × 8 + 48) × 65 jam"
-                    className="px-1.5 py-0.2 rounded bg-amber-950/70 border border-amber-700/60 text-amber-300 text-xs font-bold font-mono"
+                    title={portfolio.averageComplianceFormula}
+                    className="px-1.5 py-0.5 rounded bg-amber-950/70 border border-amber-700/60 text-amber-300 text-xs font-bold font-mono"
                   >
                     ESTIMATED
                   </span>
                 </div>
-                <div className="text-[22px] font-bold text-[#F59E0B] font-mono tabular-nums" title="(jumlah kontrak × 8 + 48) × 65 jam">
-                  {portfolio.totalManHoursSaved.toLocaleString()} {isId ? 'Jam' : 'Hrs'}
+                <div className="text-[22px] font-bold text-[#10B981] font-mono tabular-nums">
+                  {portfolio.totalApisMapped} APIs · {portfolio.totalAutomatedTests} TCs
                 </div>
-                <span className="text-[11.5px] text-zinc-400">
-                  {isId ? 'BA + Arsitektur + QA + Tech Writer' : 'BA + Architecture + QA + Tech Writing'}
+                <span className="text-xs text-zinc-300" title={portfolio.averageComplianceFormula}>
+                  {isId ? 'Rata-rata Kepatuhan ISO (ESTIMATED):' : 'Avg ISO Compliance (ESTIMATED):'} {portfolio.averageCompliancePercent}%
                 </span>
               </div>
 
               <div className="p-3.5 bg-[#101217] border border-white/[0.07] rounded-md space-y-1">
-                <span className="text-[11px] text-zinc-400 uppercase font-semibold block">
-                  {isId ? 'Estimasi Penghematan Ekonomi' : 'Estimated Engineering ROI'}
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs text-[#B4BAC8] uppercase font-semibold block">
+                    {isId ? 'Estimasi Efisiensi Rekayasa (Model Heuristik)' : 'Estimated Engineering Hours (Heuristic Model)'}
+                  </span>
+                  <span
+                    title={portfolio.hoursSavedFormula}
+                    className="px-1.5 py-0.5 rounded bg-amber-950/70 border border-amber-700/60 text-amber-300 text-xs font-bold font-mono"
+                  >
+                    ESTIMATED
+                  </span>
+                </div>
+                <div className="text-[22px] font-bold text-[#F59E0B] font-mono tabular-nums" title={portfolio.hoursSavedFormula}>
+                  {portfolio.totalManHoursSaved.toLocaleString()} {isId ? 'Jam' : 'Hrs'}
+                </div>
+                <span className="text-xs text-[#B4BAC8]">
+                  {portfolio.hoursSavedFormula}
                 </span>
+              </div>
+
+              <div className="p-3.5 bg-[#101217] border border-white/[0.07] rounded-md space-y-1">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs text-[#B4BAC8] uppercase font-semibold block">
+                    {isId ? 'Estimasi Penghematan Ekonomi' : 'Estimated Engineering ROI'}
+                  </span>
+                  <span
+                    title={portfolio.hoursSavedFormula}
+                    className="px-1.5 py-0.5 rounded bg-amber-950/70 border border-amber-700/60 text-amber-300 text-xs font-bold font-mono"
+                  >
+                    ESTIMATED
+                  </span>
+                </div>
                 <div className="text-[18px] font-bold text-[#34D399] font-mono tabular-nums">
                   ${portfolio.totalEstimatedSavingsUsd.toLocaleString()} USD
                 </div>
-                <span className="text-[11.5px] text-zinc-400 font-mono tabular-nums">
+                <span className="text-xs text-[#B4BAC8] font-mono tabular-nums">
                   Rp {portfolio.totalEstimatedSavingsIdr.toLocaleString('id-ID')}
                 </span>
               </div>
             </div>
 
-            <section aria-label="CTO Bus-Factor & ROI Scorecard" className="bg-[#101217] border border-white/[0.07] rounded-md p-3 text-[11px]">
-              <h3 className="font-semibold text-[#EDEDED] mb-2">{isId ? 'SKOR BUS-FACTOR & ROI CTO' : 'CTO BUS-FACTOR & ROI SCORECARD'}</h3>
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 text-zinc-300">
-                <span>{isId ? 'Cakupan Bus-factor' : 'Bus-factor coverage'} <b className="text-[#10B981] font-mono tabular-nums">{portfolio.productCatalogCards.length ? Math.round(portfolio.productCatalogCards.reduce((sum, card) => sum + card.ctoGovernanceScorecard.busFactorEliminationPercent, 0) / portfolio.productCatalogCards.length) : 0}%</b></span>
+            <section aria-label="CTO Bus-Factor & ROI Scorecard" className="bg-[#101217] border border-white/[0.07] rounded-md p-3 text-xs font-sans">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                <h3 className="font-semibold text-[#EDEDED]">{isId ? 'SKOR BUS-FACTOR & ROI CTO' : 'CTO BUS-FACTOR & ROI SCORECARD'}</h3>
+                <span
+                  title={portfolio.productCatalogCards[0]?.ctoGovernanceScorecard.busFactorFormula || 'ESTIMATED heuristic scorecard'}
+                  className="px-1.5 py-0.5 rounded bg-amber-950/70 border border-amber-700/60 text-amber-300 text-xs font-bold font-mono"
+                >
+                  ESTIMATED
+                </span>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-2 text-zinc-300">
+                <span title={portfolio.productCatalogCards[0]?.ctoGovernanceScorecard.busFactorFormula || 'ESTIMATED: compliance * 0.5 + documented * 50'}>
+                  {isId ? 'Cakupan Bus-factor (ESTIMATED)' : 'Bus-factor coverage (ESTIMATED)'}{' '}
+                  <b className="text-[#10B981] font-mono tabular-nums">
+                    {portfolio.productCatalogCards.length
+                      ? Math.round(
+                          portfolio.productCatalogCards.reduce((sum, card) => sum + card.ctoGovernanceScorecard.busFactorEliminationPercent, 0) /
+                            portfolio.productCatalogCards.length
+                        )
+                      : 0}%
+                  </b>
+                </span>
                 {(() => {
                   const latestScanMs = portfolio.productCatalogCards.reduce((max, card) => {
                     const dateStr = card.lastScanAt || card.lastUpdated;
@@ -515,15 +561,17 @@ ${tables || '- Primary entity table'}
                     return !isNaN(t) && t > max ? t : max;
                   }, 0);
                   const hoursDiff = latestScanMs > 0 ? (Date.now() - latestScanMs) / (1000 * 60 * 60) : 0;
-                  const isLiveToday = hoursDiff < 24;
-                  const isThisWeek = hoursDiff < 168;
-                  const label = isLiveToday
+                  const isLiveToday = latestScanMs > 0 && hoursDiff < 24;
+                  const isThisWeek = latestScanMs > 0 && hoursDiff < 168;
+                  const label = latestScanMs === 0
+                    ? 'NO SCAN DATA'
+                    : isLiveToday
                     ? 'SYNCHRONIZED · LIVE TODAY'
                     : isThisWeek
                     ? 'ACTIVE · THIS WEEK'
                     : 'SYNCHRONIZED · ARCHIVED';
                   return (
-                    <span>
+                    <span title="FRESH ≤ 7 hari · STALE ≤ 30 hari · OVERDUE > 30 hari dari updatedAt/lastScanAt">
                       {isId ? 'Keterkinian' : 'Freshness'}{' '}
                       <b className={isLiveToday ? 'text-[#10B981]' : isThisWeek ? 'text-[#38BDF8]' : 'text-[#EDEDED]'}>
                         {label}
@@ -531,8 +579,16 @@ ${tables || '- Primary entity table'}
                     </span>
                   );
                 })()}
-                <span>{isId ? 'Jam portofolio' : 'Portfolio hours'} <b className="text-[#EDEDED] font-mono tabular-nums">{portfolio.totalManHoursSaved}</b> · BA {portfolio.totalManHoursSavedByRole.ba} · Architect {portfolio.totalManHoursSavedByRole.architect} · QA {portfolio.totalManHoursSavedByRole.sdetQa} · Writer {portfolio.totalManHoursSavedByRole.techWriter}</span>
-                <span>{isId ? 'Penghematan biaya' : 'Cost savings'} <b className="text-[#EDEDED] font-mono tabular-nums">Rp {portfolio.totalEstimatedSavingsIdr.toLocaleString('id-ID')} / ${portfolio.totalEstimatedSavingsUsd.toLocaleString('en-US')}</b></span>
+                <span title={portfolio.hoursSavedFormula}>
+                  {isId ? 'Jam portofolio (ESTIMATED)' : 'Portfolio hours (ESTIMATED)'}{' '}
+                  <b className="text-[#EDEDED] font-mono tabular-nums">{portfolio.totalManHoursSaved}</b> · BA {portfolio.totalManHoursSavedByRole.ba} · Architect {portfolio.totalManHoursSavedByRole.architect} · QA {portfolio.totalManHoursSavedByRole.sdetQa} · Writer {portfolio.totalManHoursSavedByRole.techWriter}
+                </span>
+                <span>
+                  {isId ? 'Penghematan biaya (ESTIMATED)' : 'Cost savings (ESTIMATED)'}{' '}
+                  <b className="text-[#EDEDED] font-mono tabular-nums">
+                    Rp {portfolio.totalEstimatedSavingsIdr.toLocaleString('id-ID')} / ${portfolio.totalEstimatedSavingsUsd.toLocaleString('en-US')}
+                  </b>
+                </span>
               </div>
             </section>
 
@@ -548,7 +604,7 @@ ${tables || '- Primary entity table'}
                   </span>
                 </div>
                 {searchQuery.trim().length >= 2 && (
-                  <span className="font-mono text-[11px] text-[#10B981] font-bold tabular-nums">
+                  <span className="font-mono text-xs text-[#10B981] font-bold tabular-nums">
                     {searchResults.length} {isId ? 'Artefak Ditemukan' : 'Matching Artifacts'}
                   </span>
                 )}
@@ -581,7 +637,7 @@ ${tables || '- Primary entity table'}
               {searchQuery.trim().length >= 2 && (
                 <div className="max-h-[320px] overflow-y-auto divide-y divide-white/[0.07] border border-white/[0.07] rounded bg-[#090A0D]">
                   {searchResults.length === 0 ? (
-                    <div className="p-4 text-center text-[11px] text-zinc-400">
+                    <div className="p-4 text-center text-xs text-zinc-400">
                       {isId ? `Tidak ada artefak cocok untuk "${searchQuery}".` : `No artifacts matched "${searchQuery}".`}
                     </div>
                   ) : (
@@ -591,15 +647,15 @@ ${tables || '- Primary entity table'}
                         className="p-2.5 flex flex-wrap items-center justify-between gap-3 hover:bg-[#16181E] transition-colors"
                       >
                         <div className="min-w-0 space-y-0.5 flex-1">
-                          <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                          <div className="flex flex-wrap items-center gap-2 text-xs">
                             <span className={`px-1.5 py-0.5 rounded border text-xs font-bold font-mono ${getCategoryBadgeTone(hit.matchCategory)}`}>
                               {hit.matchCategory}
                             </span>
                             <span className="text-[#3B82F6] font-semibold">{hit.projectName}</span>
-                            <span className="text-zinc-500">·</span>
+                            <span className="text-[#8D94A5]">·</span>
                             <span className="text-[#EDEDED] font-semibold">{hit.title}</span>
                           </div>
-                          <div className="text-[11.5px] text-zinc-300 truncate">
+                          <div className="text-xs text-zinc-300 truncate">
                             {hit.snippet} ({hit.routeOrLocation})
                           </div>
                         </div>
@@ -609,7 +665,7 @@ ${tables || '- Primary entity table'}
                           onClick={async () => {
                             await onOpenInStudio(hit.projectId, getStepForCategory(hit.matchCategory));
                           }}
-                          className="h-7 px-2.5 bg-[#101217] hover:bg-[#2563EB] border border-white/[0.07] hover:border-[#2563EB] text-[#EDEDED] rounded text-[11px] font-semibold cursor-pointer flex items-center gap-1 shrink-0"
+                          className="h-7 px-2.5 bg-[#101217] hover:bg-[#2563EB] border border-white/[0.07] hover:border-[#2563EB] text-[#EDEDED] rounded text-xs font-semibold cursor-pointer flex items-center gap-1 shrink-0"
                         >
                           <span>{isId ? 'Buka Project & Lompat ke Artefak' : 'Open & Jump to Artifact'}</span>
                           <ArrowRight className="h-3 w-3" />
@@ -623,18 +679,33 @@ ${tables || '- Primary entity table'}
 
             {/* Product Portfolio Cards Grid */}
             <div className="space-y-3">
-              <div className="flex items-center justify-between border-b border-white/[0.07] pb-2">
-                <span className="text-[12px] font-semibold uppercase text-[#EDEDED]">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.07] pb-2">
+                <span className="text-xs font-semibold uppercase text-[#EDEDED]">
                   {isId ? 'Daftar Produk & Aplikasi Perusahaan Terdokumentasi' : 'Enterprise Product & Application Portfolio'}
                 </span>
-                <span className="text-[11px] text-zinc-400 font-mono tabular-nums">
-                  {isLoading ? 'Syncing Vault...' : `${portfolio.productCatalogCards.length} Products`}
-                </span>
+                <div className="flex flex-wrap items-center gap-3">
+                  <label className="inline-flex items-center gap-1.5 text-xs text-zinc-300 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      data-testid="toggle-fixture-projects"
+                      checked={showFixtureProjects}
+                      onChange={(e) => setShowFixtureProjects(e.target.checked)}
+                      className="rounded border-zinc-600 bg-[#090A0D] text-blue-500 cursor-pointer"
+                    />
+                    <span>
+                      {isId ? 'Tampilkan proyek uji' : 'Show test projects'}
+                      {portfolio.hiddenFixturesCount > 0 ? ` (${portfolio.hiddenFixturesCount})` : ''}
+                    </span>
+                  </label>
+                  <span className="text-xs text-zinc-400 font-mono tabular-nums">
+                    {isLoading ? 'Syncing Vault...' : `${portfolio.productCatalogCards.length} Products`}
+                  </span>
+                </div>
               </div>
 
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                 {portfolio.productCatalogCards.map((card: ProductCatalogCard) => {
-                  const rec = effectiveRecords.find((r) => r.projectId === card.projectId);
+                  const rec = visibleRecords.find((r) => r.projectId === card.projectId);
                   return (
                     <div
                       key={card.projectId}
@@ -649,7 +720,7 @@ ${tables || '- Primary entity table'}
                                 {card.documentControlId} · {card.versionNumber}
                               </span>
                             </div>
-                            <span className="text-[11px] font-mono text-zinc-400 truncate block mt-0.5">
+                            <span className="text-xs font-mono text-zinc-400 truncate block mt-0.5">
                               {card.targetUrl} · {card.detectedDomainLabel}
                             </span>
                           </div>
@@ -664,7 +735,7 @@ ${tables || '- Primary entity table'}
                           </span>
                         </div>
 
-                        <div className="grid grid-cols-4 gap-2 font-mono text-[11px]">
+                        <div className="grid grid-cols-4 gap-2 font-mono text-xs">
                           <div className="p-2 bg-[#090A0D] border border-white/[0.07] rounded">
                             <span className="text-zinc-400 text-xs block">READINESS</span>
                             <strong className="text-[#10B981] tabular-nums">{card.healthScorePercent}%</strong>
@@ -684,7 +755,7 @@ ${tables || '- Primary entity table'}
                         </div>
                       </div>
 
-                      <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/[0.07] text-[11px]">
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/[0.07] text-xs">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <button
                             type="button"
@@ -759,7 +830,7 @@ ${tables || '- Primary entity table'}
               graphSummary={selectedGraphSummary}
               resolvedArch={selectedResolvedArch}
               locale={locale}
-              allRecords={effectiveRecords}
+              allRecords={visibleRecords}
               selectedProductId={selectedRecord.projectId}
               onSelectProductId={(id) => setSelectedProductId(id)}
               onExportDocx={() => handleExportDocx(selectedRecord)}
@@ -787,7 +858,7 @@ ${tables || '- Primary entity table'}
             <button
               type="button"
               onClick={() => setPortalView('CATALOG')}
-              className="h-8 px-4 bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-semibold text-[11px] rounded cursor-pointer inline-flex items-center gap-1.5"
+              className="h-8 px-4 bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-semibold text-xs rounded cursor-pointer inline-flex items-center gap-1.5"
             >
               <Building2 className="h-3.5 w-3.5" />
               <span>{isId ? 'Buka Katalog Produk' : 'Open Product Catalog'}</span>
@@ -817,18 +888,18 @@ ${tables || '- Primary entity table'}
               {portfolio.crossSystemDependencyGraph.map((node) => {
                 const rec = effectiveRecords.find((r) => r.projectId === node.projectId);
                 return (
-                  <div key={node.projectId} className="p-4 bg-[#101217] border border-white/[0.07] rounded-md space-y-3 text-[11px]">
+                  <div key={node.projectId} className="p-4 bg-[#101217] border border-white/[0.07] rounded-md space-y-3 text-xs">
                     <div className="flex items-start justify-between gap-2 pb-2 border-b border-white/[0.07]">
                       <div>
                         <div className="text-[13.5px] font-bold text-[#EDEDED]">{node.projectName}</div>
-                        <div className="text-[11px] font-mono text-[#3B82F6]">{node.targetUrl}</div>
+                        <div className="text-xs font-mono text-[#3B82F6]">{node.targetUrl}</div>
                       </div>
                       <span className="px-2 py-0.5 bg-[#10B981]/15 border border-[#10B981]/40 text-[#10B981] font-mono text-xs font-bold rounded">
                         {node.exposedEndpointsCount} APIs
                       </span>
                     </div>
 
-                    <div className="space-y-1.5 text-[11px]">
+                    <div className="space-y-1.5 text-xs">
                       <div>
                         <span className="text-zinc-400 uppercase font-semibold block text-xs">{isId ? 'Gateway Autentikasi Bersama:' : 'Shared Auth Gateways:'}</span>
                         <span className="text-[#A78BFA] font-mono">

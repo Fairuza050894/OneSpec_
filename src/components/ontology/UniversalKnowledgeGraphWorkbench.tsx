@@ -38,6 +38,7 @@ import {
 import { loadLocalUserProfile, saveLocalUserProfile, type LocalUserProfile } from '@/lib/userProfile';
 import { CURRENT_ENGINE_BUILD_ID } from '@/lib/workspaceCache';
 import { GateBanner } from '@/components/ui/GateBanner';
+import { EmptyState } from '@/components/ui/EmptyState';
 import {
   sdlcKnowledgeGraphService,
   type KnowledgeGraphSummary,
@@ -79,7 +80,6 @@ import {
   buildFeatureModuleBlueprintSvgDataUrl,
   isBlankOrMissingScreenshot,
 } from '@/lib/featureModuleBlueprint';
-import { ModuleScreenshot } from '@/components/shared/ModuleScreenshot';
 import { sanitizeFeatureModuleScreenshots } from '@/lib/featureModuleScreenshotSanitizer';
 import { detectBlankRasterDataUrl } from '@/lib/screenshotQuality';
 
@@ -144,6 +144,9 @@ export interface UniversalKnowledgeGraphWorkbenchProps {
   onUpdateModulePins?: (routePath: string, pins: VisualCalloutPinItem[]) => void;
   onApproveReleaseSignOff?: (signOff: ReleaseSignOffCertificate) => void;
   onNavigateToStep?: (step: number) => void;
+  onRecaptureScreenshots?: () => void;
+  isRecapturingScreenshots?: boolean;
+  initialTab?: 'LAYPERSON_SUMMARY' | 'AZ_LIBRARY' | 'INTEGRATION_KIT' | 'TECHNICAL_GRAPH';
   isStale?: boolean;
 }
 
@@ -180,12 +183,15 @@ export function UniversalKnowledgeGraphWorkbench({
   onUpdateModulePins,
   onApproveReleaseSignOff,
   onNavigateToStep,
+  onRecaptureScreenshots,
+  isRecapturingScreenshots = false,
+  initialTab = 'LAYPERSON_SUMMARY',
   isStale = false,
 }: UniversalKnowledgeGraphWorkbenchProps) {
   const { locale, copy } = useStudioLocale();
   const [activeTab, setActiveTab] = useState<
     'LAYPERSON_SUMMARY' | 'AZ_LIBRARY' | 'INTEGRATION_KIT' | 'TECHNICAL_GRAPH'
-  >('LAYPERSON_SUMMARY');
+  >(initialTab);
   const [activeBook, setActiveBook] = useState<'BOOK1' | 'BOOK2' | 'BOOK3' | 'BOOK4'>('BOOK1');
   const [bookViewMode, setBookViewMode] = useState<'READER' | 'MARKDOWN'>('READER');
   const [book1ViewAllModules, setBook1ViewAllModules] = useState<boolean>(true);
@@ -211,6 +217,8 @@ export function UniversalKnowledgeGraphWorkbench({
   const [draftPinsByRoute, setDraftPinsByRoute] = useState<Record<string, VisualCalloutPinItem[]>>({});
   const [newPinLabel, setNewPinLabel] = useState<string>('');
   const [newPinKind, setNewPinKind] = useState<'BUTTON' | 'FILTER' | 'SUB_TAB'>('BUTTON');
+  const [brokenBook1Routes, setBrokenBook1Routes] = useState<Record<string, boolean>>({});
+  const [loadedBook1Routes, setLoadedBook1Routes] = useState<Record<string, boolean>>({});
   const [operatorSessionId] = useState<string>(() => {
     if (typeof crypto !== 'undefined' && crypto.randomUUID) {
       return `OP-${crypto.randomUUID().replace(/-/g, '').slice(0, 8).toUpperCase()}`;
@@ -815,14 +823,14 @@ export function UniversalKnowledgeGraphWorkbench({
         </div>
 
       </div>
-      {/* 4 Single-Line Navigation Tabs */}
-      <div className="bg-[#111317] border-b border-[#22262E] px-3 py-1.5 flex flex-wrap items-center gap-1.5 font-mono text-xs shrink-0 select-none">
+      {/* 4 Single-Line Scrollable Navigation Tabs */}
+      <div className="bg-[#111317] border-b border-[#22262E] px-3 py-1.5 flex items-center gap-1.5 overflow-x-auto min-w-0 font-sans text-xs shrink-0 select-none">
         <button
           onClick={() => setActiveTab('LAYPERSON_SUMMARY')}
-          className={`px-2 py-1 rounded-[3px] border transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+          className={`px-2.5 py-1 rounded-[3px] border transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
             activeTab === 'LAYPERSON_SUMMARY'
-              ? 'bg-[#2563EB] text-white border-[#2563EB] font-bold'
-              : 'bg-[#0B0C0E] text-[#A1A1A1] border-[#22262E] hover:text-[#EDEDED]'
+              ? 'bg-[#2563EB] text-white border-[#2563EB] font-semibold'
+              : 'bg-[#0B0C0E] text-[#B4BAC8] border-[#22262E] hover:text-[#EDEDED]'
           }`}
         >
           <LayoutDashboard className="h-3.5 w-3.5 shrink-0" />
@@ -831,10 +839,10 @@ export function UniversalKnowledgeGraphWorkbench({
 
         <button
           onClick={() => setActiveTab('AZ_LIBRARY')}
-          className={`px-2 py-1 rounded-[3px] border transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+          className={`px-2.5 py-1 rounded-[3px] border transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
             activeTab === 'AZ_LIBRARY'
-              ? 'bg-[#2563EB] text-white border-[#2563EB] font-bold'
-              : 'bg-[#0B0C0E] text-[#A1A1A1] border-[#22262E] hover:text-[#EDEDED]'
+              ? 'bg-[#2563EB] text-white border-[#2563EB] font-semibold'
+              : 'bg-[#0B0C0E] text-[#B4BAC8] border-[#22262E] hover:text-[#EDEDED]'
           }`}
         >
           <BookOpen className="h-3.5 w-3.5 shrink-0" />
@@ -843,10 +851,10 @@ export function UniversalKnowledgeGraphWorkbench({
 
         <button
           onClick={() => setActiveTab('INTEGRATION_KIT')}
-          className={`px-2 py-1 rounded-[3px] border transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+          className={`px-2.5 py-1 rounded-[3px] border transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
             activeTab === 'INTEGRATION_KIT'
-              ? 'bg-[#2563EB] text-white border-[#2563EB] font-bold'
-              : 'bg-[#0B0C0E] text-[#A1A1A1] border-[#22262E] hover:text-[#EDEDED]'
+              ? 'bg-[#2563EB] text-white border-[#2563EB] font-semibold'
+              : 'bg-[#0B0C0E] text-[#B4BAC8] border-[#22262E] hover:text-[#EDEDED]'
           }`}
         >
           <Plug className="h-3.5 w-3.5 shrink-0" />
@@ -855,10 +863,10 @@ export function UniversalKnowledgeGraphWorkbench({
 
         <button
           onClick={() => setActiveTab('TECHNICAL_GRAPH')}
-          className={`px-2 py-1 rounded-[3px] border transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+          className={`px-2.5 py-1 rounded-[3px] border transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
             activeTab === 'TECHNICAL_GRAPH'
-              ? 'bg-[#2563EB] text-white border-[#2563EB] font-bold'
-              : 'bg-[#0B0C0E] text-[#A1A1A1] border-[#22262E] hover:text-[#EDEDED]'
+              ? 'bg-[#2563EB] text-white border-[#2563EB] font-semibold'
+              : 'bg-[#0B0C0E] text-[#B4BAC8] border-[#22262E] hover:text-[#EDEDED]'
           }`}
         >
           <Share2 className="h-3.5 w-3.5 shrink-0" />
@@ -1443,12 +1451,12 @@ export function UniversalKnowledgeGraphWorkbench({
                           setIsSigning(false);
                         }
                       }}
-                      className={`h-8 px-4 rounded-[3px] font-bold flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors text-[11px] ${
+                      className={`h-8 px-4 rounded-[3px] font-bold flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors text-xs ${
                         !localProfile.name.trim() || !qaReviewed || isStale || isSigning || isGateBlocked || (isConditional && signOffNotes.trim().length < 20)
-                          ? 'bg-[#1E293B] text-[#64748B] cursor-not-allowed border border-[#334155]'
+                          ? 'bg-[#1E293B] text-[#CBD5E1] cursor-not-allowed border border-[#334155]'
                           : isConditional
                           ? 'bg-[#D97706] hover:bg-[#B45309] text-white cursor-pointer'
-                          : 'bg-[#059669] hover:bg-[#047857] text-white cursor-pointer'
+                          : 'bg-[#047857] hover:bg-[#065F46] text-white cursor-pointer'
                       }`}
                     >
                       <Check className="h-3.5 w-3.5" />
@@ -2140,21 +2148,13 @@ export function UniversalKnowledgeGraphWorkbench({
                     <div className="space-y-4">
                       {displayedBook1Manuals.map((guide, idx) => {
                         const manual = guide.iso26514Manual;
-                        const blueprintDataUrl = buildFeatureModuleBlueprintSvgDataUrl(
-                          {
-                            moduleName: guide.moduleName,
-                            routePath: guide.routePath,
-                            pageHeading: manual?.moduleName || guide.moduleName,
-                          },
-                          manual?.section3_ButtonsAndIconsDictionary.buttons || [],
-                          manual?.section4_SearchAndFiltersDictionary.filters || []
-                        );
                         const rawShot = guide.screenshotDataUrl || manual?.screenshotDataUrl;
                         const hasValidCapture =
                           typeof rawShot === 'string' &&
-                          (rawShot.startsWith('/api/manual-assets/') || (rawShot.startsWith('data:image/') && rawShot.length > 2500)) &&
+                          (rawShot.startsWith('/api/manual-assets/') ||
+                            (/^data:image\/(?:png|jpeg|jpg|webp);base64,/i.test(rawShot) && rawShot.length > 2500)) &&
                           !isBlankOrMissingScreenshot(rawShot);
-                        const screenshotSrc = hasValidCapture ? rawShot : blueprintDataUrl;
+                        const screenshotSrc = hasValidCapture ? rawShot : '';
                         return (
                           <div key={`${guide.routePath}-${idx}`} className="p-4 bg-[#111317] border border-[#22262E] rounded-[4px] space-y-3.5">
                             {/* Module Header & Status */}
@@ -2179,14 +2179,40 @@ export function UniversalKnowledgeGraphWorkbench({
                               </span>
                             </div>
 
-                            {/* Captured Feature Visual with 1-to-1 Visual Numbered Callout Pins */}
-                            {screenshotSrc && (() => {
+                            {/* Captured Feature Visual with 1-to-1 Visual Numbered Callout Pins & Broken-Image EmptyState */}
+                            {(() => {
                               const activePins: VisualCalloutPinItem[] =
                                 draftPinsByRoute[guide.routePath] || manual?.visualCalloutPins || [];
                               const isEditingThis = editingPinRoute === guide.routePath;
+                              const isImageBroken = Boolean(brokenBook1Routes[guide.routePath]) || !hasValidCapture;
+                              const isImageLoaded = Boolean(loadedBook1Routes[guide.routePath]) && !isImageBroken;
+
+                              if (isImageBroken) {
+                                return (
+                                  <div className="bg-[#0B0C0E] border border-[#22262E] rounded-[3px] p-2.5">
+                                    <EmptyState
+                                      title={isId ? 'Screenshot Belum Ada' : 'Screenshot Not Available'}
+                                      description="Screenshot belum ada. Jalankan Re-Capture Screenshots"
+                                      actionLabel={
+                                        onRecaptureScreenshots
+                                          ? isId
+                                            ? 'Potret Ulang Screenshot'
+                                            : 'Re-Capture Screenshots'
+                                          : isId
+                                          ? 'Re-Capture Screenshots'
+                                          : 'Re-Capture Screenshots'
+                                      }
+                                      onAction={onRecaptureScreenshots || (() => onNavigateToStep?.(5))}
+                                      actionLoading={isRecapturingScreenshots}
+                                      className="min-h-[260px]"
+                                    />
+                                  </div>
+                                );
+                              }
+
                               return (
                                 <div className="bg-[#0B0C0E] border border-[#22262E] rounded-[3px] p-2.5 space-y-2">
-                                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono text-[#10B981] uppercase font-bold">
+                                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-sans text-[#10B981] font-semibold">
                                     <div className="flex items-center gap-1.5">
                                       <Camera className="h-3.5 w-3.5" />
                                       <span>
@@ -2196,7 +2222,7 @@ export function UniversalKnowledgeGraphWorkbench({
                                       </span>
                                     </div>
                                     <div className="flex items-center gap-2">
-                                      <span className="text-[#60A5FA] tabular-nums">
+                                      <span className="text-[#60A5FA] font-mono tabular-nums">
                                         {activePins.length} {isId ? 'Pin Kontrol' : 'Control Pins'}
                                       </span>
                                       <button
@@ -2213,7 +2239,7 @@ export function UniversalKnowledgeGraphWorkbench({
                                             setEditingPinRoute(guide.routePath);
                                           }
                                         }}
-                                        className={`px-2 py-0.5 rounded-[2px] border text-xs font-bold cursor-pointer ${
+                                        className={`px-2 py-0.5 rounded-[2px] border text-xs font-semibold cursor-pointer ${
                                           isEditingThis
                                             ? 'bg-[#D97706] border-[#F59E0B] text-white'
                                             : 'bg-[#111317] border-[#22262E] hover:border-[#3B82F6] text-[#EDEDED]'
@@ -2231,7 +2257,7 @@ export function UniversalKnowledgeGraphWorkbench({
                                   </div>
 
                                   {isEditingThis && (
-                                    <div className="p-2 bg-[#111317] border border-[#F59E0B]/50 rounded-[2px] flex flex-wrap items-center justify-between gap-2 font-mono text-xs">
+                                    <div className="p-2 bg-[#111317] border border-[#F59E0B]/50 rounded-[2px] flex flex-wrap items-center justify-between gap-2 font-sans text-xs">
                                       <span className="text-[#FBBF24]">
                                         {isId
                                           ? `Mode Edit: Klik pin lalu klik titik pada gambar untuk memindahkan Pin #${selectedPinNum}`
@@ -2309,39 +2335,48 @@ export function UniversalKnowledgeGraphWorkbench({
                                       isEditingThis ? 'cursor-crosshair ring-1 ring-[#F59E0B]' : ''
                                     }`}
                                   >
-                                    <ModuleScreenshot
+                                    <img
                                       src={normalizeManualImgSrc(screenshotSrc)}
-                                      blueprintDataUrl={blueprintDataUrl}
                                       alt={guide.moduleName}
                                       className="w-full min-h-[260px] bg-slate-950 object-contain block pointer-events-none"
+                                      onLoad={() => {
+                                        setLoadedBook1Routes((prev) => ({ ...prev, [guide.routePath]: true }));
+                                        setBrokenBook1Routes((prev) => ({ ...prev, [guide.routePath]: false }));
+                                      }}
+                                      onError={() => {
+                                        setBrokenBook1Routes((prev) => ({ ...prev, [guide.routePath]: true }));
+                                        setLoadedBook1Routes((prev) => ({ ...prev, [guide.routePath]: false }));
+                                      }}
                                     />
-                                    {activePins.map((pin) => (
-                                      <div
-                                        key={`pin-${pin.calloutNumber}-${pin.label}`}
-                                        onClick={(ev) => {
-                                          if (!isEditingThis) return;
-                                          ev.stopPropagation();
-                                          setSelectedPinNum(pin.calloutNumber);
-                                        }}
-                                        style={{ left: `${pin.xPercent}%`, top: `${pin.yPercent}%`, transform: 'translate(-50%, -50%)' }}
-                                        title={`[#${pin.calloutNumber}] ${pin.label} — ${pin.summary}`}
-                                        className={`absolute w-6 h-6 rounded-full border-2 text-white font-mono text-[11px] font-bold flex items-center justify-center shadow-lg tabular-nums transition-transform hover:scale-125 ${
-                                          isEditingThis && selectedPinNum === pin.calloutNumber
-                                            ? 'border-[#FACC15] ring-2 ring-[#FACC15] scale-110 cursor-pointer'
-                                            : 'border-white cursor-help'
-                                        } ${
-                                          pin.kind === 'FILTER'
-                                            ? 'bg-[#D97706]'
-                                            : pin.kind === 'SUB_TAB'
-                                            ? 'bg-[#059669]'
-                                            : 'bg-[#2563EB]'
-                                        }`}
-                                      >
-                                        {pin.calloutNumber}
-                                      </div>
-                                    ))}
+                                    {isImageLoaded &&
+                                      activePins.map((pin) => (
+                                        <div
+                                          key={`pin-${pin.calloutNumber}-${pin.label}`}
+                                          data-callout-pin="true"
+                                          onClick={(ev) => {
+                                            if (!isEditingThis) return;
+                                            ev.stopPropagation();
+                                            setSelectedPinNum(pin.calloutNumber);
+                                          }}
+                                          style={{ left: `${pin.xPercent}%`, top: `${pin.yPercent}%`, transform: 'translate(-50%, -50%)' }}
+                                          title={`[#${pin.calloutNumber}] ${pin.label} — ${pin.summary}`}
+                                          className={`absolute w-6 h-6 rounded-full border-2 text-white font-mono text-xs font-bold flex items-center justify-center shadow-lg tabular-nums transition-transform hover:scale-125 ${
+                                            isEditingThis && selectedPinNum === pin.calloutNumber
+                                              ? 'border-[#FACC15] ring-2 ring-[#FACC15] scale-110 cursor-pointer'
+                                              : 'border-white cursor-help'
+                                          } ${
+                                            pin.kind === 'FILTER'
+                                              ? 'bg-[#D97706]'
+                                              : pin.kind === 'SUB_TAB'
+                                              ? 'bg-[#059669]'
+                                              : 'bg-[#2563EB]'
+                                          }`}
+                                        >
+                                          {pin.calloutNumber}
+                                        </div>
+                                      ))}
                                   </div>
-                                  {activePins.length > 0 && (
+                                  {isImageLoaded && activePins.length > 0 && (
                                     <div className="flex flex-wrap gap-1.5 pt-0.5">
                                       {activePins.map((pin) => (
                                         <span
@@ -3002,48 +3037,48 @@ export function UniversalKnowledgeGraphWorkbench({
          * ========================================================================= */}
         {activeTab === 'TECHNICAL_GRAPH' && (
           <div className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 bg-[#111317] border border-[#22262E] p-2 rounded-[3px] font-mono text-xs">
-              <div className="flex flex-wrap items-center gap-1">
+            <div className="flex items-center justify-between gap-2 bg-[#111317] border border-[#22262E] p-2 rounded-[3px] font-sans text-xs overflow-x-auto min-w-0">
+              <div className="flex items-center gap-1 min-w-0 overflow-x-auto">
                 <button
                   onClick={() => setTechSubTab('INTERACTIVE_GRAPH')}
-                  className={`px-3 py-1 rounded-[2px] transition-colors cursor-pointer ${
-                    techSubTab === 'INTERACTIVE_GRAPH' ? 'bg-[#2563EB] text-white font-bold' : 'text-[#A1A1A1] hover:text-[#EDEDED]'
+                  className={`px-3 py-1 rounded-[2px] transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                    techSubTab === 'INTERACTIVE_GRAPH' ? 'bg-[#2563EB] text-white font-semibold' : 'text-[#B4BAC8] hover:text-[#EDEDED]'
                   }`}
                 >
                   Graph Explorer ({filteredNodes.length})
                 </button>
                 <button
                   onClick={() => setTechSubTab('CYPHER_STUDIO')}
-                  className={`px-3 py-1 rounded-[2px] transition-colors cursor-pointer ${
-                    techSubTab === 'CYPHER_STUDIO' ? 'bg-[#2563EB] text-white font-bold' : 'text-[#A1A1A1] hover:text-[#EDEDED]'
+                  className={`px-3 py-1 rounded-[2px] transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                    techSubTab === 'CYPHER_STUDIO' ? 'bg-[#2563EB] text-white font-semibold' : 'text-[#B4BAC8] hover:text-[#EDEDED]'
                   }`}
                 >
                   OpenCypher Studio
                 </button>
                 <button
                   onClick={() => setTechSubTab('TRIPLES_LEDGER')}
-                  className={`px-3 py-1 rounded-[2px] transition-colors cursor-pointer ${
-                    techSubTab === 'TRIPLES_LEDGER' ? 'bg-[#2563EB] text-white font-bold' : 'text-[#A1A1A1] hover:text-[#EDEDED]'
+                  className={`px-3 py-1 rounded-[2px] transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                    techSubTab === 'TRIPLES_LEDGER' ? 'bg-[#2563EB] text-white font-semibold' : 'text-[#B4BAC8] hover:text-[#EDEDED]'
                   }`}
                 >
                   RDF Triples ({summary.totalEdges})
                 </button>
                 <button
                   onClick={() => setTechSubTab('WHITEPAPER')}
-                  className={`px-3 py-1 rounded-[2px] transition-colors cursor-pointer ${
-                    techSubTab === 'WHITEPAPER' ? 'bg-[#2563EB] text-white font-bold' : 'text-[#A1A1A1] hover:text-[#EDEDED]'
+                  className={`px-3 py-1 rounded-[2px] transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                    techSubTab === 'WHITEPAPER' ? 'bg-[#2563EB] text-white font-semibold' : 'text-[#B4BAC8] hover:text-[#EDEDED]'
                   }`}
                 >
                   System Whitepaper (.md)
                 </button>
               </div>
-              <div className="flex items-center gap-2">
-                <span className="badge-tag px-1.5 py-0.2 bg-[#8B5CF6]/20 text-[#A78BFA] font-bold text-xs whitespace-nowrap">
+              <div className="flex items-center gap-2 shrink-0">
+                <span className="badge-tag px-1.5 py-0.5 bg-[#8B5CF6]/20 text-[#A78BFA] font-bold text-xs whitespace-nowrap">
                   {summary.totalNodes} NODES · {summary.totalEdges} TRIPLES
                 </span>
                 <button
                   onClick={handleDownloadWhitepaper}
-                  className="px-2.5 py-1 bg-[#22262E] hover:bg-[#2A2E39] text-[#EDEDED] rounded-[2px] transition-colors cursor-pointer flex items-center gap-1"
+                  className="px-2.5 py-1 bg-[#22262E] hover:bg-[#2A2E39] text-[#EDEDED] rounded-[2px] transition-colors cursor-pointer flex items-center gap-1 whitespace-nowrap"
                 >
                   <Download className="h-3 w-3 text-[#3B82F6]" />
                   <span>{copy.step12.exportWhitepaper}</span>

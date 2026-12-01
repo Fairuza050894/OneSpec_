@@ -76,7 +76,7 @@ export function GateBanner({
     PRODUCTION_GO: {
       colorClass: 'bg-emerald-950/60 border-emerald-600/70 text-emerald-400',
       icon: <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />,
-      label: isId ? 'ISO 29119-3 • SIAP RILIS (GO)' : 'ISO 29119-3 • PRODUCTION GO',
+      label: isId ? 'ISO 29119-3 • SIAP RILIS (GO)' : 'ISO 29119-3 • READY FOR RELEASE (GO)',
       statusText: isId ? 'SIAP RILIS' : 'PRODUCTION READY',
     },
     CONDITIONAL_GO: {

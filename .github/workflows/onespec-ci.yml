@@ -33,10 +33,10 @@ jobs:
         with:
           version: 10
 
-      - name: Setup Node.js 22
+      - name: Setup Node.js 22.19.x
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 22.19.x
           cache: 'pnpm'
 
       - name: Install Dependencies (Frozen Lockfile Enforcement)
@@ -48,17 +48,20 @@ jobs:
       - name: Generate Prisma Client
         run: pnpm prisma:generate
 
-      - name: TypeScript Strict Compiler & Lint Audit (Zero Errors)
+      - name: 1. TypeScript Strict Compiler Audit (pnpm lint / tsc --noEmit)
         run: pnpm lint
 
-      - name: Strict i18n & JSX Literal Audit
-        run: pnpm run check:i18n
-
-      - name: Run Automated Unit & ISO Test Suite
+      - name: 2. Run Anti-Fabrication Regression Guard & Full Unit Suite
         run: pnpm test:unit
 
-      - name: Production Dependency Security Audit
-        run: pnpm audit --prod
+      - name: 2B. Verify Anti-Fabrication Gate Standalone
+        run: pnpm exec tsx --test src/__tests__/noFabrication.test.ts
+
+      - name: 3. Strict i18n & JSX Literal Audit
+        run: pnpm run check:i18n
+
+      - name: 4. Production Dependency Security Audit (Zero High / Zero Critical)
+        run: pnpm audit --prod --audit-level=high
 
       - name: Verify ISO 29119 QA Workbook Sections (16 Sheets)
         run: pnpm test:workbook-sections
@@ -72,5 +75,5 @@ jobs:
       - name: Verify Screenshot Guard & Anti-Blank Capture Integrity
         run: pnpm test:screenshot-guard
 
-      - name: Next.js Production Build Gate
+      - name: 5. Next.js Production Build Gate
         run: pnpm build
