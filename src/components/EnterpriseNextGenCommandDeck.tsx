@@ -120,7 +120,7 @@ export function EnterpriseNextGenCommandDeck({
       <div className="p-4 rounded-[4px] bg-[#111317] border border-[#22262E] space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#22262E] pb-3">
           <div>
-            <div className="text-[11px] font-mono uppercase tracking-wider text-blue-400">
+            <div className="text-[11px] font-sans font-semibold uppercase tracking-wider text-blue-400">
               {isId ? '🛡️ RINGKASAN EKSEKUTIF DIREKSI (CEO / CTO) & SKOR KESIAPAN PRODUKSI (SRE PRR)' : '🛡️ C-SUITE EXECUTIVE COMMAND BRIEF & SRE PRODUCTION READINESS'}
             </div>
             <h3 className="text-sm font-bold text-[#EDEDED] mt-0.5">
@@ -204,7 +204,7 @@ export function EnterpriseNextGenCommandDeck({
         <div className="p-4 rounded-[4px] bg-[#111317] border border-[#22262E] space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#22262E] pb-2.5">
             <div>
-              <div className="text-[11px] font-mono uppercase tracking-wider text-emerald-400">
+              <div className="text-[11px] font-sans font-semibold uppercase tracking-wider text-emerald-400">
                 {isId ? '🧭 SIMULATOR DIGITAL TWIN ALUR KERJA END-TO-END (KLIK TAHAP UNTUK INSPEKSI VISUAL, API & DB)' : '🧭 INTERACTIVE DIGITAL TWIN END-TO-END WORKFLOW SIMULATOR'}
               </div>
               <p className="text-xs text-[#A1A1A1]">
@@ -245,7 +245,7 @@ export function EnterpriseNextGenCommandDeck({
                   <span className="text-xs font-bold text-[#EDEDED]">
                     🖥️ {activeStage.moduleName} <code className="text-blue-400 font-mono">{activeStage.routePath}</code>
                   </span>
-                  <span className="px-2 py-0.5 rounded-[2px] text-xs font-mono font-semibold bg-blue-950 text-blue-300 border border-blue-500/40">
+                  <span className="px-2 py-0.5 rounded-[2px] text-xs font-sans font-semibold bg-blue-950 text-blue-300 border border-blue-500/40">
                     {matchedHealth?.healthBadge || 'NORMAL'}
                   </span>
                 </div>
@@ -354,7 +354,7 @@ export function EnterpriseNextGenCommandDeck({
         <div className="lg:col-span-7 p-4 rounded-[4px] bg-[#111317] border border-[#22262E] space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <div className="text-[11px] font-mono uppercase text-blue-400">
+              <div className="text-[11px] font-sans font-semibold uppercase text-blue-400">
                 🧬 {isId ? 'PABRIK DATA UJI SINTETIS OTOMATIS (ISO/IEC 29119-5 & ISO/IEC 20889)' : 'SYNTHETIC TEST DATA FACTORY (ISO 29119-5)'}
               </div>
               <div className="text-xs font-bold text-[#EDEDED]">
@@ -423,7 +423,7 @@ export function EnterpriseNextGenCommandDeck({
 
         {/* 1-Click Developer Bug Handover Cards */}
         <div className="lg:col-span-5 p-4 rounded-[4px] bg-[#111317] border border-[#22262E] space-y-2.5">
-          <div className="text-[11px] font-mono uppercase text-rose-400">
+          <div className="text-[11px] font-sans font-semibold uppercase text-rose-400">
             🚨 {isId ? 'TRIASE BUG 1-KLIK SIAP KIRIM KE DEVELOPER' : '1-CLICK DEVELOPER BUG TRIAGE HANDOVER'}
           </div>
           {(compiledState.bugReports || []).length === 0 ? (

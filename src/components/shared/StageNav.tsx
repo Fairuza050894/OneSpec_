@@ -612,7 +612,7 @@ export function StageNav({
               <button
                 type="button"
                 onClick={() => toggleStage(stage.key)}
-                className="w-full px-3 py-1 flex items-center justify-between text-xs font-mono font-semibold text-zinc-300 hover:text-white uppercase tracking-wider text-left transition-colors cursor-pointer group"
+                className="w-full px-3 py-1 flex items-center justify-between text-xs font-sans font-semibold text-zinc-300 hover:text-white uppercase tracking-wider text-left transition-colors cursor-pointer group"
               >
                 <div className="flex items-center gap-1.5 min-w-0">
                   {isOpen ? (
@@ -714,7 +714,7 @@ export function StageNav({
         </button>
 
         {showArtifactExplorer && (
-          <div className="max-h-[160px] overflow-y-auto pt-1.5 space-y-1 text-xs font-mono">
+          <div className="max-h-[160px] overflow-y-auto pt-1.5 space-y-1 text-xs font-sans">
             <div className="px-2 py-0.5 text-zinc-400 text-xs uppercase font-bold">
               {isId ? 'Aturan Bisnis:' : 'Business Rules:'}
             </div>

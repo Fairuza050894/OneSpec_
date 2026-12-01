@@ -62,7 +62,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const report = await liveMultiToolExecutorService.executeInAppMultiToolSuite(state);
+    const report = await liveMultiToolExecutorService.executeInAppMultiToolSuite(state, projectId || undefined);
 
     return NextResponse.json(report, {
       status: 200,
@@ -96,7 +96,7 @@ export async function GET(request: Request) {
       );
     }
 
-    const report = await liveMultiToolExecutorService.executeInAppMultiToolSuite(state);
+    const report = await liveMultiToolExecutorService.executeInAppMultiToolSuite(state, projectId || undefined);
     return NextResponse.json(report, { status: 200 });
   } catch (err: unknown) {
     return NextResponse.json(

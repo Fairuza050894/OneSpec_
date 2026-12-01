@@ -349,7 +349,7 @@ export function Step01IngestionWorkbench({
           <h1 className="text-[17px] font-bold text-[#EDEDED] tracking-tight">
             {copy.step01.title}
           </h1>
-          <p className="text-xs text-[#94A3B8] font-mono mt-0.5">
+          <p className="text-xs text-[#94A3B8] font-sans mt-0.5">
             {copy.step01.subtitle}
           </p>
         </div>
@@ -357,7 +357,7 @@ export function Step01IngestionWorkbench({
           <button
             onClick={handleAnalyzeSourceAndBuildPipeline}
             disabled={isAnalyzingSource || isBlindCrawling}
-            className="h-8 px-3.5 bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-50 text-white text-xs font-mono font-bold rounded-[3px] flex items-center gap-2 transition-colors cursor-pointer shrink-0"
+            className="h-8 px-3.5 bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-50 text-white text-xs font-sans font-bold rounded-[3px] flex items-center gap-2 transition-colors cursor-pointer shrink-0"
             title={copy.step01.primaryCta}
           >
             {isAnalyzingSource || isBlindCrawling ? (
@@ -377,7 +377,7 @@ export function Step01IngestionWorkbench({
 
       {/* Live Human Recording Status Panel in Step 01 */}
       {interactiveSession.isRunning && (
-        <div className="bg-[#111317] border border-[#059669]/50 p-3 rounded-[4px] font-mono text-xs flex flex-col md:flex-row md:items-center justify-between gap-3 shrink-0">
+        <div className="bg-[#111317] border border-[#059669]/50 p-3 rounded-[4px] font-sans text-xs flex flex-col md:flex-row md:items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-3">
             <div className="h-2.5 w-2.5 rounded-full bg-[#10B981] animate-ping shrink-0" />
             <div className="flex flex-col">
@@ -425,7 +425,7 @@ export function Step01IngestionWorkbench({
       )}
 
       {/* 4 Unified Source Selection Tabs (Aligned with SDLC Lifecycle) */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-1 bg-[#111317] border border-[#22262E] p-1 rounded-[4px] font-mono text-xs shrink-0">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-1 bg-[#111317] border border-[#22262E] p-1 rounded-[4px] font-sans text-xs shrink-0">
         <button
           onClick={() => setStep1SourceTab('STAKEHOLDER_MOM')}
           className={`px-2.5 py-1.5 rounded-[3px] transition-colors cursor-pointer flex items-center justify-center gap-1.5 truncate ${
@@ -474,7 +474,7 @@ export function Step01IngestionWorkbench({
 
       {/* Tab 1: Live Web URL */}
       {step1SourceTab === 'WEB_URL' && (
-        <div className="bg-[#111317] border border-[#22262E] p-3 rounded-[4px] font-mono text-xs space-y-2.5 shrink-0">
+        <div className="bg-[#111317] border border-[#22262E] p-3 rounded-[4px] font-sans text-xs space-y-2.5 shrink-0">
           <div className="text-xs text-[#A1A1A1] flex items-center justify-between pb-1.5 border-b border-[#22262E] gap-2">
             <span className="font-bold text-[#EDEDED]">{copy.step01.scannerTitle}</span>
             <span className="text-[#60A5FA] truncate">{copy.step01.scannerHint}</span>
@@ -1058,7 +1058,7 @@ export function Step01IngestionWorkbench({
 
       {/* Tab 2: Git Repository Connect */}
       {step1SourceTab === 'GIT_REPO' && (
-        <div className="bg-[#111317] border border-[#22262E] p-4 rounded-[4px] font-mono text-[12px] space-y-4 shrink-0">
+        <div className="bg-[#111317] border border-[#22262E] p-4 rounded-[4px] font-sans text-[12px] space-y-4 shrink-0">
           <div className="text-xs text-[#A1A1A1] flex items-center justify-between pb-2 border-b border-[#22262E]">
             <span className="font-bold text-[#EDEDED]">
               Real Git Clone &amp; Multi-Framework Static AST Scanner
@@ -1120,7 +1120,7 @@ export function Step01IngestionWorkbench({
 
       {/* Tab 3: Upload .ZIP Archive / Local Folder */}
       {step1SourceTab === 'ZIP_FOLDER' && (
-        <div className="bg-[#111317] border border-[#22262E] p-4 rounded-[4px] font-mono text-[12px] space-y-4 shrink-0">
+        <div className="bg-[#111317] border border-[#22262E] p-4 rounded-[4px] font-sans text-[12px] space-y-4 shrink-0">
           <div className="text-xs text-[#A1A1A1] flex items-center justify-between pb-2 border-b border-[#22262E]">
             <span className="font-bold text-[#EDEDED]">Device Archive / Local Workspace Ingestion</span>
             <span className="text-[#10B981]">Direct Filesystem AST Inspection &amp; Route DTO Extraction</span>
@@ -1161,7 +1161,7 @@ export function Step01IngestionWorkbench({
 
       {/* Tab 4: Greenfield Stakeholder MoM / New Project From Zero */}
       {step1SourceTab === 'STAKEHOLDER_MOM' && (
-        <div className="bg-[#111317] border border-[#8B5CF6]/40 p-3.5 rounded-[4px] font-mono text-xs space-y-2.5 shrink-0">
+        <div className="bg-[#111317] border border-[#8B5CF6]/40 p-3.5 rounded-[4px] font-sans text-xs space-y-2.5 shrink-0">
           <div className="text-xs text-[#A1A1A1] flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-[#22262E]">
             <span className="font-bold text-[#EDEDED]">{copy.step01.greenfieldNameLabel}</span>
             <span className="text-[#A78BFA]">{copy.step01.greenfieldHint}</span>
@@ -1188,7 +1188,7 @@ export function Step01IngestionWorkbench({
       )}
 
       {/* Part 3: Cross-Project Vault Integration Linker Bar in Step 01 */}
-      <div className="bg-[#111317] border border-[#22262E] p-3 rounded-[4px] font-mono text-xs flex flex-col md:flex-row md:items-center justify-between gap-2.5 shrink-0">
+      <div className="bg-[#111317] border border-[#22262E] p-3 rounded-[4px] font-sans text-xs flex flex-col md:flex-row md:items-center justify-between gap-2.5 shrink-0">
         <div className="flex items-center gap-2 min-w-0">
           <Link2 className="h-3.5 w-3.5 text-[#A78BFA] shrink-0" />
           <span className="font-bold text-[#EDEDED] whitespace-nowrap">
@@ -1244,7 +1244,7 @@ export function Step01IngestionWorkbench({
                 <button
                   type="button"
                   onClick={() => setActiveNotesMode('HUMAN_MOM')}
-                  className={`px-2 py-0.5 text-xs font-mono rounded-[2px] transition-colors cursor-pointer ${
+                  className={`px-2 py-0.5 text-xs font-sans rounded-[2px] transition-colors cursor-pointer ${
                     activeNotesMode === 'HUMAN_MOM'
                       ? 'bg-[#2563EB] text-white font-bold'
                       : 'text-[#A1A1A1] hover:text-[#EDEDED]'
@@ -1255,7 +1255,7 @@ export function Step01IngestionWorkbench({
                 <button
                   type="button"
                   onClick={() => setActiveNotesMode('AUTONOMOUS_SUMMARY')}
-                  className={`px-2 py-0.5 text-xs font-mono rounded-[2px] transition-colors cursor-pointer flex items-center gap-1 ${
+                  className={`px-2 py-0.5 text-xs font-sans rounded-[2px] transition-colors cursor-pointer flex items-center gap-1 ${
                     activeNotesMode === 'AUTONOMOUS_SUMMARY'
                       ? 'bg-[#B45309] text-white font-bold'
                       : 'text-[#A1A1A1] hover:text-[#EDEDED]'
@@ -1282,7 +1282,7 @@ export function Step01IngestionWorkbench({
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    className="flex items-center gap-1 px-2 py-0.5 bg-[#16191F] border border-[#22262E] hover:border-[#3B82F6] text-[#EDEDED] text-xs font-mono rounded-[2px] transition-colors cursor-pointer"
+                    className="flex items-center gap-1 px-2 py-0.5 bg-[#16191F] border border-[#22262E] hover:border-[#3B82F6] text-[#EDEDED] text-xs font-sans rounded-[2px] transition-colors cursor-pointer"
                     title={copy.step01.uploadNotesBtn}
                   >
                     <Upload className="h-3 w-3 text-[#3B82F6]" />
@@ -1290,7 +1290,7 @@ export function Step01IngestionWorkbench({
                   </button>
                 </div>
               ) : (
-                <span className="text-xs font-mono text-[#F59E0B] uppercase font-bold">
+                <span className="text-xs font-sans text-[#F59E0B] uppercase font-bold">
                   {locale === 'id' ? 'Hasil Discovery Otomatis' : 'Autonomous Discovery'}
                 </span>
               )}
@@ -1304,11 +1304,11 @@ export function Step01IngestionWorkbench({
                   setRawMoMNotes(e.target.value);
                 }}
                 placeholder={copy.step01.humanNotesPlaceholder}
-                className="flex-1 w-full min-h-[160px] bg-[#0B0C0E] border border-[#22262E] rounded-[3px] p-2.5 text-[12px] font-mono leading-[1.55] text-[#EDEDED] resize-none outline-none focus:border-[#3B82F6]"
+                className="flex-1 w-full min-h-[160px] bg-[#0B0C0E] border border-[#22262E] rounded-[3px] p-2.5 text-[12px] font-sans leading-[1.55] text-[#EDEDED] resize-none outline-none focus:border-[#3B82F6]"
               />
             ) : (
               <div className="flex-1 flex flex-col space-y-2 min-h-[160px] overflow-hidden">
-                <div className="px-2 py-1 bg-[#1F1608] border border-[#F59E0B]/30 rounded text-xs font-mono text-[#FBBF24]">
+                <div className="px-2 py-1 bg-[#1F1608] border border-[#F59E0B]/30 rounded text-xs font-sans text-[#FBBF24]">
                   {locale === 'id'
                     ? 'Ringkasan ini dihasilkan dari penelusuran as-built tanpa dokumen sumber. Unggah atau tempel notulen manusia di tab sebelah untuk menghasilkan BRD normatif.'
                     : 'This summary was compiled from as-built discovery without source documents. Upload or paste human notes in the other tab to generate normative BRD.'}
@@ -1321,16 +1321,16 @@ export function Step01IngestionWorkbench({
               </div>
             )}
 
-            <div className="px-2.5 py-1.5 bg-[#0B0C0E] border border-[#22262E] rounded-[3px] text-xs text-[#A1A1A1] font-mono flex items-center justify-between gap-2 shrink-0">
+            <div className="px-2.5 py-1.5 bg-[#0B0C0E] border border-[#22262E] rounded-[3px] text-xs text-[#A1A1A1] font-sans flex items-center justify-between gap-2 shrink-0">
               <span className="whitespace-nowrap">{copy.step01.activeScopeLabel}</span>
-              <strong className="text-[#10B981] tabular-nums truncate">
+              <strong className="text-[#10B981] font-mono tabular-nums truncate">
                 {brdMatrixRows.length} {copy.step01.rulesUnit} · {validationRules.length}{' '}
                 {copy.step01.contractsUnit}
               </strong>
             </div>
 
             {setWithoutNotesConfirmed && (
-              <label className="px-2.5 py-1.5 bg-[#0B0C0E] border border-[#22262E] rounded-[3px] text-xs font-mono text-[#A1A1A1] flex items-center gap-2 cursor-pointer select-none shrink-0">
+              <label className="px-2.5 py-1.5 bg-[#0B0C0E] border border-[#22262E] rounded-[3px] text-xs font-sans text-[#A1A1A1] flex items-center gap-2 cursor-pointer select-none shrink-0">
                 <input
                   type="checkbox"
                   data-testid="without-notes-checkbox"
@@ -1365,7 +1365,7 @@ export function Step01IngestionWorkbench({
             className="flex-1 overflow-auto border border-[#22262E] rounded-[3px] min-h-[180px]"
           >
             <table className="w-full table-fixed border-collapse text-left text-[12px]">
-              <thead className="bg-[#16191F] text-[#94A3B8] border-b border-[#22262E] sticky top-0 font-mono text-xs uppercase z-10">
+              <thead className="bg-[#16191F] text-[#94A3B8] border-b border-[#22262E] sticky top-0 font-sans text-xs uppercase z-10">
                 <tr>
                   <th className="py-2.5 px-3 w-[124px] border-r border-[#22262E]">
                     {copy.step01.colType}

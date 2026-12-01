@@ -23,7 +23,7 @@ import type { DiscoveredApiEndpoint } from '@/types/sdlc';
 const MonacoEditor = dynamic(() => import('@monaco-editor/react'), {
   ssr: false,
   loading: () => (
-    <div className="h-full flex items-center justify-center font-mono text-[11px] text-[#707070] bg-[#0E1015]">
+    <div className="h-full flex items-center justify-center font-sans text-[11px] text-[#707070] bg-[#0E1015]">
       Loading Monaco Decompiled Source Viewer...
     </div>
   ),
@@ -91,7 +91,7 @@ export function DecompiledBundleVault({
   return (
     <div className="w-full h-full flex flex-col bg-[#0B0C0E] border border-[#22262E] rounded-[4px] overflow-hidden min-h-0">
       {/* Top Header Toolbar */}
-      <div className="h-[40px] min-h-[40px] bg-[#16191F] border-b border-[#22262E] px-4 flex items-center justify-between text-[11px] font-mono shrink-0 select-none">
+      <div className="h-[40px] min-h-[40px] bg-[#16191F] border-b border-[#22262E] px-4 flex items-center justify-between text-[11px] font-sans shrink-0 select-none">
         <div className="flex items-center gap-2.5 truncate">
           <FileCode className="h-4 w-4 text-[#38BDF8] shrink-0" />
           <span className="text-[#EDEDED] font-bold uppercase tracking-wide truncate">
@@ -160,7 +160,7 @@ export function DecompiledBundleVault({
 
           <button
             onClick={handleDownloadReport}
-            className="px-2.5 py-1 bg-[#22262E] hover:bg-[#2A2E39] text-[#EDEDED] font-mono text-[11px] rounded-[2px] transition-colors cursor-pointer flex items-center gap-1.5"
+            className="px-2.5 py-1 bg-[#22262E] hover:bg-[#2A2E39] text-[#EDEDED] font-sans text-[11px] rounded-[2px] transition-colors cursor-pointer flex items-center gap-1.5"
           >
             <Download className="h-3.5 w-3.5 text-[#3B82F6]" />
             <span>Export Report</span>
@@ -171,31 +171,31 @@ export function DecompiledBundleVault({
       {/* Main Content Area */}
       <div className="flex-1 overflow-y-auto p-4 space-y-4 min-h-0">
         {/* Top Metric Strip */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 shrink-0 font-mono text-[11px]">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 shrink-0 font-sans text-[11px]">
           <div className="p-3 bg-[#111317] border border-[#22262E] rounded-[3px] flex flex-col justify-between">
             <span className="text-xs text-[#707070] uppercase font-bold">Scanned Chunks</span>
-            <span className="text-[18px] font-bold text-[#EDEDED] tabular-nums">
+            <span className="text-[18px] font-bold text-[#EDEDED] font-mono tabular-nums">
               {unpackResult.totalChunksScanned}
             </span>
             <span className="text-xs text-[#A1A1A1]">Client Bundles</span>
           </div>
           <div className="p-3 bg-[#111317] border border-[#22262E] rounded-[3px] flex flex-col justify-between">
             <span className="text-xs text-[#707070] uppercase font-bold">Unpacked Files</span>
-            <span className="text-[18px] font-bold text-[#3B82F6] tabular-nums">
+            <span className="text-[18px] font-bold text-[#3B82F6] font-mono tabular-nums">
               {unpackResult.reconstructedFiles.length}
             </span>
             <span className="text-xs text-[#10B981]">Virtual Source Tree</span>
           </div>
           <div className="p-3 bg-[#111317] border border-[#22262E] rounded-[3px] flex flex-col justify-between">
             <span className="text-xs text-[#707070] uppercase font-bold">Leaked Secrets</span>
-            <span className="text-[18px] font-bold text-[#EF4444] tabular-nums">
+            <span className="text-[18px] font-bold text-[#EF4444] font-mono tabular-nums">
               {unpackResult.leakedSecrets.length}
             </span>
             <span className="text-xs text-[#EF4444]">High-Entropy Tokens</span>
           </div>
           <div className="p-3 bg-[#111317] border border-[#22262E] rounded-[3px] flex flex-col justify-between">
             <span className="text-xs text-[#707070] uppercase font-bold">Shadow Routes</span>
-            <span className="text-[18px] font-bold text-[#F97316] tabular-nums">
+            <span className="text-[18px] font-bold text-[#F97316] font-mono tabular-nums">
               {unpackResult.shadowEndpoints.length}
             </span>
             <span className="text-xs text-[#F97316]">Internal / Admin APIs</span>
@@ -211,7 +211,7 @@ export function DecompiledBundleVault({
          * SUB-VIEW 1: RECONSTRUCTED SOURCE TREE
          * ========================================================================= */}
         {activeSubTab === 'SOURCE_TREE' && (
-          <div className="grid grid-cols-12 gap-3 h-[600px] min-h-[600px] font-mono text-[11px]">
+          <div className="grid grid-cols-12 gap-3 h-[600px] min-h-[600px] font-sans text-[11px]">
             {/* File List Tree (col-span-4) */}
             <div className="col-span-12 md:col-span-4 bg-[#111317] border border-[#22262E] rounded-[3px] flex flex-col overflow-hidden">
               <div className="p-2.5 bg-[#16191F] border-b border-[#22262E] flex items-center justify-between text-[#EDEDED] font-bold text-xs">
@@ -237,9 +237,9 @@ export function DecompiledBundleVault({
                     >
                       <div className="flex items-center gap-1.5 truncate">
                         <FileCode className="h-3.5 w-3.5 shrink-0 text-[#707070]" />
-                        <span className="truncate">{file.filePath}</span>
+                        <span className="truncate font-mono">{file.filePath}</span>
                       </div>
-                      <span className="text-xs text-[#707070] tabular-nums shrink-0">
+                      <span className="text-xs text-[#707070] font-mono tabular-nums shrink-0">
                         {(file.sizeBytes / 1024).toFixed(1)} KB
                       </span>
                     </button>
@@ -250,7 +250,7 @@ export function DecompiledBundleVault({
 
             {/* Monaco Viewer for Active Reconstructed File (col-span-8) */}
             <div className="col-span-12 md:col-span-8 bg-[#111317] border border-[#22262E] rounded-[3px] flex flex-col overflow-hidden">
-              <div className="h-[36px] bg-[#16191F] border-b border-[#22262E] px-4 flex items-center justify-between text-[11px] font-mono shrink-0 select-none">
+              <div className="h-[36px] bg-[#16191F] border-b border-[#22262E] px-4 flex items-center justify-between text-[11px] font-sans shrink-0 select-none">
                 <span className="text-[#38BDF8] font-bold">{activeFile?.filePath}</span>
                 <button
                   onClick={() => activeFile && handleCopy(activeFile.content, 'code')}
@@ -286,7 +286,7 @@ export function DecompiledBundleVault({
          * SUB-VIEW 2: LEAKED SECRETS VAULT
          * ========================================================================= */}
         {activeSubTab === 'LEAKED_SECRETS' && (
-          <div className="space-y-4 font-mono text-[11px]">
+          <div className="space-y-4 font-sans text-[11px]">
             <div className="p-4 bg-[#111317] border border-[#22262E] rounded-[3px] space-y-2">
               <div className="flex items-center justify-between pb-1 border-b border-[#22262E]">
                 <div className="flex items-center gap-2">
@@ -372,7 +372,7 @@ export function DecompiledBundleVault({
          * SUB-VIEW 3: SHADOW ENDPOINTS
          * ========================================================================= */}
         {activeSubTab === 'SHADOW_ENDPOINTS' && (
-          <div className="space-y-4 font-mono text-[11px]">
+          <div className="space-y-4 font-sans text-[11px]">
             <div className="p-4 bg-[#111317] border border-[#22262E] rounded-[3px] space-y-2">
               <div className="flex items-center justify-between pb-1 border-b border-[#22262E]">
                 <div className="flex items-center gap-2">
@@ -446,7 +446,7 @@ export function DecompiledBundleVault({
          * ========================================================================= */}
         {activeSubTab === 'REPORT' && (
           <div className="bg-[#111317] border border-[#22262E] rounded-[3px] flex flex-col overflow-hidden min-h-0">
-            <div className="h-[38px] bg-[#16191F] border-b border-[#22262E] px-4 flex items-center justify-between text-[11px] font-mono shrink-0 select-none">
+            <div className="h-[38px] bg-[#16191F] border-b border-[#22262E] px-4 flex items-center justify-between text-[11px] font-sans shrink-0 select-none">
               <span className="font-bold text-[#EDEDED]">
                 DECOMPILED_BUNDLE_AUDIT_{(appName || 'APP').replace(/[^a-zA-Z0-9]/g, '_')}.md
               </span>

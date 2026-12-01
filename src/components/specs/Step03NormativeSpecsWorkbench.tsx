@@ -216,19 +216,19 @@ ${brdMatrixRows
   };
 
   return (
-    <div className="h-full flex flex-col space-y-3 min-h-0 overflow-hidden font-mono text-xs">
+    <div className="h-full flex flex-col space-y-3 min-h-0 overflow-hidden font-sans text-xs">
       {/* Canvas Header & Sub-View Switcher Pill */}
       <div className="flex flex-col gap-2.5 pb-3 border-b border-[#22262E] shrink-0">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h1 className="text-[18px] font-bold text-[#EDEDED] tracking-tight">
             {copy.step03.title}
           </h1>
-          <p className="text-[11.5px] text-[#707070] font-mono">
+          <p className="text-xs text-[#8D94A5] font-sans">
             {copy.step03.subtitle}
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center bg-[#111317] border border-[#22262E] p-0.5 rounded-[4px] gap-1 text-[11.5px] font-mono self-start max-w-full">
+        <div className="flex flex-wrap items-center bg-[#111317] border border-[#22262E] p-0.5 rounded-[4px] gap-1 text-xs font-sans self-start max-w-full">
           <button
             type="button"
             onClick={() => setStep3SubTab('BRD_MATRIX')}
@@ -290,7 +290,7 @@ ${brdMatrixRows
       {step3SubTab === 'BRD_MATRIX' && (
         <div className="flex-1 bg-[#111317] border border-[#22262E] rounded-[4px] flex flex-col overflow-hidden min-h-0">
           {/* BRD / As-Built Rules Control Bar */}
-          <div className="min-h-[38px] py-1.5 bg-[#16191F] border-b border-[#22262E] px-4 flex flex-wrap items-center justify-between gap-2 font-mono text-xs shrink-0">
+          <div className="min-h-[38px] py-1.5 bg-[#16191F] border-b border-[#22262E] px-4 flex flex-wrap items-center justify-between gap-2 font-sans text-xs shrink-0">
             <div className="flex flex-wrap items-center gap-2 min-w-0">
               <span className="text-[#EDEDED] font-bold truncate">
                 {brdGuard.canExport
@@ -343,7 +343,7 @@ ${brdMatrixRows
           </div>
 
           {/* Opt-In Specialized Domain Packs Control Bar (Disabled by Default) */}
-          <div className="bg-[#0E1116] border-b border-[#22262E] px-4 py-2 flex flex-col gap-1.5 font-mono text-xs shrink-0">
+          <div className="bg-[#0E1116] border-b border-[#22262E] px-4 py-2 flex flex-col gap-1.5 font-sans text-xs shrink-0">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <label className="inline-flex items-center gap-2 cursor-pointer select-none text-[#EDEDED]">
                 <input
@@ -386,7 +386,7 @@ ${brdMatrixRows
 
           <div className="flex-1 overflow-auto min-h-0">
             <table className="w-full table-fixed border-collapse text-left text-[12.5px]">
-              <thead className="bg-[#16191F] text-[#707070] border-b border-[#22262E] sticky top-0 font-mono text-xs uppercase z-10">
+              <thead className="bg-[#16191F] text-[#8D94A5] border-b border-[#22262E] sticky top-0 font-sans text-xs uppercase z-10">
                 <tr>
                   <th className="py-2.5 px-3 w-[190px] border-r border-[#22262E]">{copy.step03.colRuleId}</th>
                   <th className="py-2.5 px-3 w-[145px] border-r border-[#22262E]">{copy.step03.colCategory}</th>
@@ -415,21 +415,21 @@ ${brdMatrixRows
                         <div className="flex flex-col items-start gap-1">
                           <span>{r.ruleId}</span>
                           {rowOrigin === 'STAKEHOLDER_SOURCE' ? (
-                            <span className="badge-tag px-1.5 py-0.5 bg-[#059669]/20 text-[#10B981] font-mono text-[11px]">
+                            <span className="badge-tag px-1.5 py-0.5 bg-[#059669]/20 text-[#10B981] font-sans text-xs">
                               {copy.step03.originStakeholderChip}
                             </span>
                           ) : rowOrigin === 'OBSERVED' ? (
-                            <span className="badge-tag px-1.5 py-0.5 bg-[#2563EB]/20 text-[#60A5FA] border border-[#3B82F6]/30 font-mono text-[11px]">
+                            <span className="badge-tag px-1.5 py-0.5 bg-[#2563EB]/20 text-[#60A5FA] border border-[#3B82F6]/30 font-sans text-xs">
                               {copy.step03.originObservedChip}
                             </span>
                           ) : (
-                            <span className="badge-tag px-1.5 py-0.5 bg-[#D97706]/15 text-[#F59E0B] border border-[#F59E0B]/30 font-mono text-[11px]">
+                            <span className="badge-tag px-1.5 py-0.5 bg-[#D97706]/15 text-[#F59E0B] border border-[#F59E0B]/30 font-sans text-xs">
                               {copy.step03.originTemplateChip}
                             </span>
                           )}
                         </div>
                       </td>
-                      <td className="py-3 px-3 font-mono text-xs text-[#A1A1A1] border-r border-[#22262E] whitespace-nowrap">
+                      <td className="py-3 px-3 font-sans text-xs text-[#A1A1A1] border-r border-[#22262E] whitespace-nowrap">
                         <span className="badge-tag px-1.5 py-0.5 bg-[#16191F] border border-[#22262E] text-[#EDEDED]">
                           {r.category}
                         </span>
@@ -467,7 +467,7 @@ ${brdMatrixRows
         <div className="flex-1 bg-[#111317] border border-[#22262E] rounded-[4px] flex flex-col overflow-hidden min-h-0">
           <div className="flex-1 overflow-auto min-h-0">
             <table className="w-full table-fixed border-collapse text-left text-[12.5px]">
-              <thead className="bg-[#16191F] text-[#707070] border-b border-[#22262E] sticky top-0 font-mono text-xs uppercase z-10">
+              <thead className="bg-[#16191F] text-[#8D94A5] border-b border-[#22262E] sticky top-0 font-sans text-xs uppercase z-10">
                 <tr>
                   <th className="py-2.5 px-3 w-[100px] border-r border-[#22262E]">{copy.step03.colValId}</th>
                   <th className="py-2.5 px-3 w-[105px] border-r border-[#22262E]">{copy.step03.colStoryRef}</th>
@@ -499,7 +499,7 @@ ${brdMatrixRows
                     <td className="py-3 px-3 font-mono font-bold text-[#DC2626] border-r border-[#22262E] whitespace-nowrap tabular-nums">
                       {v.httpStatus}
                     </td>
-                    <td className="py-3 px-3 text-[#EDEDED] font-mono text-[12px] break-words">
+                    <td className="py-3 px-3 text-[#EDEDED] font-sans text-xs break-words">
                       {v.exactUiErrorString}
                     </td>
                   </tr>
@@ -514,7 +514,7 @@ ${brdMatrixRows
       {step3SubTab === 'TSD_TRD' && (
         <div className="flex-1 bg-[#111317] border border-[#22262E] rounded-[4px] flex flex-col overflow-hidden min-h-0">
           {/* TSD / TRD Control Bar */}
-          <div className="min-h-[38px] py-1.5 bg-[#16191F] border-b border-[#22262E] px-4 flex flex-wrap items-center justify-between gap-2 font-mono text-xs shrink-0">
+          <div className="min-h-[38px] py-1.5 bg-[#16191F] border-b border-[#22262E] px-4 flex flex-wrap items-center justify-between gap-2 font-sans text-xs shrink-0">
             <div className="flex items-center gap-2 min-w-0">
               <span className="text-[#EDEDED] font-bold truncate">
                 ISO 29148 Section 8 &amp; IEEE 1016 Technical Specifications (TSD / TRD)
@@ -559,7 +559,7 @@ ${brdMatrixRows
           {/* TSD Matrix Table */}
           <div className="flex-1 overflow-auto min-h-0">
             <table className="w-full table-fixed border-collapse text-left text-[12.5px]">
-              <thead className="bg-[#16191F] text-[#707070] border-b border-[#22262E] sticky top-0 font-mono text-xs uppercase z-10">
+              <thead className="bg-[#16191F] text-[#8D94A5] border-b border-[#22262E] sticky top-0 font-sans text-xs uppercase z-10">
                 <tr>
                   <th className="py-2.5 px-3 w-[88px] border-r border-[#22262E]">{locale === 'id' ? 'ID Spesifikasi' : 'Spec ID'}</th>
                   <th className="py-2.5 px-2.5 w-[180px] border-r border-[#22262E]">{locale === 'id' ? 'Lapisan Arsitektur' : 'Architecture Layer'}</th>
@@ -586,7 +586,7 @@ ${brdMatrixRows
                     <td className="py-3 px-3 font-mono font-bold text-[#3B82F6] border-r border-[#22262E] whitespace-nowrap align-top">
                       {t.specId}
                     </td>
-                    <td className="py-3 px-2.5 font-mono text-[11px] text-[#A1A1A1] border-r border-[#22262E] whitespace-nowrap align-top">
+                    <td className="py-3 px-2.5 font-sans text-xs text-[#A1A1A1] border-r border-[#22262E] whitespace-nowrap align-top">
                       <span className="badge-tag px-1.5 py-0.5 bg-[#16191F] border border-[#22262E] text-[#EDEDED]">
                         {t.layer}
                       </span>
@@ -624,7 +624,7 @@ ${brdMatrixRows
       {/* View 4: Raw ISO Spec Monaco Editor */}
       {step3SubTab === 'RAW_MARKDOWN' && (
         <div className="flex-1 bg-[#111317] border border-[#22262E] rounded-[4px] flex flex-col overflow-hidden">
-          <div className="h-[36px] bg-[#16191F] border-b border-[#22262E] px-4 flex items-center justify-between text-xs font-mono text-[#707070]">
+          <div className="h-[36px] bg-[#16191F] border-b border-[#22262E] px-4 flex items-center justify-between text-xs font-sans text-[#8D94A5]">
             <span className="font-bold text-[#EDEDED]">ISO29148_Specification.md</span>
             <button
               type="button"

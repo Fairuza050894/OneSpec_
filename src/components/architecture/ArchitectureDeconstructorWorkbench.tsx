@@ -33,7 +33,7 @@ import { useStudioLocale } from '@/lib/i18n';
 const MonacoEditor = dynamic(() => import('@monaco-editor/react'), {
   ssr: false,
   loading: () => (
-    <div className="h-full flex items-center justify-center font-mono text-[11px] text-[#707070] bg-[#0E1015]">
+    <div className="h-full flex items-center justify-center font-sans text-[11px] text-[#707070] bg-[#0E1015]">
       Loading Monaco Architecture Blueprint View...
     </div>
   ),
@@ -108,7 +108,7 @@ export function ArchitectureDeconstructorWorkbench({
   return (
     <div className="w-full h-full flex flex-col bg-[#0B0C0E] border border-[#22262E] rounded-[4px] overflow-hidden min-h-0">
       {/* Top Architecture Toolbar */}
-      <div className="h-[40px] min-h-[40px] bg-[#16191F] border-b border-[#22262E] px-4 flex items-center justify-between text-[11px] font-mono shrink-0 select-none">
+      <div className="h-[40px] min-h-[40px] bg-[#16191F] border-b border-[#22262E] px-4 flex items-center justify-between text-[11px] font-sans shrink-0 select-none">
         <div className="flex items-center gap-2.5 truncate">
           <Layers className="h-4 w-4 text-[#3B82F6] shrink-0" />
           <span className="text-[#EDEDED] font-bold uppercase tracking-wide truncate">
@@ -121,7 +121,7 @@ export function ArchitectureDeconstructorWorkbench({
 
         {/* View Switcher Controls */}
         <div className="flex items-center gap-1.5 shrink-0">
-          <div className="flex items-center bg-[#0B0C0E] border border-[#22262E] p-0.5 rounded-[3px] text-[11px] font-mono">
+          <div className="flex items-center bg-[#0B0C0E] border border-[#22262E] p-0.5 rounded-[3px] text-[11px] font-sans">
             <button
               onClick={() => setActiveTab('HLA')}
               className={`px-3 py-1 rounded-[2px] transition-colors cursor-pointer ${
@@ -176,7 +176,7 @@ export function ArchitectureDeconstructorWorkbench({
          * SUB-VIEW 1: HIGH-LEVEL ARCHITECTURE (HLA)
          * ========================================================================= */}
         {activeTab === 'HLA' && (
-          <div className="space-y-4 font-mono text-[11px]">
+          <div className="space-y-4 font-sans text-[11px]">
             {deconstructed.integrationHandoffKit?.upstreamLinkedProject && (
               <div className="p-3.5 bg-[#111317] border border-[#8B5CF6]/60 rounded-[3px] space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-[#22262E]">
@@ -319,7 +319,7 @@ export function ArchitectureDeconstructorWorkbench({
             {/* 4 Multi-Tier Component Inventory */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {hla.tiers.map((tier, idx) => (
-                <div key={tier.tierName} className="p-4 bg-[#111317] border border-[#22262E] rounded-[3px] space-y-3 font-mono text-[11px]">
+                <div key={tier.tierName} className="p-4 bg-[#111317] border border-[#22262E] rounded-[3px] space-y-3 font-sans text-[11px]">
                   <div className="flex items-center justify-between pb-2 border-b border-[#22262E]">
                     <div className="flex items-center gap-2">
                       {idx === 0 ? (
@@ -371,7 +371,7 @@ export function ArchitectureDeconstructorWorkbench({
          * SUB-VIEW 2: LOW-LEVEL ARCHITECTURE (LLA)
          * ========================================================================= */}
         {activeTab === 'LLA' && (
-          <div className="space-y-4 font-mono text-[11px]">
+          <div className="space-y-4 font-sans text-[11px]">
             {/* End-to-End Component Call Chain Table */}
             <div className="p-4 bg-[#111317] border border-[#22262E] rounded-[3px] space-y-3">
               <div className="flex items-center justify-between pb-2 border-b border-[#22262E]">
@@ -560,7 +560,7 @@ export function ArchitectureDeconstructorWorkbench({
         {activeTab === 'BLUEPRINT' && (
           <div className="bg-[#111317] border border-[#22262E] rounded-[3px] flex flex-col overflow-hidden min-h-0">
             {/* Blueprint Mode Switcher Toolbar */}
-            <div className="h-[40px] bg-[#16191F] border-b border-[#22262E] px-4 flex items-center justify-between text-[11px] font-mono shrink-0 select-none">
+            <div className="h-[40px] bg-[#16191F] border-b border-[#22262E] px-4 flex items-center justify-between text-[11px] font-sans shrink-0 select-none">
               <div className="flex items-center gap-2">
                 <FileText className="h-4 w-4 text-[#3B82F6]" />
                 <span className="font-bold text-[#EDEDED]">
@@ -632,7 +632,7 @@ export function ArchitectureDeconstructorWorkbench({
                 {/* Executive Document Cover Header */}
                 <div className="border-b border-[#22262E] pb-6 space-y-3">
                   <div className="flex items-center justify-between">
-                    <span className="font-mono text-[11px] text-[#3B82F6] font-bold">
+                    <span className="font-sans text-[11px] text-[#3B82F6] font-bold">
                       ISO/IEC/IEEE 42010:2011 &amp; IEEE STD 1016-2009 ARCHITECTURE BLUEPRINT
                     </span>
                     <span className="font-mono text-xs text-[#707070]">
@@ -644,7 +644,7 @@ export function ArchitectureDeconstructorWorkbench({
                     {hla.systemName} — Formal Architecture Specification (HLA &amp; LLA)
                   </h1>
 
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 font-mono text-[11px]">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 font-sans text-[11px]">
                     <div className="p-2.5 bg-[#111317] border border-[#22262E] rounded-[2px]">
                       <span className="text-[#707070] text-xs block uppercase font-bold">Ingress Target</span>
                       <span className="text-[#EDEDED] font-semibold truncate block mt-0.5">{hla.targetEnvironment}</span>
@@ -676,7 +676,7 @@ export function ArchitectureDeconstructorWorkbench({
                     enforces strict layer segregation across client ingress, gateway routing, invariant validation, and ACID storage.
                   </p>
 
-                  <div className="border border-[#22262E] rounded-[2px] overflow-hidden font-mono text-[11.5px]">
+                  <div className="border border-[#22262E] rounded-[2px] overflow-hidden font-sans text-[11.5px]">
                     <table className="w-full border-collapse text-left">
                       <thead className="bg-[#16191F] text-[#707070] border-b border-[#22262E]">
                         <tr>
@@ -718,7 +718,7 @@ export function ArchitectureDeconstructorWorkbench({
                     <span>Low-Level Component Call Chain Traceability Matrix</span>
                   </h2>
 
-                  <div className="border border-[#22262E] rounded-[2px] overflow-x-auto font-mono text-[11px]">
+                  <div className="border border-[#22262E] rounded-[2px] overflow-x-auto font-sans text-[11px]">
                     <table className="w-full border-collapse text-left">
                       <thead className="bg-[#16191F] text-[#707070] border-b border-[#22262E]">
                         <tr>
@@ -751,7 +751,7 @@ export function ArchitectureDeconstructorWorkbench({
                     <span>Security, Invariant &amp; Concurrency Architecture</span>
                   </h2>
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 font-mono text-[11px]">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 font-sans text-[11px]">
                     <div className="p-3 bg-[#111317] border border-[#22262E] rounded-[2px] space-y-1">
                       <span className="text-xs text-[#707070] uppercase font-bold block">Authentication &amp; Ingress Scheme:</span>
                       <span className="text-[#EDEDED] font-semibold">{lla.securityTopology.authProtocol}</span>
@@ -778,7 +778,7 @@ export function ArchitectureDeconstructorWorkbench({
                     <span>Data Persistence &amp; Storage Architecture ({lla.storageArchitecture.totalEntities} Relational Entities)</span>
                   </h2>
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 font-mono text-[11px]">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 font-sans text-[11px]">
                     {lla.storageArchitecture.entitySchemas.map((tbl, tblIdx) => (
                       <div key={`doc-table-${tbl.tableName}-${tblIdx}`} className="p-3 bg-[#111317] border border-[#22262E] rounded-[2px] space-y-2">
                         <div className="flex items-center justify-between pb-1 border-b border-[#22262E]">

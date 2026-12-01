@@ -128,6 +128,7 @@ export interface CompiledSdlcState {
   bpmnXml: string;
   rtmRows: SynthesizedRtmRow[];
   traceFindings?: TraceFinding[];
+  coverageGaps?: string[];
   releaseGateStatus?: ReleaseGateStatus;
   discoveryResult: TriModalDiscoveryResult;
   gapAuditItems: AuditDiscrepancyItem[];
@@ -415,8 +416,13 @@ export function synthesizeFullSdlcFromCrawl(
   const domBindings = crawlResult.domBindings || [];
   const forms = crawlResult.discoveredForms || crawlResult.forms || [];
   const rawCrawlTables = crawlResult.databaseTables || [];
+  const isGreenfieldMoMSource = /^greenfield(?:-mom)?:\/\//i.test(targetUrl);
   const tables: DatabaseErdTable[] =
-    rawCrawlTables.length > 0 ? rawCrawlTables : inferEntitiesFromApiPayloads(apis);
+    rawCrawlTables.length > 0
+      ? rawCrawlTables
+      : isGreenfieldMoMSource
+      ? []
+      : inferEntitiesFromApiPayloads(apis);
   const dbProvenance: DbSchemaProvenance =
     crawlResult.dbProvenance === 'LIVE_INTROSPECTION' ||
     tables.some((t) => t.kind === 'PHYSICAL_DB_TABLE' || t.provenance === 'DB_CATALOG_LIVE')
@@ -1159,7 +1165,18 @@ export function synthesizeFullSdlcFromCrawl(
     rtmRows: rawRtmRows,
   });
   const rtmRows = traceAudit.annotatedRtmRows;
-  const traceFindings = traceAudit.traceFindings;
+  const traceFindings = [...traceAudit.traceFindings];
+  const coverageGaps: string[] = [];
+  if (tables.length === 0) {
+    const schemaGapDetail =
+      'Tidak ditemukan tabel fisik DB (DB_CATALOG_LIVE / ORM_MIGRATION_AST) maupun model payload HAR (INFERRED_HAR); daftar entitas DB dibiarkan kosong.';
+    coverageGaps.push(schemaGapDetail);
+    traceFindings.push({
+      type: 'MISSING_SCHEMA_EVIDENCE',
+      id: 'SCHEMA-NOT-AVAILABLE',
+      detail: schemaGapDetail,
+    });
+  }
 
   // 9. Automation Code & Execution Traces (Step 07)
   const automationState = {
@@ -1373,6 +1390,7 @@ ${tsdMarkdown}
     bpmnXml,
     rtmRows,
     traceFindings,
+    coverageGaps,
     releaseGateStatus: evaluateReleaseGate(rtmRows),
     testScenarios,
     bugReports,
@@ -1559,14 +1577,14 @@ export function compileGreenfieldFromMoM(projectName: string, rawMoMText: string
     const brId = `BR-${String(idx + 1).padStart(2, '0')}`;
     const resourceSlug = feat.routePath.replace(/^\//, '').replace(/[^a-z0-9]+/gi, '-').toLowerCase() || `resource-${idx + 1}`;
     const isAuthFeat = /auth|login|masuk|register|user/i.test(feat.moduleName);
-    const tablePascal =
+    const handlerPascal =
       feat.moduleName
         .replace(/[^a-zA-Z0-9 ]/g, ' ')
         .split(/\s+/)
         .filter(Boolean)
         .slice(0, 50)
         .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
-        .join('') || `Module${idx + 1}Entity`;
+        .join('') || `Feature${idx + 1}`;
 
     const featFields =
       feat.fields.length > 0
@@ -1592,7 +1610,7 @@ export function compileGreenfieldFromMoM(projectName: string, rawMoMText: string
       path: getEndpointPath,
       controllerPath: `src/routes/${resourceSlug}.controller.ts`,
       lineNumber: 15,
-      handlerName: `list${tablePascal}`,
+      handlerName: `list${handlerPascal}`,
       summary: `Retrieve ${feat.moduleName} records`,
       featureModule: feat.moduleName,
       queryParameters: { page: { type: 'integer', required: false, example: '1' }, search: { type: 'string', required: false } },
@@ -1618,7 +1636,7 @@ export function compileGreenfieldFromMoM(projectName: string, rawMoMText: string
       path: postEndpointPath,
       controllerPath: `src/routes/${resourceSlug}.controller.ts`,
       lineNumber: 48,
-      handlerName: isAuthFeat ? 'authenticateUser' : `create${tablePascal}`,
+      handlerName: isAuthFeat ? 'authenticateUser' : `create${handlerPascal}`,
       summary: isAuthFeat ? `Authenticate user credentials` : `Create or submit ${feat.moduleName}`,
       featureModule: feat.moduleName,
       requestBodySchema: { type: 'object', properties: reqProps },
@@ -1632,24 +1650,6 @@ export function compileGreenfieldFromMoM(projectName: string, rawMoMText: string
       linkedTestCaseIds: [`TC-${String(idx * 2 + 2).padStart(3, '0')}`],
       linkedRequirementId: storyId,
       authRequired: !isAuthFeat,
-    });
-
-    databaseTables.push({
-      id: `TBL-${String(databaseTables.length + 1).padStart(2, '0')}`,
-      tableName: tablePascal,
-      columns: [
-        { name: 'id', type: 'String (UUID)', isPrimaryKey: true, isForeignKey: false, isNullable: false },
-        ...featFields.map((f) => ({
-          name: f.name,
-          type: f.type === 'number' ? 'Decimal' : f.type === 'date' ? 'DateTime' : 'String',
-          isPrimaryKey: false,
-          isForeignKey: f.name.endsWith('_id'),
-          isNullable: !f.required,
-        })),
-        { name: 'createdAt', type: 'DateTime', isPrimaryKey: false, isForeignKey: false, isNullable: false },
-      ],
-      primaryKeys: ['id'],
-      rowCountEstimate: 0,
     });
 
     const summarySentence = feat.summaryLines.join(' ').replace(/\s+/g, ' ').slice(0, 220);
@@ -1700,7 +1700,7 @@ export function compileGreenfieldFromMoM(projectName: string, rawMoMText: string
 
       domBindings.push({
         bindingId: `DOM-${String(domBindings.length + 1).padStart(2, '0')}`,
-        componentName: `${tablePascal}_${f.name}`,
+        componentName: `${handlerPascal}_${f.name}`,
         userStoryId: storyId,
         businessRuleId: brId,
         testCaseId: `TC-${String(domBindings.length + 1).padStart(3, '0')}`,
@@ -1708,8 +1708,8 @@ export function compileGreenfieldFromMoM(projectName: string, rawMoMText: string
         ariaRole: f.type === 'number' ? 'spinbutton' : 'textbox',
         targetElement: `<input name="${f.name}" type="${f.type}" required />`,
         apiEndpoint: `POST ${postEndpointPath}`,
-        dbTarget: `${tablePascal}.${f.name}`,
-        parityStatus: 'BOUND_AND_VERIFIED',
+        dbTarget: '—',
+        parityStatus: 'SYNTHETIC_CANDIDATE',
       });
     });
 

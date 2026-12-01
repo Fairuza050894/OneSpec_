@@ -63,13 +63,13 @@ export function ContextualEntityInspectorDrawer({
   const isId = locale === 'id';
 
   return (
-    <aside className="w-[420px] min-w-[420px] max-w-[420px] h-full bg-[#111317] border-l border-[#22262E] flex flex-col z-20 select-none shrink-0 shadow-2xl font-mono text-xs">
+    <aside className="w-[420px] min-w-[420px] max-w-[420px] h-full bg-[#111317] border-l border-[#22262E] flex flex-col z-20 select-none shrink-0 shadow-2xl font-sans text-xs">
       {/* Inspector Top Bar with Prominent [X] Close Button */}
-      <div className="h-[44px] min-h-[44px] px-4 bg-[#16191F] border-b border-[#22262E] flex items-center justify-between font-mono text-[12px]">
+      <div className="h-[44px] min-h-[44px] px-4 bg-[#16191F] border-b border-[#22262E] flex items-center justify-between font-sans text-[12px]">
         <div className="flex items-center gap-2">
           <Sliders className="h-4 w-4 text-[#60A5FA]" />
           <span className="font-bold text-[#EDEDED]">{copy.inspector.title}</span>
-          <span className="badge-tag px-1.5 py-0.5 bg-[#2563EB]/20 text-[#60A5FA] font-bold text-xs">
+          <span className="badge-tag px-1.5 py-0.5 bg-[#2563EB]/20 text-[#60A5FA] font-mono font-bold text-xs">
             {selectedEntityId}
           </span>
         </div>
@@ -84,13 +84,13 @@ export function ContextualEntityInspectorDrawer({
       </div>
 
       {/* Inspector Body Content */}
-      <div className="flex-1 overflow-y-auto p-4 space-y-4 font-mono text-[12px]">
+      <div className="flex-1 overflow-y-auto p-4 space-y-4 font-sans text-[12px]">
         {/* Context 1: Steps 01–03 (Requirement Metadata & Validation Constraints ONLY) */}
         {activeStep <= 3 && (
           <div className="space-y-4">
             <div className="p-3 bg-[#0B0C0E] border border-[#22262E] rounded-[3px] space-y-2">
               <div className="text-xs text-[#94A3B8] uppercase font-bold">{isId ? 'Identitas Persyaratan:' : 'Requirement Identity:'}</div>
-              <div className="text-[13px] font-bold text-[#EDEDED]">{selectedEntityId}</div>
+              <div className="text-[13px] font-bold font-mono text-[#EDEDED]">{selectedEntityId}</div>
               <div className="text-[11.5px] text-[#A1A1A1] leading-relaxed">
                 {brdMatrixRows.find((r) => r.ruleId === selectedEntityId)?.statement ||
                   validationRules.find((v) => v.ruleId === selectedEntityId)?.exactUiErrorString ||
@@ -176,13 +176,13 @@ export function ContextualEntityInspectorDrawer({
 
         {/* Context 2: Step 04 (ISO/IEC/IEEE 29119-4 Deep Manual Spec & Gherkin Inspector) */}
         {activeStep === 4 && selectedRtmRow && (
-          <div className="space-y-4 flex flex-col font-mono text-[11.5px]">
+          <div className="space-y-4 flex flex-col font-sans text-[11.5px]">
             {/* SECTION A: ISO 29119-4 Manual Test Specification Card */}
             <div className="space-y-3">
               <div className="p-3 bg-[#0B0C0E] border border-[#22262E] rounded-[3px] space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="text-xs text-[#94A3B8] uppercase font-bold">{copy.inspector.manualSpecHeader}</span>
-                  <span className="badge-tag px-1.5 py-0.5 bg-[#2563EB]/20 text-[#60A5FA] font-bold text-xs">
+                  <span className="badge-tag px-1.5 py-0.5 bg-[#2563EB]/20 text-[#60A5FA] font-mono font-bold text-xs">
                     {selectedRtmRow.testId}
                   </span>
                 </div>
@@ -195,9 +195,9 @@ export function ContextualEntityInspectorDrawer({
                     {selectedRtmRow.scenarioType}
                   </span>
                   <span className="text-[#94A3B8]">{isId ? 'Referensi:' : 'Refs:'}</span>
-                  <span className="text-[#60A5FA] font-bold">{selectedRtmRow.brdRef}</span>
+                  <span className="text-[#60A5FA] font-mono font-bold">{selectedRtmRow.brdRef}</span>
                   <span className="text-[#94A3B8]">/</span>
-                  <span className="text-[#F59E0B] font-bold">{selectedRtmRow.validationRef}</span>
+                  <span className="text-[#F59E0B] font-mono font-bold">{selectedRtmRow.validationRef}</span>
                 </div>
               </div>
 
@@ -229,8 +229,8 @@ export function ContextualEntityInspectorDrawer({
                         key={st.stepNumber}
                         className="p-2 bg-[#111317] border border-[#22262E] rounded-[2px] text-[11px] space-y-1 font-sans"
                       >
-                        <div className="flex items-center gap-1.5 font-mono text-xs">
-                          <span className="h-4 w-4 bg-[#2563EB] text-white rounded-full flex items-center justify-center font-bold">
+                        <div className="flex items-center gap-1.5 font-sans text-xs">
+                          <span className="h-4 w-4 bg-[#2563EB] text-white rounded-full flex items-center justify-center font-mono font-bold">
                             {st.stepNumber}
                           </span>
                           <strong className="text-[#EDEDED]">{st.action}</strong>
@@ -254,19 +254,19 @@ export function ContextualEntityInspectorDrawer({
                 </div>
                 <div className="space-y-1.5 text-[11px]">
                   <div className="p-1.5 bg-[#111317] border border-[#22262E] rounded-[2px]">
-                    <span className="text-[#60A5FA] font-bold block font-mono">{isId ? '1. Hasil Klien UI:' : '1. UI Client Result:'}</span>
+                    <span className="text-[#60A5FA] font-bold block">{isId ? '1. Hasil Klien UI:' : '1. UI Client Result:'}</span>
                     <span className="text-[#EDEDED] font-sans">
                       {selectedRtmRow.expected3LayerVerification?.uiResult || selectedRtmRow.expectedOutcome}
                     </span>
                   </div>
                   <div className="p-1.5 bg-[#111317] border border-[#22262E] rounded-[2px]">
-                    <span className="text-[#F59E0B] font-bold block font-mono">2. HTTP API Contract:</span>
+                    <span className="text-[#F59E0B] font-bold block">2. HTTP API Contract:</span>
                     <span className="text-[#EDEDED] font-sans">
                       {selectedRtmRow.expected3LayerVerification?.apiResponse || 'Endpoint returns validated HTTP schema'}
                     </span>
                   </div>
                   <div className="p-1.5 bg-[#111317] border border-[#22262E] rounded-[2px]">
-                    <span className="text-[#10B981] font-bold block font-mono">3. Database &amp; Concurrency:</span>
+                    <span className="text-[#10B981] font-bold block">3. Database &amp; Concurrency:</span>
                     <span className="text-[#EDEDED] font-sans">
                       {selectedRtmRow.expected3LayerVerification?.databaseOutcome || 'Zero orphan locks, row-level transaction isolated'}
                     </span>

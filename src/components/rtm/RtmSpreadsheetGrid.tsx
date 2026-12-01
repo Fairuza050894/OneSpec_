@@ -561,7 +561,7 @@ export function RtmSpreadsheetGrid({
 
       {/* COLLAPSIBLE CHANGE REQUEST (CR) & BLAST-RADIUS IMPACT ANALYZER */}
       {isCrOpen && (
-        <div className="bg-[#0B0C0E] border-b border-[#F59E0B]/40 px-3 py-2.5 space-y-2.5 font-mono text-xs shrink-0">
+        <div className="bg-[#0B0C0E] border-b border-[#F59E0B]/40 px-3 py-2.5 space-y-2.5 font-sans text-xs shrink-0">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-1.5 text-[#F59E0B] font-bold">
               <Zap className="h-3.5 w-3.5" />
@@ -765,7 +765,7 @@ export function RtmSpreadsheetGrid({
                 type="button"
                 aria-pressed={p0SmokeOnly}
                 onClick={() => setP0SmokeOnly((active) => !active)}
-                className={`px-2 py-0.5 rounded-[2px] text-xs font-mono font-bold whitespace-nowrap cursor-pointer ${p0SmokeOnly ? 'bg-[#059669] text-white' : 'text-[#B4BAC8] hover:text-white'}`}
+                className={`px-2 py-0.5 rounded-[2px] text-xs font-sans font-bold whitespace-nowrap cursor-pointer ${p0SmokeOnly ? 'bg-[#059669] text-white' : 'text-[#B4BAC8] hover:text-white'}`}
               >
                 P0 CRITICAL SMOKE {p0SmokeOnly ? 'ON' : 'OFF'}
               </button>
@@ -780,7 +780,7 @@ export function RtmSpreadsheetGrid({
                 <button
                   key={sc.id}
                   onClick={() => setScenarioFilter(sc.id)}
-                  className={`px-2 py-0.5 rounded-[2px] text-xs font-mono font-bold transition-colors whitespace-nowrap cursor-pointer ${
+                  className={`px-2 py-0.5 rounded-[2px] text-xs font-sans font-bold transition-colors whitespace-nowrap cursor-pointer ${
                     scenarioFilter === sc.id
                       ? 'bg-[#2563EB] text-white'
                       : 'text-[#8D94A5] hover:text-[#EDEDED]'
@@ -874,13 +874,13 @@ export function RtmSpreadsheetGrid({
       {activeWorkbookTab === 'BUG_REPORTS' && (
         <div className="flex-1 overflow-auto bg-[#0E1015]">
           {filteredBugs.length === 0 ? (
-            <div className="h-full flex flex-col items-center justify-center p-8 text-center font-mono space-y-2">
+            <div className="h-full flex flex-col items-center justify-center p-8 text-center font-sans space-y-2">
               <CheckCircle2 className="h-7 w-7 text-[#10B981]" />
               <div className="text-[#EDEDED] font-bold text-[12px]">{copy.step04.noDefectsTitle}</div>
               <div className="text-[#8D94A5] text-xs">{copy.step04.noDefectsDesc}</div>
             </div>
           ) : (
-            <table className="w-full text-left font-mono text-xs border-collapse">
+            <table className="w-full text-left font-sans text-xs border-collapse">
               <thead className="bg-[#16191F] text-[#8D94A5] border-b border-[#22262E] sticky top-0 z-10">
                 <tr className="h-[30px]">
                   <th className="py-1.5 px-3 w-[90px] border-r border-[#22262E] uppercase text-xs">{copy.step04.colBugId}</th>
@@ -941,11 +941,11 @@ export function RtmSpreadsheetGrid({
                     </td>
                     <td className="py-2.5 px-3 border-r border-[#22262E] align-top font-sans text-xs space-y-1">
                       <div>
-                        <span className="text-[#10B981] font-mono font-bold text-xs">EXPECTED: </span>
+                        <span className="text-[#10B981] font-sans font-bold text-xs">EXPECTED: </span>
                         <span className="text-[#EDEDED]">{bug.expectedResult}</span>
                       </div>
                       <div>
-                        <span className="text-[#EF4444] font-mono font-bold text-xs">ACTUAL: </span>
+                        <span className="text-[#EF4444] font-sans font-bold text-xs">ACTUAL: </span>
                         <span className="text-[#F87171]">{bug.actualResult}</span>
                       </div>
                     </td>
@@ -971,7 +971,7 @@ export function RtmSpreadsheetGrid({
               (fm) => fm.moduleId === uat.moduleId || fm.moduleName === uat.moduleName || fm.routePath === uat.routePath
             );
             return (
-            <div key={uat.uatId} className="bg-[#111317] border border-[#22262E] rounded-[3px] p-3 space-y-2.5 font-mono text-xs">
+            <div key={uat.uatId} className="bg-[#111317] border border-[#22262E] rounded-[3px] p-3 space-y-2.5 font-sans text-xs">
               <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#22262E]">
                 <div className="flex items-center gap-2">
                   <span className="font-bold text-[#3B82F6]">{uat.uatId}</span>
@@ -1001,7 +1001,7 @@ export function RtmSpreadsheetGrid({
 
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 font-sans">
                 <div className={`${matchedModSurface?.screenshotDataUrl ? 'lg:col-span-4' : 'lg:col-span-6'} bg-[#0B0C0E] border border-[#22262E] p-2.5 rounded-[2px] space-y-1`}>
-                  <div className="font-mono text-xs text-[#8D94A5] uppercase font-bold">{copy.step04.uatJourneyHeader}</div>
+                  <div className="font-sans text-xs text-[#8D94A5] uppercase font-bold">{copy.step04.uatJourneyHeader}</div>
                   <div className="text-[#EDEDED] font-semibold text-xs">{uat.businessScenarioTitle}</div>
                   <div className="space-y-0.5 text-xs text-[#A1A1A1] pt-1">
                     {uat.endToEndJourneySteps.map((st, idx) => (
@@ -1011,7 +1011,7 @@ export function RtmSpreadsheetGrid({
                 </div>
 
                 <div className={`${matchedModSurface?.screenshotDataUrl ? 'lg:col-span-5' : 'lg:col-span-6'} bg-[#0B0C0E] border border-[#22262E] p-2.5 rounded-[2px] space-y-1.5`}>
-                  <div className="font-mono text-xs text-[#8D94A5] uppercase font-bold">{copy.step04.uatCriteriaHeader}</div>
+                  <div className="font-sans text-xs text-[#8D94A5] uppercase font-bold">{copy.step04.uatCriteriaHeader}</div>
                   {uat.acceptanceCriteria.map((ac, idx) => (
                     <div key={idx} className="flex items-start justify-between gap-2 text-xs border-b border-[#22262E]/60 pb-1 last:border-b-0">
                       <div className="min-w-0">
@@ -1021,7 +1021,7 @@ export function RtmSpreadsheetGrid({
                         </div>
                       </div>
                       <span
-                        className={`px-1.5 py-0.2 rounded-[2px] text-xs font-mono font-bold shrink-0 ${
+                        className={`px-1.5 py-0.2 rounded-[2px] text-xs font-sans font-bold shrink-0 ${
                           ac.passed ? 'bg-[#059669]/20 text-[#10B981]' : 'bg-[#DC2626]/20 text-[#EF4444]'
                         }`}
                       >
@@ -1033,7 +1033,7 @@ export function RtmSpreadsheetGrid({
 
                 {matchedModSurface?.screenshotDataUrl && (
                   <div className="lg:col-span-3 bg-[#0B0C0E] border border-[#22262E] p-2 rounded-[2px] flex flex-col gap-1.5">
-                    <div className="font-mono text-xs text-[#10B981] uppercase font-bold flex items-center gap-1">
+                    <div className="font-sans text-xs text-[#10B981] uppercase font-bold flex items-center gap-1">
                       <Camera className="h-3 w-3" />
                       <span>{isId ? 'Bukti Visual UAT' : 'UAT Visual Proof'}</span>
                     </div>
@@ -1051,7 +1051,7 @@ export function RtmSpreadsheetGrid({
                 )}
               </div>
               <div className="flex flex-col sm:flex-row sm:items-center gap-2 text-xs text-[#A1A1A1] font-sans">
-                <strong className="font-mono text-xs text-[#8D94A5] shrink-0">{copy.step04.uatTesterNotes}</strong>
+                <strong className="font-sans text-xs text-[#8D94A5] shrink-0">{copy.step04.uatTesterNotes}</strong>
                 <input
                   type="text"
                   aria-label={`Tester notes for ${uat.uatId}`}
@@ -1067,7 +1067,7 @@ export function RtmSpreadsheetGrid({
       )}
 
       {/* Grid Footer Status Bar */}
-      <div className="min-h-[26px] py-1 bg-[#16191F] border-t border-[#22262E] px-3 flex items-center justify-between gap-3 text-xs font-mono text-[#8D94A5] shrink-0">
+      <div className="min-h-[26px] py-1 bg-[#16191F] border-t border-[#22262E] px-3 flex items-center justify-between gap-3 text-xs font-sans text-[#8D94A5] shrink-0">
         <div className="flex items-center gap-3 tabular-nums whitespace-nowrap shrink-0">
           <span>ISO/IEC/IEEE 29119-3:2022</span>
           <span>{copy.step04.modulesStat} <strong className="text-[#3B82F6]">{moduleOptions.length}</strong> · {copy.step04.defectsStat} <strong className={filteredBugs.length > 0 ? 'text-[#EF4444]' : 'text-[#10B981]'}>{filteredBugs.length}</strong></span>

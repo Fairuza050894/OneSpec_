@@ -44,14 +44,14 @@ export function generateRunnerScripts(
   try {
     cypressSpecCode = automationBundleExportService.generateCypressE2eCyTs(effectiveCompiledState);
   } catch {
-    cypressSpecCode = `// Cypress E2E Spec for ${effectiveProjectName}\ndescribe('${effectiveProjectName}', () => {\n  it('verifies dom content', () => {\n    cy.visit('${effectiveTargetUrl}');\n    cy.get('body').should('be.visible');\n  });\n});`;
+    cypressSpecCode = `// Provenance: TEMPLATE_UNVALIDATED\n// Cypress E2E Spec for ${effectiveProjectName}\ndescribe('${effectiveProjectName}', () => {\n  it('verifies dom content', () => {\n    cy.visit('${effectiveTargetUrl}');\n    cy.get('body').should('be.visible');\n  });\n});`;
   }
 
   let restAssuredJavaCode = '';
   try {
     restAssuredJavaCode = automationBundleExportService.generateRestAssuredJava(effectiveCompiledState);
   } catch {
-    restAssuredJavaCode = `package com.onespec.qa;\n\nimport org.junit.jupiter.api.Test;\nimport static io.restassured.RestAssured.*;\nimport static org.hamcrest.Matchers.*;\n\npublic class ApiContractTest {\n  @Test\n  void testEndpoint() {\n    given().baseUri("${effectiveTargetUrl}").when().get("/").then().statusCode(lessThan(500));\n  }\n}`;
+    restAssuredJavaCode = `package com.onespec.qa;\n// Provenance: TEMPLATE_UNVALIDATED\n\nimport org.junit.jupiter.api.Test;\nimport static io.restassured.RestAssured.*;\nimport static org.hamcrest.Matchers.*;\n\npublic class ApiContractTest {\n  @Test\n  void testEndpoint() {\n    given().baseUri("${effectiveTargetUrl}").when().get("/").then().statusCode(lessThan(500));\n  }\n}`;
   }
 
   const k6ScriptCode =

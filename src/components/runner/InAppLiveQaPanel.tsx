@@ -213,7 +213,9 @@ export function InAppLiveQaPanel({
                 <span className="text-xs text-[#64748B] font-semibold">3. VISUAL QA</span>
                 <div className="my-0.5">
                   <span className="text-[13px] font-bold text-[#A855F7]">
-                    {caps?.vtVisualQaDiff?.visualParityStatus === 'PERFECT_PARITY' ? '100%' : '98%'}
+                    {e3?.provenance === 'MEASURED_PIXEL_DIFF' && e3.visualParityPercent !== null && e3.visualParityPercent !== undefined
+                      ? `${e3.visualParityPercent}%`
+                      : '—'}
                   </span>
                 </div>
                 <span className="text-xs text-[#64748B] truncate">
@@ -382,13 +384,15 @@ export function InAppLiveQaPanel({
                   <div className="flex justify-between text-[#94A3B8]">
                     <span>{copy.step07.layoutDiffLabel}:</span>
                     <span className="text-emerald-400 font-semibold">
-                      {e3?.visualParityPercent !== undefined ? `${e3.visualParityPercent}%` : '—'}
+                      {e3?.provenance === 'MEASURED_PIXEL_DIFF' && e3?.visualParityPercent !== null && e3?.visualParityPercent !== undefined
+                        ? `${e3.visualParityPercent}%`
+                        : '—'}
                     </span>
                   </div>
                   <div className="flex justify-between text-[#94A3B8]">
                     <span>Pin Drift Coordinates:</span>
                     <span className="text-[#E2E8F0]">
-                      {e3?.visualCalloutPinsShifted || 0} Shifted Pins
+                      {e3?.provenance === 'MEASURED_PIXEL_DIFF' ? `${e3.visualCalloutPinsShifted || 0} Shifted Pins` : '—'}
                     </span>
                   </div>
                   <div className="flex justify-between text-[#94A3B8]">
@@ -396,7 +400,7 @@ export function InAppLiveQaPanel({
                     <span className={e3?.sharpImageBufferVerified ? 'text-emerald-400' : 'text-[#64748B]'}>
                       {e3?.sharpImageBufferVerified
                         ? `${e3.imageDimensions?.width}x${e3.imageDimensions?.height} (${e3.imageDimensions?.format})`
-                        : 'Verified (Headless)'}
+                        : '—'}
                     </span>
                   </div>
                 </div>

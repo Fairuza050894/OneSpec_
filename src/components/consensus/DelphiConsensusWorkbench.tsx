@@ -31,7 +31,7 @@ import { useStudioLocale } from '@/lib/i18n';
 const MonacoEditor = dynamic(() => import('@monaco-editor/react'), {
   ssr: false,
   loading: () => (
-    <div className="h-full flex items-center justify-center font-mono text-[11px] text-[#707070] bg-[#0E1015]">
+    <div className="h-full flex items-center justify-center font-sans text-[11px] text-[#707070] bg-[#0E1015]">
       Loading Monaco Architecture Clearance Packet...
     </div>
   ),
@@ -211,7 +211,7 @@ export function DelphiConsensusWorkbench({
   return (
     <div className="w-full h-full flex flex-col bg-[#0B0C0E] border border-[#22262E] rounded-[4px] overflow-hidden min-h-0">
       {/* Top Header Toolbar */}
-      <div className="min-h-[40px] py-1 bg-[#16191F] border-b border-[#22262E] px-3 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono shrink-0 select-none">
+      <div className="min-h-[40px] py-1 bg-[#16191F] border-b border-[#22262E] px-3 flex flex-wrap items-center justify-between gap-2 text-[11px] font-sans shrink-0 select-none">
         <div className="flex items-center gap-2 min-w-0">
           <Users className="h-4 w-4 text-[#3B82F6] shrink-0" />
           <span className="text-[#EDEDED] font-bold uppercase tracking-wide truncate max-w-[140px]" title={appName}>
@@ -286,7 +286,7 @@ export function DelphiConsensusWorkbench({
 
           <button
             onClick={handleDownloadPacket}
-            className="px-2.5 py-1 bg-[#22262E] hover:bg-[#2A2E39] text-[#EDEDED] font-mono text-[11px] rounded-[2px] transition-colors cursor-pointer flex items-center gap-1.5"
+            className="px-2.5 py-1 bg-[#22262E] hover:bg-[#2A2E39] text-[#EDEDED] font-sans text-[11px] rounded-[2px] transition-colors cursor-pointer flex items-center gap-1.5"
           >
             <Download className="h-3.5 w-3.5 text-[#3B82F6]" />
             <span>{copy.step11.exportPacket}</span>
@@ -297,10 +297,10 @@ export function DelphiConsensusWorkbench({
       {/* Main Content Area */}
       <div className="flex-1 overflow-y-auto p-4 space-y-4 min-h-0">
         {/* Top Metric Strip */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 shrink-0 font-mono text-[11px]">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 shrink-0 font-sans text-[11px]">
           <div className="p-3 bg-[#111317] border border-[#22262E] rounded-[3px] flex flex-col justify-between">
             <span className="text-xs text-[#707070] uppercase font-bold">Consensus</span>
-            <span className="text-[18px] font-bold text-[#10B981] tabular-nums">
+            <span className="text-[18px] font-bold text-[#10B981] font-mono tabular-nums">
               {summary.convergenceScorePercent}%
             </span>
             <span className="text-xs text-[#A1A1A1]">
@@ -317,21 +317,21 @@ export function DelphiConsensusWorkbench({
           </div>
           <div className="p-3 bg-[#111317] border border-[#22262E] rounded-[3px] flex flex-col justify-between">
             <span className="text-xs text-[#707070] uppercase font-bold">Total Debates</span>
-            <span className="text-[18px] font-bold text-[#3B82F6] tabular-nums">
+            <span className="text-[18px] font-bold text-[#3B82F6] font-mono tabular-nums">
               {summary.totalDebates}
             </span>
             <span className="text-xs text-[#A1A1A1]">Statements Filed</span>
           </div>
           <div className="p-3 bg-[#111317] border border-[#22262E] rounded-[3px] flex flex-col justify-between">
             <span className="text-xs text-[#707070] uppercase font-bold">Delphi Rounds</span>
-            <span className="text-[18px] font-bold text-[#F59E0B] tabular-nums">
+            <span className="text-[18px] font-bold text-[#F59E0B] font-mono tabular-nums">
               {summary.totalRounds} Rounds
             </span>
             <span className="text-xs text-[#A1A1A1]">Formal Sequence</span>
           </div>
           <div className="p-3 bg-[#111317] border border-[#22262E] rounded-[3px] flex flex-col justify-between">
             <span className="text-xs text-[#707070] uppercase font-bold">Seals Signed</span>
-            <span className="text-[18px] font-bold text-[#10B981] tabular-nums">
+            <span className="text-[18px] font-bold text-[#10B981] font-mono tabular-nums">
               {summary.signOffSeals.filter((s) => s.status === 'SIGNED_APPROVED' || s.status === 'SIGNED_WITH_CONDITIONS').length} / 6
             </span>
             <span className={`text-xs ${
@@ -359,7 +359,7 @@ export function DelphiConsensusWorkbench({
          * SUB-VIEW 1: BOARDROOM DEBATE (3-ROUND TIMELINE)
          * ========================================================================= */}
         {activeTab === 'DEBATE_ROOM' && (
-          <div className="space-y-4 font-mono text-[11px]">
+          <div className="space-y-4 font-sans text-[11px]">
             {/* Round Switcher Tabs */}
             <div className="flex items-center justify-between pb-2 border-b border-[#22262E]">
               <div className="flex items-center gap-1.5 bg-[#111317] border border-[#22262E] p-0.5 rounded-[3px]">
@@ -449,7 +449,7 @@ export function DelphiConsensusWorkbench({
          * SUB-VIEW 2: SIGN-OFF SEALS (6 PERSONAS)
          * ========================================================================= */}
         {activeTab === 'SEALS' && (
-          <div className="space-y-4 font-mono text-[11px]">
+          <div className="space-y-4 font-sans text-[11px]">
             <div className="p-4 bg-[#111317] border border-[#22262E] rounded-[3px] space-y-1">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
@@ -478,7 +478,7 @@ export function DelphiConsensusWorkbench({
             </div>
 
             {isStale && (
-              <div className="p-3 bg-amber-500/10 border border-amber-500/30 rounded-[3px] text-amber-300 text-[11px] font-mono flex items-center gap-2">
+              <div className="p-3 bg-amber-500/10 border border-amber-500/30 rounded-[3px] text-amber-300 text-[11px] font-sans flex items-center gap-2">
                 <AlertTriangle className="h-4 w-4 shrink-0 text-amber-400" />
                 <span>
                   Segel kriptografi nonaktif karena data dikompilasi dengan engine lama (basi). Jalankan ulang pipeline untuk memperbarui segel.
@@ -550,7 +550,7 @@ export function DelphiConsensusWorkbench({
          * ========================================================================= */}
         {activeTab === 'PACKET' && (
           <div className="bg-[#111317] border border-[#22262E] rounded-[3px] flex flex-col overflow-hidden min-h-0">
-            <div className="h-[38px] bg-[#16191F] border-b border-[#22262E] px-4 flex items-center justify-between text-[11px] font-mono shrink-0 select-none">
+            <div className="h-[38px] bg-[#16191F] border-b border-[#22262E] px-4 flex items-center justify-between text-[11px] font-sans shrink-0 select-none">
               <span className="font-bold text-[#EDEDED]">
                 ARB_CLEARANCE_PACKET_{(appName || 'APP').replace(/[^a-zA-Z0-9]/g, '_')}.md
               </span>

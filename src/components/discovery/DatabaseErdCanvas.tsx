@@ -315,7 +315,7 @@ export function DatabaseErdCanvas({
   return (
     <div className="w-full h-full flex flex-col bg-[#111317] border border-[#22262E] rounded-[2px] overflow-hidden select-none">
       {/* Sub-Header Toolbar */}
-      <div className="h-[36px] bg-[#16191F] border-b border-[#22262E] px-3 flex items-center justify-between font-mono text-[11px] shrink-0">
+      <div className="h-[36px] bg-[#16191F] border-b border-[#22262E] px-3 flex items-center justify-between font-sans text-[11px] shrink-0">
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-1.5 font-bold text-[#EDEDED]">
             <Database className="h-3.5 w-3.5 text-[#3B82F6]" />
@@ -377,7 +377,7 @@ export function DatabaseErdCanvas({
       {/* ReactFlow Interactive Canvas */}
       <div className="flex-1 w-full h-full relative bg-[#0B0C0E]">
         {filteredTables.length === 0 ? (
-          <div className="w-full h-full flex items-center justify-center font-mono text-sm text-[#707070]">
+          <div className="w-full h-full flex items-center justify-center font-sans text-sm text-[#707070]">
             —
           </div>
         ) : (
@@ -405,7 +405,7 @@ export function DatabaseErdCanvas({
       </div>
 
       {/* Footer */}
-      <div className="h-[24px] bg-[#16191F] border-t border-[#22262E] px-3 flex items-center justify-between text-xs font-mono text-[#707070] shrink-0">
+      <div className="h-[24px] bg-[#16191F] border-t border-[#22262E] px-3 flex items-center justify-between text-xs font-sans text-[#707070] shrink-0">
         <div className="flex items-center gap-3">
           <span>Engine: <strong className="text-[#EDEDED]">elkjs Layered (Orthogonal)</strong></span>
           <span>Source: <strong className="text-[#059669]">schema.prisma / SQL DDL / Live DB Catalog</strong></span>

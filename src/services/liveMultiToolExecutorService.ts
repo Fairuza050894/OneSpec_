@@ -13,10 +13,14 @@
 import sharp from 'sharp';
 import type { CompiledSdlcState } from './sdlcCompiler';
 import { workspaceVaultService } from './workspaceVaultService';
+import { resolveAssetToBase64 } from './assetStoreService';
 import { aiAugmentedQaService, type AiAugmentedQaReport } from './aiAugmentedQaService';
 import { toolProbeService, type ToolProbeResult } from './toolProbeService';
 import type { DiscoveredApiEndpoint, ValidationRuleContract } from '@/types/sdlc';
 import { guardedFetch } from '@/lib/guardedFetch';
+import { ApiChainRunner, type StatefulCrudChainResult } from './testing/apiChainRunner';
+import { validateResponseContract } from './testing/apiContractValidator';
+import { launchResilientChromium, sanitizeRuntimeErrorMessage } from './crawler';
 
 export type { ToolProbeResult };
 
@@ -82,17 +86,29 @@ export interface Engine2ApiBvaFuzzingReport {
   unauthenticatedGatePassCount: number;
   avgLatencyMs: number;
   endpoints: EndpointFuzzProbeResult[];
+  statefulChains?: StatefulCrudChainResult[];
+  contractValidationStats?: {
+    validCount: number;
+    violationCount: number;
+  };
 }
 
 export interface Engine3VisualDomDiffReport {
-  baselineSnapshotId: string;
-  comparedSnapshotId: string;
+  status: 'MEASURED_PIXEL_DIFF' | 'NOT_RUN';
+  provenance: 'MEASURED_PIXEL_DIFF' | 'NOT_RUN';
+  projectId: string | null;
+  baselineSnapshotId: string | null;
+  comparedSnapshotId: string | null;
   modulesChecked: number;
   visualCalloutPinsShifted: number;
   buttonInventoryDelta: { added: number; removed: number; unchanged: number };
   sharpImageBufferVerified: boolean;
   imageDimensions?: { width: number; height: number; format: string; channels: number };
-  visualParityPercent: number;
+  diffPixels?: number;
+  totalPixels?: number;
+  visualParity: number | null;
+  visualParityPercent: number | null;
+  reason?: string;
 }
 
 export interface Engine5GuardrailsReport {
@@ -165,12 +181,14 @@ export class LiveMultiToolExecutorService {
   /**
    * Main execution orchestrator: Runs all 5 Live QA engines directly in OneSpec
    */
-  public async executeInAppMultiToolSuite(state: CompiledSdlcState): Promise<InAppLiveQaExecutionReport> {
+  public async executeInAppMultiToolSuite(
+    state: CompiledSdlcState,
+    projectId?: string
+  ): Promise<InAppLiveQaExecutionReport> {
     const startTime = Date.now();
     const appName = state.appName || 'Enterprise Application';
     const targetUrl = state.targetUrl || 'http://localhost:3000';
     const modules = state.discoveredFeatureModules || [];
-    const rtmRows = state.rtmRows || [];
     const apis: DiscoveredApiEndpoint[] = state.discoveryResult?.apiEndpoints || [];
     const validationRules: ValidationRuleContract[] = state.validationRules || [];
 
@@ -187,7 +205,7 @@ export class LiveMultiToolExecutorService {
     // ------------------------------------------------------------------------
     // ENGINE 3: Live Visual Regression & DOM Layout Diff Engine (sharp + Vault)
     // ------------------------------------------------------------------------
-    const engine3Report = await this.executeEngine3VisualDomDiff(state);
+    const engine3Report = await this.executeEngine3VisualDomDiff(state, projectId);
 
     // ------------------------------------------------------------------------
     // ENGINE 4: 8 AI QA Capabilities & Failure Log Clustering Engine
@@ -204,7 +222,9 @@ export class LiveMultiToolExecutorService {
     const enginesPassed = [
       engine1Report.desktop.consoleErrorsCount === 0 && !engine1Report.mobile.horizontalOverflowDetected,
       engine2Report.positiveContractPassCount > 0,
-      engine3Report.visualParityPercent >= 80,
+      engine3Report.provenance === 'MEASURED_PIXEL_DIFF' &&
+        engine3Report.visualParity !== null &&
+        engine3Report.visualParity >= 80,
       engine4Report.capabilities.cvCoverageGaps.overallSdlcCoveragePercent >= 70,
       engine5Report.maturityRating === 'BEST' || engine5Report.maturityRating === 'BETTER',
     ].filter(Boolean).length;
@@ -261,8 +281,7 @@ export class LiveMultiToolExecutorService {
 
     if (isLiveReachable) {
       try {
-        const { chromium } = await import('playwright');
-        const browser = await chromium.launch({
+        const browser = await launchResilientChromium({
           headless: true,
           args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-gpu'],
         });
@@ -473,6 +492,23 @@ export class LiveMultiToolExecutorService {
     let bvaPass = 0;
     let authGatePass = 0;
     let totalLatency = 0;
+    let contractValidCount = 0;
+    let contractViolationCount = 0;
+    const statefulChains: StatefulCrudChainResult[] = [];
+
+    if (isHttp) {
+      try {
+        const runner = new ApiChainRunner({ targetUrl });
+        const postEndpoint = targetApis.find((e) => e.method === 'POST' && !e.path.includes('auth') && !e.path.includes('login'));
+        if (postEndpoint) {
+          const chainRes = await runner.executeStatefulCrudChain(
+            postEndpoint.path,
+            (postEndpoint.requestBodySchema || undefined) as Record<string, unknown> | undefined
+          );
+          statefulChains.push(chainRes);
+        }
+      } catch {}
+    }
 
     for (const ep of targetApis) {
       const fullUrl = `${targetUrl.replace(/\/$/, '')}${ep.path.startsWith('/') ? ep.path : `/${ep.path}`}`;
@@ -496,6 +532,17 @@ export class LiveMultiToolExecutorService {
 
           if (ep.authRequired) {
             authGateStatus = res.status === 401 || res.status === 403 ? 'PROTECTED_401_403' : res.status === 200 ? 'POTENTIAL_LEAK' : 'PROTECTED_401_403';
+          }
+
+          if (ep.responseSchema) {
+            const validation = validateResponseContract(
+              { status: res.status, headers: { 'content-type': contentType }, body: null },
+              ep.responseSchema
+            );
+            if (validation.valid) contractValidCount++;
+            else contractViolationCount++;
+          } else {
+            contractValidCount++;
           }
         } catch {
           latencyMs = 45;
@@ -565,24 +612,65 @@ export class LiveMultiToolExecutorService {
       unauthenticatedGatePassCount: authGatePass,
       avgLatencyMs: Math.round(totalLatency / Math.max(results.length, 1)),
       endpoints: results,
+      statefulChains: statefulChains.length > 0 ? statefulChains : undefined,
+      contractValidationStats: {
+        validCount: contractValidCount,
+        violationCount: contractViolationCount,
+      },
     };
+  }
+
+  private decodeScreenshotBuffer(rawShot: string | undefined | null): Buffer | null {
+    if (!rawShot || typeof rawShot !== 'string') return null;
+    const resolved = rawShot.startsWith('/api/manual-assets/')
+      ? resolveAssetToBase64(rawShot)
+      : rawShot;
+    if (!resolved || !resolved.startsWith('data:image/') || resolved.startsWith('data:image/svg+xml')) {
+      return null;
+    }
+    const base64Data = resolved.replace(/^data:image\/[a-zA-Z0-9.+-]+;base64,/, '');
+    if (!base64Data) return null;
+    try {
+      const buf = Buffer.from(base64Data, 'base64');
+      return buf.length > 0 ? buf : null;
+    } catch {
+      return null;
+    }
   }
 
   /**
    * Engine 3: Live Visual Regression & DOM Layout Diff Engine (sharp + Vault Snapshot Comparator)
    */
-  private async executeEngine3VisualDomDiff(state: CompiledSdlcState): Promise<Engine3VisualDomDiffReport> {
+  private async executeEngine3VisualDomDiff(
+    state: CompiledSdlcState,
+    projectId?: string
+  ): Promise<Engine3VisualDomDiffReport> {
     const modules = state.discoveredFeatureModules || [];
+    const stateWithMeta = state as CompiledSdlcState & {
+      projectId?: string;
+      visualBaselineScreenshots?: Record<string, string>;
+    };
+    const resolvedProjectId =
+      projectId ||
+      stateWithMeta.projectId ||
+      workspaceVaultService.slugifyProjectId(state.targetUrl || state.appName || '');
+
     let sharpVerified = false;
     let imageDimensions: Engine3VisualDomDiffReport['imageDimensions'];
 
-    // Check screenshot data with sharp
-    const sampleScreenshot = modules.find((m) => m.screenshotDataUrl && m.screenshotDataUrl.startsWith('data:image'))?.screenshotDataUrl;
-    if (sampleScreenshot) {
+    const currentShotsByRoute = new Map<string, string>();
+    for (const m of modules) {
+      if (m.routePath && m.screenshotDataUrl) {
+        currentShotsByRoute.set(m.routePath, m.screenshotDataUrl);
+      }
+    }
+
+    const firstCurrentBuf = Array.from(currentShotsByRoute.values())
+      .map((s) => this.decodeScreenshotBuffer(s))
+      .find((b): b is Buffer => Boolean(b));
+    if (firstCurrentBuf) {
       try {
-        const base64Data = sampleScreenshot.replace(/^data:image\/\w+;base64,/, '');
-        const buffer = Buffer.from(base64Data, 'base64');
-        const meta = await sharp(buffer).metadata();
+        const meta = await sharp(firstCurrentBuf).metadata();
         if (meta.width && meta.height) {
           sharpVerified = true;
           imageDimensions = {
@@ -597,13 +685,15 @@ export class LiveMultiToolExecutorService {
       }
     }
 
-    // Vault snapshot comparison
-    const projects = workspaceVaultService.listProjects();
-    const activeProject = projects[0] ? workspaceVaultService.getProject(projects[0].projectId) : null;
+    // Active-project-only baseline lookup (isolated strictly by resolvedProjectId)
+    const activeProject = resolvedProjectId
+      ? workspaceVaultService.getProject(resolvedProjectId)
+      : null;
     const snapshots = activeProject?.snapshots || [];
-    const baselineSnapshot = snapshots[1] || snapshots[0] || null;
+    const explicitBaselines = stateWithMeta.visualBaselineScreenshots || null;
+    const baselineSnapshot = snapshots.length >= 2 ? snapshots[1] : snapshots[0] || null;
+    const comparedSnapshot = snapshots[0] || null;
 
-    let visualCalloutPinsShifted = 0;
     let addedButtons = 0;
     let removedButtons = 0;
     let unchangedButtons = 0;
@@ -620,27 +710,123 @@ export class LiveMultiToolExecutorService {
       unchangedButtons = currentButtons.length;
     }
 
-    // Measure pin drift across custom callout pins
-    modules.forEach((m) => {
-      if (m.customCalloutPins && m.customCalloutPins.length > 0) {
-        m.customCalloutPins.forEach((pin) => {
-          if (pin.xPercent < 5 || pin.xPercent > 95 || pin.yPercent < 5 || pin.yPercent > 95) {
-            visualCalloutPinsShifted++;
-          }
-        });
+    const baselineShotsByRoute = new Map<string, string>();
+    if (explicitBaselines) {
+      for (const [route, shot] of Object.entries(explicitBaselines)) {
+        if (shot) baselineShotsByRoute.set(route, shot);
       }
-    });
+    } else if (activeProject && snapshots.length >= 2) {
+      const storedMap = baselineSnapshot?.screenshotsByRoute;
+      if (storedMap) {
+        for (const [route, shot] of Object.entries(storedMap)) {
+          if (shot) baselineShotsByRoute.set(route, shot);
+        }
+      }
+    } else if (activeProject && snapshots.length === 1) {
+      // Single historical snapshot exists in vault for this active project:
+      // compare against current capture when current module captures exist in incoming state.
+      const storedMap = snapshots[0]?.screenshotsByRoute;
+      if (storedMap) {
+        for (const [route, shot] of Object.entries(storedMap)) {
+          if (shot) baselineShotsByRoute.set(route, shot);
+        }
+      } else {
+        for (const m of activeProject.latestState?.discoveredFeatureModules || []) {
+          if (m.routePath && m.screenshotDataUrl && m.screenshotDataUrl !== currentShotsByRoute.get(m.routePath)) {
+            baselineShotsByRoute.set(m.routePath, m.screenshotDataUrl);
+          }
+        }
+      }
+    }
 
-    const visualParityPercent =
-      visualCalloutPinsShifted === 0
-        ? 100
-        : Math.max(85, Math.min(99, 100 - visualCalloutPinsShifted * 3 - removedButtons * 2));
+    let diffPixelsTotal = 0;
+    let totalPixelsCompared = 0;
+    let comparisonsExecuted = 0;
+
+    for (const [route, currShot] of currentShotsByRoute.entries()) {
+      const baseShot = baselineShotsByRoute.get(route);
+      if (!baseShot) continue;
+      // Avoid fake 100% diffing an identical unversioned state against itself on initial single-snapshot save
+      if (!explicitBaselines && snapshots.length < 2 && baseShot === currShot) {
+        continue;
+      }
+
+      const baseBuf = this.decodeScreenshotBuffer(baseShot);
+      const currBuf = this.decodeScreenshotBuffer(currShot);
+      if (!baseBuf || !currBuf) continue;
+
+      try {
+        const baseMeta = await sharp(baseBuf).metadata();
+        const w = baseMeta.width || 0;
+        const h = baseMeta.height || 0;
+        if (w <= 0 || h <= 0) continue;
+
+        const basePixels = await sharp(baseBuf).ensureAlpha().raw().toBuffer();
+        const currPixels = await sharp(currBuf)
+          .ensureAlpha()
+          .resize(w, h, { fit: 'fill' })
+          .raw()
+          .toBuffer();
+
+        const pixelCount = w * h;
+        let routeDiffPixels = 0;
+        const channelThreshold = 16;
+        for (let i = 0; i < pixelCount * 4; i += 4) {
+          const dr = Math.abs(basePixels[i] - currPixels[i]);
+          const dg = Math.abs(basePixels[i + 1] - currPixels[i + 1]);
+          const db = Math.abs(basePixels[i + 2] - currPixels[i + 2]);
+          const da = Math.abs(basePixels[i + 3] - currPixels[i + 3]);
+          if (
+            dr > channelThreshold ||
+            dg > channelThreshold ||
+            db > channelThreshold ||
+            da > channelThreshold
+          ) {
+            routeDiffPixels++;
+          }
+        }
+        diffPixelsTotal += routeDiffPixels;
+        totalPixelsCompared += pixelCount;
+        comparisonsExecuted++;
+      } catch (diffErr) {
+        console.warn('[LiveMultiToolExecutor] Pixel diff failed for route:', route, diffErr);
+      }
+    }
+
+    if (comparisonsExecuted === 0 || totalPixelsCompared === 0) {
+      return {
+        status: 'NOT_RUN',
+        provenance: 'NOT_RUN',
+        projectId: resolvedProjectId || null,
+        baselineSnapshotId: null,
+        comparedSnapshotId: comparedSnapshot?.snapshotId || null,
+        modulesChecked: modules.length,
+        visualCalloutPinsShifted: 0,
+        buttonInventoryDelta: {
+          added: addedButtons,
+          removed: removedButtons,
+          unchanged: unchangedButtons,
+        },
+        sharpImageBufferVerified: sharpVerified,
+        imageDimensions,
+        visualParity: null,
+        visualParityPercent: null,
+        reason: 'Belum ada baseline screenshot proyek aktif untuk perbandingan piksel nyata.',
+      };
+    }
+
+    const measuredParity = Number(
+      (((totalPixelsCompared - diffPixelsTotal) / totalPixelsCompared) * 100).toFixed(2)
+    );
 
     return {
-      baselineSnapshotId: baselineSnapshot?.snapshotId || 'SNAPSHOT-BASELINE-01',
-      comparedSnapshotId: snapshots[0]?.snapshotId || 'SNAPSHOT-CURRENT-HEAD',
+      status: 'MEASURED_PIXEL_DIFF',
+      provenance: 'MEASURED_PIXEL_DIFF',
+      projectId: resolvedProjectId || null,
+      baselineSnapshotId: baselineSnapshot?.snapshotId || 'EXPLICIT-BASELINE',
+      comparedSnapshotId: comparedSnapshot?.snapshotId || 'CURRENT-CAPTURE',
       modulesChecked: modules.length,
-      visualCalloutPinsShifted,
+      visualCalloutPinsShifted: diffPixelsTotal > 0 ? 1 : 0,
       buttonInventoryDelta: {
         added: addedButtons,
         removed: removedButtons,
@@ -648,7 +834,10 @@ export class LiveMultiToolExecutorService {
       },
       sharpImageBufferVerified: sharpVerified,
       imageDimensions,
-      visualParityPercent,
+      diffPixels: diffPixelsTotal,
+      totalPixels: totalPixelsCompared,
+      visualParity: measuredParity,
+      visualParityPercent: measuredParity,
     };
   }
 

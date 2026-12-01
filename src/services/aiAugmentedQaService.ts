@@ -60,7 +60,7 @@ export interface VisualQaDiffReport {
     currentVersion: string;
   };
   totalScreenPinsCalibrated: number;
-  visualParityStatus: 'PERFECT_PARITY' | 'DRIFT_DETECTED' | 'NEW_SURFACE_BASELINE';
+  visualParityStatus: 'NOT_RUN' | 'PERFECT_PARITY' | 'DRIFT_DETECTED' | 'NEW_SURFACE_BASELINE';
   pinCoordinateShifts: Array<{
     controlId: string;
     controlName: string;
@@ -300,24 +300,17 @@ export class AiAugmentedQaService {
       brittleSelectorsDetected: brittleList,
     };
 
-    // 3. VT_VISUAL_QA_DIFF: Pin Drift & Calibration
+    // 3. VT_VISUAL_QA_DIFF: Pin Drift & Calibration (Pixel parity left NOT_RUN unless real pixel diff executed)
     const pins = modules.flatMap((m) => m.screenControlsCatalog || []);
     const vtVisualQaDiff: VisualQaDiffReport = {
       comparedVersions: {
-        previousVersion: 'v1.0.0 (Baseline)',
-        currentVersion: 'v1.1.0 (Audited)',
+        previousVersion: '—',
+        currentVersion: '—',
       },
       totalScreenPinsCalibrated: pins.length,
-      visualParityStatus: 'PERFECT_PARITY',
-      pinCoordinateShifts: pins.slice(0, 6).map((p, idx) => ({
-        controlId: p.controlId || `PIN-0${idx + 1}`,
-        controlName: p.controlName,
-        screenLocation: p.screenLocation,
-        previousCoords: { xPercent: p.xPercent || 50, yPercent: p.yPercent || 30 },
-        currentCoords: { xPercent: p.xPercent || 50, yPercent: p.yPercent || 30 },
-        driftMagnitudePx: 0,
-      })),
-      visualEvidenceSummary: `All ${pins.length} screen pins maintain 1:1 spatial fidelity with 0 drift on primary viewport (1366x768).`,
+      visualParityStatus: 'NOT_RUN',
+      pinCoordinateShifts: [],
+      visualEvidenceSummary: `Kalibrasi ${pins.length} pin layar siap; perbandingan piksel terhadap baseline belum dijalankan.`,
     };
 
     // 4. API_CONTRACT_ASSIST: OpenAPI 3.1 & Status Codes

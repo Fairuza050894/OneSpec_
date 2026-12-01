@@ -602,25 +602,35 @@ export function RunnerTelemetryTab({
               <Layers className="w-3.5 h-3.5 text-purple-400 shrink-0" />
               <span>Visual DOM Diff</span>
             </span>
-            <EvidenceChip provenance={e3 ? 'MEASURED_PLAYWRIGHT' : 'NOT_RUN'} />
+            <EvidenceChip
+              provenance={
+                e3?.provenance === 'MEASURED_PIXEL_DIFF' && visualParityPercent !== null
+                  ? 'MEASURED_PIXEL_DIFF'
+                  : 'NOT_RUN'
+              }
+            />
           </div>
           <div className="space-y-1">
             <div className="flex items-center justify-between gap-2 text-xs leading-5">
               <span className="text-zinc-400 whitespace-nowrap">{activeCopy.step07.layoutDiffLabel}</span>
-              <span className={`font-mono tabular-nums whitespace-nowrap text-right ${e3 && visualParityPercent !== null ? 'text-emerald-400' : 'text-zinc-500'}`}>
-                {e3 && visualParityPercent !== null ? `${visualParityPercent}%` : '—'}
+              <span className={`font-mono tabular-nums whitespace-nowrap text-right ${e3?.provenance === 'MEASURED_PIXEL_DIFF' && visualParityPercent !== null ? 'text-emerald-400' : 'text-zinc-500'}`}>
+                {e3?.provenance === 'MEASURED_PIXEL_DIFF' && visualParityPercent !== null ? `${visualParityPercent}%` : '—'}
               </span>
             </div>
             <div className="flex items-center justify-between gap-2 text-xs leading-5">
               <span className="text-zinc-400 whitespace-nowrap">Pin Coordinates</span>
               <span className="text-zinc-200 font-mono tabular-nums whitespace-nowrap text-right">
-                {e3 && e3ShiftedPins !== null ? `${e3ShiftedPins} Shift` : '—'}
+                {e3?.provenance === 'MEASURED_PIXEL_DIFF' && e3ShiftedPins !== null ? `${e3ShiftedPins} Shift` : '—'}
               </span>
             </div>
             <div className="flex items-center justify-between gap-2 text-xs leading-5">
               <span className="text-zinc-400 whitespace-nowrap">Baseline Regression</span>
               <span className="text-zinc-200 font-mono tabular-nums whitespace-nowrap text-right">
-                {e3 ? (e3ShiftedPins === 0 ? 'Zero Delta' : `${e3ShiftedPins} Delta`) : '—'}
+                {e3?.provenance === 'MEASURED_PIXEL_DIFF' && visualParityPercent !== null
+                  ? e3ShiftedPins === 0
+                    ? 'Zero Delta'
+                    : `${e3?.diffPixels ?? e3ShiftedPins}px Delta`
+                  : '—'}
               </span>
             </div>
           </div>

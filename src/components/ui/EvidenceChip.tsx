@@ -13,6 +13,7 @@ export interface EvidenceChipProps {
 
 interface ProvenanceConfig {
   label: string;
+  labelEn?: string;
   colorClass: string;
   ariaLabel: string;
 }
@@ -27,6 +28,11 @@ const PROVENANCE_MAP: Record<Provenance, ProvenanceConfig> = {
     label: 'E2E',
     colorClass: 'text-emerald-400 bg-emerald-950/60 border-emerald-800/60',
     ariaLabel: 'Alat ukur nyata: Playwright pengujian fungsional E2E',
+  },
+  MEASURED_PIXEL_DIFF: {
+    label: 'Pixel Diff',
+    colorClass: 'text-emerald-400 bg-emerald-950/60 border-emerald-800/60',
+    ariaLabel: 'Alat ukur nyata: perbandingan piksel visual screenshot',
   },
   MEASURED_HTTP_PROBE: {
     label: 'Probe HTTP',
@@ -57,6 +63,12 @@ const PROVENANCE_MAP: Record<Provenance, ProvenanceConfig> = {
     label: 'Sandbox Mirror',
     colorClass: 'text-cyan-400 bg-cyan-950/60 border-cyan-800/60',
     ariaLabel: 'Mirror Web Sandbox Offline Lokal (127.0.0.1)',
+  },
+  TEMPLATE_UNVALIDATED: {
+    label: 'Templat Belum Divalidasi',
+    labelEn: 'Unvalidated Template',
+    colorClass: 'text-amber-300 bg-amber-950/60 border-amber-800/60',
+    ariaLabel: 'Templat skrip statis yang belum divalidasi sintaks maupun dijalankan dengan exit code 0',
   },
   INFERRED: {
     label: 'Inferensi',
@@ -103,15 +115,16 @@ export function EvidenceChip({
 
   const normProv: Provenance = migrateLegacyProvenance(provenance, hasPlaywrightTrace);
   const cfg = PROVENANCE_MAP[normProv] || PROVENANCE_MAP.NOT_RUN;
+  const displayLabel = locale === 'id' ? cfg.label : cfg.labelEn || cfg.label;
 
   return (
     <span
       role="status"
       aria-label={cfg.ariaLabel}
       title={cfg.ariaLabel}
-      className={`inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-mono border uppercase tracking-wider font-semibold select-none ${cfg.colorClass} ${className}`}
+      className={`inline-flex items-center px-1.5 py-0.5 rounded text-xs font-sans border tracking-wide font-semibold select-none ${cfg.colorClass} ${className}`}
     >
-      {cfg.label}
+      {displayLabel}
     </span>
   );
 }

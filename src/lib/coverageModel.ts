@@ -174,15 +174,20 @@ export function computeCoverageModel(input: CoverageStateInput): CoverageSummary
   const visitedPagesCount = modules.length > 0 ? modules.length : crawl?.discoveredPages?.length || 0;
   const pageVisitRatio = discoveredPagesCount > 0 ? clamp01(visitedPagesCount / discoveredPagesCount) : 0;
   const allControls = discovery?.domTraceability || crawl?.domBindings || [];
-  const interactedControlsCount = modules.reduce((acc: number, m: any) => {
+  const totalDomainControls = allControls.length;
+  const testedControls = modules.reduce((acc: number, m: any) => {
     const subs = Array.isArray(m?.subTabsCatalog) ? m.subTabsCatalog.length : 0;
     const forms = Array.isArray(m?.formsAndModals) ? m.formsAndModals.length : 0;
     return acc + subs + forms + (Array.isArray(m?.inputs) ? m.inputs.length : 0);
   }, 0);
-  const controlDenom = Math.max(allControls.length, interactedControlsCount, 1);
-  const controlRatio = allControls.length > 0 || interactedControlsCount > 0 ? clamp01(interactedControlsCount / controlDenom || (visitedPagesCount > 0 ? 0.5 : 0)) : 0;
+  const controlRatio =
+    totalDomainControls > 0
+      ? clamp01(testedControls / totalDomainControls)
+      : testedControls > 0
+      ? 1
+      : 0;
   const uiCeiling = hasRepo ? 0.95 : 0.75;
-  const uiVerified = clamp01(Math.min(uiCeiling, pageVisitRatio * (allControls.length > 0 ? Math.max(0.4, controlRatio) : 0.7)));
+  const uiVerified = clamp01(Math.min(uiCeiling, pageVisitRatio * controlRatio));
   const uiCapability = clamp01(Math.min(uiCeiling, discoveredPagesCount > 0 ? 0.7 : 0));
 
   // 2. API_SURFACE (Weight 13)
@@ -313,7 +318,7 @@ export function computeCoverageModel(input: CoverageStateInput): CoverageSummary
       capability: uiCapability,
       verified: uiVerified,
       ceilingForInputs: uiCeiling,
-      basis: [`${visitedPagesCount} dari ${discoveredPagesCount || 0} halaman dikunjungi`, `${allControls.length} binding kontrol teramati`],
+      basis: [`${visitedPagesCount} dari ${discoveredPagesCount || 0} halaman dikunjungi`, `${Math.min(testedControls, totalDomainControls)} dari ${totalDomainControls} kontrol teruji (${testedControls} interaksi)`],
       missingInputs: hasRepo ? [] : ['Akses kode sumber untuk komponen UI tersembunyi'],
     },
     {

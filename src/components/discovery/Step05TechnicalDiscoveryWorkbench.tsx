@@ -31,7 +31,7 @@ const DatabaseErdCanvas = dynamic(
   () => import('@/components/discovery/DatabaseErdCanvas').then((m) => m.DatabaseErdCanvas),
   {
     ssr: false,
-    loading: () => <div className="p-4 text-xs font-mono text-[#707070]">Loading relational ERD engine...</div>,
+    loading: () => <div className="p-4 text-xs font-sans text-[#707070]">Loading relational ERD engine...</div>,
   }
 );
 
@@ -125,14 +125,14 @@ export function Step05TechnicalDiscoveryWorkbench({
     [discoveryResult.executedEngines, discoveryResult.mode]
   );
   return (
-    <div className="h-full flex flex-col space-y-4 font-mono text-xs">
+    <div className="h-full flex flex-col space-y-4 font-sans text-xs">
       {/* Canvas Header & Sub-View Switcher Pill */}
       <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-2.5 pb-3 border-b border-[#22262E]">
         <div>
           <h1 className="text-[18px] font-bold text-[#EDEDED] tracking-tight">
             {copy.step05.title}
           </h1>
-          <p className="text-xs text-[#707070] font-mono mt-0.5">
+          <p className="text-xs text-[#707070] font-sans mt-0.5">
             {copy.step05.subtitle}
           </p>
         </div>
@@ -142,14 +142,14 @@ export function Step05TechnicalDiscoveryWorkbench({
             type="button"
             onClick={handleRecaptureScreenshots}
             disabled={isRecapturingScreenshots}
-            className="flex items-center gap-1.5 px-3 py-1 bg-[#171A21] hover:bg-[#1E232B] disabled:opacity-50 text-[#EDEDED] border border-[#2E3440] hover:border-[#388BFD] text-[11px] font-mono rounded transition-colors shadow-sm cursor-pointer"
+            className="flex items-center gap-1.5 px-3 py-1 bg-[#171A21] hover:bg-[#1E232B] disabled:opacity-50 text-[#EDEDED] border border-[#2E3440] hover:border-[#388BFD] text-[11px] font-sans rounded transition-colors shadow-sm cursor-pointer"
             title={locale === 'id' ? 'Jalankan Playwright crawler untuk mengambil ulang screenshot modul beresolusi tinggi' : 'Re-run headless Playwright crawler to capture high-definition real screenshots for all discovered modules'}
           >
             <Camera className={`w-3.5 h-3.5 text-[#388BFD] ${isRecapturingScreenshots ? 'animate-pulse' : ''}`} />
             <span>{isRecapturingScreenshots ? (locale === 'id' ? 'Memotret Ulang...' : 'Re-Capturing...') : (locale === 'id' ? 'Potret Ulang Screenshot' : 'Re-Capture Screenshots')}</span>
           </button>
 
-          <div className="flex flex-wrap items-center bg-[#111317] border border-[#22262E] p-0.5 rounded-[4px] gap-2 text-[11px] font-mono">
+          <div className="flex flex-wrap items-center bg-[#111317] border border-[#22262E] p-0.5 rounded-[4px] gap-2 text-[11px] font-sans">
             <div className="flex items-center gap-0.5">
               <button
                 type="button"
@@ -221,12 +221,12 @@ export function Step05TechnicalDiscoveryWorkbench({
 
       {/* Interactive Session Live Status Panel in Step 5 */}
       {interactiveSession.isRunning && (
-        <div className="bg-[#111317] border border-[#059669]/50 p-3 rounded-[4px] font-mono text-[11.5px] flex flex-col md:flex-row md:items-center justify-between gap-3 shrink-0">
+        <div className="bg-[#111317] border border-[#059669]/50 p-3 rounded-[4px] font-sans text-[11.5px] flex flex-col md:flex-row md:items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-3">
             <div className="h-2.5 w-2.5 rounded-full bg-[#10B981] animate-ping shrink-0" />
             <div className="flex flex-col">
               <span className="font-bold text-[#34D399]">
-                {copy.step01.liveSessionTitle} — {locale === 'id' ? 'Halaman' : 'Pages'}: <span className="tabular-nums">{interactiveSession.pagesCount}</span> | {locale === 'id' ? 'API' : 'APIs'}: <span className="tabular-nums">{interactiveSession.apisCount}</span> | {locale === 'id' ? 'Kontrol' : 'Controls'}: <span className="tabular-nums">{interactiveSession.inputsCount + interactiveSession.tablesCount}</span>
+                {copy.step01.liveSessionTitle} — {locale === 'id' ? 'Halaman' : 'Pages'}: <span className="font-mono tabular-nums">{interactiveSession.pagesCount}</span> | {locale === 'id' ? 'API' : 'APIs'}: <span className="font-mono tabular-nums">{interactiveSession.apisCount}</span> | {locale === 'id' ? 'Kontrol' : 'Controls'}: <span className="font-mono tabular-nums">{interactiveSession.inputsCount + interactiveSession.tablesCount}</span>
               </span>
               <span className="text-[11px] text-[#A1A1A1] mt-0.5">
                 {interactiveSession.status === 'ROBOT_EXPLORING'

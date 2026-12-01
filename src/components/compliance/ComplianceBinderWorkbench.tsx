@@ -31,7 +31,7 @@ import { getTranslation, useStudioLocale } from '@/lib/i18n';
 const MonacoEditor = dynamic(() => import('@monaco-editor/react'), {
   ssr: false,
   loading: () => (
-    <div className="h-full flex items-center justify-center font-mono text-[11px] text-[#707070] bg-[#0E1015]">
+    <div className="h-full flex items-center justify-center font-sans text-[11px] text-[#707070] bg-[#0E1015]">
       Loading Monaco Compliance Binder View...
     </div>
   ),
@@ -113,7 +113,7 @@ export function ComplianceBinderWorkbench(props: ComplianceBinderWorkbenchProps)
   return (
     <div className="w-full h-full flex flex-col bg-[#0B0C0E] border border-[#22262E] rounded-[4px] overflow-hidden min-h-0">
       {/* Top Regulatory Header Toolbar */}
-      <div className="min-h-[40px] py-1 bg-[#16191F] border-b border-[#22262E] px-3 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono shrink-0 select-none">
+      <div className="min-h-[40px] py-1 bg-[#16191F] border-b border-[#22262E] px-3 flex flex-wrap items-center justify-between gap-2 text-[11px] font-sans shrink-0 select-none">
         <div className="flex items-center gap-2 min-w-0">
           <ShieldCheck className="h-4 w-4 text-[#10B981] shrink-0" />
           <span className="text-[#EDEDED] font-bold uppercase tracking-wide truncate max-w-[150px]" title={computedInput.appName}>
@@ -127,7 +127,7 @@ export function ComplianceBinderWorkbench(props: ComplianceBinderWorkbenchProps)
 
         {/* View Switcher Controls */}
         <div className="flex items-center gap-1.5 shrink-0">
-          <div className="flex items-center bg-[#0B0C0E] border border-[#22262E] p-0.5 rounded-[3px] text-[11px] font-mono">
+          <div className="flex items-center bg-[#0B0C0E] border border-[#22262E] p-0.5 rounded-[3px] text-[11px] font-sans">
             <button
               onClick={() => setActiveTab('SCORECARD')}
               className={`px-3 py-1 rounded-[2px] transition-colors cursor-pointer ${
@@ -173,7 +173,7 @@ export function ComplianceBinderWorkbench(props: ComplianceBinderWorkbenchProps)
          * SUB-VIEW 1: EXECUTIVE COMPLIANCE SCORECARD
          * ========================================================================= */}
         {activeTab === 'SCORECARD' && (
-          <div className="space-y-4 font-mono text-[11px]">
+          <div className="space-y-4 font-sans text-[11px]">
             {/* 4 Multi-Jurisdiction Framework Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               {Object.entries(scorecard.frameworkSummary).map(([key, fw]) => (
@@ -314,7 +314,7 @@ export function ComplianceBinderWorkbench(props: ComplianceBinderWorkbenchProps)
          * SUB-VIEW 2: REGULATORY CONTROL EVIDENCE MATRIX
          * ========================================================================= */}
         {activeTab === 'MATRIX' && (
-          <div className="space-y-3 font-mono text-[11px]">
+          <div className="space-y-3 font-sans text-[11px]">
             {/* Filter toolbar */}
             <div className="flex items-center justify-between pb-2 border-b border-[#22262E]">
               <div className="flex items-center gap-1 bg-[#111317] border border-[#22262E] p-0.5 rounded-[3px] text-xs">
@@ -387,7 +387,7 @@ export function ComplianceBinderWorkbench(props: ComplianceBinderWorkbenchProps)
          * ========================================================================= */}
         {activeTab === 'SIGNED_BINDER' && (
           <div className="bg-[#111317] border border-[#22262E] rounded-[3px] flex flex-col overflow-hidden min-h-0">
-            <div className="h-[38px] bg-[#16191F] border-b border-[#22262E] px-4 flex items-center justify-between text-[11px] font-mono shrink-0 select-none">
+            <div className="h-[38px] bg-[#16191F] border-b border-[#22262E] px-4 flex items-center justify-between text-[11px] font-sans shrink-0 select-none">
               <div className="flex items-center gap-2">
                 <FileText className="h-4 w-4 text-[#3B82F6]" />
                 <span className="font-bold text-[#EDEDED]">
@@ -438,19 +438,19 @@ export function ComplianceBinderWorkbench(props: ComplianceBinderWorkbenchProps)
             {binderViewMode === 'FORMAL_DOC' ? (
               <div className="p-8 max-w-4xl mx-auto w-full space-y-6 bg-[#0B0C0E] text-[#EDEDED] font-sans min-h-[600px] overflow-y-auto">
                 <div className="border-b border-[#22262E] pb-4 space-y-2">
-                  <div className="font-mono text-[11px] text-[#10B981] font-bold">
+                  <div className="font-sans text-[11px] text-[#10B981] font-bold">
                     OFFICIAL MULTI-JURISDICTION AUDIT EVIDENCE BINDER
                   </div>
                   <h1 className="text-[24px] font-bold text-[#EDEDED]">
                     {computedInput.appName} — Regulatory Compliance &amp; Technical Evidence Report
                   </h1>
-                  <div className="font-mono text-xs text-[#A1A1A1]">
-                    Audited Target: <code className="text-[#3B82F6]">{computedInput.targetUrl}</code> · Seal: {scorecard.auditCryptographicSignature.digestSha256}
+                  <div className="font-sans text-xs text-[#A1A1A1]">
+                    Audited Target: <code className="font-mono text-[#3B82F6]">{computedInput.targetUrl}</code> {isId ? '· Segel:' : '· Seal:'} <span className="font-mono">{scorecard.auditCryptographicSignature.digestSha256}</span>
                   </div>
                 </div>
 
                 {/* Scorecard table */}
-                <div className="space-y-2 font-mono text-[11px]">
+                <div className="space-y-2 font-sans text-[11px]">
                   <div className="font-bold text-[#EDEDED] text-[13px]">1.0 Executive Compliance Scorecard</div>
                   <table className="w-full border border-[#22262E] rounded-[2px] text-left">
                     <thead className="bg-[#16191F] text-[#707070]">
@@ -491,7 +491,7 @@ export function ComplianceBinderWorkbench(props: ComplianceBinderWorkbenchProps)
                 </div>
 
                 {/* Control rows */}
-                <div className="space-y-3 font-mono text-[11px]">
+                <div className="space-y-3 font-sans text-[11px]">
                   <div className="font-bold text-[#EDEDED] text-[13px]">2.0 Detailed Control Verifications</div>
                   {controls.map((c) => (
                     <div key={c.controlId} className="p-3 bg-[#111317] border border-[#22262E] rounded-[3px] space-y-1.5">

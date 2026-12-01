@@ -67,7 +67,7 @@ export function CoverageCard({
           <button
             type="button"
             onClick={() => setExpanded((prev) => !prev)}
-            className="px-2 py-1 rounded bg-zinc-900 hover:bg-zinc-800 border border-zinc-700/60 text-zinc-300 text-xs font-mono inline-flex items-center gap-1 cursor-pointer"
+            className="px-2 py-1 rounded bg-zinc-900 hover:bg-zinc-800 border border-zinc-700/60 text-zinc-300 text-xs font-sans inline-flex items-center gap-1 cursor-pointer"
           >
             {expanded ? (
               <>
@@ -109,11 +109,11 @@ export function CoverageCard({
                 data-testid={`coverage-layer-${layer.layer}`}
                 className="p-2.5 bg-[#0B0D12] border border-white/[0.06] rounded space-y-1.5"
               >
-                <div className="flex items-center justify-between gap-2 text-xs font-mono">
+                <div className="flex items-center justify-between gap-2 text-xs font-sans">
                   <span className="font-semibold text-zinc-200">
                     {layer.layer} ({layer.weight}%)
                   </span>
-                  <span className="text-xs text-zinc-400 tabular-nums">
+                  <span className="text-xs text-zinc-400 font-mono tabular-nums">
                     {copy.coverageModel.capabilityLabel}: {capPct}% · {copy.coverageModel.verifiedLabel}: {verPct}% · {copy.coverageModel.ceilingLabel}: {ceilPct}%
                   </span>
                 </div>

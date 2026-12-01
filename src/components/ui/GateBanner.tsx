@@ -130,7 +130,7 @@ export function GateBanner({
     >
       <div className="flex items-start justify-between gap-3">
         <div>
-          <div className="text-xs font-mono text-zinc-400 uppercase font-semibold">
+          <div className="text-xs font-sans text-zinc-400 uppercase font-semibold">
             {isId ? 'Status Release Gate (ISO 29119-3)' : 'Release Gate Verdict (ISO 29119-3)'}
           </div>
           <div className="flex flex-wrap items-center gap-2 mt-2">
@@ -158,12 +158,12 @@ export function GateBanner({
           {passRatePercent !== undefined && (
             <div>
               <div className="text-zinc-500 font-medium">{isId ? 'Tingkat Lulus' : 'Pass Rate'}</div>
-              <div className="text-base font-bold text-white font-mono mt-0.5">
+              <div className="text-base font-bold text-white font-mono tabular-nums mt-0.5">
                 {passRatePercent}%
               </div>
               {passedCases !== undefined && totalCases !== undefined && (
-                <div className="text-zinc-500 text-xs font-mono">
-                  {passedCases}/{totalCases} {isId ? 'kasus' : 'cases'}
+                <div className="text-zinc-500 text-xs">
+                  <span className="font-mono tabular-nums">{passedCases}/{totalCases}</span> {isId ? 'kasus' : 'cases'}
                 </div>
               )}
             </div>
@@ -172,19 +172,19 @@ export function GateBanner({
           {p95LatencyMs !== undefined && (
             <div>
               <div className="text-zinc-500 font-medium">P95 Latency</div>
-              <div className="text-base font-bold text-white font-mono mt-0.5">
+              <div className="text-base font-bold text-white font-mono tabular-nums mt-0.5">
                 {p95LatencyMs}ms
               </div>
-              <div className="text-zinc-500 text-xs font-mono">k6 / HTTP Probe</div>
+              <div className="text-zinc-500 text-xs">k6 / HTTP Probe</div>
             </div>
           )}
 
           <div>
             <div className="text-zinc-500 font-medium">{isId ? 'Kesiapan Rilis' : 'Release Posture'}</div>
-            <div className={`text-base font-bold font-mono mt-0.5 ${config.colorClass.split(' ')[2]}`}>
+            <div className={`text-base font-bold font-sans mt-0.5 ${config.colorClass.split(' ')[2]}`}>
               {config.statusText}
             </div>
-            <div className="text-zinc-500 text-xs font-mono">ISO 29119-3</div>
+            <div className="text-zinc-500 text-xs">ISO 29119-3</div>
           </div>
         </div>
       )}

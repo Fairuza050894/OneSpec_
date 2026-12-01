@@ -31,7 +31,7 @@ import { useStudioLocale } from '@/lib/i18n';
 const MonacoEditor = dynamic(() => import('@monaco-editor/react'), {
   ssr: false,
   loading: () => (
-    <div className="h-full flex items-center justify-center font-mono text-[11px] text-[#707070] bg-[#0E1015]">
+    <div className="h-full flex items-center justify-center font-sans text-[11px] text-[#707070] bg-[#0E1015]">
       Loading Monaco DFD Data Specification...
     </div>
   ),
@@ -117,7 +117,7 @@ export function ReverseDfdWorkbench({
   return (
     <div className="w-full h-full flex flex-col bg-[#0B0C0E] border border-[#22262E] rounded-[4px] overflow-hidden min-h-0">
       {/* Top Header Toolbar */}
-      <div className="h-[40px] min-h-[40px] bg-[#16191F] border-b border-[#22262E] px-4 flex items-center justify-between text-[11px] font-mono shrink-0 select-none">
+      <div className="h-[40px] min-h-[40px] bg-[#16191F] border-b border-[#22262E] px-4 flex items-center justify-between text-[11px] font-sans shrink-0 select-none">
         <div className="flex items-center gap-2.5 truncate">
           <Layers className="h-4 w-4 text-[#3B82F6] shrink-0" />
           <span className="text-[#EDEDED] font-bold uppercase tracking-wide truncate">
@@ -198,7 +198,7 @@ export function ReverseDfdWorkbench({
 
           <button
             onClick={handleDownloadMarkdown}
-            className="px-2.5 py-1 bg-[#22262E] hover:bg-[#2A2E39] text-[#EDEDED] font-mono text-[11px] rounded-[2px] transition-colors cursor-pointer flex items-center gap-1.5"
+            className="px-2.5 py-1 bg-[#22262E] hover:bg-[#2A2E39] text-[#EDEDED] font-sans text-[11px] rounded-[2px] transition-colors cursor-pointer flex items-center gap-1.5"
           >
             <Download className="h-3.5 w-3.5 text-[#3B82F6]" />
             <span>{isId ? 'Ekspor DFD' : 'Export DFD'}</span>
@@ -209,43 +209,43 @@ export function ReverseDfdWorkbench({
       {/* Main Content Area */}
       <div className="flex-1 overflow-y-auto p-4 space-y-4 min-h-0">
         {/* Top Metric Strip */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 shrink-0 font-mono text-[11px]">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 shrink-0 font-sans text-[11px]">
           <div className="p-3 bg-[#111317] border border-[#22262E] rounded-[3px] flex flex-col justify-between">
             <span className="text-xs text-[#707070] uppercase font-bold">Current Level</span>
-            <span className="text-[16px] font-bold text-[#3B82F6]">{selectedLevel}</span>
+            <span className="text-[16px] font-bold text-[#3B82F6] font-mono">{selectedLevel}</span>
             <span className="text-xs text-[#A1A1A1]">Gane-Sarson View</span>
           </div>
           <div className="p-3 bg-[#111317] border border-[#22262E] rounded-[3px] flex flex-col justify-between">
             <span className="text-xs text-[#707070] uppercase font-bold">Processes</span>
-            <span className="text-[18px] font-bold text-[#EDEDED] tabular-nums">
+            <span className="text-[18px] font-bold text-[#EDEDED] font-mono tabular-nums">
               {activeLevelData.nodes.filter((n) => n.type === 'PROCESS').length}
             </span>
             <span className="text-xs text-[#10B981]">Active Transformers</span>
           </div>
           <div className="p-3 bg-[#111317] border border-[#22262E] rounded-[3px] flex flex-col justify-between">
             <span className="text-xs text-[#707070] uppercase font-bold">Data Stores</span>
-            <span className="text-[18px] font-bold text-[#8B5CF6] tabular-nums">
+            <span className="text-[18px] font-bold text-[#8B5CF6] font-mono tabular-nums">
               {activeLevelData.nodes.filter((n) => n.type === 'DATA_STORE').length}
             </span>
             <span className="text-xs text-[#A1A1A1]">Persistent Storage</span>
           </div>
           <div className="p-3 bg-[#111317] border border-[#22262E] rounded-[3px] flex flex-col justify-between">
             <span className="text-xs text-[#707070] uppercase font-bold">External Entities</span>
-            <span className="text-[18px] font-bold text-[#F59E0B] tabular-nums">
+            <span className="text-[18px] font-bold text-[#F59E0B] font-mono tabular-nums">
               {activeLevelData.nodes.filter((n) => n.type === 'EXTERNAL_ENTITY').length}
             </span>
             <span className="text-xs text-[#A1A1A1]">Ingress / Egress</span>
           </div>
           <div className="p-3 bg-[#111317] border border-[#22262E] rounded-[3px] flex flex-col justify-between">
             <span className="text-xs text-[#707070] uppercase font-bold">Data Flows</span>
-            <span className="text-[18px] font-bold text-[#38BDF8] tabular-nums">
+            <span className="text-[18px] font-bold text-[#38BDF8] font-mono tabular-nums">
               {displayedFlows.length}
             </span>
             <span className="text-xs text-[#A1A1A1]">Traversals</span>
           </div>
           <div className="p-3 bg-[#111317] border border-[#22262E] rounded-[3px] flex flex-col justify-between">
             <span className="text-xs text-[#707070] uppercase font-bold">PII Security</span>
-            <span className="text-[18px] font-bold text-[#EF4444] tabular-nums">
+            <span className="text-[18px] font-bold text-[#EF4444] font-mono tabular-nums">
               {dfdResult.piiFlowsCount}
             </span>
             <span className="text-xs text-[#EF4444]">UU PDP Sensitive</span>
@@ -256,7 +256,7 @@ export function ReverseDfdWorkbench({
          * SUB-VIEW 1: VISUAL FLOW CANVAS (Gane-Sarson Diagram Representation)
          * ========================================================================= */}
         {activeTab === 'VISUAL_CANVAS' && (
-          <div className="space-y-4 font-mono text-[11px]">
+          <div className="space-y-4 font-sans text-[11px]">
             {/* Interactive Vector Gane-Sarson DFD Canvas */}
             <VerifiedDfdDiagramCanvas
               appName={appName}
@@ -406,7 +406,7 @@ export function ReverseDfdWorkbench({
          * SUB-VIEW 2: FLOW MATRIX
          * ========================================================================= */}
         {activeTab === 'FLOW_MATRIX' && (
-          <div className="space-y-4 font-mono text-[11px]">
+          <div className="space-y-4 font-sans text-[11px]">
             <div className="border border-[#22262E] rounded-[3px] overflow-hidden">
               <table className="w-full border-collapse text-left text-[11px]">
                 <thead className="bg-[#16191F] text-[#707070] border-b border-[#22262E] uppercase text-xs">
@@ -457,7 +457,7 @@ export function ReverseDfdWorkbench({
          * ========================================================================= */}
         {activeTab === 'DOCUMENTATION' && (
           <div className="bg-[#111317] border border-[#22262E] rounded-[3px] flex flex-col overflow-hidden min-h-0">
-            <div className="h-[38px] bg-[#16191F] border-b border-[#22262E] px-4 flex items-center justify-between text-[11px] font-mono shrink-0 select-none">
+            <div className="h-[38px] bg-[#16191F] border-b border-[#22262E] px-4 flex items-center justify-between text-[11px] font-sans shrink-0 select-none">
               <span className="font-bold text-[#EDEDED]">
                 IEEE1016_DFD_{(appName || 'APP').replace(/[^a-zA-Z0-9]/g, '_')}.md
               </span>

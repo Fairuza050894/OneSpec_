@@ -6,12 +6,14 @@
 export type Provenance =
   | 'MEASURED_K6'          // k6 nyata dijalankan, summary-export dibaca
   | 'MEASURED_PLAYWRIGHT'  // Playwright nyata dijalankan
+  | 'MEASURED_PIXEL_DIFF'  // perbandingan piksel screenshot nyata terhadap baseline proyek aktif
   | 'MEASURED_HTTP_PROBE'  // probe HTTP ringan (BUKAN beban k6)
   | 'STATIC_ANALYSIS'      // dari kode/AST/skema yang benar-benar dibaca
   | 'OBSERVED_TRAFFIC'     // dari HAR/crawl
   | 'REPLAY'               // eksekusi terhadap offline replay atau local mirror
   | 'RECORDED_REPLAY_FIXTURE' // replay offline lokal terekam
   | 'OFFLINE_SANDBOX_MIRROR'  // sandbox web mirror offline lokal (127.0.0.1)
+  | 'TEMPLATE_UNVALIDATED' // templat skrip statis belum divalidasi sintaks maupun dieksekusi dengan exit code 0
   | 'INFERRED'             // kesimpulan heuristik
   | 'ESTIMATED'            // rumus/asumsi
   | 'SIMULATED'            // contoh/ilustrasi, bukan hasil sistem
@@ -42,6 +44,8 @@ export function migrateLegacyProvenance(
     return hasPlaywrightTrace ? 'MEASURED_PLAYWRIGHT' : 'INFERRED';
   }
   if (legacyValue === 'EMPIRICAL_K6' || legacyValue === 'MEASURED_K6') return 'MEASURED_K6';
+  if (legacyValue === 'MEASURED_PIXEL_DIFF') return 'MEASURED_PIXEL_DIFF';
+  if (legacyValue === 'TEMPLATE_UNVALIDATED') return 'TEMPLATE_UNVALIDATED';
   if (legacyValue === 'HTTP_CONCURRENCY_PROBE' || legacyValue === 'PROBE' || legacyValue === 'MEASURED_HTTP_PROBE') {
     return 'MEASURED_HTTP_PROBE';
   }

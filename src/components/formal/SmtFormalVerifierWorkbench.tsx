@@ -26,7 +26,7 @@ import { useStudioLocale } from '@/lib/i18n';
 const MonacoEditor = dynamic(() => import('@monaco-editor/react'), {
   ssr: false,
   loading: () => (
-    <div className="h-full flex items-center justify-center font-mono text-[11px] text-[#707070] bg-[#0E1015]">
+    <div className="h-full flex items-center justify-center font-sans text-[11px] text-[#707070] bg-[#0E1015]">
       Loading Monaco SMT-LIB v2 Solver View...
     </div>
   ),
@@ -136,7 +136,7 @@ export function SmtFormalVerifierWorkbench({
   return (
     <div className="w-full h-full flex flex-col bg-[#0B0C0E] border border-[#22262E] rounded-[4px] overflow-hidden min-h-0">
       {/* Top Header Toolbar */}
-      <div className="min-h-[40px] py-1 bg-[#16191F] border-b border-[#22262E] px-3 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono shrink-0 select-none">
+      <div className="min-h-[40px] py-1 bg-[#16191F] border-b border-[#22262E] px-3 flex flex-wrap items-center justify-between gap-2 text-[11px] font-sans shrink-0 select-none">
         <div className="flex items-center gap-2 min-w-0">
           <ShieldCheck className="h-4 w-4 text-[#10B981] shrink-0" />
           <span className="text-[#EDEDED] font-bold uppercase tracking-wide truncate max-w-[140px]" title={appName}>
@@ -216,7 +216,7 @@ export function SmtFormalVerifierWorkbench({
 
           <button
             onClick={handleDownloadSmt2}
-            className={`px-2.5 py-1 text-emerald-300 font-mono text-[11px] rounded-[2px] transition-colors cursor-pointer flex items-center gap-1.5 ${
+            className={`px-2.5 py-1 text-emerald-300 font-sans text-[11px] rounded-[2px] transition-colors cursor-pointer flex items-center gap-1.5 ${
               !summary.z3Installed
                 ? 'bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-500 font-bold shadow-sm shadow-emerald-900/50'
                 : 'bg-[#1E293B] hover:bg-[#334155] border border-emerald-700/60'
@@ -229,7 +229,7 @@ export function SmtFormalVerifierWorkbench({
 
           <button
             onClick={handleDownloadSpec}
-            className="px-2.5 py-1 bg-[#22262E] hover:bg-[#2A2E39] text-[#EDEDED] font-mono text-[11px] rounded-[2px] transition-colors cursor-pointer flex items-center gap-1.5"
+            className="px-2.5 py-1 bg-[#22262E] hover:bg-[#2A2E39] text-[#EDEDED] font-sans text-[11px] rounded-[2px] transition-colors cursor-pointer flex items-center gap-1.5"
           >
             <Download className="h-3.5 w-3.5 text-[#3B82F6]" />
             <span>{copy.step10.exportSpec}</span>
@@ -240,10 +240,10 @@ export function SmtFormalVerifierWorkbench({
       {/* Main Content Area */}
       <div className="flex-1 overflow-y-auto p-4 space-y-4 min-h-0">
         {/* Top Metric Strip */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 shrink-0 font-mono text-[11px]">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 shrink-0 font-sans text-[11px]">
           <div className="p-3 bg-[#111317] border border-[#22262E] rounded-[3px] flex flex-col justify-between">
             <span className="text-xs text-[#707070] uppercase font-bold">Total Invariants</span>
-            <span className="text-[18px] font-bold text-[#EDEDED] tabular-nums">
+            <span className="text-[18px] font-bold text-[#EDEDED] font-mono tabular-nums">
               {summary.totalInvariants}
             </span>
             <span className="text-xs text-[#A1A1A1]">First-Order Logic</span>
@@ -252,7 +252,7 @@ export function SmtFormalVerifierWorkbench({
             <span className="text-xs text-[#707070] uppercase font-bold">
               {summary.z3Installed ? 'Proven (UNSAT)' : 'Specs Synthesized'}
             </span>
-            <span className="text-[18px] font-bold text-[#10B981] tabular-nums">
+            <span className="text-[18px] font-bold text-[#10B981] font-mono tabular-nums">
               {summary.z3Installed ? summary.provenCount : summary.totalInvariants}
             </span>
             <span className="text-xs text-[#10B981]">
@@ -261,7 +261,7 @@ export function SmtFormalVerifierWorkbench({
           </div>
           <div className="p-3 bg-[#111317] border border-[#22262E] rounded-[3px] flex flex-col justify-between">
             <span className="text-xs text-[#707070] uppercase font-bold">Host Solver</span>
-            <span className={`text-[16px] font-bold tabular-nums truncate ${summary.z3Installed ? 'text-[#10B981]' : 'text-amber-400'}`}>
+            <span className={`text-[16px] font-bold font-mono tabular-nums truncate ${summary.z3Installed ? 'text-[#10B981]' : 'text-amber-400'}`}>
               {summary.z3Installed ? 'Z3 Prover Active' : 'Tidak terpasang'}
             </span>
             <span className="text-xs text-[#A1A1A1]">
@@ -270,7 +270,7 @@ export function SmtFormalVerifierWorkbench({
           </div>
           <div className="p-3 bg-[#111317] border border-[#22262E] rounded-[3px] flex flex-col justify-between">
             <span className="text-xs text-[#707070] uppercase font-bold">Formal Trust</span>
-            <span className={`text-[18px] font-bold tabular-nums ${summary.formalTrustScore !== null ? 'text-[#3B82F6]' : 'text-zinc-400'}`}>
+            <span className={`text-[18px] font-bold font-mono tabular-nums ${summary.formalTrustScore !== null ? 'text-[#3B82F6]' : 'text-zinc-400'}`}>
               {summary.formalTrustScore !== null ? `${summary.formalTrustScore}%` : 'N/A (tidak diselesaikan)'}
             </span>
             <span className="text-xs text-[#A1A1A1]">
@@ -279,7 +279,7 @@ export function SmtFormalVerifierWorkbench({
           </div>
           <div className="p-3 bg-[#111317] border border-[#22262E] rounded-[3px] flex flex-col justify-between">
             <span className="text-xs text-[#707070] uppercase font-bold">Standard</span>
-            <span className="text-[16px] font-bold text-[#F59E0B]">SMT-LIB v2</span>
+            <span className="text-[16px] font-bold text-[#F59E0B] font-mono">SMT-LIB v2</span>
             <span className="text-xs text-[#A1A1A1]">ISO/IEC 25010</span>
           </div>
         </div>
@@ -288,7 +288,7 @@ export function SmtFormalVerifierWorkbench({
          * SUB-VIEW 1: INVARIANTS MATRIX
          * ========================================================================= */}
         {activeTab === 'INVARIANTS' && (
-          <div className="space-y-4 font-mono text-[11px]">
+          <div className="space-y-4 font-sans text-[11px]">
             <div className="border border-[#22262E] rounded-[3px] overflow-x-auto">
               <table className="w-full min-w-[840px] border-collapse text-left text-[11px]">
                 <thead className="bg-[#16191F] text-[#707070] border-b border-[#22262E] uppercase text-xs">
@@ -422,7 +422,7 @@ export function SmtFormalVerifierWorkbench({
          * ========================================================================= */}
         {activeTab === 'SMT2_CODE' && (
           <div className="bg-[#111317] border border-[#22262E] rounded-[3px] flex flex-col overflow-hidden min-h-0">
-            <div className="h-[38px] bg-[#16191F] border-b border-[#22262E] px-4 flex items-center justify-between text-[11px] font-mono shrink-0 select-none">
+            <div className="h-[38px] bg-[#16191F] border-b border-[#22262E] px-4 flex items-center justify-between text-[11px] font-sans shrink-0 select-none">
               <span className="font-bold text-[#EDEDED]">
                 Z3_FORMAL_PROOFS_{(appName || 'APP').replace(/[^a-zA-Z0-9]/g, '_')}.smt2
               </span>
@@ -461,7 +461,7 @@ export function SmtFormalVerifierWorkbench({
          * ========================================================================= */}
         {activeTab === 'SPEC_DOC' && (
           <div className="bg-[#111317] border border-[#22262E] rounded-[3px] flex flex-col overflow-hidden min-h-0">
-            <div className="h-[38px] bg-[#16191F] border-b border-[#22262E] px-4 flex items-center justify-between text-[11px] font-mono shrink-0 select-none">
+            <div className="h-[38px] bg-[#16191F] border-b border-[#22262E] px-4 flex items-center justify-between text-[11px] font-sans shrink-0 select-none">
               <span className="font-bold text-[#EDEDED]">
                 SMT_FORMAL_SPEC_{(appName || 'APP').replace(/[^a-zA-Z0-9]/g, '_')}.md
               </span>

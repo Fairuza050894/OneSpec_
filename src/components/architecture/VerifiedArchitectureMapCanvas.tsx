@@ -241,7 +241,7 @@ export function VerifiedArchitectureMapCanvas({
   return (
     <div className="bg-[#0B0C0E] border border-[#22262E] rounded-[3px] overflow-hidden space-y-0">
       {/* Interactive Architecture Map Control Bar */}
-      <div className="px-3 py-2 bg-[#16191F] border-b border-[#22262E] flex flex-wrap items-center justify-between gap-2 font-mono text-xs">
+      <div className="px-3 py-2 bg-[#16191F] border-b border-[#22262E] flex flex-wrap items-center justify-between gap-2 font-sans text-xs">
         {/* Focus View Presets */}
         <div className="flex flex-wrap items-center gap-1">
           {ir.views.map((v) => (
@@ -336,7 +336,7 @@ export function VerifiedArchitectureMapCanvas({
 
       {/* Collapsible 9-Gate Layout Validation Receipt */}
       {showGatesDrawer && (
-        <div className="px-3 py-2.5 bg-[#111317] border-b border-[#22262E] space-y-2 font-mono text-xs">
+        <div className="px-3 py-2.5 bg-[#111317] border-b border-[#22262E] space-y-2 font-sans text-xs">
           <div className="flex items-center justify-between">
             <span className="text-[#10B981] font-bold uppercase flex items-center gap-1.5">
               <CheckCircle2 className="h-3.5 w-3.5" />
@@ -372,7 +372,7 @@ export function VerifiedArchitectureMapCanvas({
 
       {/* Collapsible Architecture Delta Receipt */}
       {showDeltaDrawer && (
-        <div className="px-3 py-2 bg-[#111317] border-b border-[#8B5CF6]/40 flex flex-wrap items-center justify-between gap-2 font-mono text-xs">
+        <div className="px-3 py-2 bg-[#111317] border-b border-[#8B5CF6]/40 flex flex-wrap items-center justify-between gap-2 font-sans text-xs">
           <div className="flex items-center gap-2">
             <Layers className="h-3.5 w-3.5 text-[#A78BFA]" />
             <span className="text-[#EDEDED]">{deltaReceipt.summary}</span>
@@ -651,7 +651,7 @@ export function VerifiedArchitectureMapCanvas({
 
       {/* Interactive Reachability & Evidence Footer Bar (when any node is clicked) */}
       {selectedNode && reachability && (
-        <div className="px-3.5 py-2.5 bg-[#111317] border-t border-[#3B82F6]/50 flex flex-wrap items-center justify-between gap-3 font-mono text-xs">
+        <div className="px-3.5 py-2.5 bg-[#111317] border-t border-[#3B82F6]/50 flex flex-wrap items-center justify-between gap-3 font-sans text-xs">
           <div className="space-y-0.5 min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <span className="px-1.5 py-0.5 bg-[#2563EB]/20 border border-[#2563EB]/50 text-[#60A5FA] font-bold rounded-[2px] text-xs">

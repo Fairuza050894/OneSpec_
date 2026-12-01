@@ -32,7 +32,7 @@ const MonacoDiffEditor = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="w-full h-full flex items-center justify-center font-mono text-[11px] text-[#707070] bg-[#0E1015]">
+      <div className="w-full h-full flex items-center justify-center font-sans text-[11px] text-[#707070] bg-[#0E1015]">
         Loading Monaco Semantic Diff Engine...
       </div>
     ),
@@ -154,7 +154,7 @@ export function GapAuditorWorkbench({
   return (
     <div className="w-full h-full flex flex-col bg-[#111317] border border-[#22262E] rounded-[2px] overflow-hidden select-none">
       {/* 1. Audit Summary & Telemetry Bar */}
-      <div className="h-[36px] bg-[#16191F] border-b border-[#22262E] px-3 flex items-center justify-between font-mono text-[11px] shrink-0">
+      <div className="h-[36px] bg-[#16191F] border-b border-[#22262E] px-3 flex items-center justify-between font-sans text-[11px] shrink-0">
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-1.5 font-bold text-[#EDEDED]">
             <GitCompare className="h-3.5 w-3.5 text-[#3B82F6]" />
@@ -197,7 +197,7 @@ export function GapAuditorWorkbench({
 
       {/* As-Built Baseline Info Banner when in Zero-Doc Mode */}
       {(summary.isZeroDocMode || !summary.hasSourceRequirements) && (
-        <div className="bg-[#1E293B]/60 border-b border-[#3B82F6]/30 px-3 py-2 flex items-center justify-between text-[11px] font-mono text-[#93C5FD] shrink-0">
+        <div className="bg-[#1E293B]/60 border-b border-[#3B82F6]/30 px-3 py-2 flex items-center justify-between text-[11px] font-sans text-[#93C5FD] shrink-0">
           <div className="flex items-center gap-2">
             <span className="px-1.5 py-0.5 bg-[#3B82F6]/20 border border-[#3B82F6]/40 text-[#60A5FA] font-bold rounded-[2px] text-xs">
               AS-BUILT BASELINE
@@ -215,7 +215,7 @@ export function GapAuditorWorkbench({
       {/* 2. Discrepancy Matrix Upper Split (Height 42%) */}
       <div className="h-[42%] flex flex-col border-b border-[#22262E] bg-[#0E1015] overflow-hidden">
         {/* Filter & Search Toolbar */}
-        <div className="h-[28px] bg-[#16191F] border-b border-[#22262E] px-2.5 flex items-center justify-between font-mono text-xs">
+        <div className="h-[28px] bg-[#16191F] border-b border-[#22262E] px-2.5 flex items-center justify-between font-sans text-xs">
           <div className="flex items-center gap-2">
             <div className="flex items-center gap-1 bg-[#0B0C0E] border border-[#22262E] px-1.5 py-0.5 rounded-[2px]">
               <Search className="h-3 w-3 text-[#707070]" />
@@ -224,7 +224,7 @@ export function GapAuditorWorkbench({
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={copy.step06.searchPlaceholder}
-                className="bg-transparent border-none outline-none text-[#EDEDED] text-xs w-48 font-mono"
+                className="bg-transparent border-none outline-none text-[#EDEDED] text-xs w-48"
               />
             </div>
 
@@ -264,7 +264,7 @@ export function GapAuditorWorkbench({
 
         {/* Matrix Table */}
         <div className="flex-1 overflow-auto">
-          <table className="w-full text-left font-mono text-[11px] border-collapse">
+          <table className="w-full text-left font-sans text-[11px] border-collapse">
             <thead className="bg-[#16191F] text-[#707070] border-b border-[#22262E] sticky top-0 z-10">
               <tr className="h-[26px]">
                 <th className="py-1 px-2.5 w-20 border-r border-[#22262E] text-xs uppercase font-semibold text-[#A1A1A1]">
@@ -350,7 +350,7 @@ export function GapAuditorWorkbench({
       {/* 3. Monaco Semantic DiffEditor Lower Split (Height 58%) */}
       <div className="flex-1 flex flex-col bg-[#0B0C0E] overflow-hidden">
         {/* Diff Sub-Header */}
-        <div className="h-[28px] bg-[#16191F] border-b border-[#22262E] px-3 flex items-center justify-between font-mono text-xs shrink-0">
+        <div className="h-[28px] bg-[#16191F] border-b border-[#22262E] px-3 flex items-center justify-between font-sans text-xs shrink-0">
           <div className="flex items-center gap-3">
             <div className="flex items-center gap-1.5">
               <span className="text-[#059669] font-bold">ORIGINAL:</span>
@@ -397,7 +397,7 @@ export function GapAuditorWorkbench({
         </div>
 
         {/* Diff Status Bar */}
-        <div className="h-[22px] bg-[#16191F] border-t border-[#22262E] px-3 flex items-center justify-between text-xs font-mono text-[#707070] shrink-0">
+        <div className="h-[22px] bg-[#16191F] border-t border-[#22262E] px-3 flex items-center justify-between text-xs font-sans text-[#707070] shrink-0">
           <div className="flex items-center gap-2">
             <span>Target: <code className="text-[#3B82F6]">{activeItem.targetEntity}</code></span>
             <span>·</span>

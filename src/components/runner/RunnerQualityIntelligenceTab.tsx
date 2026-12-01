@@ -124,12 +124,18 @@ export function RunnerQualityIntelligenceTab({
       number: '06',
       name: 'VISUAL REGRESSION',
       metric: {
-        value: e3 && visualParityPercent !== null ? visualParityPercent : null,
+        value:
+          e3?.provenance === 'MEASURED_PIXEL_DIFF' && visualParityPercent !== null
+            ? visualParityPercent
+            : null,
         unit: '%',
-        provenance: e3 && visualParityPercent !== null ? 'MEASURED_PLAYWRIGHT' : 'NOT_RUN',
+        provenance:
+          e3?.provenance === 'MEASURED_PIXEL_DIFF' && visualParityPercent !== null
+            ? 'MEASURED_PIXEL_DIFF'
+            : 'NOT_RUN',
       },
       sub:
-        e3 && e3ShiftedPins !== null
+        e3?.provenance === 'MEASURED_PIXEL_DIFF' && e3ShiftedPins !== null
           ? `${e3ShiftedPins} Shifted Pins`
           : copy.step07.notRunLabel,
     },
@@ -219,12 +225,12 @@ export function RunnerQualityIntelligenceTab({
                 </span>
                 <div className="flex items-center gap-1.5 shrink-0">
                   {isRunning ? (
-                    <span className="text-xs px-1.5 py-0.5 rounded font-mono font-medium flex items-center gap-1 bg-amber-950/80 text-amber-300 border border-amber-600/60 animate-pulse">
+                    <span className="text-xs px-1.5 py-0.5 rounded font-sans font-medium flex items-center gap-1 bg-amber-950/80 text-amber-300 border border-amber-600/60 animate-pulse">
                       <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
                       RUNNING
                     </span>
                   ) : isVerified && liveData.latencyMs > 0 ? (
-                    <span className="text-xs px-1.5 py-0.5 rounded font-mono font-medium flex items-center gap-1 bg-emerald-950/60 text-emerald-300 border border-emerald-800/50">
+                    <span className="text-xs px-1.5 py-0.5 rounded font-mono tabular-nums font-medium flex items-center gap-1 bg-emerald-950/60 text-emerald-300 border border-emerald-800/50">
                       <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
                       {liveData.latencyMs}ms
                     </span>

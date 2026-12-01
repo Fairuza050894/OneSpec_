@@ -352,7 +352,8 @@ export type TraceFindingType =
   | 'ORPHAN_TC'
   | 'ORPHAN_VR'
   | 'MISSING_BRD_REF'
-  | 'MISSING_MODULE';
+  | 'MISSING_MODULE'
+  | 'MISSING_SCHEMA_EVIDENCE';
 
 export interface TraceFinding {
   type: TraceFindingType;

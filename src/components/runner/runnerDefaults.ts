@@ -21,9 +21,9 @@ export function getDefaultToolStatuses(
         ? `${passedCount}/${executedCount} asersi tereksekusi lulus (total ${totalCases})`
         : 'Belum dijalankan (tidak ada trace Playwright)',
     },
-    cypress: { status: 'NOT_RUN', latencyMs: 0, liveEvidence: 'Belum dijalankan (suite otomasi Cypress belum dieksekusi)' },
-    appium: { status: 'NOT_RUN', latencyMs: 0, liveEvidence: 'Belum dijalankan (probe seluler Appium belum dieksekusi)' },
-    selenium: { status: 'NOT_RUN', latencyMs: 0, liveEvidence: 'Belum dijalankan (grid W3C WebDriver belum dieksekusi)' },
+    cypress: { status: 'NOT_RUN', latencyMs: 0, liveEvidence: 'Templat Belum Divalidasi (suite Cypress belum divalidasi/dijalankan)' },
+    appium: { status: 'NOT_RUN', latencyMs: 0, liveEvidence: 'Templat Belum Divalidasi (skrip Appium belum divalidasi/dijalankan)' },
+    selenium: { status: 'NOT_RUN', latencyMs: 0, liveEvidence: 'Templat Belum Divalidasi (skrip WebDriver belum divalidasi/dijalankan)' },
     postman: {
       status: 'NOT_RUN',
       latencyMs: 0,
@@ -35,18 +35,18 @@ export function getDefaultToolStatuses(
       status: 'NOT_RUN',
       latencyMs: 0,
       liveEvidence: epCount > 0
-        ? `Belum dijalankan (${epCount} endpoint siap diuji)`
-        : 'Belum dijalankan',
+        ? `Templat Belum Divalidasi (${epCount} endpoint di skrip JUnit 5, belum dikompilasi/dijalankan)`
+        : 'Templat Belum Divalidasi',
     },
     'owasp-zap': { status: 'NOT_RUN', latencyMs: 0, liveEvidence: 'Belum dijalankan (DAST security probe belum dieksekusi)' },
     k6: {
-      status: k6Metrics.provenance === 'MEASURED_K6' || isK6Probe ? 'VERIFIED' : 'NOT_RUN',
+      status: k6Metrics.provenance === 'MEASURED_K6' ? 'VERIFIED' : 'NOT_RUN',
       latencyMs: k6Metrics.provenance === 'MEASURED_K6' || isK6Probe ? (k6Metrics.latency?.p95 ?? 0) : 0,
       liveEvidence: k6Metrics.provenance === 'MEASURED_K6'
         ? `${k6Metrics.effective?.vus ?? selectedVus} VUs • ${k6Metrics.throughputRps} req/s • p95: ${k6Metrics.latency?.p95}ms (k6)`
         : isK6Probe
-        ? `Probe Konkurensi HTTP (bukan beban k6) • ${k6Metrics.throughputRps} req/s • p95: ${k6Metrics.latency?.p95}ms`
-        : 'k6 belum dijalankan (tidak terpasang atau belum dieksekusi)',
+        ? `Probe Konkurensi HTTP (skrip .k6.js Templat Belum Divalidasi) • ${k6Metrics.throughputRps} req/s • p95: ${k6Metrics.latency?.p95}ms`
+        : 'Templat Belum Divalidasi (binary k6 belum dieksekusi)',
     },
     jira: { status: 'FILE_EXPORT', latencyMs: 0, liveEvidence: 'Ekspor berkas (tidak terhubung)' },
     zephyr: { status: 'FILE_EXPORT', latencyMs: 0, liveEvidence: 'Ekspor berkas (tidak terhubung)' },

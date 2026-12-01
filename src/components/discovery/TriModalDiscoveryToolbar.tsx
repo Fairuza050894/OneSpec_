@@ -352,7 +352,7 @@ export function TriModalDiscoveryToolbar({
   };
 
   return (
-    <div className="w-full bg-[#16191F] border-b border-[#22262E] p-3 flex flex-col gap-2.5 font-mono text-[11px] select-none shrink-0">
+    <div className="w-full bg-[#16191F] border-b border-[#22262E] p-3 flex flex-col gap-2.5 font-sans text-[11px] select-none shrink-0">
       {/* Hidden file inputs for Device Upload and Folder Picker */}
       <input
         ref={zipInputRef}
@@ -499,7 +499,7 @@ export function TriModalDiscoveryToolbar({
             <select
               value={gitProvider}
               onChange={(e) => setGitProvider(e.target.value as GitProvider)}
-              className="bg-[#111317] border border-[#22262E] px-2 py-1 text-[#EDEDED] text-[11px] font-mono rounded-[2px] outline-none cursor-pointer"
+              className="bg-[#111317] border border-[#22262E] px-2 py-1 text-[#EDEDED] text-[11px] font-sans rounded-[2px] outline-none cursor-pointer"
             >
               <option value="github">GitHub</option>
               <option value="gitlab">GitLab</option>
@@ -562,7 +562,7 @@ export function TriModalDiscoveryToolbar({
             <select
               value={selectedRef}
               onChange={(e) => setSelectedRef(e.target.value)}
-              className="bg-[#111317] border border-[#22262E] px-2.5 py-1 text-[#EDEDED] text-[11px] font-mono rounded-[2px] outline-none flex-1 cursor-pointer focus:border-[#3B82F6]"
+              className="bg-[#111317] border border-[#22262E] px-2.5 py-1 text-[#EDEDED] text-[11px] font-sans rounded-[2px] outline-none flex-1 cursor-pointer focus:border-[#3B82F6]"
             >
               <optgroup label="Pull Requests (Open)">
                 {gitRefs
@@ -647,7 +647,7 @@ export function TriModalDiscoveryToolbar({
             </div>
 
             {uploadedTelemetry && (
-              <div className="flex items-center gap-2 text-xs text-[#A1A1A1] font-mono bg-[#0B0C0E] px-2.5 py-0.5 rounded border border-[#22262E]">
+              <div className="flex items-center gap-2 text-xs text-[#A1A1A1] font-sans bg-[#0B0C0E] px-2.5 py-0.5 rounded border border-[#22262E]">
                 <span className="text-[#10B981] font-bold">{uploadedTelemetry.status}</span>
                 <span>{uploadedTelemetry.filename}</span>
                 <span className="text-[#707070]">({uploadedTelemetry.sizeFormatted})</span>
@@ -684,7 +684,7 @@ export function TriModalDiscoveryToolbar({
               <select
                 value={modeCAuthType}
                 onChange={(e) => setModeCAuthType(e.target.value as BlindCrawlAuthType)}
-                className="bg-[#111317] border border-[#22262E] px-2 py-1 text-[#EDEDED] text-[11px] font-mono rounded-[2px] outline-none cursor-pointer focus:border-[#3B82F6]"
+                className="bg-[#111317] border border-[#22262E] px-2 py-1 text-[#EDEDED] text-[11px] font-sans rounded-[2px] outline-none cursor-pointer focus:border-[#3B82F6]"
               >
                 <option value="NONE">None</option>
                 <option value="LOGIN_FORM">Login Form</option>
@@ -709,7 +709,7 @@ export function TriModalDiscoveryToolbar({
                     accessRoleOrTenant: modeCAccessRole || undefined,
                   });
                 }}
-                className="px-2.5 py-1 bg-[#16191F] border border-[#22262E] hover:border-[#3B82F6] text-[#EDEDED] font-mono text-xs rounded-[2px] transition-colors cursor-pointer flex items-center gap-1.5 shrink-0"
+                className="px-2.5 py-1 bg-[#16191F] border border-[#22262E] hover:border-[#3B82F6] text-[#EDEDED] font-sans text-xs rounded-[2px] transition-colors cursor-pointer flex items-center gap-1.5 shrink-0"
                 title="Open a live Chrome browser for manual sign-in and guided exploration"
               >
                 <MousePointer className="h-3 w-3 text-[#60A5FA]" />
@@ -727,7 +727,7 @@ export function TriModalDiscoveryToolbar({
                   value={modeCUsername}
                   onChange={(e) => setModeCUsername(e.target.value)}
                   placeholder="Username / User ID"
-                  className="bg-[#111317] border border-[#22262E] px-2 py-1 text-[#EDEDED] text-[11px] font-mono rounded-[2px] outline-none flex-1 min-w-0 focus:border-[#3B82F6]"
+                  className="bg-[#111317] border border-[#22262E] px-2 py-1 text-[#EDEDED] text-[11px] font-sans rounded-[2px] outline-none flex-1 min-w-0 focus:border-[#3B82F6]"
                 />
               </div>
               <div className="sm:col-span-4 flex items-center gap-1.5 min-w-0">
@@ -738,7 +738,7 @@ export function TriModalDiscoveryToolbar({
                     value={modeCPassword}
                     onChange={(e) => setModeCPassword(e.target.value)}
                     placeholder="Password"
-                    className="bg-[#111317] border border-[#22262E] px-2 py-1 pr-7 text-[#EDEDED] text-[11px] font-mono rounded-[2px] outline-none w-full min-w-0 focus:border-[#3B82F6]"
+                    className="bg-[#111317] border border-[#22262E] px-2 py-1 pr-7 text-[#EDEDED] text-[11px] font-sans rounded-[2px] outline-none w-full min-w-0 focus:border-[#3B82F6]"
                   />
                   <button
                     type="button"
@@ -757,7 +757,7 @@ export function TriModalDiscoveryToolbar({
                   value={modeCAccessRole}
                   onChange={(e) => setModeCAccessRole(e.target.value)}
                   placeholder="Internal / Eksternal / Pancaran"
-                  className="bg-[#111317] border border-[#22262E] px-2 py-1 text-[#EDEDED] text-[11px] font-mono rounded-[2px] outline-none flex-1 min-w-0 focus:border-[#3B82F6]"
+                  className="bg-[#111317] border border-[#22262E] px-2 py-1 text-[#EDEDED] text-[11px] font-sans rounded-[2px] outline-none flex-1 min-w-0 focus:border-[#3B82F6]"
                 />
               </div>
             </div>

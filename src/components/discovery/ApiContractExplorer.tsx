@@ -34,7 +34,7 @@ const ApiReferenceReact = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="h-full flex items-center justify-center font-mono text-[11px] text-[#707070]">
+      <div className="h-full flex items-center justify-center font-sans text-[11px] text-[#707070]">
         Loading Scalar API Reference Engine...
       </div>
     ),
@@ -202,7 +202,7 @@ export function ApiContractExplorer({
   return (
     <div className="w-full h-full flex flex-col bg-[#111317] border border-[#22262E] rounded-[2px] overflow-hidden select-none">
       {/* Sub-Header Toolbar */}
-      <div className="h-[32px] bg-[#16191F] border-b border-[#22262E] px-3 flex items-center justify-between font-mono text-[11px] shrink-0">
+      <div className="h-[32px] bg-[#16191F] border-b border-[#22262E] px-3 flex items-center justify-between font-sans text-[11px] shrink-0">
         <div className="flex items-center gap-2">
           <div className="flex items-center gap-1 bg-[#0B0C0E] border border-[#22262E] p-0.5 rounded-[2px]">
             <button
@@ -282,7 +282,7 @@ export function ApiContractExplorer({
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Search routes, controllers, methods..."
-                    className="bg-transparent border-none outline-none text-[#EDEDED] text-[11px] w-full font-mono"
+                    className="bg-transparent border-none outline-none text-[#EDEDED] text-[11px] w-full"
                   />
                 </div>
                 <div className="flex items-center gap-1 text-xs">
@@ -390,7 +390,7 @@ export function ApiContractExplorer({
             </div>
 
             {/* Right Column: Detailed Endpoint Contract & Payload Schemas */}
-            <div className="col-span-7 flex flex-col bg-[#111317] overflow-y-auto p-4 space-y-4 font-mono text-[11px]">
+            <div className="col-span-7 flex flex-col bg-[#111317] overflow-y-auto p-4 space-y-4 font-sans text-[11px]">
               {activeEndpoint ? (
                 <>
                   {/* Endpoint Header Card */}
@@ -660,7 +660,7 @@ export function ApiContractExplorer({
       </div>
 
       {/* Footer */}
-      <div className="h-[24px] bg-[#16191F] border-t border-[#22262E] px-3 flex items-center justify-between text-xs font-mono text-[#707070] shrink-0">
+      <div className="h-[24px] bg-[#16191F] border-t border-[#22262E] px-3 flex items-center justify-between text-xs font-sans text-[#707070] shrink-0">
         <div className="flex items-center gap-3">
           <span>
             {copy.step05.enginesLabel}: <strong className="text-[#EDEDED]">{activeEnginesFooter}</strong>

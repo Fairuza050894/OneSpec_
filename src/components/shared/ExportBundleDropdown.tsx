@@ -137,7 +137,7 @@ export function ExportBundleDropdown({
 
       {isOpen && (
         <div className="absolute right-0 top-full mt-1.5 w-64 bg-[#101217] border border-white/[0.1] rounded-[6px] shadow-2xl p-1.5 z-50 flex flex-col gap-0.5 text-[11.5px] select-none">
-          <div className="px-2 py-1 text-xs font-mono text-zinc-400 uppercase tracking-wider">
+          <div className="px-2 py-1 text-xs font-sans font-semibold text-zinc-400 uppercase tracking-wider">
             {locale === 'id' ? 'Semua Artefak (1-Click)' : 'All Artifacts (1-Click)'}
           </div>
           {isStale ? (
@@ -149,7 +149,7 @@ export function ExportBundleDropdown({
                 <Archive className="w-3.5 h-3.5 text-zinc-500" strokeWidth={1.5} />
                 <span>Unified Bundle (.zip)</span>
               </div>
-              <span className="text-xs text-amber-500 font-mono">{locale === 'id' ? 'Basi (Nonaktif)' : 'Stale (Disabled)'}</span>
+              <span className="text-xs text-amber-500 font-sans">{locale === 'id' ? 'Basi (Nonaktif)' : 'Stale (Disabled)'}</span>
             </div>
           ) : (
             <a
@@ -168,7 +168,7 @@ export function ExportBundleDropdown({
 
           <div className="h-px bg-white/[0.06] my-1" />
 
-          <div className="px-2 py-1 text-xs font-mono text-zinc-400 uppercase tracking-wider">
+          <div className="px-2 py-1 text-xs font-sans font-semibold text-zinc-400 uppercase tracking-wider">
             {locale === 'id' ? 'Dokumen & Spreadsheet' : 'Documents & Reports'}
           </div>
           <button
@@ -208,7 +208,7 @@ export function ExportBundleDropdown({
               )}
               <span>User Manual (.docx)</span>
             </div>
-            <span className="text-xs text-zinc-400 font-mono">ISO 26514</span>
+            <span className="text-xs text-zinc-400 font-sans">ISO 26514</span>
           </button>
 
           <a
@@ -222,12 +222,12 @@ export function ExportBundleDropdown({
               <FileText className="w-3.5 h-3.5 text-zinc-400 group-hover:text-zinc-200" strokeWidth={1.5} />
               <span>{locale === 'id' ? 'Pernyataan ISO (.md)' : 'ISO Statement (.md)'}</span>
             </div>
-            <span className="text-xs text-zinc-400 font-mono">{locale === 'id' ? 'Ruang Lingkup ISO' : 'ISO Scope'}</span>
+            <span className="text-xs text-zinc-400 font-sans">{locale === 'id' ? 'Ruang Lingkup ISO' : 'ISO Scope'}</span>
           </a>
 
           <div className="h-px bg-white/[0.06] my-1" />
 
-          <div className="px-2 py-1 text-xs font-mono text-zinc-400 uppercase tracking-wider">
+          <div className="px-2 py-1 text-xs font-sans font-semibold text-zinc-400 uppercase tracking-wider">
             {locale === 'id' ? 'Otomasi & Kode' : 'Automation & Code'}
           </div>
           <a

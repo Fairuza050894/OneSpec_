@@ -76,8 +76,8 @@ export class ToolProbeService {
           name: 'Cypress',
           status: 'NOT_RUN',
           latencyMs: 0,
-          liveEvidence: 'Belum dijalankan (suite otomasi Cypress belum dieksekusi)',
-          provenance: 'NOT_RUN',
+          liveEvidence: 'Templat Belum Divalidasi (suite Cypress belum divalidasi/dijalankan)',
+          provenance: 'TEMPLATE_UNVALIDATED',
           connectionMode: 'LOCAL_BINARY',
         };
 
@@ -88,8 +88,8 @@ export class ToolProbeService {
           name: 'Appium Mobile',
           status: 'NOT_RUN',
           latencyMs: 0,
-          liveEvidence: 'Belum dijalankan (probe seluler Appium belum dieksekusi)',
-          provenance: 'NOT_RUN',
+          liveEvidence: 'Templat Belum Divalidasi (skrip Appium belum divalidasi/dijalankan)',
+          provenance: 'TEMPLATE_UNVALIDATED',
           connectionMode: 'LOCAL_BINARY',
         };
 
@@ -100,8 +100,8 @@ export class ToolProbeService {
           name: 'Selenium WebDriver',
           status: 'NOT_RUN',
           latencyMs: 0,
-          liveEvidence: 'Belum dijalankan (grid W3C WebDriver belum dieksekusi)',
-          provenance: 'NOT_RUN',
+          liveEvidence: 'Templat Belum Divalidasi (skrip WebDriver belum divalidasi/dijalankan)',
+          provenance: 'TEMPLATE_UNVALIDATED',
           connectionMode: 'LOCAL_BINARY',
         };
 
@@ -132,27 +132,14 @@ export class ToolProbeService {
       }
 
       case 'rest-assured': {
-        const hasApis = apis.length > 0;
-        const hasProbed = hasApis && traces.length > 0;
-        if (hasProbed) {
-          return {
-            toolId: 'rest-assured',
-            name: 'REST-assured',
-            status: 'VERIFIED',
-            latencyMs: 25,
-            liveEvidence: `Suite kontrak JUnit 5 • ${apis.length} endpoint diuji`,
-            provenance: 'MEASURED_HTTP_PROBE',
-            connectionMode: 'LIVE_PROBE',
-          };
-        }
         return {
           toolId: 'rest-assured',
           name: 'REST-assured',
           status: 'NOT_RUN',
           latencyMs: 0,
-          liveEvidence: 'Belum dijalankan (suite REST-assured belum dieksekusi)',
-          provenance: 'NOT_RUN',
-          connectionMode: 'LIVE_PROBE',
+          liveEvidence: 'Templat Belum Divalidasi (skrip REST-assured / JUnit 5 belum dikompilasi/dijalankan)',
+          provenance: 'TEMPLATE_UNVALIDATED',
+          connectionMode: 'LOCAL_BINARY',
         };
       }
 

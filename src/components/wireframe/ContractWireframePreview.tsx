@@ -184,7 +184,7 @@ export function ContractWireframePreview({
   return (
     <div className="w-full h-full flex flex-col bg-[#111317] border border-[#22262E] rounded-[2px] overflow-hidden">
       {/* Top Engineering Toolbar */}
-      <div className="h-[36px] min-h-[36px] bg-[#16191F] border-b border-[#22262E] px-2.5 flex items-center justify-between gap-2 text-[11px] font-mono select-none">
+      <div className="h-[36px] min-h-[36px] bg-[#16191F] border-b border-[#22262E] px-2.5 flex items-center justify-between gap-2 text-[11px] font-sans select-none">
         <div className="flex items-center gap-1.5 min-w-0">
           <ShieldCheck className="h-4 w-4 text-[#059669] shrink-0" />
           <span className="text-[#EDEDED] font-bold whitespace-nowrap shrink-0">{copy.step02.contractSimulator}</span>
@@ -193,7 +193,7 @@ export function ContractWireframePreview({
 
         {/* State Pill */}
         <div className="flex items-center gap-1.5 shrink-0">
-          <div className="flex items-center bg-[#0B0C0E] border border-[#22262E] p-0.5 rounded-[2px] text-xs font-mono">
+          <div className="flex items-center bg-[#0B0C0E] border border-[#22262E] p-0.5 rounded-[2px] text-xs font-sans">
             {(['IDLE', 'VALIDATION_ERROR', 'SUBMITTING', 'SUCCESS'] as WireframeState[]).map((state) => (
               <button
                 key={state}
@@ -223,17 +223,17 @@ export function ContractWireframePreview({
       {/* Main Content Area (Scrollable with Form + Inspector) */}
       <div className="flex-1 p-4 overflow-y-auto space-y-4">
         {/* Active Target Banner */}
-        <div className="px-3 py-1.5 bg-[#0B0C0E] border border-[#22262E] rounded-[2px] font-mono text-[11px] flex items-center justify-between">
+        <div className="px-3 py-1.5 bg-[#0B0C0E] border border-[#22262E] rounded-[2px] font-sans text-[11px] flex items-center justify-between">
           <div className="flex items-center gap-2 text-[#A1A1A1] truncate">
             <Server className="h-3.5 w-3.5 text-[#3B82F6] shrink-0" />
             <span className="text-[#707070]">Target:</span>
-            <span className="text-[#EDEDED] font-bold truncate">{targetUrl}</span>
+            <span className="text-[#EDEDED] font-mono font-bold truncate">{targetUrl}</span>
           </div>
-          <span className="text-[#3B82F6] font-bold shrink-0">{apiEndpoint}</span>
+          <span className="text-[#3B82F6] font-mono font-bold shrink-0">{apiEndpoint}</span>
         </div>
 
         {/* Form Inputs Container */}
-        <div className="bg-[#0B0C0E] border border-[#22262E] rounded-[2px] p-4 space-y-3 font-mono">
+        <div className="bg-[#0B0C0E] border border-[#22262E] rounded-[2px] p-4 space-y-3 font-sans">
           <div className="text-xs uppercase tracking-wider text-[#707070] pb-2 border-b border-[#22262E] flex justify-between font-bold">
             <span>Dynamic Input Invariants ({effectiveRules.length})</span>
             <span className="text-[#059669]">ISO 29148 SyRS Verified</span>
@@ -286,8 +286,8 @@ export function ContractWireframePreview({
                         : 'border-[#22262E] focus:border-[#3B82F6]'
                     }`}
                   />
-                  <div className="text-xs text-[#707070] font-mono truncate">
-                    Constraint: <code>{rule.constraintExpression}</code>
+                  <div className="text-xs text-[#707070] truncate">
+                    Constraint: <code className="font-mono">{rule.constraintExpression}</code>
                   </div>
                 </div>
               );
@@ -296,12 +296,12 @@ export function ContractWireframePreview({
 
           {/* Validation Error Banner */}
           {wireframeState === 'VALIDATION_ERROR' && (
-            <div className="p-2.5 bg-[#DC2626]/10 border border-[#DC2626] text-[#DC2626] text-[11px] font-mono rounded-[2px] flex items-start gap-2">
+            <div className="p-2.5 bg-[#DC2626]/10 border border-[#DC2626] text-[#DC2626] text-[11px] font-sans rounded-[2px] flex items-start gap-2">
               <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
               <div>
                 <div className="font-bold">{primaryRule.exactUiErrorString}</div>
                 <div className="text-xs text-[#A1A1A1] mt-0.5">
-                  Violation: <code>{primaryRule.constraintExpression}</code> · HTTP {primaryRule.httpStatus} <code>{primaryRule.errorCode}</code>
+                  Violation: <code className="font-mono">{primaryRule.constraintExpression}</code> · HTTP {primaryRule.httpStatus} <code className="font-mono">{primaryRule.errorCode}</code>
                 </div>
               </div>
             </div>
@@ -309,7 +309,7 @@ export function ContractWireframePreview({
 
           {/* Success Banner */}
           {wireframeState === 'SUCCESS' && (
-            <div className="p-2.5 bg-[#059669]/10 border border-[#059669] text-[#059669] text-[11px] font-mono rounded-[2px] flex items-start gap-2">
+            <div className="p-2.5 bg-[#059669]/10 border border-[#059669] text-[#059669] text-[11px] font-sans rounded-[2px] flex items-start gap-2">
               <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" />
               <div>
                 <div className="font-bold">Workflow Contract Validation Succeeded</div>
@@ -326,7 +326,7 @@ export function ContractWireframePreview({
             <button
               disabled={wireframeState === 'SUBMITTING'}
               onClick={handleTestContractDispatch}
-              className="flex-1 py-2 bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-50 text-white font-mono text-[11.5px] font-bold rounded-[2px] flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+              className="flex-1 py-2 bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-50 text-white font-sans text-[11.5px] font-bold rounded-[2px] flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
             >
               {wireframeState === 'SUBMITTING' ? (
                 <>
@@ -343,7 +343,7 @@ export function ContractWireframePreview({
 
             <button
               onClick={handleSimulateError}
-              className="px-3 py-2 bg-[#16191F] border border-[#22262E] hover:border-[#DC2626] text-[#A1A1A1] hover:text-[#DC2626] font-mono text-[11px] rounded-[2px] transition-colors cursor-pointer shrink-0"
+              className="px-3 py-2 bg-[#16191F] border border-[#22262E] hover:border-[#DC2626] text-[#A1A1A1] hover:text-[#DC2626] font-sans text-[11px] rounded-[2px] transition-colors cursor-pointer shrink-0"
               title="Simulate Invariant Rejection Error"
             >
               Simulate Error
@@ -352,7 +352,7 @@ export function ContractWireframePreview({
         </div>
 
         {/* Telemetry & Invariant Matrix */}
-        <div className="bg-[#0B0C0E] border border-[#22262E] rounded-[2px] p-3 font-mono text-[11px] space-y-2">
+        <div className="bg-[#0B0C0E] border border-[#22262E] rounded-[2px] p-3 font-sans text-[11px] space-y-2">
           <div className="text-xs text-[#707070] uppercase font-bold tracking-wider flex items-center justify-between pb-1 border-b border-[#22262E]">
             <span>Active Contract Invariants Matrix</span>
             <span className="text-[#3B82F6]">Bi-Directional Tracing</span>

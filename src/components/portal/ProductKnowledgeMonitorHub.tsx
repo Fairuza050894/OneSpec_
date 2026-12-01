@@ -179,10 +179,10 @@ export function ProductKnowledgeMonitorHub({
       <div className="h-full flex items-center justify-center bg-[#111317] border border-[#22262E] rounded-[2px] p-8">
         <div className="text-center space-y-3 max-w-md">
           <Compass className="h-8 w-8 text-[#3B82F6] mx-auto animate-pulse" />
-          <div className="font-mono text-sm font-bold text-[#EDEDED]">
+          <div className="font-sans text-sm font-bold text-[#EDEDED]">
             {isId ? 'Product Knowledge Hub Memerlukan Data Kompilasi SDLC' : 'Product Knowledge Hub Requires Compiled SDLC State'}
           </div>
-          <div className="font-mono text-xs text-[#A1A1A1] leading-relaxed">
+          <div className="font-sans text-xs text-[#A1A1A1] leading-relaxed">
             {isId
               ? 'Jalankan Step 01–11 terlebih dahulu untuk menyusun alur kerja end-to-end, pemetaan data 3-lapis, dan metrik kesiapan produksi SRE.'
               : 'Execute Steps 01–11 to generate end-to-end workflows, 3-layer data mappings, and SRE production readiness metrics.'}
@@ -229,7 +229,7 @@ export function ProductKnowledgeMonitorHub({
     <div className="h-full min-h-0 flex flex-col bg-[#0B0C0E] border border-[#22262E] rounded-[2px] overflow-hidden">
       {/* Toast notification banner */}
       {copiedNotification && (
-        <div className="shrink-0 px-3 py-2 bg-emerald-950/90 border-b border-emerald-500/60 text-emerald-200 text-xs font-mono font-medium flex items-center justify-between z-30">
+        <div className="shrink-0 px-3 py-2 bg-emerald-950/90 border-b border-emerald-500/60 text-emerald-200 text-xs font-sans font-medium flex items-center justify-between z-30">
           <div className="flex items-center gap-2">
             <Check className="h-4 w-4 text-emerald-400" />
             <span>
@@ -250,10 +250,10 @@ export function ProductKnowledgeMonitorHub({
       <div className="shrink-0 px-3 py-2 bg-[#16191F] border-b border-[#22262E] flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
           <Compass className="h-4 w-4 text-[#3B82F6] shrink-0" />
-          <span className="font-mono text-xs font-bold text-[#EDEDED] tracking-wide truncate">
+          <span className="font-sans text-xs font-bold text-[#EDEDED] tracking-wide truncate">
             {isId ? 'PRODUCT KNOWLEDGE & EXECUTIVE COMMAND HUB' : 'PRODUCT KNOWLEDGE & EXECUTIVE COMMAND HUB'}
           </span>
-          <span className="text-xs text-[#707070] font-mono truncate hidden sm:inline">
+          <span className="text-xs text-[#707070] font-sans truncate hidden sm:inline">
             · {compiledState.appName}
           </span>
           <StatusBadge
@@ -278,7 +278,7 @@ export function ProductKnowledgeMonitorHub({
                 isId ? 'Laporan Eksekutif Manajemen (WA / Email)' : 'Executive Briefing'
               )
             }
-            className="h-7 px-2.5 rounded-[3px] bg-[#2563EB] hover:bg-blue-500 text-white font-mono text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors shadow-sm"
+            className="h-7 px-2.5 rounded-[3px] bg-[#2563EB] hover:bg-blue-500 text-white font-sans text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors shadow-sm"
           >
             <ClipboardCopy className="h-3.5 w-3.5" />
             <span>{isId ? 'Copy Laporan Manajemen' : 'Copy Executive Report'}</span>
@@ -296,7 +296,7 @@ export function ProductKnowledgeMonitorHub({
                   isId ? 'Semua Tiket Triase Bug Developer' : 'All Developer Bug Tickets'
                 );
               }}
-              className="h-7 px-2.5 rounded-[3px] bg-rose-600/20 hover:bg-rose-600/30 border border-rose-500/50 text-rose-200 font-mono text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
+              className="h-7 px-2.5 rounded-[3px] bg-rose-600/20 hover:bg-rose-600/30 border border-rose-500/50 text-rose-200 font-sans text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
             >
               <Bug className="h-3.5 w-3.5 text-rose-400" />
               <span>
@@ -308,7 +308,7 @@ export function ProductKnowledgeMonitorHub({
       </div>
 
       {/* Tab Segmented Control */}
-      <div className="shrink-0 px-3 py-1.5 bg-[#0B0C0E] border-b border-[#22262E] flex flex-wrap items-center gap-1.5 font-mono text-xs overflow-x-auto">
+      <div className="shrink-0 px-3 py-1.5 bg-[#0B0C0E] border-b border-[#22262E] flex flex-wrap items-center gap-1.5 font-sans text-xs overflow-x-auto">
         {tabs.map((tab) => {
           const isActive = activeTab === tab.id;
           return (
@@ -344,7 +344,7 @@ export function ProductKnowledgeMonitorHub({
         {(activeTab === 'DIGITAL_TWIN' || activeTab === 'ALL') && (
           <section className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#22262E] pb-2">
-              <div className="flex items-center gap-2 font-mono text-xs font-bold text-emerald-400">
+              <div className="flex items-center gap-2 font-sans text-xs font-bold text-emerald-400">
                 <Workflow className="h-4 w-4" />
                 <span>
                   {isId
@@ -388,7 +388,7 @@ export function ProductKnowledgeMonitorHub({
                 {/* Left: Screen Preview & Context */}
                 <div className="lg:col-span-5 p-3.5 rounded-[3px] bg-[#111317] border border-[#22262E] space-y-3">
                   <div className="flex items-center justify-between gap-2 border-b border-[#22262E] pb-2">
-                    <span className="text-xs font-bold text-[#EDEDED] font-mono flex items-center gap-1.5 truncate">
+                    <span className="text-xs font-bold text-[#EDEDED] font-sans flex items-center gap-1.5 truncate">
                       <span>🖥️</span>
                       <span className="truncate">{activeStage.moduleName}</span>
                       <code className="text-blue-400 font-normal text-[11px]">{activeStage.routePath}</code>
@@ -422,19 +422,19 @@ export function ProductKnowledgeMonitorHub({
 
                   <div className="space-y-2 text-xs font-sans leading-relaxed">
                     <div className="p-2 rounded-[2px] bg-[#0B0C0E] border border-[#22262E]">
-                      <div className="text-[11px] font-mono font-bold text-blue-400 mb-0.5">👤 {isId ? 'Aktor Pengguna' : 'Actor'}:</div>
+                      <div className="text-xs font-sans font-bold text-blue-400 mb-0.5">👤 {isId ? 'Aktor Pengguna' : 'Actor'}:</div>
                       <div className="text-[#EDEDED]">{activeStage.userActor}</div>
                     </div>
                     <div className="p-2 rounded-[2px] bg-[#0B0C0E] border border-[#22262E]">
-                      <div className="text-[11px] font-mono font-bold text-amber-400 mb-0.5">🖱️ {isId ? 'Aksi di Layar' : 'User Action'}:</div>
+                      <div className="text-xs font-sans font-bold text-amber-400 mb-0.5">🖱️ {isId ? 'Aksi di Layar' : 'User Action'}:</div>
                       <div className="text-[#A1A1A1]">{activeStage.whatUserDoes}</div>
                     </div>
                     <div className="p-2 rounded-[2px] bg-[#0B0C0E] border border-[#22262E]">
-                      <div className="text-[11px] font-mono font-bold text-emerald-400 mb-0.5">⚙️ {isId ? 'Proses Sistem & API di Balik Layar' : 'Behind-the-Scenes API'}:</div>
-                      <div className="text-[#A1A1A1] font-mono text-[11px]">{activeStage.whatSystemAndApiDoBehindTheScenes}</div>
+                      <div className="text-xs font-sans font-bold text-emerald-400 mb-0.5">⚙️ {isId ? 'Proses Sistem & API di Balik Layar' : 'Behind-the-Scenes API'}:</div>
+                      <div className="text-[#A1A1A1] font-sans text-xs">{activeStage.whatSystemAndApiDoBehindTheScenes}</div>
                     </div>
                     <div className="p-2 rounded-[2px] bg-[#0B0C0E] border border-[#22262E]">
-                      <div className="text-[11px] font-mono font-bold text-purple-400 mb-0.5">➡️ {isId ? 'Transisi Berikutnya' : 'Next Transition'}:</div>
+                      <div className="text-xs font-sans font-bold text-purple-400 mb-0.5">➡️ {isId ? 'Transisi Berikutnya' : 'Next Transition'}:</div>
                       <div className="text-[#A1A1A1]">{activeStage.nextStageTransition}</div>
                     </div>
                   </div>
@@ -443,7 +443,7 @@ export function ProductKnowledgeMonitorHub({
                 {/* Right: Data Lineage for this stage */}
                 <div className="lg:col-span-7 p-3.5 rounded-[3px] bg-[#111317] border border-[#22262E] flex flex-col space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#22262E] pb-2">
-                    <div className="text-xs font-bold text-[#EDEDED] font-mono">
+                    <div className="text-xs font-bold text-[#EDEDED] font-sans">
                       🔗 {isId ? `Peta Koneksi Data System Analyst: "${activeStage.moduleName}"` : `System Analyst Data Lineage: "${activeStage.moduleName}"`}
                     </div>
                     <span className="text-[11px] font-mono text-[#707070]">UI ➔ API ➔ DB</span>
@@ -508,7 +508,7 @@ export function ProductKnowledgeMonitorHub({
             {/* Full End-to-End Workflow Chain Table */}
             <div className="border border-[#22262E] rounded-[3px] bg-[#111317] overflow-hidden">
               <div className="px-3.5 py-2.5 bg-[#16191F] border-b border-[#22262E] flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 font-mono text-xs font-bold text-[#60A5FA]">
+                <div className="flex items-center gap-2 font-sans text-xs font-bold text-[#60A5FA]">
                   <Workflow className="h-3.5 w-3.5" />
                   <span>{isId ? 'PETA ALUR KERJA APLIKASI END-TO-END LENGKAP' : 'END-TO-END APPLICATION WORKFLOW CHAIN'}</span>
                 </div>
@@ -519,7 +519,7 @@ export function ProductKnowledgeMonitorHub({
               <div className="overflow-x-auto">
                 <table className="w-full border-collapse font-sans text-xs">
                   <thead>
-                    <tr className="bg-[#0B0C0E] text-[#A1A1A1] font-mono text-[11px]">
+                    <tr className="bg-[#0B0C0E] text-[#A1A1A1] font-sans text-xs">
                       <th className="px-3 py-2 border-b border-[#22262E] text-left w-12">#</th>
                       <th className="px-3 py-2 border-b border-[#22262E] text-left">{isId ? 'Tahap / Modul' : 'Stage / Module'}</th>
                       <th className="px-3 py-2 border-b border-[#22262E] text-left">{isId ? 'Aktor' : 'Actor'}</th>
@@ -566,7 +566,7 @@ export function ProductKnowledgeMonitorHub({
         {(activeTab === 'DATA_LINEAGE' || activeTab === 'ALL') && (
           <section className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#22262E] pb-2">
-              <div className="flex items-center gap-2 font-mono text-xs font-bold text-amber-400">
+              <div className="flex items-center gap-2 font-sans text-xs font-bold text-amber-400">
                 <Compass className="h-4 w-4" />
                 <span>
                   {isId
@@ -582,7 +582,7 @@ export function ProductKnowledgeMonitorHub({
             {/* 3-Layer System Analyst Lineage Table with live search filter */}
             <div className="border border-[#22262E] rounded-[3px] bg-[#111317] overflow-hidden">
               <div className="px-3.5 py-2.5 bg-[#16191F] border-b border-[#22262E] flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-2 font-mono text-xs font-bold text-emerald-400">
+                <div className="flex items-center gap-2 font-sans text-xs font-bold text-emerald-400">
                   <Database className="h-3.5 w-3.5" />
                   <span>{isId ? 'PEMETAAN DATA 3-LAPIS SYSTEM ANALYST (UI → API → DB)' : '3-LAYER SYSTEM ANALYST DATA MAPPING (UI → API → DB)'}</span>
                 </div>
@@ -612,7 +612,7 @@ export function ProductKnowledgeMonitorHub({
 
               <div className="overflow-x-auto max-h-[460px]">
                 <table className="w-full border-collapse font-sans text-xs">
-                  <thead className="sticky top-0 bg-[#16191F] text-[#A1A1A1] font-mono text-[11px] z-10">
+                  <thead className="sticky top-0 bg-[#16191F] text-[#A1A1A1] font-sans text-xs z-10">
                     <tr>
                       <th className="px-3 py-2 border-b border-[#22262E] text-left">{isId ? 'Modul' : 'Module'}</th>
                       <th className="px-3 py-2 border-b border-[#22262E] text-left">{isId ? 'Kontrol UI' : 'UI Control'}</th>
@@ -648,7 +648,7 @@ export function ProductKnowledgeMonitorHub({
             {/* System Analyst CRUD Matrix Table */}
             <div className="border border-[#22262E] rounded-[3px] bg-[#111317] overflow-hidden">
               <div className="px-3.5 py-2.5 bg-[#16191F] border-b border-[#22262E] flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 font-mono text-xs font-bold text-amber-400">
+                <div className="flex items-center gap-2 font-sans text-xs font-bold text-amber-400">
                   <Database className="h-3.5 w-3.5" />
                   <span>{isId ? 'MATRIKS CRUD SYSTEM ANALYST (MODUL × TABEL DB)' : 'SYSTEM ANALYST CRUD MATRIX (MODULE × DB TABLE)'}</span>
                 </div>
@@ -659,7 +659,7 @@ export function ProductKnowledgeMonitorHub({
               <div className="overflow-x-auto">
                 <table className="w-full border-collapse font-sans text-xs">
                   <thead>
-                    <tr className="bg-[#0B0C0E] text-[#A1A1A1] font-mono text-[11px]">
+                    <tr className="bg-[#0B0C0E] text-[#A1A1A1] font-sans text-xs">
                       <th className="px-3 py-2 border-b border-[#22262E] text-left w-16">ID</th>
                       <th className="px-3 py-2 border-b border-[#22262E] text-left">{isId ? 'Modul' : 'Module'}</th>
                       <th className="px-3 py-2 border-b border-[#22262E] text-left">{isId ? 'Rute Path' : 'Route Path'}</th>
@@ -718,7 +718,7 @@ export function ProductKnowledgeMonitorHub({
         {(activeTab === 'BUG_AND_TEST_FACTORY' || activeTab === 'ALL') && (
           <section className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#22262E] pb-2">
-              <div className="flex items-center gap-2 font-mono text-xs font-bold text-rose-400">
+              <div className="flex items-center gap-2 font-sans text-xs font-bold text-rose-400">
                 <Bug className="h-4 w-4" />
                 <span>
                   {isId
@@ -736,7 +736,7 @@ export function ProductKnowledgeMonitorHub({
               {/* Left Column: 1-Click Developer Bug Triage Handover */}
               <div className="lg:col-span-5 p-3.5 rounded-[3px] bg-[#111317] border border-[#22262E] space-y-3">
                 <div className="flex items-center justify-between gap-2 border-b border-[#22262E] pb-2">
-                  <div className="font-mono text-xs font-bold text-rose-400 flex items-center gap-1.5">
+                  <div className="font-sans text-xs font-bold text-rose-400 flex items-center gap-1.5">
                     <span>🚨</span>
                     <span>{isId ? 'TRIASE BUG 1-KLIK KE DEVELOPER' : '1-CLICK DEVELOPER BUG HANDOVER'}</span>
                   </div>
@@ -776,7 +776,7 @@ export function ProductKnowledgeMonitorHub({
                                   `Tiket Bug ${bug.bugId} (${bug.moduleName})`
                                 )
                               }
-                              className="shrink-0 h-6 px-2 rounded-[2px] bg-[#2563EB] hover:bg-blue-500 text-white font-mono text-[11px] font-semibold flex items-center gap-1 cursor-pointer transition-colors"
+                              className="shrink-0 h-6 px-2 rounded-[2px] bg-[#2563EB] hover:bg-blue-500 text-white font-sans text-xs font-semibold flex items-center gap-1 cursor-pointer transition-colors"
                             >
                               <ClipboardCopy className="h-3 w-3" />
                               <span>Copy WA/Slack</span>
@@ -789,8 +789,8 @@ export function ProductKnowledgeMonitorHub({
                           </div>
 
                           <div className="flex items-center justify-between pt-1 border-t border-[#1A1D23]">
-                            <span className="font-mono text-xs text-[#707070] uppercase">Status Tiket:</span>
-                            <div className="flex items-center gap-1 font-mono text-xs">
+                            <span className="font-sans text-xs text-[#707070] uppercase">Status Tiket:</span>
+                            <div className="flex items-center gap-1 font-sans text-xs">
                               {(['OPEN', 'FIXED', 'VERIFIED'] as IssueStatus[]).map((next) => (
                                 <button
                                   key={next}
@@ -818,7 +818,7 @@ export function ProductKnowledgeMonitorHub({
               <div className="lg:col-span-7 p-3.5 rounded-[3px] bg-[#111317] border border-[#22262E] space-y-3 flex flex-col">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#22262E] pb-2">
                   <div>
-                    <div className="font-mono text-xs font-bold text-blue-400 flex items-center gap-1.5">
+                    <div className="font-sans text-xs font-bold text-blue-400 flex items-center gap-1.5">
                       <span>🧬</span>
                       <span>{isId ? 'PABRIK DATA UJI SINTETIS (ISO 29119-5)' : 'SYNTHETIC TEST DATA FACTORY (ISO 29119-5)'}</span>
                     </div>
@@ -853,7 +853,7 @@ export function ProductKnowledgeMonitorHub({
                             `Payload Positif (${syntheticBundle.moduleName})`
                           )
                         }
-                        className="h-7 px-2.5 rounded-[3px] bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-500/50 text-emerald-200 font-mono text-xs font-semibold flex items-center gap-1 cursor-pointer transition-colors"
+                        className="h-7 px-2.5 rounded-[3px] bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-500/50 text-emerald-200 font-sans text-xs font-semibold flex items-center gap-1 cursor-pointer transition-colors"
                       >
                         <ClipboardCopy className="h-3 w-3" />
                         <span>Copy JSON Valid (Positive)</span>
@@ -867,7 +867,7 @@ export function ProductKnowledgeMonitorHub({
                             `Payload Batas 3-Titik BVA (${syntheticBundle.moduleName})`
                           )
                         }
-                        className="h-7 px-2.5 rounded-[3px] bg-blue-950/80 hover:bg-blue-900 border border-blue-500/50 text-blue-200 font-mono text-xs font-semibold flex items-center gap-1 cursor-pointer transition-colors"
+                        className="h-7 px-2.5 rounded-[3px] bg-blue-950/80 hover:bg-blue-900 border border-blue-500/50 text-blue-200 font-sans text-xs font-semibold flex items-center gap-1 cursor-pointer transition-colors"
                       >
                         <ClipboardCopy className="h-3 w-3" />
                         <span>Copy Boundary (N-1, N, N+1)</span>
@@ -881,7 +881,7 @@ export function ProductKnowledgeMonitorHub({
                             `Payload Negatif & Injeksi (${syntheticBundle.moduleName})`
                           )
                         }
-                        className="h-7 px-2.5 rounded-[3px] bg-amber-950/80 hover:bg-amber-900 border border-amber-500/50 text-amber-200 font-mono text-xs font-semibold flex items-center gap-1 cursor-pointer transition-colors"
+                        className="h-7 px-2.5 rounded-[3px] bg-amber-950/80 hover:bg-amber-900 border border-amber-500/50 text-amber-200 font-sans text-xs font-semibold flex items-center gap-1 cursor-pointer transition-colors"
                       >
                         <ClipboardCopy className="h-3 w-3" />
                         <span>Copy Negative & Injection</span>
@@ -892,7 +892,7 @@ export function ProductKnowledgeMonitorHub({
                         onClick={() =>
                           copyToClipboard(syntheticBundle.csvReadyRows, `CSV Data Uji (${syntheticBundle.moduleName})`)
                         }
-                        className="h-7 px-2.5 rounded-[3px] bg-[#16191F] hover:bg-[#22262E] border border-[#22262E] text-[#EDEDED] font-mono text-xs font-semibold flex items-center gap-1 cursor-pointer transition-colors"
+                        className="h-7 px-2.5 rounded-[3px] bg-[#16191F] hover:bg-[#22262E] border border-[#22262E] text-[#EDEDED] font-sans text-xs font-semibold flex items-center gap-1 cursor-pointer transition-colors"
                       >
                         <Database className="h-3 w-3" />
                         <span>Copy CSV Runner</span>
@@ -923,7 +923,7 @@ export function ProductKnowledgeMonitorHub({
             {/* Module Health Cards & Operational Status */}
             <div className="border border-[#22262E] rounded-[3px] bg-[#111317] p-3.5 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#22262E] pb-2">
-                <div className="flex items-center gap-2 font-mono text-xs font-bold text-rose-400">
+                <div className="flex items-center gap-2 font-sans text-xs font-bold text-rose-400">
                   <Activity className="h-3.5 w-3.5" />
                   <span>{isId ? 'KESEHATAN MODUL & STATUS OPERASIONAL' : 'MODULE HEALTH & OPERATIONAL STATUS'}</span>
                 </div>
@@ -979,20 +979,20 @@ export function ProductKnowledgeMonitorHub({
 
             {/* Issue Lifecycle: New vs Open vs Resolved */}
             <div className="border border-[#22262E] rounded-[3px] bg-[#111317] p-3.5 space-y-3">
-              <div className="flex items-center gap-2 font-mono text-xs font-bold text-blue-400 border-b border-[#22262E] pb-2">
+              <div className="flex items-center gap-2 font-sans text-xs font-bold text-blue-400 border-b border-[#22262E] pb-2">
                 <RefreshCw className="h-3.5 w-3.5" />
                 <span>{isId ? 'SIKLUS ISU: BARU vs TERBUKA vs SELESAI' : 'ISSUE LIFECYCLE: NEW vs OPEN vs RESOLVED'}</span>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                 <div className="border border-[#22262E] rounded-[3px] bg-[#0B0C0E] p-3 space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="font-mono text-xs font-bold text-[#F87171] uppercase">
+                    <span className="font-sans text-xs font-bold text-[#F87171] uppercase">
                       {isId ? 'Baru Terdeteksi' : 'Newly Detected'}
                     </span>
                     <StatusBadge text={String(board.issueLifecycleTracker.newIssuesDetected.length)} tone={statusTone.ERROR} />
                   </div>
                   {board.issueLifecycleTracker.newIssuesDetected.length === 0 ? (
-                    <p className="font-mono text-xs text-[#707070]">{isId ? 'Tidak ada isu baru.' : 'No new issues.'}</p>
+                    <p className="font-sans text-xs text-[#707070]">{isId ? 'Tidak ada isu baru.' : 'No new issues.'}</p>
                   ) : (
                     board.issueLifecycleTracker.newIssuesDetected.map((issue) => (
                       <p key={issue} className="font-sans text-xs text-[#A1A1A1] flex gap-2">
@@ -1005,18 +1005,18 @@ export function ProductKnowledgeMonitorHub({
 
                 <div className="border border-[#22262E] rounded-[3px] bg-[#0B0C0E] p-3 space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="font-mono text-xs font-bold text-amber-300 uppercase">
+                    <span className="font-sans text-xs font-bold text-amber-300 uppercase">
                       {isId ? 'Terbuka / Berlanjut' : 'Persisting Open'}
                     </span>
                     <StatusBadge text={String(board.issueLifecycleTracker.persistingOpenIssues.length)} tone={statusTone.WARNING} />
                   </div>
                   {board.issueLifecycleTracker.persistingOpenIssues.length === 0 ? (
-                    <p className="font-mono text-xs text-[#707070]">{isId ? 'Tidak ada tiket terbuka.' : 'No open tickets.'}</p>
+                    <p className="font-sans text-xs text-[#707070]">{isId ? 'Tidak ada tiket terbuka.' : 'No open tickets.'}</p>
                   ) : (
                     board.issueLifecycleTracker.persistingOpenIssues.map((bug) => (
                       <div key={bug.bugId} className="font-sans text-xs text-[#A1A1A1] border-b border-[#1A1D23] pb-1.5 last:border-0">
-                        <div className="font-mono font-bold text-[#EDEDED]">{bug.bugId} · {bug.moduleName}</div>
-                        <div className="text-[11px] text-[#707070] truncate">{bug.title}</div>
+                        <div className="font-sans font-bold text-[#EDEDED]"><span className="font-mono">{bug.bugId}</span> · {bug.moduleName}</div>
+                        <div className="text-xs text-[#707070] truncate">{bug.title}</div>
                       </div>
                     ))
                   )}
@@ -1024,13 +1024,13 @@ export function ProductKnowledgeMonitorHub({
 
                 <div className="border border-[#22262E] rounded-[3px] bg-[#0B0C0E] p-3 space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="font-mono text-xs font-bold text-emerald-400 uppercase">
+                    <span className="font-sans text-xs font-bold text-emerald-400 uppercase">
                       {isId ? 'Selesai Sejak Scan Lalu' : 'Resolved Since Last Scan'}
                     </span>
                     <StatusBadge text={String(board.issueLifecycleTracker.resolvedIssuesSinceLastScan.length)} tone={statusTone.NORMAL} />
                   </div>
                   {board.issueLifecycleTracker.resolvedIssuesSinceLastScan.length === 0 ? (
-                    <p className="font-mono text-xs text-[#707070]">
+                    <p className="font-sans text-xs text-[#707070]">
                       {isId ? 'Belum ada isu yang terverifikasi selesai.' : 'No issues verified as resolved yet.'}
                     </p>
                   ) : (
@@ -1053,7 +1053,7 @@ export function ProductKnowledgeMonitorHub({
         {(activeTab === 'EXECUTIVE_SRE' || activeTab === 'ALL') && (
           <section className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#22262E] pb-2">
-              <div className="flex items-center gap-2 font-mono text-xs font-bold text-blue-400">
+              <div className="flex items-center gap-2 font-sans text-xs font-bold text-blue-400">
                 <ShieldCheck className="h-4 w-4" />
                 <span>
                   {isId
@@ -1115,7 +1115,7 @@ export function ProductKnowledgeMonitorHub({
 
             {/* 6 SRE Gates Compact Grid */}
             <div className="border border-[#22262E] rounded-[3px] bg-[#111317] p-3.5 space-y-3">
-              <div className="text-xs font-mono font-bold text-[#EDEDED] border-b border-[#22262E] pb-2">
+              <div className="text-xs font-sans font-bold text-[#EDEDED] border-b border-[#22262E] pb-2">
                 🛡️ {isId ? '6 GERBANG KELAYAKAN SRE PRODUCTION READINESS REVIEW (PRR)' : '6 SRE PRODUCTION READINESS REVIEW GATES'}
               </div>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -1138,7 +1138,7 @@ export function ProductKnowledgeMonitorHub({
             {/* 1-Click Management Briefing */}
             <div className="border border-[#22262E] rounded-[3px] bg-[#111317] p-3.5 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#22262E] pb-2">
-                <div className="flex items-center gap-2 font-mono text-xs font-bold text-[#60A5FA]">
+                <div className="flex items-center gap-2 font-sans text-xs font-bold text-[#60A5FA]">
                   <ClipboardCopy className="h-3.5 w-3.5" />
                   <span>{isId ? 'LAPORAN RINGKAS MANAJEMEN (SIAP KIRIM WA / EMAIL)' : 'EXECUTIVE MANAGEMENT BRIEFING (READY TO SEND)'}</span>
                 </div>
@@ -1150,7 +1150,7 @@ export function ProductKnowledgeMonitorHub({
                       isId ? 'Laporan Manajemen Direksi' : 'Management Briefing'
                     )
                   }
-                  className="h-7 px-3 bg-[#2563EB] hover:bg-blue-500 text-white font-mono text-xs font-bold rounded-[3px] cursor-pointer flex items-center gap-1.5 transition-colors shadow-sm"
+                  className="h-7 px-3 bg-[#2563EB] hover:bg-blue-500 text-white font-sans text-xs font-bold rounded-[3px] cursor-pointer flex items-center gap-1.5 transition-colors shadow-sm"
                 >
                   <ClipboardCopy className="h-3.5 w-3.5" />
                   <span>{isId ? 'Copy Teks Laporan Manajemen' : 'Copy Briefing Text'}</span>
@@ -1160,7 +1160,7 @@ export function ProductKnowledgeMonitorHub({
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 {briefing.cards.map((card) => (
                   <article key={card.headingId} className="border border-[#22262E] rounded-[3px] bg-[#0B0C0E] p-3 space-y-2">
-                    <h3 className="font-mono text-xs font-bold text-blue-300">{isId ? card.headingId : card.headingEn}</h3>
+                    <h3 className="font-sans text-xs font-bold text-blue-300">{isId ? card.headingId : card.headingEn}</h3>
                     <pre className="whitespace-pre-wrap font-sans text-xs leading-relaxed text-[#A1A1A1]">
                       {isId ? card.bodyId : card.bodyEn}
                     </pre>
@@ -1169,7 +1169,7 @@ export function ProductKnowledgeMonitorHub({
               </div>
 
               <div className="border border-[#22262E] rounded-[3px] bg-[#0B0C0E] p-3 space-y-2">
-                <div className="font-mono text-[11px] uppercase text-[#707070]">
+                <div className="font-sans text-xs uppercase text-[#707070]">
                   {isId ? 'Pratinjau Memo Lengkap (WhatsApp / Email / Board Meeting):' : 'Full Memo Preview (WhatsApp / Email / Board Meeting):'}
                 </div>
                 <pre className="max-h-[220px] overflow-auto whitespace-pre-wrap font-mono text-xs leading-relaxed text-[#EDEDED] p-2 rounded-[2px] bg-[#111317] border border-[#22262E]">

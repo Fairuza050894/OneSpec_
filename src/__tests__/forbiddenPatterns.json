@@ -106,6 +106,30 @@
       "allowedFiles": [
         "src/types/provenance.ts"
       ]
+    },
+    {
+      "id": "NO_SYNTHETIC_MODULE_ENTITY",
+      "description": "Prohibits synthetic fallback entity names like Module${n}Entity",
+      "pattern": "Module\\$\\{[^}]+\\}Entity",
+      "flags": "g",
+      "allowedFiles": []
+    },
+    {
+      "id": "NO_UI_COVERAGE_FLOOR_04",
+      "description": "Prohibits artificial Math.max(0.4, controlRatio) UI coverage floor",
+      "pattern": "Math\\.max\\(\\s*0\\.4\\s*,",
+      "flags": "g",
+      "allowedFiles": []
+    },
+    {
+      "id": "NO_GLOBAL_PROJECTS_ZERO_VISUAL_PARITY",
+      "description": "Prohibits comparing visual parity against projects[0] instead of active projectId",
+      "pattern": "projects\\[\\s*0\\s*\\]",
+      "flags": "g",
+      "scopedPaths": [
+        "src/services/liveMultiToolExecutorService.ts"
+      ],
+      "allowedFiles": []
     }
   ]
 }

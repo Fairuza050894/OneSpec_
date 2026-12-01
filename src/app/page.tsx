@@ -146,7 +146,7 @@ const CamundaBpmnViewer = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="w-full h-full flex items-center justify-center font-mono text-[12px] text-[#94A3B8] bg-[#0E1015]">
+      <div className="w-full h-full flex items-center justify-center font-sans text-[12px] text-[#94A3B8] bg-[#0E1015]">
         Initializing BPMN 2.0 Engine &amp; bpmn-js Canvas...
       </div>
     ),
@@ -159,7 +159,7 @@ const DatabaseErdCanvas = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="w-full h-full flex items-center justify-center font-mono text-[12px] text-[#94A3B8] bg-[#0E1015]">
+      <div className="w-full h-full flex items-center justify-center font-sans text-[12px] text-[#94A3B8] bg-[#0E1015]">
         Loading @xyflow/react &amp; elkjs ERD canvas...
       </div>
     ),
@@ -170,7 +170,7 @@ const DatabaseErdCanvas = dynamic(
 const MonacoEditor = dynamic(() => import('@monaco-editor/react'), {
   ssr: false,
   loading: () => (
-    <div className="w-full h-full flex items-center justify-center font-mono text-[12px] text-[#94A3B8] bg-[#0E1015]">
+    <div className="w-full h-full flex items-center justify-center font-sans text-[12px] text-[#94A3B8] bg-[#0E1015]">
       Loading Monaco Editor engine...
     </div>
   ),
@@ -2160,7 +2160,7 @@ Attendees: Head of Product, Lead QA Architect, Senior Backend Engineer, Security
         <div
           role="alert"
           aria-live="polite"
-          className="w-full bg-amber-500/15 border-b border-amber-500/35 px-4 py-2.5 flex items-center justify-between text-xs font-mono text-amber-200 shrink-0 z-30 shadow-md"
+          className="w-full bg-amber-500/15 border-b border-amber-500/35 px-4 py-2.5 flex items-center justify-between text-xs font-sans text-amber-200 shrink-0 z-30 shadow-md"
         >
           <div className="flex items-center gap-2.5">
             <AlertTriangle className="h-4 w-4 text-amber-400 shrink-0" />
@@ -2469,7 +2469,7 @@ Attendees: Head of Product, Lead QA Architect, Senior Backend Engineer, Security
                   <h1 className="text-[18px] font-bold text-[#EDEDED] tracking-tight">
                     {copy.step06.title}
                   </h1>
-                  <p className="text-[12px] text-[#94A3B8] font-mono mt-0.5">
+                  <p className="text-[12px] text-[#94A3B8] font-sans mt-0.5">
                     {copy.step06.subtitle}
                   </p>
                 </div>
@@ -2480,7 +2480,7 @@ Attendees: Head of Product, Lead QA Architect, Senior Backend Engineer, Security
                       <span className="badge-tag px-2 py-0.5 bg-[#707070]/15 text-[#A1A1A1] border border-[#707070] text-xs font-bold tabular-nums">
                         {auditResult.summary.baselineMatchCount ?? auditResult.summary.totalAudited} BASELINE
                       </span>
-                      <span className="badge-tag px-2 py-0.5 bg-[#707070]/10 text-[#94A3B8] border border-[#707070]/40 text-xs font-mono">
+                      <span className="badge-tag px-2 py-0.5 bg-[#707070]/10 text-[#94A3B8] border border-[#707070]/40 text-xs font-sans">
                         Kepatuhan: N/A — tidak ada baseline requirement
                       </span>
                     </>
@@ -2550,7 +2550,7 @@ Attendees: Head of Product, Lead QA Architect, Senior Backend Engineer, Security
                       <ShieldCheck className="h-4 w-4 text-[#10B981] shrink-0" />
                       <span>{copy.step08.title}</span>
                     </h1>
-                    <span className="badge-tag px-1.5 py-0.5 bg-[#059669]/20 text-[#10B981] font-mono text-xs font-bold whitespace-nowrap shrink-0">
+                    <span className="badge-tag px-1.5 py-0.5 bg-[#059669]/20 text-[#10B981] font-sans text-xs font-bold whitespace-nowrap shrink-0">
                       ISO/IEC 27001 · ISO 31000 · SOC 2
                     </span>
                   </div>
@@ -2558,18 +2558,18 @@ Attendees: Head of Product, Lead QA Architect, Senior Backend Engineer, Security
                     <a
                       href={`/api/sdlc/automation-bundle?format=git-patch${activeVaultProjectId ? `&projectId=${activeVaultProjectId}` : ''}`}
                       download={`${(compiledSdlcState?.appName || 'onespec').toLowerCase().replace(/[^a-z0-9]+/g, '-')}-contoh-patch-ilustratif.patch`}
-                      className="px-2.5 py-1 rounded text-xs font-mono font-semibold bg-emerald-950/80 text-emerald-300 border border-emerald-700/60 hover:bg-emerald-900/80 transition flex items-center gap-1"
+                      className="px-2.5 py-1 rounded text-xs font-sans font-semibold bg-emerald-950/80 text-emerald-300 border border-emerald-700/60 hover:bg-emerald-900/80 transition flex items-center gap-1"
                       title="Contoh Patch (ilustratif, tidak untuk diterapkan)"
                     >
                       <span>🩹</span>
                       <span>Contoh Patch (ilustratif)</span>
                     </a>
-                    <div className="text-xs font-mono text-[#94A3B8] hidden 2xl:inline whitespace-nowrap">
+                    <div className="text-xs font-sans text-[#94A3B8] hidden 2xl:inline whitespace-nowrap">
                       {copy.step08.subtitle}
                     </div>
                   </div>
                 </div>
-                <div className="flex items-center bg-[#111317] border border-[#22262E] p-0.5 rounded-[3px] gap-1 text-xs font-mono self-start overflow-x-auto">
+                <div className="flex items-center bg-[#111317] border border-[#22262E] p-0.5 rounded-[3px] gap-1 text-xs font-sans self-start overflow-x-auto">
                   <button
                     onClick={() => setStep8SubTab('REGULATORY_BINDER')}
                     className={`px-3 py-1 rounded-[2px] transition-colors cursor-pointer whitespace-nowrap ${
@@ -2642,7 +2642,7 @@ Attendees: Head of Product, Lead QA Architect, Senior Backend Engineer, Security
                   <h1 className="text-[17px] font-bold text-[#EDEDED] tracking-tight truncate">
                     {copy.step09.title}
                   </h1>
-                  <span className="badge-tag px-1.5 py-0.5 bg-[#EF4444]/15 text-[#EF4444] font-mono text-xs font-bold whitespace-nowrap shrink-0">
+                  <span className="badge-tag px-1.5 py-0.5 bg-[#EF4444]/15 text-[#EF4444] font-sans text-xs font-bold whitespace-nowrap shrink-0">
                     OWASP ASVS v4.0 · ISO 27001
                   </span>
                 </div>
@@ -2650,13 +2650,13 @@ Attendees: Head of Product, Lead QA Architect, Senior Backend Engineer, Security
                   <a
                     href={`/api/sdlc/automation-bundle?format=git-patch${activeVaultProjectId ? `&projectId=${activeVaultProjectId}` : ''}`}
                     download={`${(compiledSdlcState?.appName || 'onespec').toLowerCase().replace(/[^a-z0-9]+/g, '-')}-contoh-patch-ilustratif.patch`}
-                    className="px-2.5 py-1 rounded text-xs font-mono font-semibold bg-emerald-950/80 text-emerald-300 border border-emerald-700/60 hover:bg-emerald-900/80 transition flex items-center gap-1"
+                    className="px-2.5 py-1 rounded text-xs font-sans font-semibold bg-emerald-950/80 text-emerald-300 border border-emerald-700/60 hover:bg-emerald-900/80 transition flex items-center gap-1"
                     title="Contoh Patch (ilustratif, tidak untuk diterapkan)"
                   >
                     <span>🩹</span>
                     <span>Contoh Patch (ilustratif)</span>
                   </a>
-                  <p className="text-xs text-[#94A3B8] font-mono truncate hidden xl:inline">{copy.step09.subtitle}</p>
+                  <p className="text-xs text-[#94A3B8] font-sans truncate hidden xl:inline">{copy.step09.subtitle}</p>
                 </div>
               </div>
               <OwaspDastWorkbench
@@ -2681,11 +2681,11 @@ Attendees: Head of Product, Lead QA Architect, Senior Backend Engineer, Security
                   <h1 className="text-[17px] font-bold text-[#EDEDED] tracking-tight truncate">
                     {copy.step10.title}
                   </h1>
-                  <span className="badge-tag px-1.5 py-0.5 bg-[#059669]/20 text-[#10B981] font-mono text-xs font-bold whitespace-nowrap shrink-0">
+                  <span className="badge-tag px-1.5 py-0.5 bg-[#059669]/20 text-[#10B981] font-sans text-xs font-bold whitespace-nowrap shrink-0">
                     ISO/IEC 29119-2 · SMT-LIB v2
                   </span>
                 </div>
-                <p className="text-xs text-[#94A3B8] font-mono truncate">{copy.step10.subtitle}</p>
+                <p className="text-xs text-[#94A3B8] font-sans truncate">{copy.step10.subtitle}</p>
               </div>
               <SmtFormalVerifierWorkbench
                 appName={effectiveTargetAppName}
@@ -2710,11 +2710,11 @@ Attendees: Head of Product, Lead QA Architect, Senior Backend Engineer, Security
                   <h1 className="text-[17px] font-bold text-[#EDEDED] tracking-tight truncate">
                     {copy.step11.title}
                   </h1>
-                  <span className="badge-tag px-1.5 py-0.5 bg-[#2563EB]/20 text-[#3B82F6] font-mono text-xs font-bold whitespace-nowrap shrink-0">
+                  <span className="badge-tag px-1.5 py-0.5 bg-[#2563EB]/20 text-[#3B82F6] font-sans text-xs font-bold whitespace-nowrap shrink-0">
                     ISO/IEC/IEEE 42010 ARB
                   </span>
                 </div>
-                <p className="text-xs text-[#94A3B8] font-mono truncate">{copy.step11.subtitle}</p>
+                <p className="text-xs text-[#94A3B8] font-sans truncate">{copy.step11.subtitle}</p>
               </div>
               <DelphiConsensusWorkbench
                 appName={effectiveTargetAppName}

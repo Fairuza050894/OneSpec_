@@ -34,7 +34,7 @@ import { useStudioLocale } from '@/lib/i18n';
 const MonacoEditor = dynamic(() => import('@monaco-editor/react'), {
   ssr: false,
   loading: () => (
-    <div className="h-full flex items-center justify-center font-mono text-[11px] text-[#707070] bg-[#0E1015]">
+    <div className="h-full flex items-center justify-center font-sans text-[11px] text-[#707070] bg-[#0E1015]">
       Loading Monaco Risk Audit Report...
     </div>
   ),
@@ -144,7 +144,7 @@ export function IsoRiskAuditWorkbench({
   return (
     <div className="w-full h-full flex flex-col bg-[#0B0C0E] border border-[#22262E] rounded-[4px] overflow-hidden min-h-0">
       {/* Top Header Toolbar */}
-      <div className="h-[40px] min-h-[40px] bg-[#16191F] border-b border-[#22262E] px-4 flex items-center justify-between text-[11px] font-mono shrink-0 select-none">
+      <div className="h-[40px] min-h-[40px] bg-[#16191F] border-b border-[#22262E] px-4 flex items-center justify-between text-[11px] font-sans shrink-0 select-none">
         <div className="flex items-center gap-2.5 truncate">
           <ShieldAlert className="h-4 w-4 text-[#F97316] shrink-0" />
           <span className="text-[#EDEDED] font-bold uppercase tracking-wide truncate">
@@ -160,7 +160,7 @@ export function IsoRiskAuditWorkbench({
 
         {/* Sub-View Switchers */}
         <div className="flex items-center gap-2 shrink-0">
-          <div className="flex items-center bg-[#0B0C0E] border border-[#22262E] p-0.5 rounded-[3px] text-[11px] font-mono">
+          <div className="flex items-center bg-[#0B0C0E] border border-[#22262E] p-0.5 rounded-[3px] text-[11px] font-sans">
             <button
               onClick={() => {
                 setActiveSubTab('HEATMAP_REGISTER');
@@ -208,7 +208,7 @@ export function IsoRiskAuditWorkbench({
 
           <button
             onClick={handleDownloadMarkdown}
-            className="px-2.5 py-1 bg-[#22262E] hover:bg-[#2A2E39] text-[#EDEDED] font-mono text-[11px] rounded-[2px] transition-colors cursor-pointer flex items-center gap-1.5"
+            className="px-2.5 py-1 bg-[#22262E] hover:bg-[#2A2E39] text-[#EDEDED] font-sans text-[11px] rounded-[2px] transition-colors cursor-pointer flex items-center gap-1.5"
           >
             <Download className="h-3.5 w-3.5 text-[#3B82F6]" />
             <span>{copy.step08.exportBinder}</span>
@@ -219,45 +219,45 @@ export function IsoRiskAuditWorkbench({
       {/* Main Content Area */}
       <div className="flex-1 overflow-y-auto p-4 space-y-4 min-h-0">
         {/* Top KPI Metrics Strip */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 shrink-0 font-mono text-[11px]">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 shrink-0 font-sans text-[11px]">
           <div className="p-3 bg-[#111317] border border-[#22262E] rounded-[3px] flex flex-col justify-between">
             <span className="text-xs text-[#707070] uppercase font-bold">Inherent Risk</span>
-            <span className="text-[18px] font-bold text-[#F97316] tabular-nums">
+            <span className="text-[18px] font-bold text-[#F97316] font-mono tabular-nums">
               {assessment.overallInherentRiskScore} <span className="text-[11px] text-[#707070]">/ 25</span>
             </span>
             <span className="text-xs text-[#A1A1A1]">Unmitigated Index</span>
           </div>
           <div className="p-3 bg-[#111317] border border-[#22262E] rounded-[3px] flex flex-col justify-between">
             <span className="text-xs text-[#707070] uppercase font-bold">Residual Risk</span>
-            <span className="text-[18px] font-bold text-[#10B981] tabular-nums">
+            <span className="text-[18px] font-bold text-[#10B981] font-mono tabular-nums">
               {assessment.overallResidualRiskScore} <span className="text-[11px] text-[#707070]">/ 25</span>
             </span>
             <span className="text-xs text-[#10B981]">Post-Mitigation</span>
           </div>
           <div className="p-3 bg-[#111317] border border-[#22262E] rounded-[3px] flex flex-col justify-between">
             <span className="text-xs text-[#707070] uppercase font-bold">Extreme Risks</span>
-            <span className="text-[18px] font-bold text-[#EF4444] tabular-nums">
+            <span className="text-[18px] font-bold text-[#EF4444] font-mono tabular-nums">
               {assessment.extremeCount}
             </span>
             <span className="text-xs text-[#A1A1A1]">Score &gt;= 15</span>
           </div>
           <div className="p-3 bg-[#111317] border border-[#22262E] rounded-[3px] flex flex-col justify-between">
             <span className="text-xs text-[#707070] uppercase font-bold">High Risks</span>
-            <span className="text-[18px] font-bold text-[#F97316] tabular-nums">
+            <span className="text-[18px] font-bold text-[#F97316] font-mono tabular-nums">
               {assessment.highCount}
             </span>
             <span className="text-xs text-[#A1A1A1]">Score 10 - 14</span>
           </div>
           <div className="p-3 bg-[#111317] border border-[#22262E] rounded-[3px] flex flex-col justify-between">
             <span className="text-xs text-[#707070] uppercase font-bold">SOC 2 Score</span>
-            <span className="text-[18px] font-bold text-[#3B82F6] tabular-nums">
+            <span className="text-[18px] font-bold text-[#3B82F6] font-mono tabular-nums">
               {assessment.soc2ComplianceScore}%
             </span>
             <span className="text-xs text-[#A1A1A1]">Active Controls</span>
           </div>
           <div className="p-3 bg-[#111317] border border-[#22262E] rounded-[3px] flex flex-col justify-between">
             <span className="text-xs text-[#707070] uppercase font-bold">Merkle Leaves</span>
-            <span className="text-[18px] font-bold text-[#EDEDED] tabular-nums">
+            <span className="text-[18px] font-bold text-[#EDEDED] font-mono tabular-nums">
               {assessment.merkleVault.totalLeaves}
             </span>
             <span className="text-xs text-[#10B981]">Sealed Evidence</span>
@@ -268,7 +268,7 @@ export function IsoRiskAuditWorkbench({
          * SUB-VIEW 1: 5x5 HEATMAP & REGISTER
          * ========================================================================= */}
         {activeSubTab === 'HEATMAP_REGISTER' && (
-          <div className="space-y-4 font-mono text-[11px]">
+          <div className="space-y-4 font-sans text-[11px]">
             {/* Heatmap & Filter Strip */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
               {/* 5x5 Matrix Heatmap Card (col-span-5) */}
@@ -492,7 +492,7 @@ export function IsoRiskAuditWorkbench({
          * SUB-VIEW 2: SOC 2 TELEMETRY
          * ========================================================================= */}
         {activeSubTab === 'SOC2_TELEMETRY' && (
-          <div className="space-y-4 font-mono text-[11px]">
+          <div className="space-y-4 font-sans text-[11px]">
             <div className="p-4 bg-[#111317] border border-[#22262E] rounded-[3px] space-y-2">
               <div className="flex items-center justify-between pb-1 border-b border-[#22262E]">
                 <div className="flex items-center gap-2">
@@ -551,7 +551,7 @@ export function IsoRiskAuditWorkbench({
          * SUB-VIEW 3: MERKLE TREE EXPLORER
          * ========================================================================= */}
         {activeSubTab === 'MERKLE_EXPLORER' && (
-          <div className="space-y-4 font-mono text-[11px]">
+          <div className="space-y-4 font-sans text-[11px]">
             {/* Merkle Root Header Card */}
             <div className="p-4 bg-[#111317] border border-[#22262E] rounded-[3px] space-y-3">
               <div className="flex items-center justify-between pb-2 border-b border-[#22262E]">
@@ -626,7 +626,7 @@ export function IsoRiskAuditWorkbench({
          * ========================================================================= */}
         {activeSubTab === 'REPORT' && (
           <div className="bg-[#111317] border border-[#22262E] rounded-[3px] flex flex-col overflow-hidden min-h-0">
-            <div className="h-[38px] bg-[#16191F] border-b border-[#22262E] px-4 flex items-center justify-between text-[11px] font-mono shrink-0 select-none">
+            <div className="h-[38px] bg-[#16191F] border-b border-[#22262E] px-4 flex items-center justify-between text-[11px] font-sans shrink-0 select-none">
               <span className="font-bold text-[#EDEDED]">
                 ISO31000_SOC2_AUDIT_{(appName || 'APP').replace(/[^a-zA-Z0-9]/g, '_')}.md
               </span>

@@ -112,12 +112,14 @@ test('V3-18: Injecting any forbidden pattern causes scanner to FAIL (regression 
   try {
     fs.mkdirSync(path.join(tmpDir, 'src/services/testing'), { recursive: true });
     fs.mkdirSync(path.join(tmpDir, 'src/components'), { recursive: true });
+    fs.mkdirSync(path.join(tmpDir, 'src/lib'), { recursive: true });
 
     fs.writeFileSync(
       path.join(tmpDir, 'src/services/badService.ts'),
       [
         "export const id = Math.random().toString(36);",
         "export const table = `${appName}Records`;",
+        "export const entity = `Module${idx + 1}Entity`;",
         "export const idx = 'idx_records_lookup';",
         "export const loc = 'handler.ts:88';",
         "export const rule = 'Integritas Transaksi 100%';",
@@ -131,6 +133,16 @@ test('V3-18: Injecting any forbidden pattern causes scanner to FAIL (regression 
     );
 
     fs.writeFileSync(
+      path.join(tmpDir, 'src/lib/badCoverage.ts'),
+      'export const ratio = Math.max(0.4, controlRatio);\n'
+    );
+
+    fs.writeFileSync(
+      path.join(tmpDir, 'src/services/liveMultiToolExecutorService.ts'),
+      'export const fallbackProj = projects[0];\n'
+    );
+
+    fs.writeFileSync(
       path.join(tmpDir, 'src/services/testing/playwrightRealRunner.ts'),
       "export const tpl = `await expect(locator).toBeVisible().catch(() => {});`;\n"
     );
@@ -141,6 +153,9 @@ test('V3-18: Injecting any forbidden pattern causes scanner to FAIL (regression 
     const expectedRules = [
       'NO_MATH_RANDOM',
       'NO_SYNTHETIC_RECORDS_TABLE',
+      'NO_SYNTHETIC_MODULE_ENTITY',
+      'NO_UI_COVERAGE_FLOOR_04',
+      'NO_GLOBAL_PROJECTS_ZERO_VISUAL_PARITY',
       'NO_FAKE_SQL_INDEX',
       'NO_FAKE_HANDLER_LINE',
       'NO_FAKE_TRANSACTION_INTEGRITY_100',
@@ -159,4 +174,224 @@ test('V3-18: Injecting any forbidden pattern causes scanner to FAIL (regression 
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
+});
+
+test('V4-P0: Permanent source guards block Module${n}Entity, Math.max(0.4,), and projects[0] visual fallback', () => {
+  const compilerSrc = fs.readFileSync(path.join(process.cwd(), 'src/services/sdlcCompiler.ts'), 'utf8');
+  assert.equal(
+    /Module\$\{[^}]+\}Entity/.test(compilerSrc) || compilerSrc.includes('Module$' + '{'),
+    false,
+    'sdlcCompiler.ts must never contain Module${n}Entity fallback'
+  );
+
+  const coverageSrc = fs.readFileSync(path.join(process.cwd(), 'src/lib/coverageModel.ts'), 'utf8');
+  assert.equal(
+    coverageSrc.includes('Math.max(0.4,'),
+    false,
+    'coverageModel.ts must never floor controlRatio with Math.max(0.4,'
+  );
+
+  const executorSrc = fs.readFileSync(path.join(process.cwd(), 'src/services/liveMultiToolExecutorService.ts'), 'utf8');
+  assert.equal(
+    /projects\[\s*0\s*\]/.test(executorSrc),
+    false,
+    'liveMultiToolExecutorService.ts must never access projects[0] for visual comparison'
+  );
+});
+
+test('V4-P0: sdlcCompiler leaves DB entities empty on pure MoM without DB/HAR evidence and records MISSING_SCHEMA_EVIDENCE', async () => {
+  const { compileGreenfieldFromMoM } = await import('../services/sdlcCompiler');
+  const compiled = compileGreenfieldFromMoM(
+    'Greenfield Logistics Portal',
+    '1. Operator creates shipment manifest and dispatch schedule.\n2. Freight weight must be > 0 kg.'
+  );
+
+  assert.equal(compiled.discoveryResult.databaseTables.length, 0, 'No synthetic DB tables may be fabricated');
+  assert.ok(
+    (compiled.coverageGaps || []).some((gap) => /schema|entitas|entity|database/i.test(gap)),
+    'coverageGaps should document missing DB/HAR schema evidence'
+  );
+  assert.ok(
+    (compiled.traceFindings || []).some((f) => f.type === 'MISSING_SCHEMA_EVIDENCE'),
+    'traceFindings should contain MISSING_SCHEMA_EVIDENCE'
+  );
+});
+
+test('V4-P0: coverageModel reports honest raw UI_SURFACE coverage without 0.4 floor', async () => {
+  const { computeCoverageModel } = await import('../lib/coverageModel');
+  const controls10 = Array.from({ length: 10 }, (_, idx) => ({
+    controlId: `CTL-${idx + 1}`,
+    routePath: '/orders',
+    controlType: 'INPUT',
+    label: `Field ${idx + 1}`,
+    selector: `[name="f_${idx + 1}"]`,
+    apiEndpoint: '/api/orders',
+    dbTarget: 'orders.col',
+  }));
+
+  const zeroTested = computeCoverageModel({
+    compiledState: {
+      appName: 'Coverage Audit App',
+      targetUrl: 'greenfield-mom://coverage-0',
+      discoveredFeatureModules: [
+        { moduleId: 'MOD-01', moduleName: 'Orders', routePath: '/orders', subTabsCatalog: [], formsAndModals: [], inputs: [] },
+      ],
+      discoveryResult: {
+        mode: 'MODE_C_STAGING',
+        targetUrl: 'greenfield-mom://coverage-0',
+        apis: [],
+        apiEndpoints: [],
+        databaseTables: [],
+        domTraceability: controls10,
+      },
+    } as any,
+  });
+  const uiZero = zeroTested.layers.find((l) => l.layer === 'UI_SURFACE');
+  assert.ok(uiZero);
+  assert.equal(uiZero.verified, 0, '0/10 tested UI controls must report 0 verified ratio');
+
+  const twoOfTenTested = computeCoverageModel({
+    compiledState: {
+      appName: 'Coverage Audit App',
+      targetUrl: 'greenfield-mom://coverage-2',
+      discoveredFeatureModules: [
+        {
+          moduleId: 'MOD-01',
+          moduleName: 'Orders',
+          routePath: '/orders',
+          subTabsCatalog: [{ id: 't1', label: 'Tab 1' }, { id: 't2', label: 'Tab 2' }],
+          formsAndModals: [],
+          inputs: [],
+        },
+      ],
+      discoveryResult: {
+        mode: 'MODE_C_STAGING',
+        targetUrl: 'greenfield-mom://coverage-2',
+        apis: [],
+        apiEndpoints: [],
+        databaseTables: [],
+        domTraceability: controls10,
+      },
+    } as any,
+  });
+  const uiTwo = twoOfTenTested.layers.find((l) => l.layer === 'UI_SURFACE');
+  assert.ok(uiTwo);
+  assert.equal(uiTwo.verified, 0.2, '2/10 tested UI controls must report raw 0.2 instead of 0.4 floor');
+});
+
+test('V4-P0: liveMultiToolExecutorService scopes visual parity to active projectId with NOT_RUN fallback and real pixel diff', async () => {
+  const sharp = (await import('sharp')).default;
+  const { liveMultiToolExecutorService } = await import('../services/liveMultiToolExecutorService');
+  const { compileGreenfieldFromMoM } = await import('../services/sdlcCompiler');
+
+  const greenfield = compileGreenfieldFromMoM('Visual Parity Isolation Check', '1. Operator opens dashboard.');
+  const noBaselineState = {
+    ...greenfield,
+    projectId: 'v4-isolated-project-no-baseline',
+  };
+
+  const notRunReport = await liveMultiToolExecutorService.executeInAppMultiToolSuite(
+    noBaselineState as any,
+    'v4-isolated-project-no-baseline'
+  );
+  assert.equal(notRunReport.engine3VisualDomDiff.status, 'NOT_RUN');
+  assert.equal(notRunReport.engine3VisualDomDiff.provenance, 'NOT_RUN');
+  assert.equal(notRunReport.engine3VisualDomDiff.visualParity, null);
+  assert.equal(notRunReport.engine3VisualDomDiff.visualParityPercent, null);
+  assert.equal(notRunReport.engine3VisualDomDiff.projectId, 'v4-isolated-project-no-baseline');
+
+  // Build 2x2 PNG buffers (4 pixels): 1 pixel changed => 75% parity
+  const baseRaw = Buffer.from([
+    0, 0, 0, 255,
+    0, 0, 0, 255,
+    0, 0, 0, 255,
+    0, 0, 0, 255,
+  ]);
+  const changedRaw = Buffer.from([
+    255, 255, 255, 255,
+    0, 0, 0, 255,
+    0, 0, 0, 255,
+    0, 0, 0, 255,
+  ]);
+  const basePng = await sharp(baseRaw, { raw: { width: 2, height: 2, channels: 4 } }).png().toBuffer();
+  const changedPng = await sharp(changedRaw, { raw: { width: 2, height: 2, channels: 4 } }).png().toBuffer();
+
+  const pixelDiffState = {
+    ...greenfield,
+    projectId: 'v4-pixel-diff-project',
+    discoveredFeatureModules: [
+      {
+        ...(greenfield.discoveredFeatureModules?.[0] || {
+          moduleId: 'MOD-01',
+          moduleName: 'Dashboard',
+          toolbarButtons: [],
+          formInputs: [],
+          tables: [],
+        }),
+        routePath: '/dashboard',
+        screenshotDataUrl: `data:image/png;base64,${changedPng.toString('base64')}`,
+      },
+    ],
+    visualBaselineScreenshots: {
+      '/dashboard': `data:image/png;base64,${basePng.toString('base64')}`,
+    },
+  };
+
+  const measuredReport = await liveMultiToolExecutorService.executeInAppMultiToolSuite(
+    pixelDiffState as any,
+    'v4-pixel-diff-project'
+  );
+  assert.equal(measuredReport.engine3VisualDomDiff.status, 'MEASURED_PIXEL_DIFF');
+  assert.equal(measuredReport.engine3VisualDomDiff.provenance, 'MEASURED_PIXEL_DIFF');
+  assert.equal(measuredReport.engine3VisualDomDiff.totalPixels, 4);
+  assert.equal(measuredReport.engine3VisualDomDiff.diffPixels, 1);
+  assert.equal(measuredReport.engine3VisualDomDiff.visualParity, 75);
+  assert.equal(measuredReport.engine3VisualDomDiff.visualParityPercent, 75);
+});
+
+test('V4-P0: Non-Playwright scripts and Runner tool probes tag unexecuted templates as TEMPLATE_UNVALIDATED', async () => {
+  const { automationBundleExportService } = await import('../services/automationBundleExportService');
+  const { automationSynthesizerService } = await import('../services/automationSynthesizer');
+  const { toolProbeService } = await import('../services/toolProbeService');
+  const { compileGreenfieldFromMoM } = await import('../services/sdlcCompiler');
+
+  const state = compileGreenfieldFromMoM('Template Provenance Audit', '1. Submit invoice request.');
+
+  const descriptors = automationBundleExportService.getAutomationScriptDescriptors(state);
+  for (const toolName of ['cypress', 'selenium', 'appium', 'rest-assured', 'k6'] as const) {
+    const desc = descriptors.find((d) => d.tool === toolName);
+    assert.ok(desc, `Missing descriptor for ${toolName}`);
+    assert.equal(desc.provenance, 'TEMPLATE_UNVALIDATED', `${toolName} descriptor must default to TEMPLATE_UNVALIDATED`);
+  }
+
+  assert.ok(automationBundleExportService.generateCypressE2eCyTs(state).includes('TEMPLATE_UNVALIDATED'));
+  assert.ok(automationBundleExportService.generateSeleniumSpecTs(state).includes('TEMPLATE_UNVALIDATED'));
+  assert.ok(automationBundleExportService.generateAppiumMobileSpecTs(state).includes('TEMPLATE_UNVALIDATED'));
+  assert.ok(automationBundleExportService.generateRestAssuredJava(state).includes('TEMPLATE_UNVALIDATED'));
+  assert.ok(automationSynthesizerService.generateK6LoadScript(state).includes('TEMPLATE_UNVALIDATED'));
+
+  for (const probeTool of ['cypress', 'appium', 'selenium', 'rest-assured'] as const) {
+    const meta = automationSynthesizerService.getNonPlaywrightTemplateMetadata(probeTool);
+    assert.equal(meta.provenance, 'TEMPLATE_UNVALIDATED');
+    assert.equal(meta.validated, false);
+
+    const probeRes = toolProbeService.executeToolProbe(probeTool, state);
+    assert.equal(probeRes.provenance, 'TEMPLATE_UNVALIDATED');
+    assert.notEqual(probeRes.status, 'VERIFIED', `${probeTool} probe must never claim VERIFIED for unvalidated templates`);
+  }
+});
+
+test('V4-P0: GitHub Actions workflow runs full pnpm test:unit suite covering all 26 unit test files', () => {
+  const pkg = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'package.json'), 'utf8')) as {
+    scripts?: Record<string, string>;
+  };
+  const testUnitCmd = pkg.scripts?.['test:unit'] || '';
+  const unitTestFiles = testUnitCmd.match(/src\/__tests__\/[^\s]+\.test\.ts/g) || [];
+  assert.ok(unitTestFiles.length >= 26, `Expected at least 26 unit test files in test:unit, got ${unitTestFiles.length}`);
+
+  const ciYml = fs.readFileSync(path.join(process.cwd(), '.github/workflows/onespec-ci.yml'), 'utf8');
+  assert.ok(
+    ciYml.includes('pnpm test:unit') || ciYml.includes('pnpm run test:unit'),
+    'onespec-ci.yml must execute pnpm test:unit'
+  );
 });

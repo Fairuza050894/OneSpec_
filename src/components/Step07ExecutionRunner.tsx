@@ -14,7 +14,7 @@ const LiveRunnerWorkbench = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="w-full h-full flex items-center justify-center font-mono text-xs text-[#94A3B8] bg-[#0E1015]">
+      <div className="w-full h-full flex items-center justify-center font-sans text-xs text-[#94A3B8] bg-[#0E1015]">
         Initializing Playwright Synthesizer &amp; @xyflow/react Live Runner...
       </div>
     ),
@@ -77,7 +77,7 @@ export function Step07ExecutionRunner({
             <div className="flex items-center gap-1.5 text-xs text-[#CBD5E1]">
               <Gauge className="w-3.5 h-3.5 text-[#3B82F6]" />
               <span className="text-[#94A3B8]">{isId ? 'Tingkat Kelulusan:' : 'Pass Rate:'}</span>
-              <span className={`font-mono font-bold ${
+              <span className={`font-mono tabular-nums font-bold ${
                 metrics.executedCount === 0
                   ? 'text-zinc-400'
                   : metrics.failedCases > 0
@@ -96,7 +96,7 @@ export function Step07ExecutionRunner({
             <div className="flex items-center gap-1.5 text-xs text-[#CBD5E1]">
               <Activity className="w-3.5 h-3.5 text-[#38BDF8]" />
               <span className="text-[#94A3B8]">P95:</span>
-              <span className="font-mono font-bold text-[#EDEDED]">
+              <span className="font-mono tabular-nums font-bold text-[#EDEDED]">
                 {metrics.p95Latency.value !== null ? `${metrics.p95Latency.value}ms` : '—'}
               </span>
               <EvidenceChip provenance={metrics.p95Latency.provenance} />

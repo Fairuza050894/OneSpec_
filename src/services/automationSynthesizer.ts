@@ -540,6 +540,7 @@ import { Counter, Rate, Trend } from 'k6/metrics';
 
 /**
  * OneSpec SDLC Studio — Automated k6 Concurrency & Stress Test
+ * Provenance: TEMPLATE_UNVALIDATED (Unvalidated Template until k6 binary executes with exit code 0)
  * Target Application: ${appName} (${endpointTargets.length} Discovered Endpoints)
  * Standards: ISO/IEC/IEEE 29148:2018 Performance SLOs
  */
@@ -611,6 +612,39 @@ export default function () {
   sleep(0.15);
 }
 `;
+  }
+
+  /**
+   * Resolves honest provenance metadata for non-Playwright script artifacts (Cypress, Selenium, REST-assured, Appium, k6).
+   * Static templates are tagged TEMPLATE_UNVALIDATED unless the external tool binary actually executed with exit code 0.
+   */
+  public getNonPlaywrightTemplateMetadata(
+    tool: 'cypress' | 'selenium' | 'rest-assured' | 'appium' | 'k6',
+    execution?: { binaryExecuted?: boolean; exitCode?: number }
+  ): {
+    tool: string;
+    provenance: 'TEMPLATE_UNVALIDATED' | 'MEASURED_K6' | 'STATIC_ANALYSIS';
+    validated: boolean;
+    labelEn: string;
+    labelId: string;
+  } {
+    const didExecuteZero = Boolean(execution?.binaryExecuted && execution.exitCode === 0);
+    if (didExecuteZero) {
+      return {
+        tool,
+        provenance: tool === 'k6' ? 'MEASURED_K6' : 'STATIC_ANALYSIS',
+        validated: true,
+        labelEn: 'Executed (Exit 0)',
+        labelId: 'Dieksekusi (Exit 0)',
+      };
+    }
+    return {
+      tool,
+      provenance: 'TEMPLATE_UNVALIDATED',
+      validated: false,
+      labelEn: 'Unvalidated Template',
+      labelId: 'Templat Belum Divalidasi',
+    };
   }
 
   /**

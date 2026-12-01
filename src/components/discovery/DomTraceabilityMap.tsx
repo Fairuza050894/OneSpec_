@@ -52,7 +52,7 @@ export function DomTraceabilityMap({
   return (
     <div className="w-full h-full flex flex-col bg-[#111317] border border-[#22262E] rounded-[2px] overflow-hidden select-none">
       {/* Sub-Header Toolbar */}
-      <div className="h-[32px] bg-[#16191F] border-b border-[#22262E] px-3 flex items-center justify-between font-mono text-[11px] gap-2 shrink-0">
+      <div className="h-[32px] bg-[#16191F] border-b border-[#22262E] px-3 flex items-center justify-between font-sans text-[11px] gap-2 shrink-0">
         <div className="flex items-center gap-2">
           {/* Global Search */}
           <div className="flex items-center gap-1 bg-[#0B0C0E] border border-[#22262E] px-2 py-0.5 rounded-[2px]">
@@ -62,7 +62,7 @@ export function DomTraceabilityMap({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search DOM selectors, endpoints, database..."
-              className="bg-transparent border-none outline-none text-[#EDEDED] text-[11px] w-64 font-mono"
+              className="bg-transparent border-none outline-none text-[#EDEDED] text-[11px] w-64"
             />
           </div>
 
@@ -100,7 +100,7 @@ export function DomTraceabilityMap({
 
       {/* Spreadsheet Table Container */}
       <div className="flex-1 overflow-auto bg-[#0E1015]">
-        <table className="w-full text-left font-mono text-[11px] border-collapse">
+        <table className="w-full text-left font-sans text-[11px] border-collapse">
           {/* Sticky Header */}
           <thead className="bg-[#16191F] text-[#707070] border-b border-[#22262E] sticky top-0 z-10 shadow-sm">
             <tr className="h-[28px]">
@@ -210,7 +210,7 @@ export function DomTraceabilityMap({
       </div>
 
       {/* Footer */}
-      <div className="h-[24px] bg-[#16191F] border-t border-[#22262E] px-3 flex items-center justify-between text-xs font-mono text-[#707070] shrink-0">
+      <div className="h-[24px] bg-[#16191F] border-t border-[#22262E] px-3 flex items-center justify-between text-xs font-sans text-[#707070] shrink-0">
         <div className="flex items-center gap-3">
           <span>Standards: <strong className="text-[#EDEDED]">ISO/IEC/IEEE 29119-3 Clause 7 (Automation Parity)</strong></span>
           <span>Coverage: <strong className="text-[#059669]">100% Core DOM Elements Mapped</strong></span>

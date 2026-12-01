@@ -136,6 +136,7 @@ export interface ProjectHistoricalSnapshot {
   validationRulesInventory: string[]; // e.g. "VR-xx: fieldName (constraintExpression) -> HTTP status"
   apiContractSignatures: string[]; // e.g. "METHOD /path | Req:[fields] | Resp2xx:[fields] | Err:[codes]"
   dbColumnSignatures: string[]; // e.g. "TableName.columnName (Type)"
+  screenshotsByRoute?: Record<string, string>; // Per-route baseline screenshot references for active project visual pixel diff
 }
 
 export interface ModifiedApiContractDiffItem {
@@ -447,6 +448,12 @@ export class WorkspaceVaultService {
       hour12: false,
     });
     const m = this.extractMetricsFromState(state);
+    const screenshotsByRoute: Record<string, string> = {};
+    for (const mod of state.discoveredFeatureModules || []) {
+      if (mod.routePath && mod.screenshotDataUrl) {
+        screenshotsByRoute[mod.routePath] = mod.screenshotDataUrl;
+      }
+    }
 
     return {
       snapshotId: `SNAP-${Date.now()}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`,
@@ -472,6 +479,7 @@ export class WorkspaceVaultService {
       validationRulesInventory: m.validationRulesInventory,
       apiContractSignatures: m.apiContractSignatures,
       dbColumnSignatures: m.dbColumnSignatures,
+      ...(Object.keys(screenshotsByRoute).length > 0 ? { screenshotsByRoute } : {}),
     };
   }
 

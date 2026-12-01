@@ -22,7 +22,7 @@ import { useStudioLocale } from '@/lib/i18n';
 const MonacoEditor = dynamic(() => import('@monaco-editor/react'), {
   ssr: false,
   loading: () => (
-    <div className="h-full flex items-center justify-center font-mono text-[11px] text-[#707070] bg-[#0E1015]">
+    <div className="h-full flex items-center justify-center font-sans text-[11px] text-[#707070] bg-[#0E1015]">
       Loading Monaco Security Report View...
     </div>
   ),
@@ -158,7 +158,7 @@ export function OwaspDastWorkbench({
   return (
     <div className="w-full h-full flex flex-col bg-[#0B0C0E] border border-[#22262E] rounded-[4px] overflow-hidden min-h-0">
       {/* Top Security Header Toolbar */}
-      <div className="min-h-[40px] py-1 bg-[#16191F] border-b border-[#22262E] px-3 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono shrink-0 select-none">
+      <div className="min-h-[40px] py-1 bg-[#16191F] border-b border-[#22262E] px-3 flex flex-wrap items-center justify-between gap-2 text-[11px] font-sans shrink-0 select-none">
         <div className="flex items-center gap-2 min-w-0">
           <Flame className="h-4 w-4 text-[#EF4444] shrink-0" />
           <span className="text-[#EDEDED] font-bold uppercase tracking-wide truncate max-w-[150px]" title={appName}>
@@ -185,7 +185,7 @@ export function OwaspDastWorkbench({
 
         {/* Action & View Switchers */}
         <div className="flex items-center gap-2 shrink-0">
-          <div className="flex items-center bg-[#0B0C0E] border border-[#22262E] p-0.5 rounded-[3px] text-[11px] font-mono">
+          <div className="flex items-center bg-[#0B0C0E] border border-[#22262E] p-0.5 rounded-[3px] text-[11px] font-sans">
             <button
               onClick={() => setActiveSubTab('MATRIX')}
               className={`px-3 py-1 rounded-[2px] transition-colors cursor-pointer ${
@@ -237,11 +237,11 @@ export function OwaspDastWorkbench({
       {/* Main Content Area */}
       <div className="flex-1 overflow-y-auto p-4 space-y-4 min-h-0">
         {/* Top Metric Strip */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 shrink-0 font-mono text-[11px]">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 shrink-0 font-sans text-[11px]">
           <div className="p-3 bg-[#111317] border border-[#22262E] rounded-[3px] flex flex-col justify-between">
             <span className="text-xs text-[#707070] uppercase font-bold">Grade</span>
             <span
-              className={`text-[18px] font-bold ${
+              className={`text-[18px] font-bold font-mono ${
                 assessment.securityPostureGrade.startsWith('A')
                   ? 'text-[#10B981]'
                   : assessment.securityPostureGrade === 'B'
@@ -257,28 +257,28 @@ export function OwaspDastWorkbench({
           </div>
           <div className="p-3 bg-[#111317] border border-[#22262E] rounded-[3px] flex flex-col justify-between">
             <span className="text-xs text-[#707070] uppercase font-bold">Critical</span>
-            <span className="text-[18px] font-bold text-[#EF4444] tabular-nums">
+            <span className="text-[18px] font-bold text-[#EF4444] font-mono tabular-nums">
               {assessment.vulnerabilitiesCount.critical}
             </span>
             <span className="text-xs text-[#A1A1A1]">CVSS &gt;= 9.0</span>
           </div>
           <div className="p-3 bg-[#111317] border border-[#22262E] rounded-[3px] flex flex-col justify-between">
             <span className="text-xs text-[#707070] uppercase font-bold">High</span>
-            <span className="text-[18px] font-bold text-[#F97316] tabular-nums">
+            <span className="text-[18px] font-bold text-[#F97316] font-mono tabular-nums">
               {assessment.vulnerabilitiesCount.high}
             </span>
             <span className="text-xs text-[#A1A1A1]">CVSS 7.0 - 8.9</span>
           </div>
           <div className="p-3 bg-[#111317] border border-[#22262E] rounded-[3px] flex flex-col justify-between">
             <span className="text-xs text-[#707070] uppercase font-bold">Potential Risk</span>
-            <span className="text-[18px] font-bold text-[#F59E0B] tabular-nums">
+            <span className="text-[18px] font-bold text-[#F59E0B] font-mono tabular-nums">
               {assessment.vulnerabilitiesCount.medium}
             </span>
             <span className="text-xs text-[#A1A1A1]">Under Evaluation</span>
           </div>
           <div className="p-3 bg-[#111317] border border-[#22262E] rounded-[3px] flex flex-col justify-between">
             <span className="text-xs text-[#707070] uppercase font-bold">Coverage</span>
-            <span className="text-[18px] font-bold text-[#3B82F6] tabular-nums">
+            <span className="text-[18px] font-bold text-[#3B82F6] font-mono tabular-nums">
               {assessment.coverageShortText || `Cakupan ${assessment.testedVectorsCount ?? 0}/${assessment.totalVectorsCount ?? 10}`}
             </span>
             <span className="text-xs text-[#A1A1A1]">
@@ -287,7 +287,7 @@ export function OwaspDastWorkbench({
           </div>
           <div className="p-3 bg-[#111317] border border-[#22262E] rounded-[3px] flex flex-col justify-between">
             <span className="text-xs text-[#707070] uppercase font-bold">Endpoints</span>
-            <span className="text-[18px] font-bold text-[#EDEDED] tabular-nums">
+            <span className="text-[18px] font-bold text-[#EDEDED] font-mono tabular-nums">
               {assessment.totalEndpointsScanned}
             </span>
             <span className="text-xs text-[#10B981]">Surface Mapped</span>
@@ -298,7 +298,7 @@ export function OwaspDastWorkbench({
          * SUB-VIEW 1: VULNERABILITY MATRIX
          * ========================================================================= */}
         {activeSubTab === 'MATRIX' && (
-          <div className="space-y-3 font-mono text-[11px]">
+          <div className="space-y-3 font-sans text-[11px]">
             {/* Filter buttons */}
             <div className="flex items-center justify-between pb-2 border-b border-[#22262E]">
               <div className="flex items-center gap-1 bg-[#111317] border border-[#22262E] p-0.5 rounded-[3px] text-xs">
@@ -502,7 +502,7 @@ export function OwaspDastWorkbench({
          * SUB-VIEW 2: HEADERS & CORS
          * ========================================================================= */}
         {activeSubTab === 'HEADERS_CORS' && (
-          <div className="space-y-4 font-mono text-[11px]">
+          <div className="space-y-4 font-sans text-[11px]">
             {/* CORS Assessment Card */}
             <div className="p-4 bg-[#111317] border border-[#22262E] rounded-[3px] space-y-2">
               <div className="flex items-center justify-between pb-1 border-b border-[#22262E]">
@@ -586,7 +586,7 @@ export function OwaspDastWorkbench({
          * ========================================================================= */}
         {activeSubTab === 'REPORT' && (
           <div className="bg-[#111317] border border-[#22262E] rounded-[3px] flex flex-col overflow-hidden min-h-0">
-            <div className="h-[38px] bg-[#16191F] border-b border-[#22262E] px-4 flex items-center justify-between text-[11px] font-mono shrink-0 select-none">
+            <div className="h-[38px] bg-[#16191F] border-b border-[#22262E] px-4 flex items-center justify-between text-[11px] font-sans shrink-0 select-none">
               <span className="font-bold text-[#EDEDED]">
                 OWASP_DAST_REPORT_{(appName || 'APP').replace(/[^a-zA-Z0-9]/g, '_')}.md
               </span>

@@ -478,7 +478,7 @@ ${tables || '- Primary entity table'}
                   </span>
                   <span
                     title={portfolio.averageComplianceFormula}
-                    className="px-1.5 py-0.5 rounded bg-amber-950/70 border border-amber-700/60 text-amber-300 text-xs font-bold font-mono"
+                    className="px-1.5 py-0.5 rounded bg-amber-950/70 border border-amber-700/60 text-amber-300 text-xs font-bold font-sans"
                   >
                     ESTIMATED
                   </span>
@@ -498,7 +498,7 @@ ${tables || '- Primary entity table'}
                   </span>
                   <span
                     title={portfolio.hoursSavedFormula}
-                    className="px-1.5 py-0.5 rounded bg-amber-950/70 border border-amber-700/60 text-amber-300 text-xs font-bold font-mono"
+                    className="px-1.5 py-0.5 rounded bg-amber-950/70 border border-amber-700/60 text-amber-300 text-xs font-bold font-sans"
                   >
                     ESTIMATED
                   </span>
@@ -518,7 +518,7 @@ ${tables || '- Primary entity table'}
                   </span>
                   <span
                     title={portfolio.hoursSavedFormula}
-                    className="px-1.5 py-0.5 rounded bg-amber-950/70 border border-amber-700/60 text-amber-300 text-xs font-bold font-mono"
+                    className="px-1.5 py-0.5 rounded bg-amber-950/70 border border-amber-700/60 text-amber-300 text-xs font-bold font-sans"
                   >
                     ESTIMATED
                   </span>
@@ -537,7 +537,7 @@ ${tables || '- Primary entity table'}
                 <h3 className="font-semibold text-[#EDEDED]">{isId ? 'SKOR BUS-FACTOR & ROI CTO' : 'CTO BUS-FACTOR & ROI SCORECARD'}</h3>
                 <span
                   title={portfolio.productCatalogCards[0]?.ctoGovernanceScorecard.busFactorFormula || 'ESTIMATED heuristic scorecard'}
-                  className="px-1.5 py-0.5 rounded bg-amber-950/70 border border-amber-700/60 text-amber-300 text-xs font-bold font-mono"
+                  className="px-1.5 py-0.5 rounded bg-amber-950/70 border border-amber-700/60 text-amber-300 text-xs font-bold font-sans"
                 >
                   ESTIMATED
                 </span>
@@ -725,7 +725,7 @@ ${tables || '- Primary entity table'}
                             </span>
                           </div>
                           <span
-                            className={`px-2 py-0.5 rounded font-mono text-xs font-bold whitespace-nowrap border ${
+                            className={`px-2 py-0.5 rounded font-sans text-xs font-bold whitespace-nowrap border ${
                               card.lifecycleStatus === 'APPROVED & RELEASED'
                                 ? 'bg-[#059669]/20 text-[#10B981] border-[#059669]/50'
                                 : 'bg-[#D97706]/20 text-[#F59E0B] border-[#D97706]/50'
@@ -735,22 +735,22 @@ ${tables || '- Primary entity table'}
                           </span>
                         </div>
 
-                        <div className="grid grid-cols-4 gap-2 font-mono text-xs">
+                        <div className="grid grid-cols-4 gap-2 font-sans text-xs">
                           <div className="p-2 bg-[#090A0D] border border-white/[0.07] rounded">
                             <span className="text-zinc-400 text-xs block">READINESS</span>
-                            <strong className="text-[#10B981] tabular-nums">{card.healthScorePercent}%</strong>
+                            <strong className="text-[#10B981] font-mono tabular-nums">{card.healthScorePercent}%</strong>
                           </div>
                           <div className="p-2 bg-[#090A0D] border border-white/[0.07] rounded">
                             <span className="text-zinc-400 text-xs block">MODULES</span>
-                            <strong className="text-[#EDEDED] tabular-nums">{card.modulesCount}</strong>
+                            <strong className="text-[#EDEDED] font-mono tabular-nums">{card.modulesCount}</strong>
                           </div>
                           <div className="p-2 bg-[#090A0D] border border-white/[0.07] rounded">
                             <span className="text-zinc-400 text-xs block">APIS / DB</span>
-                            <strong className="text-[#60A5FA] tabular-nums">{card.apisCount} / {card.tablesCount}</strong>
+                            <strong className="text-[#60A5FA] font-mono tabular-nums">{card.apisCount} / {card.tablesCount}</strong>
                           </div>
                           <div className="p-2 bg-[#090A0D] border border-white/[0.07] rounded">
                             <span className="text-zinc-400 text-xs block">QA PASS</span>
-                            <strong className="text-[#34D399] tabular-nums">{card.passRatePercent}%</strong>
+                            <strong className="text-[#34D399] font-mono tabular-nums">{card.passRatePercent}%</strong>
                           </div>
                         </div>
                       </div>
@@ -790,7 +790,7 @@ ${tables || '- Primary entity table'}
                         </div>
 
                         {rec && (
-                          <div className="flex items-center gap-1.5 font-mono text-xs">
+                          <div className="flex items-center gap-1.5 font-sans text-xs">
                             <button
                               type="button"
                               onClick={() => handleExportDocx(rec)}
@@ -908,7 +908,7 @@ ${tables || '- Primary entity table'}
                       </div>
                       <div>
                         <span className="text-zinc-400 uppercase font-semibold block text-xs">{isId ? 'Sistem Hulu Terhubung:' : 'Linked Upstream System:'}</span>
-                        <span className="text-[#F59E0B] font-mono">
+                        <span className="text-[#F59E0B] font-sans">
                           {node.upstreamLinkedProjectName || (isId ? 'Sistem Mandiri (Root Upstream)' : 'Standalone / Root Upstream')}
                         </span>
                       </div>

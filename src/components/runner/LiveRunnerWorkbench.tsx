@@ -323,8 +323,12 @@ export function LiveRunnerWorkbench({
   const bvaCount = totalCases - posCount - negCount; // Guarantees posCount + negCount + bvaCount === totalCases
 
   const epCount = discoveryResult?.apiEndpoints?.length ?? 0;
-  const e3ShiftedPins = e3 ? e3.visualCalloutPinsShifted : null;
-  const visualParityPercent = e3 ? e3.visualParityPercent : null;
+  const e3HasPixelDiff =
+    e3?.provenance === 'MEASURED_PIXEL_DIFF' &&
+    e3.visualParityPercent !== null &&
+    e3.visualParityPercent !== undefined;
+  const e3ShiftedPins = e3HasPixelDiff && e3 ? e3.visualCalloutPinsShifted : null;
+  const visualParityPercent = e3HasPixelDiff && e3 ? e3.visualParityPercent : null;
 
   // Live Stream Logs
   const [liveStreamLogs, setLiveStreamLogs] = useState<LiveStreamLogEntry[]>(DEFAULT_STREAM_LOGS);
@@ -860,7 +864,7 @@ export function LiveRunnerWorkbench({
   }, [liveStreamLogs, streamFilter]);
 
   return (
-    <div className="h-full flex flex-col space-y-2 overflow-hidden font-mono text-xs @container">
+    <div className="h-full flex flex-col space-y-2 overflow-hidden font-sans text-xs @container">
       {/* =========================================================================
        * CONSOLIDATED MASTER COMMAND TOOLBAR (Two-row responsive design T-22 / U-01)
        * Row 1: Gate Banner & Engine Status
@@ -885,27 +889,27 @@ export function LiveRunnerWorkbench({
                 data-testid="replay-mode-banner"
                 role="status"
                 title={copy.step07.replayModeDesc}
-                className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded bg-amber-950/70 border border-amber-600/60 text-amber-200 text-xs font-mono font-semibold shrink-0"
+                className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded bg-amber-950/70 border border-amber-600/60 text-amber-200 text-xs font-sans font-semibold shrink-0"
               >
                 <AlertTriangle className="w-3.5 h-3.5 text-amber-400 shrink-0" />
                 <span>{copy.step07.replayModeBanner}</span>
               </span>
             )}
 
-            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-zinc-800/80 border border-zinc-700/60 text-zinc-300 text-xs font-mono shrink-0">
+            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-zinc-800/80 border border-zinc-700/60 text-zinc-300 text-xs font-sans shrink-0">
               <span className={`w-1.5 h-1.5 rounded-full ${liveQaReport ? 'bg-emerald-400 animate-pulse' : 'bg-zinc-500'}`} />
-              {liveQaReport ? `${Math.min(liveQaReport.summary.enginesPassed, 4)}/4` : '—'} {liveQaReport ? (isId ? 'Mesin Teruji' : 'Engines Tested') : copy.step07.notRunLabel}
+              <span className="font-mono tabular-nums">{liveQaReport ? `${Math.min(liveQaReport.summary.enginesPassed, 4)}/4` : '—'}</span> {liveQaReport ? (isId ? 'Mesin Teruji' : 'Engines Tested') : copy.step07.notRunLabel}
             </span>
           </div>
 
-          <div className="text-xs text-zinc-400 font-mono hidden lg:flex items-center gap-2">
+          <div className="text-xs text-zinc-400 font-sans hidden lg:flex items-center gap-2">
             <span>Target:</span>
-            <span className="text-zinc-200 font-semibold truncate max-w-[260px]">{runtimeTargetUrl}</span>
+            <span className="text-zinc-200 font-mono font-semibold truncate max-w-[260px]">{runtimeTargetUrl}</span>
             {matchingReplay && (
               <button
                 type="button"
                 onClick={() => setUseOfflineReplay((prev) => !prev)}
-                className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] font-mono font-bold transition-colors cursor-pointer border ${
+                className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] font-sans font-bold transition-colors cursor-pointer border ${
                   isOfflineReplayActive
                     ? 'bg-amber-500/20 text-amber-300 border-amber-500/50'
                     : 'bg-zinc-900 hover:bg-zinc-800 text-zinc-400 hover:text-zinc-200 border-zinc-800'
@@ -1005,7 +1009,7 @@ export function LiveRunnerWorkbench({
 
               {isActionsOpen && (
                 <div
-                  className="absolute left-0 mt-1 w-56 bg-zinc-900 border border-zinc-700/80 rounded-lg shadow-2xl py-1 z-50 text-xs font-mono"
+                  className="absolute left-0 mt-1 w-56 bg-zinc-900 border border-zinc-700/80 rounded-lg shadow-2xl py-1 z-50 text-xs font-sans"
                   onMouseLeave={() => setIsActionsOpen(false)}
                 >
                   <div className="px-2.5 py-1 text-xs text-zinc-300 font-semibold uppercase tracking-wider border-b border-zinc-800">
