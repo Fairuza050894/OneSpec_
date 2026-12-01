@@ -499,3 +499,185 @@ test('V4-P0: GitHub Actions workflow runs full pnpm test:unit suite covering all
     'onespec-ci.yml must execute pnpm test:unit'
   );
 });
+
+export interface TypographyViolation {
+  file: string;
+  line: number;
+  tag: string;
+  snippet: string;
+}
+
+function readBalancedTagEnd(content: string, startIdx: number): number {
+  let i = startIdx;
+  let quote: '"' | "'" | '`' | null = null;
+  let braceDepth = 0;
+
+  while (i < content.length) {
+    const ch = content[i];
+    if (quote) {
+      if (ch === '\\') {
+        i += 2;
+        continue;
+      }
+      if (ch === quote) quote = null;
+      i++;
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === '`') {
+      quote = ch;
+      i++;
+      continue;
+    }
+    if (ch === '{') {
+      braceDepth++;
+      i++;
+      continue;
+    }
+    if (ch === '}') {
+      braceDepth = Math.max(0, braceDepth - 1);
+      i++;
+      continue;
+    }
+    if (ch === '>' && braceDepth === 0) {
+      return i;
+    }
+    i++;
+  }
+  return -1;
+}
+
+function extractClassNameAttribute(tagSource: string): string | null {
+  const m = /\bclassName\s*=\s*/.exec(tagSource);
+  if (!m) return null;
+  let idx = m.index + m[0].length;
+  const openChar = tagSource[idx];
+  if (openChar === '"' || openChar === "'") {
+    const closeIdx = tagSource.indexOf(openChar, idx + 1);
+    return closeIdx === -1 ? tagSource.slice(idx + 1) : tagSource.slice(idx + 1, closeIdx);
+  }
+  if (openChar === '{') {
+    let depth = 0;
+    let quote: '"' | "'" | '`' | null = null;
+    for (let i = idx; i < tagSource.length; i++) {
+      const ch = tagSource[i];
+      if (quote) {
+        if (ch === '\\') {
+          i++;
+          continue;
+        }
+        if (ch === quote) quote = null;
+        continue;
+      }
+      if (ch === '"' || ch === "'" || ch === '`') {
+        quote = ch;
+        continue;
+      }
+      if (ch === '{') depth++;
+      else if (ch === '}') {
+        depth--;
+        if (depth === 0) return tagSource.slice(idx + 1, i);
+      }
+    }
+    return tagSource.slice(idx + 1);
+  }
+  return null;
+}
+
+export function scanTypographyFontMonoViolations(filePathsAbs: string[], cwdAbs: string = process.cwd()): TypographyViolation[] {
+  const violations: TypographyViolation[] = [];
+
+  for (const absPath of filePathsAbs) {
+    if (!fs.existsSync(absPath)) continue;
+    const raw = fs.readFileSync(absPath, 'utf8');
+    // Strip block comments and full-line comments while preserving line count
+    const sanitized = raw
+      .replace(/\/\*[\s\S]*?\*\//g, (block) => block.replace(/[^\n]/g, ' '))
+      .replace(/^\s*\/\/.*$/gm, (line) => ' '.repeat(line.length));
+
+    const rel = path.relative(cwdAbs, absPath).split(path.sep).join('/');
+    const tagRegex = /<(h[1-4]|p)(?=[\s/>])/g;
+    let match: RegExpExecArray | null;
+
+    while ((match = tagRegex.exec(sanitized)) !== null) {
+      const tag = match[1];
+      const tagEnd = readBalancedTagEnd(sanitized, match.index + match[0].length);
+      if (tagEnd === -1) continue;
+
+      const openTag = sanitized.slice(match.index, tagEnd + 1);
+      const classAttr = extractClassNameAttribute(openTag);
+      if (!classAttr || !/\bfont-mono\b/.test(classAttr)) {
+        continue;
+      }
+
+      const hasAllowMarker = /data-mono-allowed\s*=\s*(?:["']true["']|\{\s*(?:true|["']true["'])\s*\})/.test(openTag);
+      if (hasAllowMarker) {
+        continue;
+      }
+
+      const line = sanitized.slice(0, match.index).split('\n').length;
+      violations.push({
+        file: rel,
+        line,
+        tag,
+        snippet: openTag.replace(/\s+/g, ' ').slice(0, 140),
+      });
+    }
+  }
+
+  return violations;
+}
+
+function collectTsxFiles(dirAbs: string, out: string[] = []): string[] {
+  if (!fs.existsSync(dirAbs)) return out;
+  for (const entry of fs.readdirSync(dirAbs, { withFileTypes: true })) {
+    const abs = path.join(dirAbs, entry.name);
+    if (entry.isDirectory()) collectTsxFiles(abs, out);
+    else if (entry.name.endsWith('.tsx')) out.push(abs);
+  }
+  return out;
+}
+
+test('P0-B: UI typography guard forbids font-mono on h1-h4 and p tags across src/components/ and src/app/page.tsx', () => {
+  const targets = [
+    ...collectTsxFiles(path.join(process.cwd(), 'src/components')),
+    path.join(process.cwd(), 'src/app/page.tsx'),
+  ];
+  assert.ok(targets.length > 20, 'Expected at least 20 TSX files scanned');
+
+  const violations = scanTypographyFontMonoViolations(targets);
+  assert.deepEqual(
+    violations,
+    [],
+    `Found forbidden font-mono on headings/paragraphs:\n${violations
+      .map((v) => ` - <${v.tag}> ${v.file}:${v.line} -> ${v.snippet}`)
+      .join('\n')}`
+  );
+});
+
+test('P0-B: Typography guard fails synthetic h2/p font-mono injection and allows data-mono-allowed="true"', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'onespec-typo-'));
+  try {
+    const sampleFile = path.join(tmpDir, 'SampleComponent.tsx');
+    fs.writeFileSync(
+      sampleFile,
+      [
+        'export function Demo() {',
+        '  return (',
+        '    <div>',
+        '      <h1 className="text-lg font-mono">Bad Heading</h1>',
+        '      <p className={`text-sm ${true ? "font-mono" : ""}`}>Bad Paragraph</p>',
+        '      <p data-mono-allowed="true" className="text-xs font-mono">Allowed Hash Output</p>',
+        '    </div>',
+        '  );',
+        '}',
+      ].join('\n')
+    );
+
+    const violations = scanTypographyFontMonoViolations([sampleFile], tmpDir);
+    assert.equal(violations.length, 2, 'Expected exactly h1 and unannotated p to fail');
+    assert.equal(violations[0].tag, 'h1');
+    assert.equal(violations[1].tag, 'p');
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});

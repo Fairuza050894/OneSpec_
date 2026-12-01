@@ -1471,7 +1471,7 @@ export function SingleProductDeepReader({
                         </div>
                       </div>
                       <section className="border border-[#22262E] bg-[#0B0C0E] p-3 overflow-x-auto">
-                        <h4 className="font-mono text-xs font-bold text-[#EDEDED]">{m.section9_DomainGlossaryAndAcronyms.heading}</h4>
+                        <h4 className="font-sans text-xs font-bold text-[#EDEDED]">{m.section9_DomainGlossaryAndAcronyms.heading}</h4>
                         <div className="grid md:grid-cols-2 gap-2 mt-2">{m.section9_DomainGlossaryAndAcronyms.terms.map((term) => <div key={`${term.termOrAcronym}-${term.whereUsedInModule}`} className="border border-[#22262E] p-2"><b className="text-[#60A5FA] font-mono text-xs">{term.termOrAcronym}</b><p className="text-[#A1A1A1] text-xs">{term.plainDefinition}</p></div>)}</div>
                       </section>
                     </div>
