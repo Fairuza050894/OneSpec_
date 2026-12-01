@@ -157,12 +157,12 @@ export function GateBanner({
         <div className="grid grid-cols-3 gap-2 pt-2 border-t border-white/[0.05] text-xs">
           {passRatePercent !== undefined && (
             <div>
-              <div className="text-zinc-500 font-medium">{isId ? 'Tingkat Lulus' : 'Pass Rate'}</div>
+              <div className="text-zinc-400 font-medium">{isId ? 'Tingkat Lulus' : 'Pass Rate'}</div>
               <div className="text-base font-bold text-white font-mono tabular-nums mt-0.5">
                 {passRatePercent}%
               </div>
               {passedCases !== undefined && totalCases !== undefined && (
-                <div className="text-zinc-500 text-xs">
+                <div className="text-zinc-400 text-xs">
                   <span className="font-mono tabular-nums">{passedCases}/{totalCases}</span> {isId ? 'kasus' : 'cases'}
                 </div>
               )}
@@ -171,20 +171,20 @@ export function GateBanner({
 
           {p95LatencyMs !== undefined && (
             <div>
-              <div className="text-zinc-500 font-medium">P95 Latency</div>
+              <div className="text-zinc-400 font-medium">P95 Latency</div>
               <div className="text-base font-bold text-white font-mono tabular-nums mt-0.5">
                 {p95LatencyMs}ms
               </div>
-              <div className="text-zinc-500 text-xs">k6 / HTTP Probe</div>
+              <div className="text-zinc-400 text-xs">k6 / HTTP Probe</div>
             </div>
           )}
 
           <div>
-            <div className="text-zinc-500 font-medium">{isId ? 'Kesiapan Rilis' : 'Release Posture'}</div>
+            <div className="text-zinc-400 font-medium">{isId ? 'Kesiapan Rilis' : 'Release Posture'}</div>
             <div className={`text-base font-bold font-sans mt-0.5 ${config.colorClass.split(' ')[2]}`}>
               {config.statusText}
             </div>
-            <div className="text-zinc-500 text-xs">ISO 29119-3</div>
+            <div className="text-zinc-400 text-xs">ISO 29119-3</div>
           </div>
         </div>
       )}

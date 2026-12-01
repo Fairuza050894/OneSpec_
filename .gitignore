@@ -48,6 +48,9 @@ graphify-out/
 
 # Archives & Temporary Artifacts
 *.zip
+test-results/
+playwright-report/
+.onespec-temp/
 *.tar.gz
 
 # OS Files

@@ -1149,6 +1149,7 @@ export function LiveRunnerWorkbench({
           <button
             key={tab.id}
             type="button"
+            data-testid={`runner-tab-${tab.id.toLowerCase()}`}
             onClick={() => setActiveWorkspaceTab(tab.id as typeof activeWorkspaceTab)}
             className={`h-full flex items-center gap-1.5 border-b-2 transition-colors cursor-pointer whitespace-nowrap text-xs ${
               activeWorkspaceTab === tab.id

@@ -597,6 +597,7 @@ export function RunnerTelemetryTab({
 
         {/* Engine 03 */}
         <div
+          data-testid="runner-engine3-visual-card"
           title={e3?.reason || undefined}
           className="bg-[#101217] border border-white/[0.07] rounded-lg p-2.5 flex flex-col gap-1.5"
         >
