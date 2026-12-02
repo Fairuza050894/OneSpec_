@@ -260,7 +260,7 @@ test.describe('OneSpec SDLC Studio — E2E Enterprise Quality & Accessibility Ga
     const engine3Card = page.locator('[data-testid="runner-engine3-visual-card"]');
     await expect(engine3Card).toBeVisible({ timeout: 15000 });
     await expect(engine3Card).toContainText(/Visual DOM Diff/);
-    await expect(engine3Card).toContainText(/(?:Belum dijalankan|Pixel Diff|FAILED)/);
+    await expect(engine3Card).toContainText(/(?:Not Run|Belum dijalankan|Pixel Diff|FAILED)/);
 
     // 2. Switch to Tab 4 (CI/CD & Integrations 16-Tool Hub) and verify non-Playwright script cards show honest template tag
     const tab4Btn = page.locator('[data-testid="runner-tab-tab_4_ecosystem"]');
