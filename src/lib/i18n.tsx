@@ -267,6 +267,20 @@ export interface StudioCopy {
     footerHint: string;
     modulesStat: string;
     defectsStat: string;
+    uatStakeholderSectionTitle: string;
+    uatStakeholderSectionSub: string;
+    uatAsBuiltSectionTitle: string;
+    uatNoGherkinNotice: string;
+    uatStatusReady: string;
+    uatStatusBlocked: string;
+    uatCopySpecBtn: string;
+    uatCopiedSpecBtn: string;
+    uatEnvSandbox: string;
+    uatEnvProdReadOnly: string;
+    uatShowSpecBtn: string;
+    uatHideSpecBtn: string;
+    uatMappedStepsLabel: string;
+    uatBlockedReasonLabel: string;
   };
   step05: {
     title: string;
@@ -759,6 +773,20 @@ export const EN_COPY: StudioCopy = {
     footerHint: 'Select a scenario or test row to inspect full 3-layer verification & Gherkin',
     modulesStat: 'Modules:',
     defectsStat: 'Defects:',
+    uatStakeholderSectionTitle: 'Stakeholder Acceptance Tests from Minutes / PRD (Gherkin → Playwright)',
+    uatStakeholderSectionSub: 'Parsed from human stakeholder notes and verified strictly against discovered SystemIR routes and locators.',
+    uatAsBuiltSectionTitle: 'As-Built End-to-End Business Sign-Off Flows',
+    uatNoGherkinNotice: 'No Gherkin Feature/Scenario blocks found in Stakeholder Notes yet. Add Feature/Scenario/Given/When/Then blocks in Step 01 to compile acceptance specs.',
+    uatStatusReady: 'READY FOR PLAYWRIGHT',
+    uatStatusBlocked: 'BLOCKED — UNMAPPED',
+    uatCopySpecBtn: 'Copy Spec',
+    uatCopiedSpecBtn: 'Copied',
+    uatEnvSandbox: 'Sandbox Autonomous (Cleanup Enabled)',
+    uatEnvProdReadOnly: 'Production Read-Only (Mutations Blocked)',
+    uatShowSpecBtn: 'View Playwright Spec',
+    uatHideSpecBtn: 'Hide Playwright Spec',
+    uatMappedStepsLabel: 'Step-to-SystemIR Binding',
+    uatBlockedReasonLabel: 'Blocking Reason',
   },
   step05: {
     title: '05. Quad-Modal Technical Auto-Discovery',
@@ -1251,6 +1279,20 @@ export const ID_COPY: StudioCopy = {
     footerHint: 'Pilih baris skenario atau pengujian untuk memeriksa verifikasi 3-lapisan & Gherkin',
     modulesStat: 'Modul:',
     defectsStat: 'Cacat:',
+    uatStakeholderSectionTitle: 'Uji Penerimaan dari Notulen Pemangku Kepentingan (Gherkin → Playwright)',
+    uatStakeholderSectionSub: 'Diekstrak dari catatan/PRD pemangku kepentingan dan dipetakan ketat terhadap route serta locator SystemIR.',
+    uatAsBuiltSectionTitle: 'Alur Persetujuan Bisnis End-to-End (As-Built)',
+    uatNoGherkinNotice: 'Belum ditemukan blok Gherkin (Fitur/Skenario/Diberikan/Ketika/Maka) pada notulen Step 01.',
+    uatStatusReady: 'SIAP DIJALANKAN PLAYWRIGHT',
+    uatStatusBlocked: 'TERBLOKIR — BELUM TERPETAKAN',
+    uatCopySpecBtn: 'Salin Spec',
+    uatCopiedSpecBtn: 'Tersalin',
+    uatEnvSandbox: 'Sandbox Otonom (Pembersihan afterEach Aktif)',
+    uatEnvProdReadOnly: 'Produksi Baca-Saja (Mutasi Diblokir)',
+    uatShowSpecBtn: 'Lihat Spec Playwright',
+    uatHideSpecBtn: 'Tutup Spec Playwright',
+    uatMappedStepsLabel: 'Pemetaan Langkah ke SystemIR',
+    uatBlockedReasonLabel: 'Alasan Terblokir',
   },
   step05: {
     title: '05. Penemuan Teknis Quad-Modal Otomatis',

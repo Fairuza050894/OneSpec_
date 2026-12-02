@@ -22,6 +22,7 @@ import type {
   TestScenarioItem,
   BugReportTicket,
   UatFeatureFlow,
+  UatAcceptanceScenario,
   DatabaseErdTable,
   DbSchemaProvenance,
   TraceFinding,
@@ -48,6 +49,8 @@ import {
   type NoiseRules,
 } from '@/lib/noiseFilter';
 import { synthesizeFourQaDeliverables, type SynthesizedRtmRow } from './rtmSynthesizer';
+import { convertToSystemIr } from './crawler/systemIrConverter';
+import { compileStakeholderGherkinToPlaywright } from './testing/gherkinToPlaywright';
 import { generateCanonicalBpmn2Xml } from './bpmnXmlGenerator';
 import { gapAuditorService } from './gapAuditorService';
 import { canonicalizeAndReindexEndpoints } from '@/lib/endpointCanonicalizer';
@@ -114,6 +117,7 @@ export interface CompiledSdlcState {
   testScenarios?: TestScenarioItem[];
   bugReports?: BugReportTicket[];
   uatFlows?: UatFeatureFlow[];
+  uatAcceptanceScenarios?: UatAcceptanceScenario[];
   extractedEntities: Array<{
     id: string;
     type: 'ACTOR' | 'BUSINESS_RULE' | 'CONSTRAINT' | 'KPI';
@@ -1171,6 +1175,15 @@ export function synthesizeFullSdlcFromCrawl(
     gapAuditItems: auditResult.items,
   });
   const { testScenarios, rtmRows: rawRtmRows, bugReports, uatFlows } = qaWorkbook;
+  const resolvedSystemIr =
+    crawlResult.systemIr || convertToSystemIr(crawlResult, { appName, targetUrl });
+  const uatAcceptanceScenarios = hasSourceRequirements
+    ? compileStakeholderGherkinToPlaywright({
+        humanStakeholderNotes: candidateUserNotes,
+        systemIr: resolvedSystemIr,
+        targetUrl,
+      })
+    : [];
   const traceAudit = collectTraceabilityFindings({
     discoveredFeatureModules,
     brdMatrixRows,
@@ -1409,6 +1422,7 @@ ${tsdMarkdown}
     testScenarios,
     bugReports,
     uatFlows,
+    uatAcceptanceScenarios,
     discoveryResult,
     databaseTables: discoveryResult.databaseTables,
     dbProvenance,

@@ -135,6 +135,9 @@ export function RtmSpreadsheetGrid({
   const [crTitle, setCrTitle] = useState('');
   const [crDescription, setCrDescription] = useState('');
   const [crReport, setCrReport] = useState<ChangeImpactAnalysisReport | null>(null);
+  const [expandedGherkinSpecId, setExpandedGherkinSpecId] = useState<string | null>(null);
+  const [copiedGherkinId, setCopiedGherkinId] = useState<string | null>(null);
+  const stakeholderAcceptanceScenarios = compiledState?.uatAcceptanceScenarios || [];
 
   // Build normalized module filter chips (Strictly matching state.discoveredFeatureModules.length)
   const moduleOptions = useMemo(() => {
@@ -965,8 +968,162 @@ export function RtmSpreadsheetGrid({
 
       {/* TAB 4: E2E & UAT Sign-Off Matrix */}
       {activeWorkbookTab === 'UAT_SIGNOFF' && (
-        <div className="flex-1 overflow-auto bg-[#0E1015] p-3 space-y-2.5">
-          {filteredUats.map((uat) => {
+        <div className="flex-1 overflow-auto bg-[#0E1015] p-3 space-y-4">
+          {/* Section A: Stakeholder-Authored Acceptance Scenarios (SOURCE_REQUIREMENT) */}
+          <div
+            data-testid="uat-stakeholder-gherkin-section"
+            className="bg-[#111317] border border-violet-500/30 rounded-[3px] p-3 space-y-2.5 font-sans text-xs"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#22262E]">
+              <div>
+                <h4 className="font-sans text-xs font-bold text-[#EDEDED]">
+                  {copy.step04.uatStakeholderSectionTitle}
+                </h4>
+                <p className="font-sans text-xs text-[#94A3B8] mt-0.5">
+                  {copy.step04.uatStakeholderSectionSub}
+                </p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <span className="px-2 py-0.5 rounded-[2px] border border-violet-500/40 bg-violet-950/50 text-violet-300 font-semibold text-xs">
+                  {copy.step03.originStakeholderChip}
+                </span>
+                <span className="font-mono tabular-nums text-xs text-[#A1A1A1]">
+                  ({stakeholderAcceptanceScenarios.length})
+                </span>
+              </div>
+            </div>
+
+            {stakeholderAcceptanceScenarios.length === 0 ? (
+              <p className="font-sans text-xs text-[#94A3B8] py-1">
+                {copy.step04.uatNoGherkinNotice}
+              </p>
+            ) : (
+              <div className="space-y-2.5">
+                {stakeholderAcceptanceScenarios.map((sc) => {
+                  const isBlocked = sc.status === 'BLOCKED_UNMAPPED';
+                  const isExpanded = expandedGherkinSpecId === sc.acceptanceId;
+                  return (
+                    <div
+                      key={sc.acceptanceId}
+                      data-testid={`uat-gherkin-card-${sc.acceptanceId}`}
+                      className="bg-[#0B0C0E] border border-[#22262E] rounded-[3px] p-2.5 space-y-2"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-2 min-w-0">
+                          <span className="font-mono font-bold text-violet-300">{sc.acceptanceId}</span>
+                          <span className="font-semibold text-[#EDEDED]">{sc.featureName}: {sc.scenarioTitle}</span>
+                          <span className="px-1.5 py-0.5 rounded-[2px] border border-violet-500/40 bg-violet-950/40 text-violet-200 font-mono text-[11px]">
+                            {sc.provenance}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <span
+                            className={`px-2 py-0.5 rounded-[2px] border text-[11px] font-semibold ${
+                              sc.environmentMode === 'SANDBOX_AUTONOMOUS'
+                                ? 'border-emerald-700/60 bg-emerald-950/40 text-emerald-300'
+                                : 'border-amber-700/60 bg-amber-950/40 text-amber-300'
+                            }`}
+                          >
+                            {sc.environmentMode === 'SANDBOX_AUTONOMOUS'
+                              ? copy.step04.uatEnvSandbox
+                              : copy.step04.uatEnvProdReadOnly}
+                          </span>
+                          <span
+                            data-testid={`uat-gherkin-status-${sc.acceptanceId}`}
+                            className={`px-2 py-0.5 rounded-[2px] border text-[11px] font-bold font-mono ${
+                              isBlocked
+                                ? 'border-amber-500/60 bg-amber-950/60 text-amber-300'
+                                : 'border-emerald-500/60 bg-emerald-950/60 text-emerald-300'
+                            }`}
+                          >
+                            {sc.status}
+                          </span>
+                        </div>
+                      </div>
+
+                      {isBlocked && sc.blockedReason && (
+                        <div className="px-2.5 py-1.5 rounded-[2px] border border-amber-500/40 bg-amber-950/30 text-amber-200 text-xs">
+                          <strong className="font-semibold">{copy.step04.uatBlockedReasonLabel}:</strong>{' '}
+                          <span>{sc.blockedReason}</span>
+                        </div>
+                      )}
+
+                      <div className="space-y-1 pt-1">
+                        <div className="text-[11px] uppercase font-bold text-[#8D94A5]">
+                          {copy.step04.uatMappedStepsLabel}
+                        </div>
+                        {sc.steps.map((st) => (
+                          <div
+                            key={st.stepIndex}
+                            className="flex flex-wrap items-center justify-between gap-2 px-2 py-1 rounded-[2px] bg-[#111317] border border-[#22262E]/70 text-xs"
+                          >
+                            <div className="min-w-0">
+                              <span className="font-mono font-semibold text-violet-300 mr-1.5">
+                                {st.rawKeyword}
+                              </span>
+                              <span className="text-[#EDEDED]">{st.text}</span>
+                            </div>
+                            {st.mapped ? (
+                              <span className="font-mono text-[11px] text-emerald-300 shrink-0">
+                                {st.matchedRoutePath || ''}{' '}
+                                {st.matchedSelector ? `· ${st.matchedSelector}` : ''}{' '}
+                                {st.matchedEndpoint ? `· ${st.matchedEndpoint}` : ''}
+                              </span>
+                            ) : (
+                              <span className="font-mono text-[11px] text-amber-300 shrink-0">
+                                {copy.step04.uatStatusBlocked}
+                              </span>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+
+                      {sc.playwrightSpecCode && (
+                        <div className="space-y-1.5 pt-1">
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setExpandedGherkinSpecId(isExpanded ? null : sc.acceptanceId)
+                              }
+                              className="px-2 py-1 rounded-[2px] bg-[#16191F] border border-[#22262E] text-[#60A5FA] hover:border-[#3B82F6] text-xs cursor-pointer"
+                            >
+                              {isExpanded ? copy.step04.uatHideSpecBtn : copy.step04.uatShowSpecBtn}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                navigator.clipboard?.writeText(sc.playwrightSpecCode || '');
+                                setCopiedGherkinId(sc.acceptanceId);
+                                setTimeout(() => setCopiedGherkinId(null), 1500);
+                              }}
+                              className="px-2 py-1 rounded-[2px] bg-[#16191F] border border-[#22262E] text-emerald-300 hover:border-emerald-500 text-xs cursor-pointer"
+                            >
+                              {copiedGherkinId === sc.acceptanceId
+                                ? copy.step04.uatCopiedSpecBtn
+                                : copy.step04.uatCopySpecBtn}
+                            </button>
+                          </div>
+                          {isExpanded && (
+                            <pre className="p-2 bg-[#090A0D] border border-[#22262E] rounded-[2px] text-[11px] font-mono text-emerald-300 overflow-x-auto max-h-[240px]">
+                              {sc.playwrightSpecCode}
+                            </pre>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* Section B: As-Built End-to-End Business Sign-Off Flows */}
+          <div data-testid="uat-asbuilt-flows-section" className="space-y-2.5">
+            <h4 className="font-sans text-xs font-bold uppercase text-[#94A3B8] px-1">
+              {copy.step04.uatAsBuiltSectionTitle} ({filteredUats.length})
+            </h4>
+            {filteredUats.map((uat) => {
             const matchedModSurface = featureModules.find(
               (fm) => fm.moduleId === uat.moduleId || fm.moduleName === uat.moduleName || fm.routePath === uat.routePath
             );
@@ -1063,6 +1220,7 @@ export function RtmSpreadsheetGrid({
             </div>
           );
           })}
+          </div>
         </div>
       )}
 

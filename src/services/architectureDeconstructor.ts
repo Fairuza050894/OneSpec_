@@ -463,22 +463,23 @@ export class ArchitectureDeconstructorService {
    */
   public deconstruct(input: ArchitectureDeconstructionInput): DeconstructedArchitecture {
     const {
-      appName,
-      targetUrl,
-      apiEndpoints,
-      databaseTables,
-      domBindings,
-      validationRules,
-      businessRules,
+      appName = 'Active Application',
+      targetUrl = '',
+      apiEndpoints = [],
+      databaseTables = [],
+      domBindings = [],
+      validationRules = [],
+      businessRules = [],
       discoveredModules = [],
       discoveredJsChunks = [],
     } = input;
+    const safeTargetUrl = targetUrl || '';
     // Detect protocols
     const protocols: string[] = ['HTTPS / HTTP 1.1'];
     if (apiEndpoints.some((e) => e.path.includes('stream') || e.path.includes('ws'))) {
       protocols.push('WebSocket (RFC 6455)');
     }
-    if (targetUrl.includes('grpc') || apiEndpoints.some((e) => e.path.includes('grpc'))) {
+    if (safeTargetUrl.includes('grpc') || apiEndpoints.some((e) => e.path.includes('grpc'))) {
       protocols.push('gRPC / HTTP/2');
     }
 
@@ -619,28 +620,29 @@ ${primaryTable ? `  System -->|Persistence / Entity Model| DB[(Database: ${prima
       discoveredModules.length > 1
         ? discoveredModules
             .map((mod, idx) => {
-              const epText = mod.apis[0] ? `${mod.apis[0].method} ${mod.apis[0].path}` : mod.pagePath;
-              const tblText = mod.tables[0]?.tableName || primaryTable;
+              const ep = (mod.apis || [])[0];
+              const epText = ep ? `${ep.method} ${ep.path}` : mod.pagePath || '/';
+              const tblText = (mod.tables || [])[0]?.tableName || primaryTable;
               return tblText
-                ? `  UI_M${idx}[UI: ${mod.moduleName.replace(/[\[\]"]/g, '')}] --> API_M${idx}[${epText.replace(/[\[\]"]/g, '')}]\n  API_M${idx} --> Service\n  Service --> DB_M${idx}[(${tblText.replace(/[\[\]"]/g, '')})]`
-                : `  UI_M${idx}[UI: ${mod.moduleName.replace(/[\[\]"]/g, '')}] --> API_M${idx}[${epText.replace(/[\[\]"]/g, '')}]\n  API_M${idx} --> Service`;
+                ? `  UI_M${idx}[UI: ${(mod.moduleName || 'Module').replace(/[\[\]"]/g, '')}] --> API_M${idx}[${epText.replace(/[\[\]"]/g, '')}]\n  API_M${idx} --> Service\n  Service --> DB_M${idx}[(${tblText.replace(/[\[\]"]/g, '')})]`
+                : `  UI_M${idx}[UI: ${(mod.moduleName || 'Module').replace(/[\[\]"]/g, '')}] --> API_M${idx}[${epText.replace(/[\[\]"]/g, '')}]\n  API_M${idx} --> Service`;
             })
             .join('\n')
         : `  UI[Web / Mobile UI: ${domBindings[0]?.componentName || 'Surface'}] -->|Dispatch Action| Gateway\n  Gateway[${primaryMethod} ${primaryRoute}] -->|Check Signature| Auth\n  Auth[Auth & Token Guard] -->|Forward Validated Payload| Service\n  Service -->|Evaluate Constraints| Validator${primaryTable ? '\n  Service -->|Acquire Lock & Commit| Idempotency\n  Idempotency -->|ACID Write| Database' : ''}`;
 
     const uniqueModuleTables = Array.from(
-      new Set(discoveredModules.map((m) => m.tables[0]?.tableName || primaryTable).filter(Boolean))
+      new Set(discoveredModules.map((m) => (m.tables || [])[0]?.tableName || primaryTable).filter(Boolean))
     );
 
     const c4ContainerMermaid = input.systemIr
       ? projectC4FromSystemIr(input.systemIr).mermaid
       : `graph TD
   subgraph Client_Tier[Tier 1: Client Presentation Layer]
-    ${discoveredModules.length > 1 ? discoveredModules.map((m, i) => `UI_M${i}[UI: ${m.moduleName.replace(/[\[\]"]/g, '')}]`).join('\n    ') : `UI[Web / Mobile UI: ${domBindings[0]?.componentName || 'Surface'}]`}
+    ${discoveredModules.length > 1 ? discoveredModules.map((m, i) => `UI_M${i}[UI: ${(m.moduleName || 'Module').replace(/[\[\]"]/g, '')}]`).join('\n    ') : `UI[Web / Mobile UI: ${domBindings[0]?.componentName || 'Surface'}]`}
   end
 
   subgraph Gateway_Tier[Tier 2: API Gateway & Security Layer]
-    ${discoveredModules.length > 1 ? discoveredModules.map((m, i) => `API_M${i}[${(m.apis[0] ? `${m.apis[0].method} ${m.apis[0].path}` : m.pagePath).replace(/[\[\]"]/g, '')}]`).join('\n    ') : `Gateway[${primaryMethod} ${primaryRoute}]`}
+    ${discoveredModules.length > 1 ? discoveredModules.map((m, i) => `API_M${i}[${((m.apis || [])[0] ? `${m.apis[0].method} ${m.apis[0].path}` : (m.pagePath || '/')).replace(/[\[\]"]/g, '')}]`).join('\n    ') : `Gateway[${primaryMethod} ${primaryRoute}]`}
     Auth[Auth & Token Guard]
   end
 
@@ -656,7 +658,7 @@ ${primaryTable ? `  System -->|Persistence / Entity Model| DB[(Database: ${prima
 
 ${discoveredModules.length > 1
   ? discoveredModules.map((m, i) => {
-      const tblName = m.tables[0]?.tableName || primaryTable;
+      const tblName = (m.tables || [])[0]?.tableName || primaryTable;
       const tblIdx = tblName ? uniqueModuleTables.indexOf(tblName) : -1;
       const dbTargetNode = tblIdx >= 0 ? `DB_T${tblIdx}` : 'DB_NA';
       return `  UI_M${i} -->|HTTPS| API_M${i}\n  API_M${i} --> Auth\n  Auth --> Service\n  Service --> Validator\n  Service --> Idempotency\n  Idempotency -.->|Persistence| ${dbTargetNode}`;
@@ -915,7 +917,7 @@ ${sequenceBlocks}`;
 
     const integrationContracts: IntegrationContractItem[] = effectiveEndpoints.map((ep, idx) => {
       const contractId = `INT-${String(idx + 1).padStart(2, '0')}`;
-      const moduleName = ep.featureModule || discoveredModules.find((m) => m.apis.some((a) => a.path === ep.path))?.moduleName || 'Core Service';
+      const moduleName = ep.featureModule || discoveredModules.find((m) => (m.apis || []).some((a) => a.path === ep.path))?.moduleName || 'Core Service';
       const isAuthRoute = /auth|login|token|oauth/i.test(ep.path);
       const authMethod =
         /oauth2|token/i.test(ep.path)

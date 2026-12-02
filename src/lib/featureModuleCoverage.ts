@@ -105,13 +105,19 @@ const buildSurfaceFromCrawledModule = (
   mod: CrawledModuleSummary,
   targetUrl: string
 ): Omit<FeatureModuleSurface, 'moduleId'> => {
+  const inputs = Array.isArray(mod.inputs) ? mod.inputs : [];
+  const tables = Array.isArray(mod.tables) ? mod.tables : [];
+  const headings = Array.isArray(mod.headings) ? mod.headings : [];
+  const buttons = Array.isArray(mod.buttons) ? mod.buttons : [];
+  const tabs = Array.isArray(mod.tabs) ? mod.tabs : [];
+  const apis = Array.isArray(mod.apis) ? mod.apis : [];
   const routePath = normalizeRoute(mod.pagePath);
-  const hasSearchOrFilter = mod.inputs.some(
+  const hasSearchOrFilter = inputs.some(
     (input) =>
       /search|cari|filter|query/i.test(`${input.name} ${input.placeholder || ''} ${input.labelText || ''}`) ||
       input.type === 'select'
   );
-  const formInputs = mod.inputs.map((input, idx) => ({
+  const formInputs = inputs.map((input, idx) => ({
     id: input.selector || `field_${idx + 1}`,
     name: input.name || `field_${idx + 1}`,
     type: input.type || 'text',
@@ -124,20 +130,20 @@ const buildSurfaceFromCrawledModule = (
     moduleName: mod.moduleName || moduleNameFromRoute(routePath),
     routePath,
     fullUrl: `${targetUrl.replace(/\/$/, '')}${routePath === '/' ? '/' : routePath}`,
-    pageHeading: mod.headings[0] || mod.moduleName || moduleNameFromRoute(routePath),
-    hasDataTable: mod.tables.length > 0,
-    tableColumns: Array.from(new Set(mod.tables.flatMap((table) => table.columns).filter(Boolean))),
+    pageHeading: headings[0] || mod.moduleName || moduleNameFromRoute(routePath),
+    hasDataTable: tables.length > 0,
+    tableColumns: Array.from(new Set(tables.flatMap((table) => table.columns || []).filter(Boolean))),
     sampleRowData: [],
     sampleRows: [],
     hasSearchOrFilter,
-    searchFilterSelectors: mod.inputs.map((input) => input.selector).filter(Boolean),
-    toolbarButtons: Array.from(new Set(mod.buttons.filter(Boolean))).slice(0, 12),
+    searchFilterSelectors: inputs.map((input) => input.selector).filter(Boolean),
+    toolbarButtons: Array.from(new Set(buttons.filter(Boolean))).slice(0, 12),
     subTabsCatalog:
-      mod.tabs.length > 0
-        ? mod.tabs.map((tab) => ({
+      tabs.length > 0
+        ? tabs.map((tab) => ({
             tabName: tab,
             description: `Sub-tab "${tab}" pada modul ${mod.moduleName}.`,
-            columnsOrCards: mod.tables.flatMap((table) => table.columns).slice(0, 8),
+            columnsOrCards: tables.flatMap((table) => table.columns || []).slice(0, 8),
             actionButtons: [],
           }))
         : undefined,
@@ -146,13 +152,13 @@ const buildSurfaceFromCrawledModule = (
         ? [
             {
               formTitle: `${mod.moduleName || moduleNameFromRoute(routePath)} Form`,
-              triggerButtonText: mod.buttons.find((button) => /tambah|create|add|baru|new/i.test(button)),
+              triggerButtonText: buttons.find((button) => /tambah|create|add|baru|new/i.test(button)),
               inputs: formInputs,
-              submitButtonText: mod.buttons.find((button) => /simpan|save|submit|kirim/i.test(button)) || 'Submit',
+              submitButtonText: buttons.find((button) => /simpan|save|submit|kirim/i.test(button)) || 'Submit',
             },
           ]
         : [],
-    triggeredApis: mod.apis.map((api) => ({ method: api.method, path: api.path, status: api.status || 200, latencyMs: 45 })),
+    triggeredApis: apis.map((api) => ({ method: api.method, path: api.path, status: api.status || 200, latencyMs: 45 })),
     observedAnomalies: [],
   };
 };
@@ -247,7 +253,7 @@ export function ensureCompleteFeatureModuleCoverage(params: {
     if (is404(routePath, mod.moduleName)) continue;
     if (findCoveringModule(surfaces, { routePath, moduleName: mod.moduleName })) continue;
     const looksLikeLoginSurface =
-      mod.inputs.some((input) => input.type === 'password') &&
+      (mod.inputs || []).some((input) => input.type === 'password') &&
       surfaces.some((surface) => /login|auth|masuk|sign.?in/i.test(`${surface.moduleName} ${surface.routePath}`));
     if (looksLikeLoginSurface && routePath === '/') continue;
     append(buildSurfaceFromCrawledModule(mod, targetUrl));
@@ -259,7 +265,7 @@ export function ensureCompleteFeatureModuleCoverage(params: {
     if (findCoveringModule(surfaces, { routePath })) continue;
     const crawled = (params.discoveredModules || []).find((mod) => normalizeRoute(mod.pagePath) === routePath);
     const crawledLooksLikeLogin = Boolean(
-      crawled && crawled.inputs.some((input) => input.type === 'password')
+      crawled && (crawled.inputs || []).some((input) => input.type === 'password')
     );
     const authSurface = surfaces.find((surface) =>
       /login|auth|masuk|sign.?in/i.test(`${surface.moduleName} ${surface.routePath}`)

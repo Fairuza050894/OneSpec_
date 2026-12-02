@@ -1123,7 +1123,7 @@ RETURN b.ruleId, inv.verdict, t.tableName, c.framework`,
         const crawledInputsHuman = matchingCrawledMod
           ? Array.from(
               new Set(
-                matchingCrawledMod.inputs.map((inp, idx) =>
+                (matchingCrawledMod.inputs || []).map((inp, idx) =>
                   this.humanizeFieldName(inp.name, inp.placeholder, inp.labelText, idx + 1, locale)
                 )
               )
@@ -1250,26 +1250,31 @@ RETURN b.ruleId, inv.verdict, t.tableName, c.framework`,
       }
     } else if (discoveredModules.length > 0) {
       for (const mod of discoveredModules) {
-        const humanInputs = mod.inputs.map((i, idx) => this.humanizeFieldName(i.name, i.placeholder, i.labelText, idx + 1, locale));
+        const modInputs = mod.inputs || [];
+        const modTables = mod.tables || [];
+        const modButtons = mod.buttons || [];
+        const modHeadings = mod.headings || [];
+        const modApis = mod.apis || [];
+        const humanInputs = modInputs.map((i, idx) => this.humanizeFieldName(i.name, i.placeholder, i.labelText, idx + 1, locale));
         const controlsList: string[] = [];
         if (humanInputs.length > 0) controlsList.push(isId ? `Kolom Isian (${humanInputs.join(', ')})` : `Inputs (${humanInputs.join(', ')})`);
-        if (mod.tables.length > 0) controlsList.push(isId ? `Tabel Data (${mod.tables[0].columns.join(', ')})` : `Data Table (${mod.tables[0].columns.join(', ')})`);
-        if (mod.buttons.length > 0) controlsList.push(isId ? `Tombol (${Array.from(new Set(mod.buttons)).slice(0, 50).join(', ')})` : `Actions (${Array.from(new Set(mod.buttons)).slice(0, 50).join(', ')})`);
+        if (modTables.length > 0) controlsList.push(isId ? `Tabel Data (${(modTables[0]?.columns || []).join(', ')})` : `Data Table (${(modTables[0]?.columns || []).join(', ')})`);
+        if (modButtons.length > 0) controlsList.push(isId ? `Tombol (${Array.from(new Set(modButtons)).slice(0, 50).join(', ')})` : `Actions (${Array.from(new Set(modButtons)).slice(0, 50).join(', ')})`);
         const hasDefect = bugReports.some((b) => b.moduleName === mod.moduleName);
         const synthSurface: FeatureModuleSurface = {
           moduleId: `MOD-${featureUserGuides.length + 1}`,
           moduleName: mod.moduleName,
           routePath: mod.pagePath,
           fullUrl: `${targetUrl.replace(/\/$/, '')}${mod.pagePath}`,
-          pageHeading: mod.headings[0] || mod.moduleName,
-          hasDataTable: mod.tables.length > 0,
-          tableColumns: mod.tables.flatMap((t) => t.columns),
+          pageHeading: modHeadings[0] || mod.moduleName,
+          hasDataTable: modTables.length > 0,
+          tableColumns: modTables.flatMap((t) => t.columns || []),
           sampleRowData: [],
-          hasSearchOrFilter: mod.inputs.length > 0,
-          searchFilterSelectors: mod.inputs.map((i) => i.selector),
-          toolbarButtons: mod.buttons,
-          formsAndModals: mod.inputs.length > 0 ? [{ formTitle: `${mod.moduleName} Form`, inputs: mod.inputs.map((inp, iIdx) => ({ id: `f_${iIdx + 1}`, name: inp.name, type: inp.type, placeholder: inp.placeholder || '', labelText: inp.labelText, required: inp.required, selector: inp.selector })), submitButtonText: mod.buttons[0] || 'Submit' }] : [],
-          triggeredApis: mod.apis.map((a) => ({ method: a.method, path: a.path, status: a.status || 200, latencyMs: 45 })),
+          hasSearchOrFilter: modInputs.length > 0,
+          searchFilterSelectors: modInputs.map((i) => i.selector),
+          toolbarButtons: modButtons,
+          formsAndModals: modInputs.length > 0 ? [{ formTitle: `${mod.moduleName} Form`, inputs: modInputs.map((inp, iIdx) => ({ id: `f_${iIdx + 1}`, name: inp.name, type: inp.type, placeholder: inp.placeholder || '', labelText: inp.labelText, required: inp.required, selector: inp.selector })), submitButtonText: modButtons[0] || 'Submit' }] : [],
+          triggeredApis: modApis.map((a) => ({ method: a.method, path: a.path, status: a.status || 200, latencyMs: 45 })),
           observedAnomalies: [],
         };
         featureUserGuides.push({
@@ -1283,12 +1288,12 @@ RETURN b.ruleId, inv.verdict, t.tableName, c.framework`,
             ? [
                 `Buka menu "${mod.moduleName}" pada rute ${mod.pagePath}.`,
                 humanInputs.length > 0 ? `Isi atau pilih filter pada ${humanInputs.join(', ')}.` : `Pantau data yang tampil pada layar.`,
-                mod.buttons.length > 0 ? `Klik "${mod.buttons[0]}" untuk menjalankan aksi.` : `Lanjutkan ke fitur terkait bila diperlukan.`,
+                modButtons.length > 0 ? `Klik "${modButtons[0]}" untuk menjalankan aksi.` : `Lanjutkan ke fitur terkait bila diperlukan.`,
               ]
             : [
                 `Open "${mod.moduleName}" via ${mod.pagePath}.`,
                 humanInputs.length > 0 ? `Populate or filter using ${humanInputs.join(', ')}.` : `Review the displayed metrics and records.`,
-                mod.buttons.length > 0 ? `Select "${mod.buttons[0]}" to execute the action.` : `Proceed to linked workflows as needed.`,
+                modButtons.length > 0 ? `Select "${modButtons[0]}" to execute the action.` : `Proceed to linked workflows as needed.`,
               ],
           featureHealthStatus: isId ? (hasDefect ? 'PERLU PERHATIAN' : 'BERJALAN OPTIMAL') : hasDefect ? 'NEEDS ATTENTION' : 'OPERATIONAL',
           isHealthy: !hasDefect,

@@ -721,6 +721,52 @@ export interface UatFeatureFlow {
   testerNotes: string;
 }
 
+export type GherkinStepKeyword = 'GIVEN' | 'WHEN' | 'THEN';
+
+export interface UatAcceptanceStepMapping {
+  stepIndex: number;
+  rawKeyword: string;
+  keyword: GherkinStepKeyword;
+  text: string;
+  mapped: boolean;
+  matchKind?: 'ROUTE' | 'CONTROL' | 'ENDPOINT' | 'ASSERTION';
+  matchedModuleId?: string;
+  matchedModuleName?: string;
+  matchedRoutePath?: string;
+  matchedSelector?: string;
+  matchedEndpoint?: string;
+  actionType?:
+    | 'goto'
+    | 'fill'
+    | 'select'
+    | 'click'
+    | 'submit'
+    | 'assert_url'
+    | 'assert_text'
+    | 'assert_status'
+    | 'assert_visible';
+  testDataValue?: string;
+  unmappedReason?: string;
+}
+
+export type UatAcceptanceStatus = 'READY_PLAYWRIGHT' | 'BLOCKED_UNMAPPED';
+
+export interface UatAcceptanceScenario {
+  acceptanceId: string;
+  featureName: string;
+  scenarioTitle: string;
+  provenance: 'SOURCE_REQUIREMENT';
+  sourceExcerpt: string;
+  status: UatAcceptanceStatus;
+  environmentMode: 'SANDBOX_AUTONOMOUS' | 'PRODUCTION_READ_ONLY';
+  environmentReason: string;
+  hasMutatingSteps: boolean;
+  steps: UatAcceptanceStepMapping[];
+  unmappedReasons: string[];
+  blockedReason?: string;
+  playwrightSpecCode?: string;
+}
+
 export interface CrawledModuleSummary {
   moduleName: string;
   pagePath: string;
