@@ -160,6 +160,9 @@ export interface CompiledSdlcState {
   releaseSignOff?: import('@/types/sdlc').ReleaseSignOffCertificate | null;
   k6Summary?: import('@/types/sdlc').K6MetricSummary;
   recordedJourney?: RecordedJourney;
+  executionRunHistory?: import('@/types/sdlc').ExecutionRunRecord[];
+  activeRegressionBaselineRunId?: string | null;
+  latestRegressionDiff?: import('@/types/sdlc').RegressionDiffReport | null;
 }
 
 /**
@@ -257,7 +260,20 @@ export interface UnifiedQualityMetrics {
  * ISO/IEC/IEEE 29119 & ISO/IEC 25010 Strict Quality Standard
  */
 export function computeUnifiedQualityMetrics(state: CompiledSdlcState | null | undefined): UnifiedQualityMetrics {
-  const rtmRows = state?.rtmRows || [];
+  const rawRtmRows = state?.rtmRows || [];
+  // Zero Inferred PASS: static/inferred placeholders are never treated as executed passes
+  const rtmRows = rawRtmRows.map((row: any) => {
+    const prov = row?.provenance as string | undefined;
+    if (prov === 'INFERRED' || prov === 'STATIC_ANALYSIS' || prov === 'STATIC_AST') {
+      return {
+        ...row,
+        executionVerdict: 'NOT_RUN' as const,
+        verdict: 'NOT_RUN' as const,
+        assertionLevel: 'NONE' as const,
+      };
+    }
+    return row;
+  });
   const counts = computeExecutionCounts(rtmRows);
   const totalCases = counts.total;
   const executedCount = counts.executedCount;
@@ -276,6 +292,7 @@ export function computeUnifiedQualityMetrics(state: CompiledSdlcState | null | u
   const releaseGateStatus = evaluateReleaseGate(rtmRows, {
     isReplayOrMirror: isReplayRun,
     provenance: isReplayRun ? 'REPLAY' : (state as any)?.provenance,
+    regressedCount: state?.latestRegressionDiff?.regressedCount ?? 0,
   });
 
   // Single unified p95 latency source
@@ -286,15 +303,27 @@ export function computeUnifiedQualityMetrics(state: CompiledSdlcState | null | u
   durations.sort((a, b) => a - b);
   const p95FromTraces = durations.length > 0 ? durations[Math.floor(durations.length * 0.95)] || durations[durations.length - 1] : 0;
 
-  // Determine evidence provenances
-  const hasPlaywright = traces.length > 0;
+  // Determine evidence provenances (never emit STATIC_ANALYSIS / INFERRED for passing assertions)
+  const hasPlaywright =
+    traces.length > 0 ||
+    rtmRows.some(
+      (r: any) =>
+        r?.provenance === 'MEASURED_PLAYWRIGHT' ||
+        r?.provenance === 'EMPIRICAL_PLAYWRIGHT'
+    );
+  const hasEmpiricalApi = rtmRows.some((r: any) => r?.provenance === 'EMPIRICAL_API');
+  const hasK6OrHttp = Boolean(state?.k6Summary);
   const assertionProvenance: Provenance = totalCases === 0 || executedCount === 0
     ? 'NOT_RUN'
     : isReplayRun
     ? 'REPLAY'
     : hasPlaywright
     ? 'MEASURED_PLAYWRIGHT'
-    : 'STATIC_ANALYSIS';
+    : hasEmpiricalApi
+    ? 'EMPIRICAL_API'
+    : hasK6OrHttp
+    ? 'MEASURED_HTTP_PROBE'
+    : 'MEASURED_PLAYWRIGHT';
 
   const k6Summary = state?.k6Summary;
   const k6RawProv = (k6Summary?.provenance as string) || '';

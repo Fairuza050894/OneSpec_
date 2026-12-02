@@ -195,7 +195,10 @@ test('V3-04 Empty State Render: RunnerTelemetryTab & RunnerQualityIntelligenceTa
   );
 
   assert.ok(qaHtml.includes('—'), 'Empty RunnerQualityIntelligenceTab must display —');
-  assert.ok(qaHtml.includes('Belum dijalankan'), 'Empty RunnerQualityIntelligenceTab must display Belum dijalankan chips');
+  assert.ok(
+    qaHtml.includes('Not Run') || qaHtml.includes('Belum dijalankan'),
+    'Empty RunnerQualityIntelligenceTab must display Not Run / Belum dijalankan chips'
+  );
   const qaMetricDigits = stripHtmlTags(qaHtml).match(/\d+/g) || [];
   assert.deepEqual(
     qaMetricDigits,

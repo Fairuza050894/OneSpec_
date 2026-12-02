@@ -14,12 +14,15 @@ import type {
   BrdMatrixRow,
   FeatureModuleSurface,
   TestScenarioItem,
+  TestSuiteProfile,
   BugReportTicket,
   UatFeatureFlow,
   AuditDiscrepancyItem,
   AssertionLevel,
 } from '@/types/sdlc';
+import type { Provenance } from '@/types/provenance';
 import { domainLogicBrainService } from './domainLogicBrainService';
+import { classifyDefaultSuiteType } from './testing/executionProfileService';
 export type Iso29119Technique =
   | 'POSITIVE' // 1. POSITIVE (EP_VALID)
   | 'BOUNDARY_3PT' // 2. BOUNDARY_3PT (BVA)
@@ -66,6 +69,9 @@ export interface SynthesizedRtmRow {
   actualObservedResult?: string;
   executionVerdict?: 'PASSED' | 'FAILED' | 'WARNING' | 'BOTTLENECK' | 'NOT_RUN';
   assertionLevel?: AssertionLevel;
+  provenance?: Provenance;
+  suiteType?: TestSuiteProfile;
+  durationMs?: number | null;
   verificationLayers: Expected3LayerVerification;
   expected3LayerVerification?: Expected3LayerVerification;
   manualSteps: ManualTestStep[];
@@ -90,6 +96,76 @@ export interface SynthesizeTestCasesContext {
   databaseTables?: DatabaseErdTable[];
   businessRules?: BrdMatrixRow[];
   gapAuditItems?: AuditDiscrepancyItem[];
+  locale?: 'id' | 'en';
+}
+
+const SCENARIO_TEXT_REPLACEMENTS: Array<[RegExp, string, string]> = [
+  [/Verifikasi muat halaman, struktur kartu\/tabel, dan data aktual/gi, 'Verifikasi muat halaman, struktur kartu/tabel, dan data aktual', 'Verify initial page load, card/table layout, and live data for'],
+  [/Verifikasi kelengkapan form autentikasi dan kontrol masuk/gi, 'Verifikasi kelengkapan form autentikasi dan kontrol masuk', 'Verify authentication form completeness and sign-in controls for'],
+  [/Autentikasi berhasil dengan kredensial sah & penerbitan token sesi\/cookie/gi, 'Autentikasi berhasil dengan kredensial sah & penerbitan token sesi/cookie', 'Successful sign-in with valid credentials & session token/cookie issuance'],
+  [/Penolakan kredensial tidak valid tanpa kebocoran status akun/gi, 'Penolakan kredensial tidak valid tanpa kebocoran status akun', 'Reject invalid credentials without account enumeration leak'],
+  [/Penolakan pengosongan kolom Username atau Password wajib/gi, 'Penolakan pengosongan kolom Username atau Password wajib', 'Reject empty mandatory Username or Password fields'],
+  [/Pembatasan percobaan login berulang \(proteksi brute-force & credential stuffing\)/gi, 'Pembatasan percobaan login berulang (proteksi brute-force & credential stuffing)', 'Enforce repeated login attempt throttling (brute-force & credential stuffing defense)'],
+  [/Validasi pemilihan opsi otorisasi login/gi, 'Validasi pemilihan opsi otorisasi login', 'Validate login authorization dropdown selection'],
+  [/& redirect sesuai hak akses/gi, '& redirect sesuai hak akses', '& role-scoped redirect'],
+  [/Penolakan login saat dropdown otorisasi/gi, 'Penolakan login saat dropdown otorisasi', 'Reject sign-in when authorization dropdown'],
+  [/dikosongkan atau tidak sesuai hak akses akun/gi, 'dikosongkan atau tidak sesuai hak akses akun', 'is empty or unauthorized for the account'],
+  [/Verifikasi konten dan kontrol khusus pada sub-tab/gi, 'Verifikasi konten dan kontrol khusus pada sub-tab', 'Verify isolated content and controls inside sub-tab'],
+  [/Verifikasi kestabilan tampilan dan kolom/gi, 'Verifikasi kestabilan tampilan dan kolom', 'Verify layout & column stability for'],
+  [/pada viewport 1280px & 1568px/gi, 'pada viewport 1280px & 1568px', 'across 1280px & 1568px viewports'],
+  [/Pencarian data spesifik menggunakan kueri aktual/gi, 'Pencarian data spesifik menggunakan kueri aktual', 'Specific record search using observed query'],
+  [/Penanganan pencarian tanpa hasil/gi, 'Penanganan pencarian tanpa hasil', 'Graceful empty-state handling on non-matching search'],
+  [/Penyaringan data melalui/gi, 'Penyaringan data melalui', 'Filter dataset via'],
+  [/dengan nilai/gi, 'dengan nilai', 'with value'],
+  [/Mengembalikan seluruh daftar/gi, 'Mengembalikan seluruh daftar', 'Restore complete baseline dataset for'],
+  [/setelah kriteria dibersihkan/gi, 'setelah kriteria dibersihkan', 'after clearing search/filter criteria'],
+  [/Membuka rincian item/gi, 'Membuka rincian item', 'Inspect item detail view for'],
+  [/& memverifikasi kelengkapan atribut/gi, '& memverifikasi kelengkapan atribut', '& verify field completeness'],
+  [/Penolakan input kosong \/ format tidak valid pada/gi, 'Penolakan input kosong / format tidak valid pada', 'Reject empty or malformed input payload on'],
+  [/Enforce Min\/Max lengths \(BVA\) across/gi, 'Penegakan batas panjang Min/Maks (BVA) pada', 'Enforce Min/Max lengths (BVA) across'],
+  [/Verify character length boundaries and data types across form/gi, 'Memverifikasi batas panjang karakter serta tipe data pada form', 'Verify character length boundaries and data types across form'],
+  [/Memastikan halaman login \(/gi, 'Memastikan halaman login (', 'Ensure login page ('],
+  [/merender kolom kredensial \(Username, Password\), tombol Masuk, dan status HTTP 200 tanpa kebocoran sesi\./gi, 'merender kolom kredensial (Username, Password), tombol Masuk, dan status HTTP 200 tanpa kebocoran sesi.', 'renders credential fields (Username, Password), Sign-In button, and HTTP 200 without session leakage.'],
+  [/Memastikan operator dapat login dengan username\/password yang valid dan diarahkan ke dashboard dengan HTTP 200\/302\./gi, 'Memastikan operator dapat login dengan username/password yang valid dan diarahkan ke dashboard dengan HTTP 200/302.', 'Ensure operator can sign in with valid credentials and redirect to dashboard with HTTP 200/302.'],
+  [/Memastikan percobaan login dengan password salah ditolak HTTP 401 tanpa menyimpan sesi atau membocorkan user enumeration\./gi, 'Memastikan percobaan login dengan password salah ditolak HTTP 401 tanpa menyimpan sesi atau membocorkan user enumeration.', 'Ensure invalid password attempts are rejected with HTTP 401 without issuing a session or leaking user existence.'],
+  [/Memastikan form login menolak pengiriman saat username atau password kosong sebelum memicu request backend\./gi, 'Memastikan form login menolak pengiriman saat username atau password kosong sebelum memicu request backend.', 'Ensure login form blocks empty username/password submission before dispatching a backend request.'],
+  [/Memastikan kegagalan login berulang \(≥ 5x percobaan\) memicu rate limit HTTP 429 atau penguncian sementara akun\./gi, 'Memastikan kegagalan login berulang (≥ 5x percobaan) memicu rate limit HTTP 429 atau penguncian sementara akun.', 'Ensure repeated failed login attempts (>= 5) trigger HTTP 429 rate limiting or temporary lockout.'],
+  [/Memastikan/gi, 'Memastikan', 'Ensure'],
+  [/merender kartu data/gi, 'merender kartu data', 'renders data cards'],
+  [/merender kolom tabel/gi, 'merender kolom tabel', 'renders table columns'],
+  [/dengan sampel/gi, 'dengan sampel', 'with sample'],
+  [/serta status HTTP 200\./gi, 'serta status HTTP 200.', 'with HTTP 200 OK.'],
+  [/Berpindah ke sub-tab/gi, 'Berpindah ke sub-tab', 'Switch to sub-tab'],
+  [/dan memastikan data/gi, 'dan memastikan data', 'and verify data'],
+  [/serta tombol aksi tampil konsisten\./gi, 'serta tombol aksi tampil konsisten.', 'and action buttons render consistently.'],
+  [/Memastikan seluruh header kolom/gi, 'Memastikan seluruh header kolom', 'Ensure all table headers'],
+  [/dan tombol toolbar tidak terpotong\./gi, 'dan tombol toolbar tidak terpotong.', 'and toolbar actions render without clipping.'],
+  [/Menguji input pencarian/gi, 'Menguji input pencarian', 'Exercise search input'],
+  [/memakai nilai yang benar-benar ada di layar/gi, 'memakai nilai yang benar-benar ada di layar', 'using a live observed value on screen'],
+  [/Memastikan pencarian tidak cocok menampilkan empty-state yang rapi tanpa crash atau blank screen\./gi, 'Memastikan pencarian tidak cocok menampilkan empty-state yang rapi tanpa crash atau blank screen.', 'Ensure non-matching search queries display an explicit empty state without crashes or blank screens.'],
+  [/Menguji perubahan filter dropdown/gi, 'Menguji perubahan filter dropdown', 'Exercise filter dropdown change on'],
+  [/pada daftar/gi, 'pada daftar', 'inside listing'],
+  [/Memastikan pengosongan kolom pencarian \/ tombol Reset memulihkan dataset awal secara utuh\./gi, 'Memastikan pengosongan kolom pencarian / tombol Reset memulihkan dataset awal secara utuh.', 'Ensure clearing the search box or clicking Reset restores the baseline dataset completely.'],
+  [/Menguji klik kartu\/baris/gi, 'Menguji klik kartu/baris', 'Click card/row'],
+  [/untuk memastikan detail, referensi kode, dan aksi lanjutan tersedia\./gi, 'untuk memastikan detail, referensi kode, dan aksi lanjutan tersedia.', 'to verify complete attributes, references, and follow-up actions render.'],
+  [/Memastikan form pada/gi, 'Memastikan form pada', 'Ensure form in'],
+  [/menegakkan validasi kolom wajib sebelum mengirim mutasi API\./gi, 'menegakkan validasi kolom wajib sebelum mengirim mutasi API.', 'enforces required-field validation before sending API mutations.'],
+  [/\[BOUNDARY & FORMAT\]/gi, '[BATAS & FORMAT]', '[BOUNDARY & FORMAT]'],
+  [/\[FILTER RESET\]/gi, '[RESET FILTER]', '[FILTER RESET]'],
+  [/\[DETAIL & INSPEKSI\]/gi, '[DETAIL & INSPEKSI]', '[DETAIL & INSPECTION]'],
+  [/\[VALIDATION RULE\]/gi, '[ATURAN VALIDASI]', '[VALIDATION RULE]'],
+];
+
+/**
+ * Normalizes scenario titles and descriptions cleanly into pure ID or EN
+ * so bilingual switches never leave mixed-language strings (P1-05).
+ */
+export function normalizeBilingualScenarioText(text: string, targetLocale: 'id' | 'en'): string {
+  let out = text || '';
+  for (const [pattern, idStr, enStr] of SCENARIO_TEXT_REPLACEMENTS) {
+    out = out.replace(pattern, targetLocale === 'id' ? idStr : enStr);
+  }
+  return out;
 }
 
 export interface SynthesizedQaWorkbook {
@@ -171,6 +247,7 @@ export function synthesizeFourQaDeliverables(
           },
         ];
 
+  const targetLocale: 'id' | 'en' = crawlContext?.locale || 'id';
   const featureModules: FeatureModuleSurface[] =
     crawlContext?.featureModules && crawlContext.featureModules.length > 0
       ? crawlContext.featureModules
@@ -294,14 +371,32 @@ export function synthesizeFourQaDeliverables(
     }) => {
       const scenarioId = `TS-${modPrefix}-${String(cfg.seq).padStart(2, '0')}`;
       const tcId = nextTcId();
+      const titleId = normalizeBilingualScenarioText(cfg.scenarioTitle, 'id');
+      const descriptionId = normalizeBilingualScenarioText(cfg.scenarioDesc, 'id');
+      const titleEn = normalizeBilingualScenarioText(cfg.scenarioTitle, 'en');
+      const descriptionEn = normalizeBilingualScenarioText(cfg.scenarioDesc, 'en');
+      const computedSuite = classifyDefaultSuiteType({
+        testId: tcId,
+        moduleId: mod.moduleId,
+        scenarioType: cfg.scenarioType,
+        testTitle: cfg.testTitle,
+        apiEndpoint: apiLabel,
+        category: cfg.category,
+      });
+
       testScenarios.push({
         scenarioId,
         moduleId: mod.moduleId,
         moduleName: mod.moduleName,
         routePath: mod.routePath,
+        suiteType: computedSuite,
         category: cfg.category,
-        title: cfg.scenarioTitle,
-        description: cfg.scenarioDesc,
+        title: targetLocale === 'en' ? titleEn : titleId,
+        description: targetLocale === 'en' ? descriptionEn : descriptionId,
+        titleId,
+        descriptionId,
+        titleEn,
+        descriptionEn,
         linkedTestCaseIds: [tcId],
       });
       rows.push({
@@ -310,17 +405,25 @@ export function synthesizeFourQaDeliverables(
         moduleName: mod.moduleName,
         pagePath: mod.routePath,
         scenarioId,
+        suiteType: computedSuite,
         brdRef: brRef,
         prdRef: usRef,
         validationRef: cfg.validationRef || effectiveRules[modIdx % effectiveRules.length]?.ruleId || 'VR-01',
         scenarioType: cfg.scenarioType,
         testTitle: cfg.testTitle,
         testObjective: cfg.testObjective,
-        preconditions: `Operator login aktif dan berada di ${mod.fullUrl} (${mod.moduleName}).`,
+        preconditions:
+          targetLocale === 'en'
+            ? `Operator signed in and positioned on ${mod.fullUrl} (${mod.moduleName}).`
+            : `Operator login aktif dan berada di ${mod.fullUrl} (${mod.moduleName}).`,
         testDataInput: JSON.stringify(cfg.testData, null, 2),
         expectedOutcome: cfg.expectedOutcome,
-        actualObservedResult: cfg.actualObservedResult,
-        executionVerdict: cfg.executionVerdict,
+        actualObservedResult:
+          targetLocale === 'en' ? 'Not executed yet (NOT_RUN)' : 'Belum dieksekusi (NOT_RUN)',
+        executionVerdict: 'NOT_RUN',
+        assertionLevel: 'NONE',
+        provenance: 'NOT_RUN',
+        durationMs: null,
         verificationLayers: {
           uiResult: cfg.actualObservedResult,
           apiResponse: `API ${apiLabel} -> HTTP ${primaryModApi.status} (${primaryModApi.latencyMs}ms)`,

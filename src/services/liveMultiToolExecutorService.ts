@@ -1071,7 +1071,7 @@ export class LiveMultiToolExecutorService {
     if (/Bearer\s+[a-zA-Z0-9_\-\.]{25,}/i.test(rawJsonStr) && !rawJsonStr.includes('Bearer {{AUTH_TOKEN') && !rawJsonStr.includes('Bearer mock-token')) {
       unmaskedSecretsFound++;
     }
-    if (/"password"\s*:\s*"[^\*"]{5,}"/i.test(rawJsonStr) && !rawJsonStr.includes('***REDACTED***')) {
+    if (/"password"\s*:\s*"(?![\*\[{])[^"]{5,}"/i.test(rawJsonStr) && !rawJsonStr.includes('***REDACTED')) {
       unmaskedSecretsFound++;
     }
 

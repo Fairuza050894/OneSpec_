@@ -9,6 +9,7 @@ export type Provenance =
   | 'MEASURED_PIXEL_DIFF'  // perbandingan piksel screenshot nyata terhadap baseline proyek aktif
   | 'MEASURED_HTTP_PROBE'  // probe HTTP ringan (BUKAN beban k6)
   | 'EMPIRICAL_JOURNEY_RECORDING' // rekaman alur interaksi pengguna nyata di browser terpandu
+  | 'EMPIRICAL_API'        // kontrak API / chaining nyata dieksekusi & diukur
   | 'STATIC_ANALYSIS'      // dari kode/AST/skema yang benar-benar dibaca
   | 'OBSERVED_TRAFFIC'     // dari HAR/crawl
   | 'REPLAY'               // eksekusi terhadap offline replay atau local mirror
@@ -29,8 +30,25 @@ export interface Measured<T = number> {
   note?: string;            // mis. "dibatasi 20 VU / 5 dtk oleh keamanan"
 }
 
+export const isEmpiricalProvenance = (p?: Provenance | string | null): boolean =>
+  p === 'MEASURED_K6' ||
+  p === 'MEASURED_PLAYWRIGHT' ||
+  p === 'EMPIRICAL_PLAYWRIGHT' ||
+  p === 'MEASURED_PIXEL_DIFF' ||
+  p === 'MEASURED_HTTP_PROBE' ||
+  p === 'EMPIRICAL_JOURNEY_RECORDING' ||
+  p === 'EMPIRICAL_API' ||
+  p === 'REPLAY' ||
+  p === 'RECORDED_REPLAY_FIXTURE' ||
+  p === 'OFFLINE_SANDBOX_MIRROR';
+
 export const isMeasured = (p: Provenance): boolean =>
-  p === 'MEASURED_K6' || p === 'MEASURED_PLAYWRIGHT' || p === 'MEASURED_HTTP_PROBE';
+  p === 'MEASURED_K6' ||
+  p === 'MEASURED_PLAYWRIGHT' ||
+  p === 'MEASURED_PIXEL_DIFF' ||
+  p === 'MEASURED_HTTP_PROBE' ||
+  p === 'EMPIRICAL_JOURNEY_RECORDING' ||
+  p === 'EMPIRICAL_API';
 
 /**
  * Migration helper from legacy provenance string literals
@@ -41,8 +59,12 @@ export function migrateLegacyProvenance(
   hasPlaywrightTrace: boolean = false
 ): Provenance {
   if (!legacyValue || legacyValue === 'NOT_RUN') return 'NOT_RUN';
+  if (legacyValue === 'MEASURED_PLAYWRIGHT') return 'MEASURED_PLAYWRIGHT';
   if (legacyValue === 'EMPIRICAL' || legacyValue === 'EMPIRICAL_PLAYWRIGHT') {
     return hasPlaywrightTrace ? 'MEASURED_PLAYWRIGHT' : 'INFERRED';
+  }
+  if (legacyValue === 'EMPIRICAL_API' || legacyValue === 'EMPIRICAL_API_EXECUTION') {
+    return 'EMPIRICAL_API';
   }
   if (legacyValue === 'EMPIRICAL_K6' || legacyValue === 'MEASURED_K6') return 'MEASURED_K6';
   if (legacyValue === 'MEASURED_PIXEL_DIFF') return 'MEASURED_PIXEL_DIFF';

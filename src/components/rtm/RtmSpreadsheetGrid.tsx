@@ -27,15 +27,22 @@ import {
   AlertTriangle,
   Zap,
   Plus,
+  Play,
 } from 'lucide-react';
-import type { SynthesizedRtmRow, RtmScenarioType } from '@/services/rtmSynthesizer';
+import {
+  normalizeBilingualScenarioText,
+  type SynthesizedRtmRow,
+  type RtmScenarioType,
+} from '@/services/rtmSynthesizer';
 import type { DataDictionaryEntry } from '@/services/sdlcKnowledgeGraphService';
 import type {
   TestScenarioItem,
+  TestSuiteProfile,
   BugReportTicket,
   UatFeatureFlow,
   FeatureModuleSurface,
 } from '@/types/sdlc';
+import { classifyDefaultSuiteType } from '@/services/testing/executionProfileService';
 import { useStudioLocale } from '@/lib/i18n';
 import { changeImpactService, type ChangeImpactAnalysisReport } from '@/services/changeImpactService';
 import type { CompiledSdlcState } from '@/services/sdlcCompiler';
@@ -61,6 +68,8 @@ interface RtmSpreadsheetGridProps {
   hasUnsavedOverrides?: boolean;
   compiledState?: CompiledSdlcState | null;
   onMergeChangeRequest?: (report: ChangeImpactAnalysisReport) => void;
+  onRunSanityForModule?: (moduleId: string) => void;
+  onUpdateTestSuiteType?: (testId: string, suiteType: TestSuiteProfile) => void;
 }
 
 function humanizeScenarioCategory(raw: string, isId: boolean): string {
@@ -120,11 +129,16 @@ export function RtmSpreadsheetGrid({
   hasUnsavedOverrides = false,
   compiledState,
   onMergeChangeRequest,
+  onRunSanityForModule,
+  onUpdateTestSuiteType,
 }: RtmSpreadsheetGridProps) {
   const { locale, copy } = useStudioLocale();
   const isId = locale === 'id';
   const [activeWorkbookTab, setActiveWorkbookTab] = useState<'SCENARIO_MATRIX' | 'DETAILED_CASES' | 'BUG_REPORTS' | 'UAT_SIGNOFF'>(initialTab);
   const [selectedModuleFilter, setSelectedModuleFilter] = useState<string>('ALL');
+  const [suiteFilter, setSuiteFilter] = useState<'ALL' | TestSuiteProfile>('ALL');
+  const [levelFilter, setLevelFilter] = useState<'ALL' | 'FUNCTIONAL' | 'SMOKE'>('ALL');
+  const [suiteOverrides, setSuiteOverrides] = useState<Record<string, TestSuiteProfile>>({});
   const [globalFilter, setGlobalFilter] = useState('');
   const [scenarioFilter, setScenarioFilter] = useState<string>('ALL');
   const [parityFilter, setParityFilter] = useState<string>('ALL');
@@ -212,14 +226,28 @@ export function RtmSpreadsheetGrid({
     return modId === selectedModuleFilter || (selectedObj && modName === selectedObj.name);
   };
 
+  const resolveRowSuite = (row: Partial<SynthesizedRtmRow>): TestSuiteProfile => {
+    if (row.testId && suiteOverrides[row.testId]) return suiteOverrides[row.testId];
+    return row.suiteType || classifyDefaultSuiteType(row);
+  };
+
+  const resolveScenarioSuite = (sc: TestScenarioItem): TestSuiteProfile => {
+    const linkedTcId = sc.linkedTestCaseIds?.[0];
+    if (linkedTcId && suiteOverrides[linkedTcId]) return suiteOverrides[linkedTcId];
+    const linkedRow = linkedTcId ? data.find((r) => r.testId === linkedTcId) : undefined;
+    if (linkedRow) return resolveRowSuite(linkedRow);
+    return sc.suiteType || classifyDefaultSuiteType({ scenarioType: sc.category, title: sc.title, category: sc.category });
+  };
+
   const filteredScenarios = useMemo(() => {
     const q = globalFilter.trim().toLowerCase();
     return effectiveScenarios.filter((sc) => {
       if (!matchesModule(sc.moduleId, sc.moduleName)) return false;
+      if (suiteFilter !== 'ALL' && resolveScenarioSuite(sc) !== suiteFilter) return false;
       if (q && !`${sc.scenarioId} ${sc.moduleName} ${sc.title} ${sc.description}`.toLowerCase().includes(q)) return false;
       return true;
     });
-  }, [effectiveScenarios, selectedModuleFilter, globalFilter, moduleOptions]);
+  }, [effectiveScenarios, selectedModuleFilter, suiteFilter, suiteOverrides, globalFilter, moduleOptions, data]);
 
   const filteredBugs = useMemo(() => {
     const q = globalFilter.trim().toLowerCase();
@@ -243,6 +271,9 @@ export function RtmSpreadsheetGrid({
   const filteredData = useMemo(() => {
     return data.filter((item) => {
       if (!matchesModule(item.moduleId, item.moduleName) || (p0SmokeOnly && item.executionPriorityTier !== 'P0_CRITICAL_SMOKE')) return false;
+      if (suiteFilter !== 'ALL' && resolveRowSuite(item) !== suiteFilter) return false;
+      if (levelFilter === 'FUNCTIONAL' && item.assertionLevel !== 'FUNCTIONAL') return false;
+      if (levelFilter === 'SMOKE' && item.assertionLevel !== 'SMOKE') return false;
       let matchScenario = true;
       if (scenarioFilter === 'POSITIVE') {
         matchScenario = item.scenarioType.startsWith('POSITIVE');
@@ -259,7 +290,7 @@ export function RtmSpreadsheetGrid({
       const matchParity = parityFilter === 'ALL' || item.automationParityStatus === parityFilter;
       return matchScenario && matchParity;
     });
-  }, [data, selectedModuleFilter, scenarioFilter, parityFilter, moduleOptions, p0SmokeOnly]);
+  }, [data, selectedModuleFilter, suiteFilter, levelFilter, suiteOverrides, scenarioFilter, parityFilter, moduleOptions, p0SmokeOnly]);
   const columns = useMemo<ColumnDef<SynthesizedRtmRow>[]>(
     () => [
       {
@@ -271,6 +302,49 @@ export function RtmSpreadsheetGrid({
             {info.getValue() as string}
           </span>
         ),
+      },
+      {
+        id: 'suiteType',
+        header: copy.step04.colSuite,
+        size: 130,
+        cell: (info) => {
+          const row = info.row.original;
+          const activeSuite = resolveRowSuite(row);
+          const assertionLvl = row.assertionLevel || 'NONE';
+          const pillCls =
+            activeSuite === 'SMOKE'
+              ? 'bg-cyan-950/70 border-cyan-700/60 text-cyan-300'
+              : activeSuite === 'SANITY'
+              ? 'bg-amber-950/70 border-amber-700/60 text-amber-300'
+              : 'bg-indigo-950/70 border-indigo-700/60 text-indigo-300';
+          return (
+            <div className="space-y-1">
+              <select
+                aria-label={`Suite classification for ${row.testId}`}
+                data-testid={`rtm-suite-select-${row.testId}`}
+                value={activeSuite}
+                onClick={(e) => e.stopPropagation()}
+                onChange={(e) => {
+                  const nextSuite = e.target.value as TestSuiteProfile;
+                  setSuiteOverrides((prev) => ({ ...prev, [row.testId]: nextSuite }));
+                  onUpdateTestSuiteType?.(row.testId, nextSuite);
+                }}
+                className={`px-1.5 py-0.5 border text-[11px] font-sans font-bold rounded-[2px] outline-none cursor-pointer ${pillCls}`}
+              >
+                <option value="SMOKE" className="bg-[#111317] text-cyan-300">SMOKE</option>
+                <option value="SANITY" className="bg-[#111317] text-amber-300">SANITY</option>
+                <option value="REGRESSION" className="bg-[#111317] text-indigo-300">REGRESSION</option>
+              </select>
+              <div className="text-[11px] font-sans text-[#94A3B8]">
+                {assertionLvl === 'FUNCTIONAL'
+                  ? copy.step07.levelFunctional
+                  : assertionLvl === 'SMOKE'
+                  ? copy.step07.levelSmoke
+                  : copy.step07.levelNone}
+              </div>
+            </div>
+          );
+        },
       },
       {
         accessorKey: 'scenarioType',
@@ -289,13 +363,10 @@ export function RtmSpreadsheetGrid({
           else if (type === 'API_CONTRACT_FUZZ') badgeClass = 'bg-[#8B5CF6]/15 border-[#8B5CF6] text-[#A78BFA]';
           else if (type === 'RESILIENCE_TIMEOUT') badgeClass = 'bg-[#F97316]/15 border-[#F97316] text-[#FB923C]';
           return (
-            <div className="space-y-0.5">
+            <div>
               <span className={`inline-block px-2 py-0.5 border text-xs font-sans font-semibold rounded-[2px] leading-tight whitespace-nowrap ${badgeClass}`}>
                 {humanLabel}
               </span>
-              {displayMode === 'TECHNICAL' && (
-                <div className="text-xs font-mono text-[#8D94A5]">{type}</div>
-              )}
             </div>
           );
         },
@@ -373,7 +444,7 @@ export function RtmSpreadsheetGrid({
         },
       },
     ],
-    [isId, displayMode]
+    [isId, displayMode, suiteOverrides, copy, onUpdateTestSuiteType]
   );
 
   const table = useReactTable({
@@ -437,14 +508,17 @@ export function RtmSpreadsheetGrid({
 
   return (
     <div className="w-full h-full flex flex-col bg-[#111317] border border-[#22262E] rounded-[2px] overflow-hidden select-none">
-      {/* UNIFIED SINGLE ROW: 4-Tab Switcher (Left, scrollable without clipping) + Module Filter & Search (Right) */}
-      <div className="min-h-[42px] px-3 bg-[#111317] border-b border-[#22262E] flex items-center justify-between gap-2 text-xs font-sans shrink-0 select-none">
-        {/* Left: Underline Style Sub-Tabs (never shrink/clip "4. E2E & UAT") */}
-        <div className="flex items-center gap-1 sm:gap-2 h-10 overflow-x-auto min-w-0 flex-1">
+      {/* ROW 1 (Full-Width Navigation): 4 Primary Tabs without clipping on 1280px–1440px */}
+      <div
+        data-testid="rtm-primary-tabs-row"
+        className="min-h-[42px] px-3 bg-[#111317] border-b border-[#22262E] flex items-center justify-between gap-2 text-xs font-sans shrink-0 select-none"
+      >
+        <div className="flex items-center gap-2 sm:gap-4 h-10 min-w-0 flex-1 overflow-x-auto">
           <button
             type="button"
+            data-testid="rtm-tab-SCENARIO_MATRIX"
             onClick={() => setActiveWorkbookTab('SCENARIO_MATRIX')}
-            className={`h-full px-2.5 flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 text-xs border-b-2 -mb-px ${
+            className={`h-full px-3 flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 text-xs border-b-2 -mb-px ${
               activeWorkbookTab === 'SCENARIO_MATRIX'
                 ? 'border-blue-500 text-white font-semibold'
                 : 'border-transparent text-[#B4BAC8] hover:text-white font-medium'
@@ -457,8 +531,9 @@ export function RtmSpreadsheetGrid({
 
           <button
             type="button"
+            data-testid="rtm-tab-DETAILED_CASES"
             onClick={() => setActiveWorkbookTab('DETAILED_CASES')}
-            className={`h-full px-2.5 flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 text-xs border-b-2 -mb-px ${
+            className={`h-full px-3 flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 text-xs border-b-2 -mb-px ${
               activeWorkbookTab === 'DETAILED_CASES'
                 ? 'border-blue-500 text-white font-semibold'
                 : 'border-transparent text-[#B4BAC8] hover:text-white font-medium'
@@ -471,8 +546,9 @@ export function RtmSpreadsheetGrid({
 
           <button
             type="button"
+            data-testid="rtm-tab-BUG_REPORTS"
             onClick={() => setActiveWorkbookTab('BUG_REPORTS')}
-            className={`h-full px-2.5 flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 text-xs border-b-2 -mb-px ${
+            className={`h-full px-3 flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 text-xs border-b-2 -mb-px ${
               activeWorkbookTab === 'BUG_REPORTS'
                 ? 'border-red-500 text-white font-semibold'
                 : 'border-transparent text-[#B4BAC8] hover:text-white font-medium'
@@ -485,8 +561,9 @@ export function RtmSpreadsheetGrid({
 
           <button
             type="button"
+            data-testid="rtm-tab-UAT_SIGNOFF"
             onClick={() => setActiveWorkbookTab('UAT_SIGNOFF')}
-            className={`h-full px-2.5 flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 text-xs border-b-2 -mb-px ${
+            className={`h-full px-3 flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 text-xs border-b-2 -mb-px ${
               activeWorkbookTab === 'UAT_SIGNOFF'
                 ? 'border-amber-500 text-white font-semibold'
                 : 'border-transparent text-[#B4BAC8] hover:text-white font-medium'
@@ -498,16 +575,68 @@ export function RtmSpreadsheetGrid({
           </button>
         </div>
 
-        {/* Right: Clean Single Module Dropdown + Search Input + CR Simulation Button */}
-        <div className="flex items-center gap-1.5 shrink-0">
-          {/* Module Filter Dropdown (single clean control, no duplicate static badge) */}
+        {onSaveOverridesToVault && hasUnsavedOverrides && (
+          <button
+            type="button"
+            onClick={onSaveOverridesToVault}
+            className="h-7 px-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-[3px] text-xs font-semibold cursor-pointer transition-colors flex items-center gap-1 whitespace-nowrap shrink-0"
+            title={isId ? 'Simpan perubahan ke Vault' : 'Save overrides to Vault'}
+          >
+            <Save className="h-3 w-3" />
+            <span>{isId ? 'Simpan' : 'Save'}</span>
+          </button>
+        )}
+      </div>
+
+      {/* ROW 2 (Compact Filter & CR Toolbar): Suite | Module | Level | Search | CR Impact */}
+      <div
+        data-testid="rtm-filter-toolbar-row"
+        className="min-h-[38px] px-3 py-1.5 bg-[#0E1015] border-b border-[#22262E] flex flex-wrap items-center justify-between gap-2 text-xs font-sans shrink-0 select-none"
+      >
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Suite Filter Pills */}
+          <div className="flex items-center gap-0.5 bg-[#0B0C0E] border border-white/[0.08] p-0.5 rounded-[3px]">
+            <span className="px-1.5 text-[11px] font-semibold text-[#8D94A5]">
+              {copy.step04.suiteFilterLabel}:
+            </span>
+            {(
+              [
+                { id: 'ALL', label: copy.step04.suiteAll },
+                { id: 'SMOKE', label: copy.step04.suiteSmoke },
+                { id: 'SANITY', label: copy.step04.suiteSanity },
+                { id: 'REGRESSION', label: copy.step04.suiteRegression },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                data-testid={`rtm-suite-filter-${opt.id}`}
+                onClick={() => setSuiteFilter(opt.id)}
+                className={`px-2 py-0.5 rounded-[2px] text-[11px] font-semibold cursor-pointer transition-colors whitespace-nowrap ${
+                  suiteFilter === opt.id
+                    ? opt.id === 'SMOKE'
+                      ? 'bg-cyan-600 text-white'
+                      : opt.id === 'SANITY'
+                      ? 'bg-amber-600 text-white'
+                      : opt.id === 'REGRESSION'
+                      ? 'bg-indigo-600 text-white'
+                      : 'bg-blue-600 text-white'
+                    : 'text-[#B4BAC8] hover:text-white'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Module Dropdown */}
           <div className="flex items-center gap-1.5 bg-[#0B0C0E] border border-white/[0.08] px-2 py-1 rounded-[3px]">
             <Filter className="h-3 w-3 text-[#8D94A5] shrink-0" />
             <select
               aria-label="Filter by Feature Module"
               value={selectedModuleFilter}
               onChange={(e) => setSelectedModuleFilter(e.target.value)}
-              className="bg-transparent text-zinc-200 text-xs font-medium outline-none cursor-pointer max-w-[140px] truncate"
+              className="bg-transparent text-zinc-200 text-xs font-medium outline-none cursor-pointer max-w-[160px] truncate"
             >
               <option value="ALL" className="bg-[#111317] text-white">
                 {copy.step04.allModules} ({moduleOptions.length})
@@ -520,6 +649,23 @@ export function RtmSpreadsheetGrid({
             </select>
           </div>
 
+          {/* Assertion Level Filter */}
+          <div className="flex items-center gap-1.5 bg-[#0B0C0E] border border-white/[0.08] px-2 py-1 rounded-[3px]">
+            <span className="text-[11px] text-[#8D94A5] font-medium">{copy.step04.levelFilterLabel}:</span>
+            <select
+              aria-label="Filter by Assertion Level"
+              value={levelFilter}
+              onChange={(e) => setLevelFilter(e.target.value as 'ALL' | 'FUNCTIONAL' | 'SMOKE')}
+              className="bg-transparent text-zinc-200 text-xs font-medium outline-none cursor-pointer"
+            >
+              <option value="ALL" className="bg-[#111317] text-white">{copy.step04.levelAll}</option>
+              <option value="FUNCTIONAL" className="bg-[#111317] text-white">{copy.step07.levelFunctional}</option>
+              <option value="SMOKE" className="bg-[#111317] text-white">{copy.step07.levelSmoke}</option>
+            </select>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-1.5 shrink-0">
           {/* Global Search */}
           <div className="flex items-center gap-1 bg-[#0B0C0E] border border-white/[0.08] px-2 py-1 rounded-[3px]">
             <Search className="h-3 w-3 text-[#8D94A5] shrink-0" />
@@ -528,7 +674,7 @@ export function RtmSpreadsheetGrid({
               value={globalFilter ?? ''}
               onChange={(e) => setGlobalFilter(e.target.value)}
               placeholder={copy.step04.searchPlaceholder}
-              className="bg-transparent border-none outline-none text-zinc-200 text-xs w-24 sm:w-32 font-sans placeholder:text-[#8D94A5]"
+              className="bg-transparent border-none outline-none text-zinc-200 text-xs w-32 sm:w-44 font-sans placeholder:text-[#8D94A5]"
             />
           </div>
 
@@ -544,21 +690,8 @@ export function RtmSpreadsheetGrid({
             title="Simulasi Change Request (CR) & Analisis Dampak Regresi"
           >
             <Zap className="h-3 w-3" />
-            <span className="hidden sm:inline">{isId ? 'Simulasi CR' : 'CR Impact'}</span>
+            <span>{isId ? 'Simulasi CR' : 'CR Impact'}</span>
           </button>
-
-          {/* Optional Vault Save Button if changes pending */}
-          {onSaveOverridesToVault && hasUnsavedOverrides && (
-            <button
-              type="button"
-              onClick={onSaveOverridesToVault}
-              className="h-7 px-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-[3px] text-xs font-semibold cursor-pointer transition-colors flex items-center gap-1 whitespace-nowrap"
-              title={isId ? 'Simpan perubahan ke Vault' : 'Save overrides to Vault'}
-            >
-              <Save className="h-3 w-3" />
-              <span>{isId ? 'Simpan' : 'Save'}</span>
-            </button>
-          )}
         </div>
       </div>
 
@@ -699,11 +832,32 @@ export function RtmSpreadsheetGrid({
                             <span className="font-semibold text-[#E8EAF0]">{modName}</span>
                             <span className="text-xs font-mono text-[#8D94A5]">{routePath}</span>
                           </div>
-                          <span className="text-xs font-mono text-[#8D94A5]">{groupScenarios.length} scenarios</span>
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs font-mono text-[#8D94A5]">{groupScenarios.length} scenarios</span>
+                            {onRunSanityForModule && groupScenarios[0]?.moduleId && (
+                              <button
+                                type="button"
+                                data-testid={`run-sanity-module-${groupScenarios[0].moduleId}`}
+                                onClick={() => onRunSanityForModule(groupScenarios[0].moduleId)}
+                                className="px-2 py-0.5 rounded-[2px] bg-amber-600/20 hover:bg-amber-600/40 border border-amber-500/40 text-amber-200 text-xs font-sans font-semibold flex items-center gap-1 cursor-pointer transition-colors"
+                              >
+                                <Play className="w-3 h-3" />
+                                <span>{copy.step04.runSanityModuleBtn}</span>
+                              </button>
+                            )}
+                          </div>
                         </div>
                       </td>
                     </tr>
-                    {groupScenarios.map((sc) => (
+                    {groupScenarios.map((sc) => {
+                      const localizedTitle = isId
+                        ? sc.titleId || normalizeBilingualScenarioText(sc.title, 'id')
+                        : sc.titleEn || normalizeBilingualScenarioText(sc.title, 'en');
+                      const localizedDesc = isId
+                        ? sc.descriptionId || normalizeBilingualScenarioText(sc.description, 'id')
+                        : sc.descriptionEn || normalizeBilingualScenarioText(sc.description, 'en');
+                      const scSuite = resolveScenarioSuite(sc);
+                      return (
                       <tr
                         key={sc.scenarioId}
                         onClick={() => {
@@ -714,7 +868,18 @@ export function RtmSpreadsheetGrid({
                         className="hover:bg-[#16191F] cursor-pointer transition-colors"
                       >
                         <td className="py-2 px-3 font-mono font-bold text-[#3B82F6] border-r border-[#22262E] whitespace-nowrap align-top">
-                          {sc.scenarioId}
+                          <div>{sc.scenarioId}</div>
+                          <span
+                            className={`mt-1 inline-block px-1.5 py-0.2 rounded-[2px] border text-xs font-sans font-bold ${
+                              scSuite === 'SMOKE'
+                                ? 'bg-cyan-950/70 border-cyan-700/60 text-cyan-300'
+                                : scSuite === 'SANITY'
+                                ? 'bg-amber-950/70 border-amber-700/60 text-amber-300'
+                                : 'bg-indigo-950/70 border-indigo-700/60 text-indigo-300'
+                            }`}
+                          >
+                            {scSuite}
+                          </span>
                         </td>
                         <td className="py-2 px-3 border-r border-[#22262E] align-top">
                           <span
@@ -732,13 +897,10 @@ export function RtmSpreadsheetGrid({
                           >
                             {humanizeScenarioCategory(sc.category, isId)}
                           </span>
-                          {displayMode === 'TECHNICAL' && (
-                            <div className="text-xs font-mono text-[#8D94A5] mt-0.5">{sc.category}</div>
-                          )}
                         </td>
                         <td className="py-2 px-3 border-r border-[#22262E] align-top font-sans">
-                          <div className="text-[#EDEDED] font-semibold text-xs">{sc.title}</div>
-                          <div className="text-[#B4BAC8] text-xs mt-0.5">{sc.description}</div>
+                          <div className="text-[#EDEDED] font-semibold text-xs">{localizedTitle}</div>
+                          <div className="text-[#B4BAC8] text-xs mt-0.5">{localizedDesc}</div>
                         </td>
                         <td className="py-2 px-3 align-top">
                           <div className="flex flex-wrap gap-1">
@@ -750,7 +912,7 @@ export function RtmSpreadsheetGrid({
                           </div>
                         </td>
                       </tr>
-                    ))}
+                    );})}
                   </React.Fragment>
                 );
               })}
@@ -834,7 +996,7 @@ export function RtmSpreadsheetGrid({
                     <React.Fragment key={`tc-grp-${modName}`}>
                       <tr className="bg-[#171B24] border-y border-[#262B36]">
                         <td colSpan={columns.length} className="py-2 px-3">
-                          <div className="flex items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
                             <div className="flex items-center gap-2">
                               <Layers className="h-3.5 w-3.5 text-[#4C7DFF]" />
                               <span className="font-semibold text-[#E8EAF0]">{modName}</span>
@@ -842,7 +1004,20 @@ export function RtmSpreadsheetGrid({
                                 <span className="text-xs font-mono text-[#8D94A5]">{groupedItems[0].row.original.pagePath}</span>
                               )}
                             </div>
-                            <span className="text-xs font-mono text-[#8D94A5]">{groupedItems.length} test cases</span>
+                            <div className="flex items-center gap-2">
+                              <span className="text-xs font-mono text-[#8D94A5]">{groupedItems.length} test cases</span>
+                              {onRunSanityForModule && groupedItems[0]?.row.original.moduleId && (
+                                <button
+                                  type="button"
+                                  data-testid={`run-sanity-cases-module-${groupedItems[0].row.original.moduleId}`}
+                                  onClick={() => onRunSanityForModule(groupedItems[0].row.original.moduleId!)}
+                                  className="px-2 py-0.5 rounded-[2px] bg-amber-600/20 hover:bg-amber-600/40 border border-amber-500/40 text-amber-200 text-xs font-sans font-semibold flex items-center gap-1 cursor-pointer transition-colors"
+                                >
+                                  <Play className="w-3 h-3" />
+                                  <span>{copy.step04.runSanityModuleBtn}</span>
+                                </button>
+                              )}
+                            </div>
                           </div>
                         </td>
                       </tr>

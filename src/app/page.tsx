@@ -321,6 +321,10 @@ export default function OneSpecEngineeringWorkbench() {
   const [bugStatusOverrides, setBugStatusOverrides] = useState<Record<string, 'OPEN' | 'FIXED' | 'VERIFIED'>>({});
   const [uatOverrides, setUatOverrides] = useState<Record<string, { uatStatus: UatFeatureFlow['uatStatus']; testerNotes: string }>>({});
   const [hasUnsavedQaOverrides, setHasUnsavedQaOverrides] = useState<boolean>(false);
+  const [pendingRunnerProfile, setPendingRunnerProfile] = useState<{
+    profile: import('@/types/sdlc').TestSuiteProfile;
+    moduleIds: string[];
+  } | null>(null);
   // Decoupled Interactive Browser Session State (Non-blocking background session)
   const [interactiveSession, setInteractiveSession] = useState<{
     isRunning: boolean;
@@ -1156,6 +1160,35 @@ Attendees: Head of Product, Lead QA Architect, Senior Backend Engineer, Security
       appendTerminalLog(
         `[RUNNER SYNC] Synced ${payload.functionalResults.length} test verdict(s) & ${payload.newlyDiscoveredBugs.length} bug(s) to Step 04 & Vault.`
       );
+    },
+    [compiledSdlcState, applyCompiledSdlcState, activeVaultProjectId, appendTerminalLog]
+  );
+
+  const handleRunSanityForModule = useCallback(
+    (moduleId: string) => {
+      setPendingRunnerProfile({ profile: 'SANITY', moduleIds: [moduleId] });
+      setActiveStep(7);
+      appendTerminalLog(`[QA PROFILE] Jumping to Step 07 SANITY run scoped to module ${moduleId}.`);
+    },
+    [appendTerminalLog]
+  );
+
+  const handleUpdateTestSuiteType = useCallback(
+    (testId: string, suiteType: import('@/types/sdlc').TestSuiteProfile) => {
+      if (!compiledSdlcState) return;
+      const updatedRtm = (compiledSdlcState.rtmRows || []).map((row) =>
+        row.testId === testId ? { ...row, suiteType } : row
+      );
+      const updatedState: CompiledSdlcState = {
+        ...compiledSdlcState,
+        rtmRows: updatedRtm,
+      };
+      applyCompiledSdlcState(updatedState, {
+        projectId: activeVaultProjectId || undefined,
+        createSnapshot: false,
+      });
+      setHasUnsavedQaOverrides(true);
+      appendTerminalLog(`[RTM SUITE] Classified ${testId} as ${suiteType}.`);
     },
     [compiledSdlcState, applyCompiledSdlcState, activeVaultProjectId, appendTerminalLog]
   );
@@ -2444,6 +2477,8 @@ Attendees: Head of Product, Lead QA Architect, Senior Backend Engineer, Security
               handleSaveQaOverridesToVault={handleSaveQaOverridesToVault}
               hasUnsavedQaOverrides={hasUnsavedQaOverrides}
               handleMergeChangeRequest={handleMergeChangeRequest}
+              onRunSanityForModule={handleRunSanityForModule}
+              onUpdateTestSuiteType={handleUpdateTestSuiteType}
             />
           )}
 
@@ -2562,6 +2597,9 @@ Attendees: Head of Product, Lead QA Architect, Senior Backend Engineer, Security
               onAppendLog={appendTerminalLog}
               onExecutionSynced={handleSyncRunnerResults}
               activeVaultProjectId={activeVaultProjectId}
+              initialProfile={pendingRunnerProfile?.profile}
+              initialTargetModuleIds={pendingRunnerProfile?.moduleIds}
+              onConsumeInitialProfile={() => setPendingRunnerProfile(null)}
             />
           )}
 

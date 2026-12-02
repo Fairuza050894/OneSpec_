@@ -350,6 +350,35 @@ export class ModernDocumentExporterService {
       )
     );
 
+    const latestRun = cleanState?.executionRunHistory?.[0] ?? null;
+    const latestRunDiff = cleanState?.latestRegressionDiff ?? null;
+    if (latestRun || latestRunDiff) {
+      addHeading3(
+        isId
+          ? 'Ringkasan Profil Eksekusi QA & Delta Regresi'
+          : 'Execution Profile & Regression Delta Summary'
+      );
+      children.push(
+        makeStyledTable(
+          isId ? ['Dimensi Eksekusi QA', 'Nilai Terukur'] : ['QA Execution Dimension', 'Measured Value'],
+          [
+            [isId ? 'Profil Aktif' : 'Executed Profile', latestRun?.profile || 'REGRESSION'],
+            [
+              isId ? 'ID Run & Baseline Pembanding' : 'Run ID & Comparison Baseline',
+              `${latestRun?.runId || '-'} vs ${latestRunDiff?.baselineRunId || (cleanState?.activeRegressionBaselineRunId || 'None')}`,
+            ],
+            [
+              isId ? 'Delta Status (Regressed / Fixed / Still Failing / Unchanged)' : 'Status Delta (Regressed / Fixed / Still Failing / Unchanged)',
+              latestRunDiff
+                ? `Regressed: ${latestRunDiff.regressedCount} | Fixed: ${latestRunDiff.fixedCount} | Still Failing: ${latestRunDiff.stillFailingCount} | Unchanged Pass: ${latestRunDiff.unchangedPassCount}`
+                : 'Initial run (no baseline delta)',
+            ],
+          ],
+          [34, 66]
+        )
+      );
+    }
+
     if (regressionDiff) {
       addHeading3(
         isId

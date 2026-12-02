@@ -80,9 +80,33 @@
     },
     {
       "id": "NO_FAKE_HANDLER_LINE",
-      "description": "Prohibits hardcoded demo handler file:line 'handler.ts:88'",
-      "pattern": "handler\\.ts:88",
+      "description": "Prohibits hardcoded demo handler file:line 'handler.ts:88' or 'src/services/handler.ts'",
+      "pattern": "src/services/handler\\.ts|handler\\.ts:88",
       "flags": "g",
+      "allowedFiles": []
+    },
+    {
+      "id": "NO_FAKE_TRACE_STRINGS",
+      "description": "Prohibits hardcoded demo trace payloads ('50 requests in flight', 'Transaction isolation evaluated')",
+      "pattern": "50 requests in flight|Transaction isolation evaluated",
+      "flags": "g",
+      "allowedFiles": []
+    },
+    {
+      "id": "NO_STATIC_MORLUTO_CLAIM",
+      "description": "Prohibits hardcoded static morluto/rea claims in Step 07 runner, exports, drawer, audit, or i18n copy",
+      "pattern": "morluto/rea",
+      "flags": "gi",
+      "scopedPaths": [
+        "src/components/runner/RunnerTelemetryTab.tsx",
+        "src/components/runner/LiveRunnerWorkbench.tsx",
+        "src/components/terminal/BottomTerminalDrawer.tsx",
+        "src/components/audit/GapAuditorWorkbench.tsx",
+        "src/services/tsdSynthesizer.ts",
+        "src/services/unifiedReportGenerator.ts",
+        "src/services/modernDocumentExporter.ts",
+        "src/lib/i18n.tsx"
+      ],
       "allowedFiles": []
     },
     {

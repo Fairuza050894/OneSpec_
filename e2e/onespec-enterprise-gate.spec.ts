@@ -279,4 +279,75 @@ test.describe('OneSpec SDLC Studio — E2E Enterprise Quality & Accessibility Ga
 
     expect(consoleErrors, `Console errors detected in Step 07: ${consoleErrors.join('\n')}`).toEqual([]);
   });
+
+  // Test 7 — P1-05: Step 04 Layout/Suite Filter, Step 07 QA Profile Switcher & Zero Mock Traces
+  test('Test 7 — Step 04 tabs/Suite filter, Step 07 Profile Switcher, Empirical Evidence Inspector & zero mock traces', async ({ page }) => {
+    const consoleErrors: string[] = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') {
+        const text = msg.text();
+        if (!text.includes('favicon.ico') && !text.includes('chrome-extension://')) {
+          consoleErrors.push(text);
+        }
+      }
+    });
+
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await page.waitForLoadState('networkidle');
+    await page.waitForTimeout(500);
+
+    // 1. Navigate to Step 04: RTM Workbench
+    const step4Btn = page.locator('[data-testid="stage-step-btn-4"]');
+    await expect(step4Btn).toBeVisible({ timeout: 10000 });
+    await step4Btn.click();
+
+    await expect(page.locator('[data-testid="rtm-filter-toolbar-row"]')).toBeVisible({ timeout: 15000 });
+    const viewportWidth = page.viewportSize()?.width ?? 1280;
+    const uatTabBtn = page.locator('button', { hasText: /4\.\s*(?:E2E & UAT|Penanda Akhir E2E)/i }).first();
+    await expect(uatTabBtn).toBeVisible({ timeout: 10000 });
+    const uatBox = await uatTabBtn.boundingBox();
+    expect(uatBox, 'Tab 4 E2E & UAT must have valid bounding box').not.toBeNull();
+    if (uatBox) {
+      expect(uatBox.x + uatBox.width).toBeLessThanOrEqual(viewportWidth);
+    }
+
+    // Verify Suite Filter toolbar works cleanly (SMOKE / SANITY / ALL)
+    await page.locator('[data-testid="rtm-suite-filter-SMOKE"]').click();
+    await page.locator('[data-testid="rtm-suite-filter-SANITY"]').click();
+    await page.locator('[data-testid="rtm-suite-filter-ALL"]').click();
+
+    // 2. Navigate to Step 07: Unified Execution Runner
+    const step7Btn = page.locator('[data-testid="stage-step-btn-7"]');
+    await expect(step7Btn).toBeVisible({ timeout: 10000 });
+    await step7Btn.click();
+
+    const profileSwitcher = page.locator('[data-testid="runner-profile-switcher"]');
+    await expect(profileSwitcher).toBeVisible({ timeout: 15000 });
+    await expect(page.locator('[data-testid="profile-btn-SMOKE"]')).toBeVisible();
+    await expect(page.locator('[data-testid="profile-btn-SANITY"]')).toBeVisible();
+    await expect(page.locator('[data-testid="profile-btn-REGRESSION"]')).toBeVisible();
+
+    await page.locator('[data-testid="profile-btn-SANITY"]').click();
+    await page.locator('[data-testid="profile-btn-REGRESSION"]').click();
+
+    const inspector = page.locator('[data-testid="empirical-evidence-inspector"]');
+    await expect(inspector).toBeVisible({ timeout: 10000 });
+
+    // Assert zero mock trace payloads or static morluto/rea leakage in Step 07 view
+    const step7Text = await page.evaluate(() => document.body.innerText);
+    expect(step7Text).not.toContain('handler.ts:88');
+    expect(step7Text).not.toContain('50 requests in flight');
+    expect(step7Text).not.toContain('Transaction isolation evaluated');
+    expect(step7Text.toLowerCase()).not.toContain('morluto/rea');
+
+    // Check WCAG 2.2 AA accessibility on Step 04/07 flow
+    const axeResults = await new AxeBuilder({ page: page as any })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag22aa'])
+      .analyze();
+    const blockingViolations = axeResults.violations.filter(
+      (v) => v.impact === 'critical' || v.impact === 'serious'
+    );
+    expect(blockingViolations, `WCAG violations on Step 07: ${JSON.stringify(blockingViolations)}`).toEqual([]);
+    expect(consoleErrors, `Console errors detected in Test 7: ${consoleErrors.join('\n')}`).toEqual([]);
+  });
 });

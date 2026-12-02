@@ -523,8 +523,8 @@ export class UnifiedReportGenerator {
     </tbody>
   </table>
 
-  <!-- Section 6: 4-Stage Execution Pipeline Trace -->
-  <div class="section-title">6. morluto/rea 4-Stage Live Execution Trace Breakdown</div>
+  <!-- Section 6: 4-Stage Empirical Execution Trace -->
+  <div class="section-title">6. 4-Stage Empirical Execution Trace Breakdown</div>
   <table>
     <thead>
       <tr>
@@ -679,7 +679,7 @@ ${(uatFlows.length > 0
 
 ---
 
-## 7. morluto/rea 4-Stage Execution Trace
+## 7. 4-Stage Empirical Execution Trace
 
 | Stage | Label | Component Source | Observed Latency | Status |
 | :--- | :--- | :--- | :--- | :--- |
@@ -753,6 +753,14 @@ ${executionTrace.stages
       : null;
     const sheets: XlsxSheet[] = [];
 
+    const latestRun = (cleanState || params.compiledState)?.executionRunHistory?.[0] ?? null;
+    const latestRunDiff = (cleanState || params.compiledState)?.latestRegressionDiff ?? null;
+    const runDeltaSummaryText = latestRunDiff
+      ? `Profile: ${latestRun?.profile || 'REGRESSION'} | Baseline: ${latestRunDiff.baselineRunId || 'None'} | Regressed: ${latestRunDiff.regressedCount}, Fixed: ${latestRunDiff.fixedCount}, Still Failing: ${latestRunDiff.stillFailingCount}, Unchanged: ${latestRunDiff.unchangedPassCount}`
+      : latestRun
+      ? `Profile: ${latestRun.profile} | Run: ${latestRun.runId} | Executed: ${latestRun.summary.passed + latestRun.summary.failed}/${latestRun.summary.total}`
+      : 'Not executed yet';
+
     sheets.push({
       name: isId ? 'Ringkasan' : 'Summary',
       rows: [
@@ -762,6 +770,7 @@ ${executionTrace.stages
         [isId ? 'Target Sistem' : 'Target System', params.targetUrl, 'Audited Environment URL'],
         [isId ? 'Dibuat (Timestamp)' : 'Generated At', new Date().toISOString(), 'ISO 8601 Timestamp'],
         [isId ? 'Status Gerbang Rilis' : 'Release Gate Status', qm.releaseGateStatus, 'ISO 29119-3 Gate Verdict'],
+        [isId ? 'Profil Eksekusi & Delta Regresi' : 'Execution Profile & Regression Delta', runDeltaSummaryText, 'ISO 29119 Smoke/Sanity/Regression Baseline Comparison'],
         [isId ? 'Tingkat Kelulusan Kualitas' : 'Quality Pass Rate', `${qm.passRatePercent}%`, 'Pass Rate Percentage'],
         [isId ? 'Total Kasus Uji (Passed / Failed)' : 'Test Cases (Passed / Failed)', `${qm.totalCases} (${qm.passedCases} Passed, ${qm.failedCases} Failed, ${qm.warningCases} Warning)`, 'RTM Aggregate'],
         [isId ? 'Latensi Respons p95' : 'Latency p95', qm.p95LatencyMs > 0 ? `${qm.p95LatencyMs} ms` : 'N/A', 'p95 Latency Performance'],

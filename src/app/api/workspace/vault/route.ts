@@ -5,7 +5,21 @@ import type { ReleaseAuditSignatureRecord } from '@/types/sdlc';
 
 export async function GET(req: NextRequest) {
   try {
+    const action = req.nextUrl.searchParams.get('action');
     const projectId = req.nextUrl.searchParams.get('projectId');
+
+    if (action === 'execution-runs' && projectId) {
+      const runs = workspaceVaultService.listExecutionRuns(projectId);
+      const baseline = workspaceVaultService.getActiveBaselineRun(projectId);
+      return NextResponse.json({
+        success: true,
+        projectId,
+        activeBaselineRunId: baseline?.runId ?? null,
+        baselineRun: baseline,
+        runs,
+      });
+    }
+
     if (projectId) {
       const record = workspaceVaultService.getProject(projectId);
       if (!record) {
@@ -33,7 +47,8 @@ export async function POST(req: NextRequest) {
         | 'CREATE_SNAPSHOT'
         | 'APPEND_AUDIT_SIGNATURE'
         | 'approve-visual-baseline'
-        | 'APPROVE_VISUAL_BASELINE';
+        | 'APPROVE_VISUAL_BASELINE'
+        | 'set-regression-baseline';
       projectId?: string;
       projectName?: string;
       targetUrl?: string;
@@ -47,7 +62,48 @@ export async function POST(req: NextRequest) {
       screenshotDataUrl?: string;
       approvedBy?: string;
       role?: string;
+      runId?: string;
+      executionRun?: import('@/types/sdlc').ExecutionRunRecord;
     };
+
+    if (body.action === 'set-regression-baseline') {
+      if (!body.projectId || (!body.runId && !body.executionRun)) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: 'projectId and either runId or executionRun are required for set-regression-baseline',
+          },
+          { status: 400 }
+        );
+      }
+
+      let baselineRun: import('@/types/sdlc').ExecutionRunRecord | null = null;
+      if (body.executionRun) {
+        baselineRun = workspaceVaultService.saveExecutionRun(
+          body.projectId,
+          { ...body.executionRun, projectId: body.projectId, isBaseline: true },
+          { setAsBaseline: true }
+        );
+      } else if (body.runId) {
+        baselineRun = workspaceVaultService.setActiveBaselineRun(body.projectId, body.runId);
+      }
+
+      if (!baselineRun) {
+        return NextResponse.json(
+          { success: false, error: `Execution run "${body.runId}" not found for project "${body.projectId}"` },
+          { status: 404 }
+        );
+      }
+
+      const runs = workspaceVaultService.listExecutionRuns(body.projectId);
+      return NextResponse.json({
+        success: true,
+        projectId: body.projectId,
+        activeBaselineRunId: baselineRun.runId,
+        baselineRun,
+        runs,
+      });
+    }
 
     if (
       body.action === 'approve-visual-baseline' ||

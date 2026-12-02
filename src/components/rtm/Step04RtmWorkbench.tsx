@@ -3,7 +3,7 @@
 import React from 'react';
 import { Camera } from 'lucide-react';
 import { RtmSpreadsheetGrid } from '@/components/rtm/RtmSpreadsheetGrid';
-import type { BugReportTicket, UatFeatureFlow } from '@/types/sdlc';
+import type { BugReportTicket, TestSuiteProfile, UatFeatureFlow } from '@/types/sdlc';
 import type { SynthesizedRtmRow } from '@/services/rtmSynthesizer';
 import type { CompiledSdlcState } from '@/services/sdlcCompiler';
 import type { ChangeImpactAnalysisReport } from '@/services/changeImpactService';
@@ -34,6 +34,8 @@ interface Step04RtmWorkbenchProps {
   handleSaveQaOverridesToVault: () => void;
   hasUnsavedQaOverrides: boolean;
   handleMergeChangeRequest?: (report: ChangeImpactAnalysisReport) => void;
+  onRunSanityForModule?: (moduleId: string) => void;
+  onUpdateTestSuiteType?: (testId: string, suiteType: TestSuiteProfile) => void;
 }
 
 export const Step04RtmWorkbench: React.FC<Step04RtmWorkbenchProps> = ({
@@ -57,6 +59,8 @@ export const Step04RtmWorkbench: React.FC<Step04RtmWorkbenchProps> = ({
   handleSaveQaOverridesToVault,
   hasUnsavedQaOverrides,
   handleMergeChangeRequest,
+  onRunSanityForModule,
+  onUpdateTestSuiteType,
 }) => {
   return (
     <div className="h-full flex flex-col space-y-4">
@@ -129,6 +133,8 @@ export const Step04RtmWorkbench: React.FC<Step04RtmWorkbenchProps> = ({
           hasUnsavedOverrides={hasUnsavedQaOverrides}
           compiledState={compiledSdlcState}
           onMergeChangeRequest={handleMergeChangeRequest}
+          onRunSanityForModule={onRunSanityForModule}
+          onUpdateTestSuiteType={onUpdateTestSuiteType}
         />
       </div>
     </div>

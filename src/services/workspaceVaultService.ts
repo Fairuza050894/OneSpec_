@@ -9,12 +9,19 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as crypto from 'node:crypto';
 import type { CompiledSdlcState } from './sdlcCompiler';
-import type { ReleaseAuditSignatureRecord, ReleaseSignOffCertificate } from '@/types/sdlc';
+import type {
+  ExecutionRunRecord,
+  RegressionDiffReport,
+  ReleaseAuditSignatureRecord,
+  ReleaseSignOffCertificate,
+} from '@/types/sdlc';
 import { CURRENT_ENGINE_BUILD_ID } from '@/lib/workspaceCache';
+import { containsLegacyMockStage } from '@/lib/legacyTraceScrubber';
 import {
   externalizeStateScreenshots,
   persistBase64ScreenshotToDisk,
   resolveAssetToBase64,
+  sanitizeProjectSlug,
 } from './assetStoreService';
 import { canonicalizeAndReindexEndpoints } from '@/lib/endpointCanonicalizer';
 
@@ -225,6 +232,7 @@ export interface ProjectIndexEntry {
 
 const VAULT_ROOT_DIR = path.resolve(process.cwd(), '.onespec-vault');
 const PROJECTS_DIR = path.join(VAULT_ROOT_DIR, 'projects');
+const RUNS_DIR = path.join(VAULT_ROOT_DIR, 'runs');
 const INDEX_FILE_PATH = path.join(VAULT_ROOT_DIR, 'projects-index.json');
 const LEGACY_CACHE_FILE_PATH = path.resolve(process.cwd(), '.onespec-workspace-cache.json');
 const MAX_SNAPSHOTS_PER_PROJECT = 15;
@@ -273,6 +281,7 @@ export class WorkspaceVaultService {
     try {
       if (!fs.existsSync(VAULT_ROOT_DIR)) fs.mkdirSync(VAULT_ROOT_DIR, { recursive: true });
       if (!fs.existsSync(PROJECTS_DIR)) fs.mkdirSync(PROJECTS_DIR, { recursive: true });
+      if (!fs.existsSync(RUNS_DIR)) fs.mkdirSync(RUNS_DIR, { recursive: true });
     } catch {}
   }
 
@@ -887,6 +896,38 @@ export class WorkspaceVaultService {
             .filter((um: any) => !is404Mod(um))
             .map((um: any, idx: number) => ({ ...um, moduleId: `MOD-${String(idx + 1).padStart(2, '0')}` }));
         }
+        // Scrub legacy pre-V5 synthetic traces & stages automatically on vault load
+        let hadLegacyMock = false;
+        if (Array.isArray(record.latestState.executionTraces)) {
+          const cleanTraces = record.latestState.executionTraces.filter((t) => !containsLegacyMockStage(t));
+          if (cleanTraces.length !== record.latestState.executionTraces.length) {
+            hadLegacyMock = true;
+            record.latestState.executionTraces = cleanTraces;
+          }
+        }
+        if (Array.isArray(record.latestState.pipelineStages)) {
+          const cleanStages = record.latestState.pipelineStages.filter((s) => !containsLegacyMockStage(s));
+          if (cleanStages.length !== record.latestState.pipelineStages.length) {
+            hadLegacyMock = true;
+            record.latestState.pipelineStages = cleanStages;
+          }
+        }
+        if (hadLegacyMock && Array.isArray(record.latestState.rtmRows)) {
+          record.latestState.rtmRows = record.latestState.rtmRows.map((row: any) => {
+            const prov = row?.provenance as string | undefined;
+            const hasRealMetrics =
+              typeof row?.durationMs === 'number' &&
+              (prov === 'MEASURED_PLAYWRIGHT' || prov === 'EMPIRICAL_PLAYWRIGHT' || prov === 'EMPIRICAL_API');
+            if (hasRealMetrics) return row;
+            return {
+              ...row,
+              executionVerdict: 'NOT_RUN',
+              assertionLevel: 'NONE',
+              provenance: 'NOT_RUN',
+              actualObservedResult: 'Belum dieksekusi (NOT_RUN)',
+            };
+          });
+        }
       }
       return record;
     } catch {
@@ -1448,6 +1489,115 @@ export class WorkspaceVaultService {
       record: externalizedRecord,
       approval,
     };
+  }
+
+  private getProjectRunsDir(projectId: string): string {
+    const cleanSlug = sanitizeProjectSlug(projectId);
+    const dir = path.join(RUNS_DIR, cleanSlug);
+    if (!fs.existsSync(dir)) {
+      fs.mkdirSync(dir, { recursive: true });
+    }
+    return dir;
+  }
+
+  public saveExecutionRun(
+    projectId: string,
+    run: ExecutionRunRecord,
+    options?: { setAsBaseline?: boolean; latestDiff?: RegressionDiffReport | null }
+  ): ExecutionRunRecord {
+    this.ensureVaultDirectories();
+    const runsDir = this.getProjectRunsDir(projectId);
+    const cleanRunId = run.runId.replace(/[^a-zA-Z0-9_-]/g, '');
+    const recordToSave: ExecutionRunRecord = {
+      ...run,
+      runId: cleanRunId,
+      projectId,
+      isBaseline: Boolean(options?.setAsBaseline ?? run.isBaseline),
+    };
+
+    if (recordToSave.isBaseline) {
+      for (const existing of this.listExecutionRuns(projectId)) {
+        if (existing.isBaseline && existing.runId !== recordToSave.runId) {
+          const prevFile = path.join(runsDir, `${existing.runId}.json`);
+          const updatedPrev = { ...existing, isBaseline: false };
+          fs.writeFileSync(prevFile, JSON.stringify(updatedPrev, null, 2), 'utf8');
+        }
+      }
+    }
+
+    const filePath = path.join(runsDir, `${cleanRunId}.json`);
+    const tmpPath = `${filePath}.${crypto.randomUUID()}.tmp`;
+    fs.writeFileSync(tmpPath, JSON.stringify(recordToSave, null, 2), 'utf8');
+    fs.renameSync(tmpPath, filePath);
+
+    // Mirror active baseline & latest diff into SavedProjectRecord if project exists in vault
+    const proj = this.getProject(projectId);
+    if (proj?.latestState) {
+      proj.latestState.executionRunHistory = this.listExecutionRuns(projectId).slice(0, 20);
+      if (recordToSave.isBaseline) {
+        proj.latestState.activeRegressionBaselineRunId = recordToSave.runId;
+      }
+      if (options?.latestDiff !== undefined) {
+        proj.latestState.latestRegressionDiff = options.latestDiff;
+      }
+      const projPath = path.join(PROJECTS_DIR, `${proj.projectId}.json`);
+      const tmpProj = `${projPath}.${crypto.randomUUID()}.tmp`;
+      fs.writeFileSync(tmpProj, JSON.stringify(proj, null, 2), 'utf8');
+      fs.renameSync(tmpProj, projPath);
+    }
+
+    return recordToSave;
+  }
+
+  public listExecutionRuns(projectId: string): ExecutionRunRecord[] {
+    this.ensureVaultDirectories();
+    const cleanSlug = sanitizeProjectSlug(projectId);
+    const runsDir = path.join(RUNS_DIR, cleanSlug);
+    if (!fs.existsSync(runsDir)) return [];
+
+    const runs: ExecutionRunRecord[] = [];
+    for (const file of fs.readdirSync(runsDir)) {
+      if (!file.endsWith('.json')) continue;
+      try {
+        const parsed = JSON.parse(fs.readFileSync(path.join(runsDir, file), 'utf8')) as ExecutionRunRecord;
+        if (parsed && parsed.runId) {
+          runs.push(parsed);
+        }
+      } catch {}
+    }
+    return runs.sort(
+      (a, b) => new Date(b.executedAt).getTime() - new Date(a.executedAt).getTime()
+    );
+  }
+
+  public getExecutionRun(projectId: string, runId: string): ExecutionRunRecord | null {
+    const cleanRunId = runId.replace(/[^a-zA-Z0-9_-]/g, '');
+    const runsDir = path.join(RUNS_DIR, sanitizeProjectSlug(projectId));
+    const filePath = path.join(runsDir, `${cleanRunId}.json`);
+    if (!fs.existsSync(filePath)) return null;
+    try {
+      return JSON.parse(fs.readFileSync(filePath, 'utf8')) as ExecutionRunRecord;
+    } catch {
+      return null;
+    }
+  }
+
+  public getActiveBaselineRun(projectId: string): ExecutionRunRecord | null {
+    const runs = this.listExecutionRuns(projectId);
+    const flagged = runs.find((r) => r.isBaseline);
+    if (flagged) return flagged;
+    const proj = this.getProject(projectId);
+    const explicitId = proj?.latestState?.activeRegressionBaselineRunId;
+    if (explicitId) {
+      return runs.find((r) => r.runId === explicitId) || null;
+    }
+    return null;
+  }
+
+  public setActiveBaselineRun(projectId: string, runId: string): ExecutionRunRecord | null {
+    const targetRun = this.getExecutionRun(projectId, runId);
+    if (!targetRun) return null;
+    return this.saveExecutionRun(projectId, targetRun, { setAsBaseline: true });
   }
 
   public restoreSnapshotSummary(projectId: string, snapshotId: string): ProjectHistoricalSnapshot | null {

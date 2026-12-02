@@ -359,7 +359,7 @@ export function GapAuditorWorkbench({
             <ArrowRight className="h-3 w-3 text-[#707070]" />
             <div className="flex items-center gap-1.5">
               <span className="text-[#3B82F6] font-bold">MODIFIED:</span>
-              <span className="text-[#A1A1A1]">Discovered Code/AST Implementation (morluto/rea)</span>
+              <span className="text-[#A1A1A1]">Discovered Code / AST Implementation</span>
             </div>
           </div>
 

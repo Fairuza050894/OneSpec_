@@ -41,11 +41,16 @@ import type {
   PipelineStageType,
   K6MetricSummary,
   FunctionalTestCaseResult,
+  TestSuiteProfile,
+  ExecutionRunRecord,
+  RegressionDiffReport,
 } from '@/types/sdlc';
 import { EvidenceChip } from '@/components/ui/EvidenceChip';
 import { MetricValue } from '@/components/ui/MetricValue';
 import { useStudioLocale, ID_COPY } from '@/lib/i18n';
 import { computeExecutionCounts, evaluateReleaseGate, type ReleaseGateStatus } from '@/lib/releaseGate';
+import { classifyDefaultSuiteType } from '@/services/testing/executionProfileService';
+import { containsLegacyMockStage } from '@/lib/legacyTraceScrubber';
 import type { Measured, Provenance } from '@/types/provenance';
 import type { Engine5GuardrailsReport } from '@/services/liveMultiToolExecutorService';
 
@@ -202,6 +207,11 @@ export interface RunnerTelemetryTabProps {
   onSelectStage: (stage: ExecutionPipelineStage, trace: TestSuiteExecutionTrace) => void;
   activeProjectId?: string;
   onApproveVisualBaseline?: (routePath: string, currentAssetUrl: string) => Promise<void> | void;
+  activeProfile?: TestSuiteProfile;
+  baselineRun?: ExecutionRunRecord | null;
+  regressionDiff?: RegressionDiffReport | null;
+  selectedTestId?: string;
+  onSelectTestId?: (testId: string) => void;
 }
 
 export function RunnerTelemetryTab({
@@ -238,10 +248,19 @@ export function RunnerTelemetryTab({
   onSelectStage,
   activeProjectId,
   onApproveVisualBaseline,
+  activeProfile,
+  baselineRun,
+  regressionDiff,
+  selectedTestId,
+  onSelectTestId,
 }: RunnerTelemetryTabProps) {
   const { locale, copy } = useStudioLocale();
   const activeCopy = locale === 'id' ? copy : isId ? ID_COPY : copy;
+  const effectiveLocale: 'id' | 'en' = locale === 'id' || isId ? 'id' : 'en';
   const [approvingRoute, setApprovingRoute] = useState<string | null>(null);
+  const [internalSelectedTestId, setInternalSelectedTestId] = useState<string>('');
+  const effectiveSelectedTestId = selectedTestId || internalSelectedTestId;
+
   const computedCounts = useMemo(() => computeExecutionCounts(functionalResults), [functionalResults]);
   const effectiveExecutedCount = executedCount ?? computedCounts.executedCount;
   const effectiveNotRunCount = notRunCount ?? computedCounts.notRunCount;
@@ -250,6 +269,44 @@ export function RunnerTelemetryTab({
   const effectivePassRatePercent = passRatePercent ?? computedCounts.passRatePercent;
   const effectiveExecutionCoveragePercent = executionCoveragePercent ?? computedCounts.executionCoveragePercent;
   const effectiveGateVerdict = releaseGateVerdict ?? evaluateReleaseGate(functionalResults);
+
+  const functionalPassedCount = useMemo(
+    () =>
+      functionalResults.filter(
+        (r) => r.verdict === 'PASSED' && r.assertionLevel === 'FUNCTIONAL'
+      ).length,
+    [functionalResults]
+  );
+  const smokePassedCount = useMemo(
+    () =>
+      functionalResults.filter(
+        (r) => r.verdict === 'PASSED' && r.assertionLevel === 'SMOKE'
+      ).length,
+    [functionalResults]
+  );
+
+  const selectedTestCase = useMemo(
+    () =>
+      functionalResults.find((r) => r.testId === effectiveSelectedTestId) ||
+      functionalResults.find((r) => r.verdict !== 'NOT_RUN') ||
+      functionalResults[0] ||
+      null,
+    [functionalResults, effectiveSelectedTestId]
+  );
+
+  const regressionDeltaMap = useMemo(() => {
+    const map = new Map<string, RegressionDiffReport['items'][number]>();
+    if (regressionDiff?.items) {
+      for (const item of regressionDiff.items) {
+        map.set(item.tcId, item);
+      }
+    }
+    return map;
+  }, [regressionDiff]);
+
+  const hasRegressionDiff = Boolean(
+    regressionDiff && (baselineRun || regressionDiff.baselineRunId) && regressionDiff.items.length > 0
+  );
 
   const hasMeasuredK6 = k6Metrics?.provenance === 'MEASURED_K6' || isK6Probe;
   const k6Prov: Provenance = hasMeasuredK6
@@ -274,16 +331,21 @@ export function RunnerTelemetryTab({
     provenance: k6Prov,
   };
 
-  // Real pipeline stages — Database Query Plan stage only shown when genuine explainPlan exists
+  // Real pipeline stages — scrub legacy mock payloads and only keep DB Query Plan when real explainPlan exists
   const realStages = useMemo(() => {
     const stages = activeTrace?.stages || [];
-    return stages.filter((s) => s.stageType !== 'DATABASE_QUERY' || Boolean(s.rootCause?.explainPlan));
+    return stages.filter((s) => {
+      if (containsLegacyMockStage(s)) {
+        return false;
+      }
+      return s.stageType !== 'DATABASE_QUERY' || Boolean(s.rootCause?.explainPlan);
+    });
   }, [activeTrace]);
 
   // Assertions Table Filter & Search State
   const [testFilter, setTestFilter] = useState<'ALL' | 'PASSED' | 'NOT_RUN' | 'BOTTLENECK' | 'FAILED'>('ALL');
   const [testSearch, setTestSearch] = useState<string>('');
-  const [expandedTestId, setExpandedTestId] = useState<string | null>('TC-008');
+  const [expandedTestId, setExpandedTestId] = useState<string | null>(null);
 
   // ReactFlow Nodes & Edges Setup
   const initialNodes: Node[] = useMemo(() => {
@@ -384,15 +446,24 @@ export function RunnerTelemetryTab({
 
   return (
     <div className="flex-1 flex flex-col space-y-2 overflow-hidden min-h-0">
-      {/* Executive 5-KPI 1-Row Hairline Metric Strip */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-px bg-white/[0.07] border border-white/[0.07] rounded-lg overflow-hidden shrink-0 max-h-[64px]">
+      {/* Executive 5-KPI 1-Row Hairline Metric Strip (no height clipping on breakdown) */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-px bg-white/[0.07] border border-white/[0.07] rounded-lg overflow-hidden shrink-0">
         {/* KPI 1: E2E & API ASSERTIONS */}
-        <div className="py-2.5 px-3.5 bg-[#101217] flex flex-col justify-center min-h-[56px] max-h-[64px]">
-          <div className="flex items-center justify-between text-xs font-medium text-zinc-400">
+        <div className="py-2 px-3 bg-[#101217] flex flex-col justify-center min-h-[60px]">
+          <div className="flex items-center justify-between gap-1 text-xs font-medium text-zinc-400">
             <span>{isId ? 'Asersi Lulus' : 'Assertions Passed'}</span>
-            <EvidenceChip provenance={effectiveExecutedCount > 0 ? 'MEASURED_PLAYWRIGHT' : 'NOT_RUN'} />
+            <EvidenceChip
+              provenance={
+                effectiveExecutedCount > 0
+                  ? (functionalResults.some((r) => (r.provenance as string) === 'EMPIRICAL_API' && r.verdict !== 'NOT_RUN') &&
+                    !functionalResults.some((r) => ((r.provenance as string) === 'EMPIRICAL_PLAYWRIGHT' || r.provenance === 'MEASURED_PLAYWRIGHT') && r.verdict !== 'NOT_RUN')
+                      ? 'EMPIRICAL_API'
+                      : 'MEASURED_PLAYWRIGHT')
+                  : 'NOT_RUN'
+              }
+            />
           </div>
-          <div className="text-base font-semibold font-mono tabular-nums text-zinc-100 mt-0.5 flex items-baseline gap-1.5 truncate">
+          <div className="text-base font-semibold font-mono tabular-nums text-zinc-100 mt-0.5 flex flex-wrap items-baseline gap-1.5">
             {effectiveExecutedCount > 0 ? (
               <>
                 <span>{passedCount}/{effectiveExecutedCount}</span>
@@ -405,21 +476,27 @@ export function RunnerTelemetryTab({
                 }`}>
                   ({effectivePassRatePercent}%)
                 </span>
-                <span className="text-xs text-zinc-400 font-normal truncate">
-                  · {activeCopy.step07.executionCoverageLabel}: {effectiveExecutedCount}/{totalCases} ({effectiveExecutionCoveragePercent}%)
-                </span>
               </>
             ) : (
-              <>
-                <span className="text-zinc-500">—</span>
-                {totalCases > 0 && (
-                  <span className="text-xs text-zinc-400 font-normal truncate">
-                    · {activeCopy.step07.executionCoverageLabel}: 0/{totalCases}
-                  </span>
-                )}
-              </>
+              <span className="text-zinc-500">—</span>
             )}
           </div>
+          {(totalCases > 0 || effectiveExecutedCount > 0) && (
+            <div className="text-[11px] font-sans text-zinc-400 mt-0.5 leading-tight flex flex-wrap gap-x-2">
+              <span className="text-emerald-300 font-mono tabular-nums">
+                {functionalPassedCount} {activeCopy.step07.breakdownFunctionalPassed}
+              </span>
+              <span className="text-sky-300 font-mono tabular-nums">
+                {smokePassedCount} {activeCopy.step07.breakdownSmokePassed}
+              </span>
+              <span className="text-rose-300 font-mono tabular-nums">
+                {failedCount} {activeCopy.step07.failedLabel}
+              </span>
+              <span className="text-zinc-400 font-mono tabular-nums">
+                {effectiveNotRunCount} {activeCopy.step07.filterNotRun}
+              </span>
+            </div>
+          )}
         </div>
 
         {/* KPI 2: K6 VIRTUAL USERS / CONCURRENCY PROBE (T-07) */}
@@ -679,7 +756,7 @@ export function RunnerTelemetryTab({
               <span className="text-zinc-400 whitespace-nowrap">{activeCopy.step07.executionCoverageLabel}</span>
               <span className="text-zinc-200 font-mono tabular-nums whitespace-nowrap text-right">
                 {totalCases > 0
-                  ? `${effectiveExecutedCount}/${totalCases} (${effectiveSmokeOnlyCount} ${activeCopy.step07.levelSmoke}${effectiveNotRunCount > 0 ? `, ${effectiveNotRunCount} NOT_RUN` : ''})`
+                  ? `${effectiveExecutedCount}/${totalCases} (${effectiveExecutionCoveragePercent}%)${effectiveSmokeOnlyCount > 0 ? ` · ${effectiveSmokeOnlyCount} ${activeCopy.step07.levelSmoke}` : ''}${effectiveNotRunCount > 0 ? `, ${effectiveNotRunCount} NOT_RUN` : ''}`
                   : '—'}
               </span>
             </div>
@@ -697,13 +774,25 @@ export function RunnerTelemetryTab({
             </div>
             <div className="flex items-center justify-between gap-2 text-xs leading-5">
               <span className="text-zinc-400 whitespace-nowrap">{activeCopy.step07.secretScanLabel}</span>
-              <span className="text-right">
-                <MetricValue
-                  metric={{
-                    value: g5?.zeroDataLeakage ? g5.zeroDataLeakage.unmaskedSecretsFound : null,
-                    provenance: g5 ? 'STATIC_ANALYSIS' : 'NOT_RUN',
-                  }}
-                />
+              <span className="inline-flex items-center gap-1.5 text-right">
+                {g5?.zeroDataLeakage ? (
+                  <>
+                    <span
+                      className={`font-mono tabular-nums font-semibold ${
+                        g5.zeroDataLeakage.unmaskedSecretsFound === 0
+                          ? 'text-emerald-400'
+                          : 'text-rose-400'
+                      }`}
+                    >
+                      {g5.zeroDataLeakage.unmaskedSecretsFound === 0
+                        ? activeCopy.step07.leaksFoundZero
+                        : `${g5.zeroDataLeakage.unmaskedSecretsFound} ${activeCopy.step07.leaksFoundCount}`}
+                    </span>
+                    <EvidenceChip provenance="STATIC_ANALYSIS" locale={effectiveLocale} />
+                  </>
+                ) : (
+                  <MetricValue metric={{ value: null, provenance: 'NOT_RUN' }} />
+                )}
               </span>
             </div>
           </div>
@@ -722,7 +811,7 @@ export function RunnerTelemetryTab({
               <h3 className="text-xs font-semibold text-zinc-100 font-sans">
                 {activeCopy.step07.visualDiffPanelTitle}
               </h3>
-              <EvidenceChip provenance="MEASURED_PIXEL_DIFF" />
+              <EvidenceChip provenance="MEASURED_PIXEL_DIFF" locale={effectiveLocale} />
               {activeProjectId && (
                 <span className="px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-700 text-xs text-zinc-300 font-mono">
                   {activeProjectId}
@@ -880,21 +969,75 @@ export function RunnerTelemetryTab({
         </div>
       )}
 
-      {/* Full-vertical Split: Live Pipeline Trace (Left) & Test Execution Table (Right) */}
+      {/* Regression Delta Summary Strip (only when baseline comparison exists) */}
+      {hasRegressionDiff && regressionDiff && (
+        <div
+          data-testid="regression-delta-strip"
+          className="bg-[#101217] border border-white/[0.07] rounded-lg px-3 py-2 flex flex-wrap items-center justify-between gap-3 shrink-0"
+        >
+          <div className="flex items-center gap-2 text-xs">
+            <span className="font-semibold text-zinc-100">{activeCopy.step07.regressionDeltaTitle}</span>
+            <span className="text-zinc-500">·</span>
+            <span className="text-zinc-400">{activeCopy.step07.baselineComparingLabel}:</span>
+            <span className="px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-700 text-zinc-200 font-mono text-[11px]">
+              {baselineRun?.runId || regressionDiff.baselineRunId}
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 text-xs font-mono tabular-nums">
+            <span className="px-2 py-0.5 rounded bg-rose-950/60 border border-rose-700/60 text-rose-300 font-semibold">
+              {activeCopy.step07.deltaRegressed}: {regressionDiff.regressedCount}
+            </span>
+            <span className="px-2 py-0.5 rounded bg-emerald-950/60 border border-emerald-700/60 text-emerald-300 font-semibold">
+              {activeCopy.step07.deltaFixed}: {regressionDiff.fixedCount}
+            </span>
+            <span className="px-2 py-0.5 rounded bg-amber-950/60 border border-amber-700/60 text-amber-300 font-semibold">
+              {activeCopy.step07.deltaStillFailing}: {regressionDiff.stillFailingCount}
+            </span>
+            <span className="px-2 py-0.5 rounded bg-zinc-900 border border-zinc-700 text-zinc-300">
+              {activeCopy.step07.deltaUnchanged}: {regressionDiff.unchangedPassCount}
+            </span>
+          </div>
+        </div>
+      )}
+
+      {/* Full-vertical Split: Empirical Execution Evidence Inspector (Left) & Test Execution Table (Right) */}
       <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-3 min-h-[380px] overflow-hidden">
-        {/* Left: Live Pipeline Stream View (5 Cols) */}
-        <div className="lg:col-span-5 border border-white/[0.07] bg-[#101217] rounded-lg overflow-hidden flex flex-col min-h-[380px]">
+        {/* Left: Empirical Execution Evidence Inspector (5 Cols) */}
+        <div
+          data-testid="empirical-evidence-inspector"
+          className="lg:col-span-5 border border-white/[0.07] bg-[#101217] rounded-lg overflow-hidden flex flex-col min-h-[380px]"
+        >
           {/* Header with View Mode Switcher */}
-          <div className="p-2 bg-[#161922] border-b border-[#22262E] flex items-center justify-between text-xs text-[#8B9BB4] shrink-0">
-            <div className="flex items-center gap-2">
-              <Activity className="h-3.5 w-3.5 text-[#38BDF8]" />
-              <span className="font-bold text-[#EDEDED]">Pipeline Execution Trace</span>
-              <span className="px-1.5 py-0.2 rounded bg-blue-950/80 text-blue-300 font-bold font-mono">
-                {activeTrace ? activeTrace.testId : '—'}
+          <div className="p-2 bg-[#161922] border-b border-[#22262E] flex items-center justify-between gap-2 text-xs text-[#8B9BB4] shrink-0">
+            <div className="flex items-center gap-2 min-w-0">
+              <Activity className="h-3.5 w-3.5 text-[#38BDF8] shrink-0" />
+              <span className="font-bold text-[#EDEDED] truncate">
+                {activeCopy.step07.empiricalInspectorTitle}
               </span>
+              <span className="px-1.5 py-0.2 rounded bg-blue-950/80 text-blue-300 font-bold font-mono shrink-0">
+                {selectedTestCase ? selectedTestCase.testId : activeTrace ? activeTrace.testId : '—'}
+              </span>
+              {selectedTestCase && (
+                <EvidenceChip
+                  provenance={
+                    selectedTestCase.verdict === 'NOT_RUN'
+                      ? 'NOT_RUN'
+                      : selectedTestCase.provenance === 'EMPIRICAL_PLAYWRIGHT'
+                      ? 'MEASURED_PLAYWRIGHT'
+                      : selectedTestCase.provenance || 'MEASURED_PLAYWRIGHT'
+                  }
+                  hasPlaywrightTrace={
+                    selectedTestCase.verdict !== 'NOT_RUN' &&
+                    (selectedTestCase.provenance === 'EMPIRICAL_PLAYWRIGHT' ||
+                      selectedTestCase.provenance === 'MEASURED_PLAYWRIGHT' ||
+                      Boolean(selectedTestCase.executionEvidence?.tracePath))
+                  }
+                  locale={effectiveLocale}
+                />
+              )}
             </div>
 
-            <div className="flex items-center gap-1 bg-[#0B0C0E] border border-[#22262E] rounded-[2px] p-0.5 text-xs">
+            <div className="flex items-center gap-1 bg-[#0B0C0E] border border-[#22262E] rounded-[2px] p-0.5 text-xs shrink-0">
               <button
                 type="button"
                 onClick={() => setPipelineViewMode('CARDS')}
@@ -916,89 +1059,291 @@ export function RunnerTelemetryTab({
             </div>
           </div>
 
-          {/* View 1: Strictly Measured Pipeline Cards (No hardcoded 14ms / 38ms / 1,420ms templates) */}
+          {/* View 1: Strictly Empirical Selected-Test Evidence & Measured Pipeline Stages */}
           {pipelineViewMode === 'CARDS' ? (
-            <div className="flex-1 p-2.5 overflow-y-auto space-y-2">
-              {realStages.length === 0 ? (
-                <div className="p-4 bg-[#121620] border border-[#22293C] rounded-[3px] flex flex-col items-center justify-center text-center gap-2 min-h-[200px]">
-                  <div className="flex items-center gap-2">
-                    <span className="text-zinc-400 font-mono text-sm">—</span>
-                    <EvidenceChip provenance="NOT_RUN" />
-                  </div>
-                  <p className="text-xs text-zinc-400 max-w-xs">{activeCopy.step07.noTraceRecorded}</p>
-                </div>
-              ) : (
-                realStages.map((stg) => {
-                  const isBottleneck = stg.status === 'BOTTLENECK';
-                  const isElevated = stg.status === 'ELEVATED';
-                  const isNotRun = stg.status === 'NOT_RUN';
-                  const stageTitle =
-                    stg.stageType === 'DATABASE_QUERY' && stg.rootCause?.explainPlan
-                      ? 'Database Persistence & Query Plan'
-                      : stg.label;
-                  const stageIcon =
-                    stg.stageType === 'UI_ACTION' ? (
-                      <MousePointer className="h-3.5 w-3.5 text-[#38BDF8]" />
-                    ) : stg.stageType === 'API_GATEWAY' ? (
-                      <Network className="h-3.5 w-3.5 text-[#10B981]" />
-                    ) : stg.stageType === 'DATABASE_QUERY' ? (
-                      <Database className="h-3.5 w-3.5 text-amber-400" />
-                    ) : (
-                      <FileCode className="h-3.5 w-3.5 text-[#60A5FA]" />
-                    );
-                  const badgeColor = isBottleneck
-                    ? 'bg-rose-950/80 text-rose-300 border-rose-700/60'
-                    : isElevated
-                    ? 'bg-amber-950/80 text-amber-300 border-amber-700/60'
-                    : isNotRun
-                    ? 'bg-zinc-900 text-zinc-400 border-zinc-700'
-                    : 'bg-emerald-950/80 text-emerald-300 border-emerald-700/60';
-                  const badgeText = isNotRun ? 'NOT_RUN' : `${stg.status} · ${stg.latencyMs}ms`;
+            <div className="flex-1 p-2.5 overflow-y-auto space-y-2.5">
+              {(() => {
+                const ev = selectedTestCase?.executionEvidence;
+                const shotUrl = (ev?.screenshotUrl || selectedTestCase?.evidence?.screenshotDataUrl || '').trim();
+                const hasEmpiricalTestData = Boolean(
+                  selectedTestCase &&
+                    (selectedTestCase.verdict !== 'NOT_RUN' ||
+                      (ev?.steps && ev.steps.length > 0) ||
+                      ev?.httpProbe)
+                );
 
+                if (functionalResults.length === 0 && realStages.length === 0) {
                   return (
-                    <div
-                      key={stg.id}
-                      className={`p-2.5 bg-[#121620] border rounded-[3px] transition-all ${
-                        isBottleneck ? 'border-amber-700/70 bg-amber-950/20' : 'border-[#22293C] hover:border-blue-500/60'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2 pb-1 border-b border-[#1D2436]">
-                        <div className="flex items-center gap-1.5">
-                          {stageIcon}
-                          <span className="font-bold text-[#EDEDED] text-xs">{stageTitle}</span>
-                        </div>
-                        <span className={`px-1.5 py-0.2 rounded border text-xs font-bold ${badgeColor}`}>
-                          {badgeText}
-                        </span>
+                    <div className="p-4 bg-[#121620] border border-[#22293C] rounded-[3px] flex flex-col items-center justify-center text-center gap-2 min-h-[200px]">
+                      <div className="flex items-center gap-2">
+                        <span className="text-zinc-400 font-mono text-sm">—</span>
+                        <EvidenceChip provenance="NOT_RUN" locale={effectiveLocale} />
                       </div>
-                      <div className="mt-1.5 space-y-0.5 text-xs">
-                        <div className="text-[#8B9BB4] font-mono truncate">
-                          Target: <strong className="text-[#E2E8F0]">{stg.componentSource || '—'}</strong>
-                        </div>
-                        <div className="text-[#94A3B8] font-mono truncate">
-                          Live: <span className="text-[#EDEDED]">{stg.outputPayload || '—'}</span>
-                        </div>
-                      </div>
-                      {stg.rootCause?.explainPlan && (
-                        <div className="mt-2 pt-1.5 border-t border-amber-900/50 flex flex-wrap items-center justify-between gap-2">
-                          <span className="text-xs text-amber-300 font-semibold flex items-center gap-1">
-                            <AlertTriangle className="h-3 w-3 text-amber-400 shrink-0" />
-                            <span>{stg.rootCause.explainPlan}</span>
-                          </span>
-                          <button
-                            type="button"
-                            onClick={handleDownloadMigrationSql}
-                            className="px-2 py-0.5 bg-zinc-800 hover:bg-zinc-700 border border-zinc-600 text-zinc-100 rounded-[2px] font-bold text-xs cursor-pointer flex items-center gap-1"
-                          >
-                            <Download className="h-2.5 w-2.5" />
-                            <span>{activeCopy.step07.downloadSuggestionMd}</span>
-                          </button>
-                        </div>
-                      )}
+                      <p className="text-xs text-zinc-400 max-w-xs">{activeCopy.step07.noTraceRecorded}</p>
                     </div>
                   );
-                })
-              )}
+                }
+
+                return (
+                  <>
+                    {selectedTestCase && !hasEmpiricalTestData && (
+                      <div
+                        data-testid="empirical-inspector-not-run"
+                        className="p-4 bg-[#121620] border border-[#22293C] rounded-[3px] flex flex-col items-center justify-center text-center gap-2 min-h-[160px]"
+                      >
+                        <div className="flex items-center gap-2">
+                          <span className="text-zinc-300 font-mono text-xs font-semibold">{selectedTestCase.testId}</span>
+                          <EvidenceChip provenance="NOT_RUN" locale={effectiveLocale} />
+                        </div>
+                        <p className="text-xs text-zinc-400 max-w-sm">
+                          {activeCopy.step07.empiricalInspectorEmpty}
+                        </p>
+                      </div>
+                    )}
+
+                    {selectedTestCase && hasEmpiricalTestData && (
+                      <div className="space-y-2">
+                        {/* Selected Case Telemetry Metadata */}
+                        <div className="p-2.5 bg-[#121620] border border-[#22293C] rounded-[3px] space-y-1.5 text-xs">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="font-semibold text-zinc-100 line-clamp-2">
+                              {selectedTestCase.title.replace(/^\[[^\]]+\]\s*/, '')}
+                            </span>
+                            <span
+                              className={`px-1.5 py-0.5 rounded border text-[11px] font-mono font-bold shrink-0 ${
+                                selectedTestCase.verdict === 'PASSED'
+                                  ? 'bg-emerald-950/70 text-emerald-300 border-emerald-700/60'
+                                  : selectedTestCase.verdict === 'BOTTLENECK' || selectedTestCase.verdict === 'OBSERVED_NO_LIMIT'
+                                  ? 'bg-amber-950/70 text-amber-300 border-amber-700/60'
+                                  : 'bg-rose-950/70 text-rose-300 border-rose-700/60'
+                              }`}
+                            >
+                              {selectedTestCase.verdict}
+                            </span>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-3 text-[11px] text-zinc-400 font-mono tabular-nums">
+                            <span>
+                              {activeCopy.step07.durationColumn}:{' '}
+                              <strong className="text-zinc-200">
+                                {selectedTestCase.durationMs !== null && selectedTestCase.durationMs !== undefined
+                                  ? `${selectedTestCase.durationMs}ms`
+                                  : '—'}
+                              </strong>
+                            </span>
+                            <span>
+                              HTTP:{' '}
+                              <strong className="text-zinc-200">
+                                {selectedTestCase.httpStatus ?? ev?.httpProbe?.status ?? '—'}
+                              </strong>
+                            </span>
+                            {selectedTestCase.evidence?.finalUrl && (
+                              <span className="truncate max-w-full text-sky-300">
+                                {selectedTestCase.evidence.finalUrl}
+                              </span>
+                            )}
+                            {ev?.tracePath && (
+                              <span className="text-zinc-300 truncate">{ev.tracePath}</span>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Executed Empirical Steps */}
+                        {((ev?.steps && ev.steps.length > 0) || selectedTestCase.steps.length > 0) && (
+                          <div className="space-y-1">
+                            {(ev?.steps && ev.steps.length > 0
+                              ? ev.steps.map((s, idx) => ({
+                                  key: `${selectedTestCase.testId}-ev-${idx}`,
+                                  label: s.label || s.action || `Step ${idx + 1}`,
+                                  locator: s.locator,
+                                  expected: s.expected,
+                                  actual: s.actual || s.detail || '—',
+                                  status: s.status,
+                                  durationMs: s.durationMs,
+                                }))
+                              : selectedTestCase.steps.map((s) => ({
+                                  key: `${selectedTestCase.testId}-st-${s.stepNumber}`,
+                                  label: s.action,
+                                  locator: undefined,
+                                  expected: s.expected,
+                                  actual: s.actual,
+                                  status:
+                                    s.status === 'PASSED'
+                                      ? ('PASS' as const)
+                                      : s.status === 'FAILED'
+                                      ? ('FAIL' as const)
+                                      : ('NOT_RUN' as const),
+                                  durationMs: null as number | null,
+                                }))
+                            ).map((stepItem, idx) => (
+                              <div
+                                key={stepItem.key}
+                                className="p-2 bg-[#121620] border border-[#22293C] rounded-[3px] text-xs space-y-1"
+                              >
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="font-semibold text-zinc-100 truncate">
+                                    #{idx + 1} · {stepItem.label}
+                                  </span>
+                                  <div className="flex items-center gap-1.5 shrink-0 font-mono tabular-nums text-[11px]">
+                                    <span className="text-zinc-400">
+                                      {stepItem.durationMs !== null && stepItem.durationMs >= 0
+                                        ? `${stepItem.durationMs}ms`
+                                        : '—'}
+                                    </span>
+                                    <span
+                                      className={`px-1.5 py-0.2 rounded border font-bold ${
+                                        stepItem.status === 'PASS'
+                                          ? 'bg-emerald-950/70 text-emerald-300 border-emerald-700/60'
+                                          : stepItem.status === 'NOT_RUN'
+                                          ? 'bg-zinc-900 text-zinc-400 border-zinc-700'
+                                          : 'bg-rose-950/70 text-rose-300 border-rose-700/60'
+                                      }`}
+                                    >
+                                      {stepItem.status}
+                                    </span>
+                                  </div>
+                                </div>
+                                {stepItem.locator && (
+                                  <div className="text-[11px] font-mono text-sky-300 truncate">
+                                    {stepItem.locator}
+                                  </div>
+                                )}
+                                {stepItem.expected && (
+                                  <div className="text-[11px] text-zinc-400">
+                                    Expected: <span className="text-zinc-200">{stepItem.expected}</span>
+                                  </div>
+                                )}
+                                <div className="text-[11px] text-zinc-400">
+                                  Actual: <span className="text-zinc-100">{stepItem.actual}</span>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+
+                        {/* HTTP Probe Payload (Redacted) */}
+                        {ev?.httpProbe && (
+                          <div className="p-2.5 bg-[#121620] border border-[#22293C] rounded-[3px] space-y-1 text-xs">
+                            <div className="flex items-center justify-between gap-2 font-mono">
+                              <span className="text-emerald-300 font-semibold truncate">
+                                {ev.httpProbe.method} {ev.httpProbe.url}
+                              </span>
+                              <span className="text-zinc-300 tabular-nums shrink-0">
+                                {ev.httpProbe.status} · {ev.httpProbe.durationMs}ms
+                              </span>
+                            </div>
+                            {ev.httpProbe.responseSnippet && (
+                              <pre className="p-1.5 rounded bg-[#08090C] border border-[#1E2330] text-[11px] font-mono text-zinc-300 overflow-x-auto max-h-24">
+                                {ev.httpProbe.responseSnippet}
+                              </pre>
+                            )}
+                          </div>
+                        )}
+
+                        {/* Failure Message / Stack Trace */}
+                        {(ev?.errorMessage || ev?.stackTrace || selectedTestCase.errorPayload) && (
+                          <div className="p-2 bg-rose-950/20 border border-rose-800/40 rounded-[3px] space-y-1">
+                            {ev?.errorMessage && (
+                              <div className="text-xs font-mono text-rose-300">{ev.errorMessage}</div>
+                            )}
+                            {(ev?.stackTrace || selectedTestCase.errorPayload) && (
+                              <pre className="text-[11px] font-mono text-rose-200 overflow-x-auto max-h-28 p-1.5 bg-[#060709] rounded border border-rose-800/30">
+                                {ev?.stackTrace || JSON.stringify(selectedTestCase.errorPayload, null, 2)}
+                              </pre>
+                            )}
+                          </div>
+                        )}
+
+                        {/* Failure / Evidence Screenshot (never empty src) */}
+                        {Boolean(shotUrl) && (
+                          <div className="border border-[#22293C] rounded-[3px] overflow-hidden bg-[#08090C]">
+                            <img
+                              src={shotUrl}
+                              alt={`${selectedTestCase.testId} evidence`}
+                              className="w-full max-h-48 object-contain block"
+                            />
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Strictly Measured Runtime Stages (e.g. Real DB Explain Plans & Slow Queries) */}
+                    {realStages.length > 0 && (
+                      <div className="space-y-2 pt-1">
+                        {realStages.map((stg) => {
+                          const isBottleneck = stg.status === 'BOTTLENECK';
+                          const isElevated = stg.status === 'ELEVATED';
+                          const isNotRun = stg.status === 'NOT_RUN';
+                          const stageTitle =
+                            stg.stageType === 'DATABASE_QUERY' && stg.rootCause?.explainPlan
+                              ? 'Database Persistence & Query Plan'
+                              : stg.label;
+                          const stageIcon =
+                            stg.stageType === 'UI_ACTION' ? (
+                              <MousePointer className="h-3.5 w-3.5 text-[#38BDF8]" />
+                            ) : stg.stageType === 'API_GATEWAY' ? (
+                              <Network className="h-3.5 w-3.5 text-[#10B981]" />
+                            ) : stg.stageType === 'DATABASE_QUERY' ? (
+                              <Database className="h-3.5 w-3.5 text-amber-400" />
+                            ) : (
+                              <FileCode className="h-3.5 w-3.5 text-[#60A5FA]" />
+                            );
+                          const badgeColor = isBottleneck
+                            ? 'bg-rose-950/80 text-rose-300 border-rose-700/60'
+                            : isElevated
+                            ? 'bg-amber-950/80 text-amber-300 border-amber-700/60'
+                            : isNotRun
+                            ? 'bg-zinc-900 text-zinc-400 border-zinc-700'
+                            : 'bg-emerald-950/80 text-emerald-300 border-emerald-700/60';
+                          const badgeText = isNotRun ? 'NOT_RUN' : `${stg.status} · ${stg.latencyMs}ms`;
+
+                          return (
+                            <div
+                              key={stg.id}
+                              className={`p-2.5 bg-[#121620] border rounded-[3px] transition-all ${
+                                isBottleneck ? 'border-amber-700/70 bg-amber-950/20' : 'border-[#22293C] hover:border-blue-500/60'
+                              }`}
+                            >
+                              <div className="flex items-center justify-between gap-2 pb-1 border-b border-[#1D2436]">
+                                <div className="flex items-center gap-1.5">
+                                  {stageIcon}
+                                  <span className="font-bold text-[#EDEDED] text-xs">{stageTitle}</span>
+                                </div>
+                                <span className={`px-1.5 py-0.2 rounded border text-xs font-bold ${badgeColor}`}>
+                                  {badgeText}
+                                </span>
+                              </div>
+                              <div className="mt-1.5 space-y-0.5 text-xs">
+                                <div className="text-[#8B9BB4] font-mono truncate">
+                                  Target: <strong className="text-[#E2E8F0]">{stg.componentSource || '—'}</strong>
+                                </div>
+                                <div className="text-[#94A3B8] font-mono truncate">
+                                  Live: <span className="text-[#EDEDED]">{stg.outputPayload || '—'}</span>
+                                </div>
+                              </div>
+                              {stg.rootCause?.explainPlan && (
+                                <div className="mt-2 pt-1.5 border-t border-amber-900/50 flex flex-wrap items-center justify-between gap-2">
+                                  <span className="text-xs text-amber-300 font-semibold flex items-center gap-1">
+                                    <AlertTriangle className="h-3 w-3 text-amber-400 shrink-0" />
+                                    <span>{stg.rootCause.explainPlan}</span>
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={handleDownloadMigrationSql}
+                                    className="px-2 py-0.5 bg-zinc-800 hover:bg-zinc-700 border border-zinc-600 text-zinc-100 rounded-[2px] font-bold text-xs cursor-pointer flex items-center gap-1"
+                                  >
+                                    <Download className="h-2.5 w-2.5" />
+                                    <span>{activeCopy.step07.downloadSuggestionMd}</span>
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </>
+                );
+              })()}
             </div>
           ) : (
             /* View 2: Canvas View (@xyflow/react) */
@@ -1083,9 +1428,13 @@ export function RunnerTelemetryTab({
           {/* Column Headers */}
           <div className="px-4 py-1.5 bg-[#0D1016] border-b border-[#22262E] flex items-center justify-between gap-2 text-[11px] font-semibold text-[#8B9BB4] uppercase tracking-wider shrink-0">
             <span>{activeCopy.step07.scenarioColumn}</span>
-            <div className="flex items-center gap-3 shrink-0">
+            <div className="flex items-center gap-2.5 shrink-0">
+              <span className="w-20 text-center">{activeCopy.step07.suiteColumn}</span>
               <span className="w-20 text-center">{activeCopy.step07.levelColumn}</span>
               <span className="w-14 text-right">{activeCopy.step07.durationColumn}</span>
+              {hasRegressionDiff && (
+                <span className="w-20 text-center">{activeCopy.step07.deltaColumn}</span>
+              )}
               <span className="w-20 text-right">{activeCopy.step07.statusColumn}</span>
             </div>
           </div>
@@ -1094,10 +1443,14 @@ export function RunnerTelemetryTab({
           <div className="flex-1 overflow-y-auto p-2 space-y-1">
             {filteredFunctionalResults.map((t) => {
               const isExpanded = expandedTestId === t.testId;
+              const isInspected = selectedTestCase?.testId === t.testId;
               const isPassed = t.verdict === 'PASSED';
               const isNotRun = t.verdict === 'NOT_RUN';
               const isObservedNoLimit = t.verdict === 'OBSERVED_NO_LIMIT';
               const isBottleneck = t.verdict === 'BOTTLENECK';
+              const rowSuite: TestSuiteProfile =
+                t.suiteType || activeProfile || classifyDefaultSuiteType(t);
+              const rowDelta = t.regressionDelta ?? regressionDeltaMap.get(t.testId)?.diffStatus;
               const levelLabel =
                 t.assertionLevel === 'FUNCTIONAL'
                   ? activeCopy.step07.levelFunctional
@@ -1121,7 +1474,7 @@ export function RunnerTelemetryTab({
                 <div
                   key={t.testId}
                   className={`border rounded-[3px] transition-colors ${
-                    isExpanded
+                    isExpanded || isInspected
                       ? 'border-blue-500 bg-[#0E1015]'
                       : isPassed
                       ? 'border-[#22262E] hover:border-blue-500/50 bg-[#0B0C0E]'
@@ -1134,16 +1487,19 @@ export function RunnerTelemetryTab({
                 >
                   <button
                     type="button"
+                    data-testid={`runner-test-row-${t.testId}`}
                     onClick={() => {
+                      setInternalSelectedTestId(t.testId);
+                      onSelectTestId?.(t.testId);
                       setExpandedTestId(isExpanded ? null : t.testId);
                     }}
                     className="w-full py-1.5 px-2 flex items-center justify-between gap-2 text-left cursor-pointer"
                   >
-                    <div className="flex items-center gap-2 min-w-0 flex-1 overflow-hidden">
+                    <div className="flex items-start gap-2 min-w-0 flex-1 overflow-hidden">
                       {isExpanded ? (
-                        <ChevronDown className="h-3.5 w-3.5 text-blue-400 shrink-0" />
+                        <ChevronDown className="h-3.5 w-3.5 text-blue-400 shrink-0 mt-0.5" />
                       ) : (
-                        <ChevronRight className="h-3.5 w-3.5 text-[#94A3B8] shrink-0" />
+                        <ChevronRight className="h-3.5 w-3.5 text-[#94A3B8] shrink-0 mt-0.5" />
                       )}
                       <span className="font-bold text-[#EDEDED] font-mono shrink-0">{t.testId}</span>
                       {t.moduleName && (
@@ -1154,10 +1510,21 @@ export function RunnerTelemetryTab({
                           {getModuleBadge(t.moduleName)}
                         </span>
                       )}
-                      <span className="text-[#A1A1A1] truncate text-xs">{cleanTitle}</span>
+                      <span className="text-[#CBD5E1] line-clamp-2 text-xs leading-snug">{cleanTitle}</span>
                     </div>
 
-                    <div className="flex items-center gap-3 shrink-0">
+                    <div className="flex items-center gap-2.5 shrink-0">
+                      <span
+                        className={`w-20 text-center px-1.5 py-0.5 rounded-[2px] text-xs font-mono border ${
+                          rowSuite === 'SMOKE'
+                            ? 'bg-emerald-950/50 text-emerald-300 border-emerald-700/50'
+                            : rowSuite === 'SANITY'
+                            ? 'bg-sky-950/50 text-sky-300 border-sky-700/50'
+                            : 'bg-indigo-950/50 text-indigo-300 border-indigo-700/50'
+                        }`}
+                      >
+                        {rowSuite}
+                      </span>
                       <span
                         data-testid={`assertion-level-${t.testId}`}
                         className={`w-20 text-center px-1.5 py-0.5 rounded-[2px] text-[11px] font-mono border ${
@@ -1171,8 +1538,23 @@ export function RunnerTelemetryTab({
                         {levelLabel}
                       </span>
                       <span className="w-14 text-right text-[#8B9BB4] text-xs tabular-nums font-mono">
-                        {t.durationMs !== null ? `${t.durationMs}ms` : '—'}
+                        {t.durationMs !== null && t.durationMs !== undefined ? `${t.durationMs}ms` : '—'}
                       </span>
+                      {hasRegressionDiff && (
+                        <span
+                          className={`w-20 text-center px-1 py-0.5 rounded-[2px] text-xs font-mono font-semibold border ${
+                            rowDelta === 'REGRESSED'
+                              ? 'bg-rose-950/70 text-rose-300 border-rose-700/60'
+                              : rowDelta === 'FIXED'
+                              ? 'bg-emerald-950/70 text-emerald-300 border-emerald-700/60'
+                              : rowDelta === 'STILL_FAILING'
+                              ? 'bg-amber-950/70 text-amber-300 border-amber-700/60'
+                              : 'bg-zinc-900 text-zinc-400 border-zinc-700'
+                          }`}
+                        >
+                          {rowDelta || '—'}
+                        </span>
+                      )}
                       <span
                         className={`w-20 text-center px-1.5 py-0.2 rounded-[2px] text-xs font-bold ${
                           isPassed

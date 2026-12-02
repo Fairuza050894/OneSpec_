@@ -281,6 +281,15 @@ export interface StudioCopy {
     uatHideSpecBtn: string;
     uatMappedStepsLabel: string;
     uatBlockedReasonLabel: string;
+    suiteFilterLabel: string;
+    suiteAll: string;
+    suiteSmoke: string;
+    suiteSanity: string;
+    suiteRegression: string;
+    levelFilterLabel: string;
+    levelAll: string;
+    colSuite: string;
+    runSanityModuleBtn: string;
   };
   step05: {
     title: string;
@@ -395,6 +404,30 @@ export interface StudioCopy {
     approvingVisualBaselineBtn: string;
     visualBaselineApprovedLabel: string;
     visualNoDiffOverlayLabel: string;
+    profileSmokeFast: string;
+    profileSanityModule: string;
+    profileFullRegression: string;
+    runSmokeBtn: string;
+    runSanityBtn: string;
+    runRegressionBtn: string;
+    targetModulesLabel: string;
+    setAsBaselineBtn: string;
+    baselineComparingLabel: string;
+    noBaselineLabel: string;
+    loadConfigBtn: string;
+    empiricalInspectorTitle: string;
+    empiricalInspectorEmpty: string;
+    regressionDeltaTitle: string;
+    deltaRegressed: string;
+    deltaFixed: string;
+    deltaStillFailing: string;
+    deltaUnchanged: string;
+    deltaColumn: string;
+    suiteColumn: string;
+    leaksFoundZero: string;
+    leaksFoundCount: string;
+    breakdownFunctionalPassed: string;
+    breakdownSmokePassed: string;
   };
   step08: {
     title: string;
@@ -609,7 +642,7 @@ export const EN_COPY: StudioCopy = {
   terminal: {
     tabConsole: 'Execution Console',
     tabAst: 'AST Parser Output',
-    tabStream: 'morluto/rea Live Stream',
+    tabStream: 'Execution & Telemetry',
     expand: 'Expand Terminal',
     collapse: 'Collapse Terminal',
   },
@@ -799,6 +832,15 @@ export const EN_COPY: StudioCopy = {
     uatHideSpecBtn: 'Hide Playwright Spec',
     uatMappedStepsLabel: 'Step-to-SystemIR Binding',
     uatBlockedReasonLabel: 'Blocking Reason',
+    suiteFilterLabel: 'Suite',
+    suiteAll: 'All',
+    suiteSmoke: 'Smoke',
+    suiteSanity: 'Sanity',
+    suiteRegression: 'Regression',
+    levelFilterLabel: 'Level',
+    levelAll: 'All Levels',
+    colSuite: 'Suite',
+    runSanityModuleBtn: 'Run Sanity on This Module',
   },
   step05: {
     title: '05. Quad-Modal Technical Auto-Discovery',
@@ -913,6 +955,30 @@ export const EN_COPY: StudioCopy = {
     approvingVisualBaselineBtn: 'Approving...',
     visualBaselineApprovedLabel: 'Baseline Approved',
     visualNoDiffOverlayLabel: 'Identical pixels (0 diff)',
+    profileSmokeFast: 'Smoke (P0 Fast)',
+    profileSanityModule: 'Sanity (Module / CR)',
+    profileFullRegression: 'Full Regression (vs Baseline)',
+    runSmokeBtn: 'Run Smoke Test',
+    runSanityBtn: 'Run Sanity Test',
+    runRegressionBtn: 'Run Full Regression',
+    targetModulesLabel: 'Target Modules / CR',
+    setAsBaselineBtn: 'Set Current Run as Baseline',
+    baselineComparingLabel: 'Baseline',
+    noBaselineLabel: 'No Baseline Set',
+    loadConfigBtn: 'Load Config (k6)',
+    empiricalInspectorTitle: 'Empirical Execution Evidence Inspector',
+    empiricalInspectorEmpty: 'Not executed yet — run Smoke, Sanity, or Regression profile to collect empirical evidence.',
+    regressionDeltaTitle: 'Regression Delta',
+    deltaRegressed: 'Regressed',
+    deltaFixed: 'Fixed',
+    deltaStillFailing: 'Still Failing',
+    deltaUnchanged: 'Unchanged',
+    deltaColumn: 'Delta',
+    suiteColumn: 'Suite',
+    leaksFoundZero: '0 Leaks Found',
+    leaksFoundCount: 'Leaks Found',
+    breakdownFunctionalPassed: 'Functional Passed',
+    breakdownSmokePassed: 'Smoke Passed',
   },
   step08: {
     title: '08. Enterprise GRC, Risk Register & Merkle Audit Vault',
@@ -1127,7 +1193,7 @@ export const ID_COPY: StudioCopy = {
   terminal: {
     tabConsole: 'Konsol Eksekusi',
     tabAst: 'Keluaran Parser AST',
-    tabStream: 'Aliran morluto/rea',
+    tabStream: 'Aliran Telemetri Eksekusi',
     expand: 'Perluas Terminal',
     collapse: 'Ciutkan Terminal',
   },
@@ -1317,6 +1383,15 @@ export const ID_COPY: StudioCopy = {
     uatHideSpecBtn: 'Tutup Spec Playwright',
     uatMappedStepsLabel: 'Pemetaan Langkah ke SystemIR',
     uatBlockedReasonLabel: 'Alasan Terblokir',
+    suiteFilterLabel: 'Suite',
+    suiteAll: 'Semua',
+    suiteSmoke: 'Smoke',
+    suiteSanity: 'Sanity',
+    suiteRegression: 'Regression',
+    levelFilterLabel: 'Level',
+    levelAll: 'Semua Level',
+    colSuite: 'Suite',
+    runSanityModuleBtn: 'Jalankan Sanity pada Modul Ini',
   },
   step05: {
     title: '05. Penemuan Teknis Quad-Modal Otomatis',
@@ -1431,6 +1506,30 @@ export const ID_COPY: StudioCopy = {
     approvingVisualBaselineBtn: 'Menyetujui...',
     visualBaselineApprovedLabel: 'Baseline Disetujui',
     visualNoDiffOverlayLabel: 'Piksel identik (0 perbedaan)',
+    profileSmokeFast: 'Smoke (P0 Cepat)',
+    profileSanityModule: 'Sanity (Modul / CR)',
+    profileFullRegression: 'Full Regression (vs Baseline)',
+    runSmokeBtn: 'Jalankan Smoke Test',
+    runSanityBtn: 'Jalankan Sanity Test',
+    runRegressionBtn: 'Jalankan Full Regression',
+    targetModulesLabel: 'Target Modul / CR',
+    setAsBaselineBtn: 'Jadikan Run Ini Baseline',
+    baselineComparingLabel: 'Baseline',
+    noBaselineLabel: 'Belum Ada Baseline',
+    loadConfigBtn: 'Konfig Beban (k6)',
+    empiricalInspectorTitle: 'Inspektor Bukti Eksekusi Empiris',
+    empiricalInspectorEmpty: 'Belum dieksekusi — jalankan profil Smoke, Sanity, atau Regression untuk mengumpulkan bukti empiris.',
+    regressionDeltaTitle: 'Delta Regresi',
+    deltaRegressed: 'Regressed',
+    deltaFixed: 'Diperbaiki',
+    deltaStillFailing: 'Masih Gagal',
+    deltaUnchanged: 'Stabil',
+    deltaColumn: 'Delta',
+    suiteColumn: 'Suite',
+    leaksFoundZero: '0 Kebocoran',
+    leaksFoundCount: 'Kebocoran',
+    breakdownFunctionalPassed: 'Lulus Fungsional',
+    breakdownSmokePassed: 'Lulus Smoke',
   },
   step08: {
     title: '08. Tata Kelola Enterprise, Daftar Risiko & Brankas Merkle',

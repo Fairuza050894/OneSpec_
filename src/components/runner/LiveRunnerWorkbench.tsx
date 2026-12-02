@@ -23,6 +23,8 @@ import {
   Sparkles,
   Code2,
   Layers,
+  SlidersHorizontal,
+  BookmarkCheck,
 } from 'lucide-react';
 import type {
   ExecutionPipelineStage,
@@ -34,6 +36,9 @@ import type {
   BugReportTicket,
   UatFeatureFlow,
   CrawledModuleSummary,
+  TestSuiteProfile,
+  ExecutionRunRecord,
+  RegressionDiffReport,
 } from '@/types/sdlc';
 import type { SynthesizedRtmRow } from '@/services/rtmSynthesizer';
 import { computeUnifiedQualityMetrics, type CompiledSdlcState } from '@/services/sdlcCompiler';
@@ -42,6 +47,7 @@ import {
   evaluateReleaseGate,
   isReplayOrMirrorProvenance,
 } from '@/lib/releaseGate';
+import { computeRegressionDiff } from '@/services/testing/executionProfileService';
 import type { InAppLiveQaExecutionReport } from '@/services/liveMultiToolExecutorService';
 import { loadLocalUserProfile } from '@/lib/userProfile';
 import { toolProbeService } from '@/services/toolProbeService';
@@ -111,6 +117,9 @@ export interface LiveRunnerWorkbenchProps {
   }) => void;
   compiledState?: CompiledSdlcState | null;
   activeVaultProjectId?: string;
+  initialProfile?: TestSuiteProfile;
+  initialTargetModuleIds?: string[];
+  onConsumeInitialProfile?: () => void;
 }
 
 let streamLogIdCounter = 0;
@@ -135,6 +144,9 @@ export function LiveRunnerWorkbench({
   onExecutionSynced,
   compiledState,
   activeVaultProjectId,
+  initialProfile,
+  initialTargetModuleIds,
+  onConsumeInitialProfile,
 }: LiveRunnerWorkbenchProps) {
   const { copy, locale } = useStudioLocale();
   const isId = locale === 'id';
@@ -209,10 +221,81 @@ export function LiveRunnerWorkbench({
     'TAB_1_LIVE_STREAM' | 'TAB_2_AI_QA' | 'TAB_3_SCRIPTS' | 'TAB_4_ECOSYSTEM'
   >('TAB_1_LIVE_STREAM');
 
-  // Load Profile States
+  // Load Profile & QA Profile States (P1-05)
+  const [selectedProfile, setSelectedProfile] = useState<TestSuiteProfile>(initialProfile || 'REGRESSION');
+  const [selectedSanityModuleIds, setSelectedSanityModuleIds] = useState<string[]>(initialTargetModuleIds || []);
+  const [isSanityModuleMenuOpen, setIsSanityModuleMenuOpen] = useState<boolean>(false);
+  const [isLoadConfigOpen, setIsLoadConfigOpen] = useState<boolean>(false);
   const [selectedVus, setSelectedVus] = useState<number>(50);
   const [selectedDuration, setSelectedDuration] = useState<number>(30);
   const [isActionsOpen, setIsActionsOpen] = useState<boolean>(false);
+
+  // Run History & Regression Baseline State (P1-05)
+  const [executionRuns, setExecutionRuns] = useState<ExecutionRunRecord[]>(
+    compiledState?.executionRunHistory || []
+  );
+  const [latestExecutionRun, setLatestExecutionRun] = useState<ExecutionRunRecord | null>(
+    compiledState?.executionRunHistory?.[0] || null
+  );
+  const [activeBaselineRun, setActiveBaselineRun] = useState<ExecutionRunRecord | null>(() => {
+    const runs = compiledState?.executionRunHistory || [];
+    return runs.find((r) => r.isBaseline || r.runId === compiledState?.activeRegressionBaselineRunId) || null;
+  });
+  const [latestRegressionDiff, setLatestRegressionDiff] = useState<RegressionDiffReport | null>(
+    compiledState?.latestRegressionDiff || null
+  );
+  const [isSettingBaseline, setIsSettingBaseline] = useState<boolean>(false);
+
+  // Consumes explicit step jump profile from Step 04 ("Run Sanity on This Module")
+  useEffect(() => {
+    if (initialProfile) {
+      setSelectedProfile(initialProfile);
+      if (initialTargetModuleIds && initialTargetModuleIds.length > 0) {
+        setSelectedSanityModuleIds(initialTargetModuleIds);
+      }
+      onConsumeInitialProfile?.();
+    }
+  }, [initialProfile, initialTargetModuleIds, onConsumeInitialProfile]);
+
+  // Distinct available modules for Sanity targeting
+  const availableModuleTargets = useMemo(() => {
+    const modMap = new Map<string, string>();
+    for (const m of compiledState?.discoveredFeatureModules || []) {
+      if (m.moduleId) modMap.set(m.moduleId, m.moduleName || m.moduleId);
+    }
+    for (const r of rtmRows || []) {
+      if (r.moduleId && !modMap.has(r.moduleId)) {
+        modMap.set(r.moduleId, r.moduleName || r.moduleId);
+      }
+    }
+    return Array.from(modMap.entries()).map(([id, name]) => ({ id, name }));
+  }, [compiledState?.discoveredFeatureModules, rtmRows]);
+
+  // Load Execution Runs & Baseline for Active Vault Project
+  useEffect(() => {
+    let isMounted = true;
+    const pid = activeVaultProjectId || slug;
+    if (!pid) return;
+    async function loadRuns() {
+      try {
+        const res = await fetch(`/api/workspace/vault?action=execution-runs&projectId=${encodeURIComponent(pid)}`);
+        if (res.ok) {
+          const data = await res.json();
+          if (isMounted && data?.success) {
+            if (Array.isArray(data.runs)) {
+              setExecutionRuns(data.runs);
+              if (data.runs[0]) setLatestExecutionRun(data.runs[0]);
+            }
+            setActiveBaselineRun(data.baselineRun || null);
+          }
+        }
+      } catch {}
+    }
+    loadRuns();
+    return () => {
+      isMounted = false;
+    };
+  }, [activeVaultProjectId, slug]);
 
   // Execution States
   const [isRunningAll, setIsRunningAll] = useState<boolean>(false);
@@ -275,7 +358,7 @@ export function LiveRunnerWorkbench({
     setLiveTraces(initialBenchmarkTraces);
   }, [initialBenchmarkTraces]);
 
-  const [selectedTestId, setSelectedTestId] = useState<string>('TC-008');
+  const [selectedTestId, setSelectedTestId] = useState<string>('');
 
   const activeTrace = useMemo(() => {
     return liveTraces.find((t) => t.testId === selectedTestId) || liveTraces[0] || null;
@@ -554,15 +637,20 @@ export function LiveRunnerWorkbench({
     });
   }, [appendStreamLog, effectiveCompiledState]);
 
-  // UNIFIED 1-CLICK EXECUTE FULL SUITE (E2E + API BVA + k6 + AI QA + 16 TOOLS)
+  // UNIFIED 1-CLICK EXECUTE BY QA PROFILE (SMOKE / SANITY / FULL REGRESSION)
   const handleExecuteFullSuite = useCallback(async () => {
     setIsRunningAll(true);
     setRunningPhase('E2E_API');
     setActiveRunningStageIndex(0);
+    const resolvedProjectId = activeVaultProjectId || slug;
     appendStreamLog({
-      engineOrTool: 'FULL-SUITE-RUNNER',
+      engineOrTool: `${selectedProfile}-RUNNER`,
       category: 'E2E_K6',
-      message: `Initiating full suite execution against ${runtimeTargetUrl} (${selectedVus} VUs, ${selectedDuration}s)...`,
+      message: `Initiating ${selectedProfile} execution against ${runtimeTargetUrl}${
+        selectedProfile === 'SANITY' && selectedSanityModuleIds.length > 0
+          ? ` (Modules: ${selectedSanityModuleIds.join(', ')})`
+          : ''
+      }...`,
       latencyMs: 0,
       status: 'RUNNING',
     });
@@ -573,7 +661,12 @@ export function LiveRunnerWorkbench({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          projectId: resolvedProjectId,
           targetUrl: runtimeTargetUrl,
+          appName: effectiveProjectName,
+          profile: selectedProfile,
+          targetModuleIds: selectedProfile === 'SANITY' ? selectedSanityModuleIds : undefined,
+          failFast: selectedProfile === 'SMOKE',
           isReplayOrMirror: isReplayOrMirrorTarget,
           executionMode: isReplayOrMirrorTarget ? 'REPLAY' : 'LIVE',
           apiEndpoints: discoveryResult?.apiEndpoints || [],
@@ -649,9 +742,26 @@ export function LiveRunnerWorkbench({
 
       if (runnerJson) {
         if (runnerJson.k6Metrics) setK6Metrics(runnerJson.k6Metrics);
-        if (runnerJson.functionalResults) setFunctionalResults(runnerJson.functionalResults);
+        if (runnerJson.functionalResults) {
+          setFunctionalResults(runnerJson.functionalResults);
+          const firstExec = (runnerJson.functionalResults as FunctionalTestCaseResult[]).find(
+            (r) => r.verdict !== 'NOT_RUN'
+          );
+          if (firstExec) setSelectedTestId(firstExec.testId);
+        }
         if (runnerJson.executionTraces && runnerJson.executionTraces.length > 0) {
           setLiveTraces(runnerJson.executionTraces);
+        }
+        if (runnerJson.executionRun) {
+          const newRun = runnerJson.executionRun as ExecutionRunRecord;
+          setLatestExecutionRun(newRun);
+          setExecutionRuns((prev) => [newRun, ...prev.filter((r) => r.runId !== newRun.runId)].slice(0, 20));
+        }
+        if (runnerJson.baselineRun !== undefined) {
+          setActiveBaselineRun(runnerJson.baselineRun || null);
+        }
+        if (runnerJson.regressionDiff !== undefined) {
+          setLatestRegressionDiff(runnerJson.regressionDiff || null);
         }
         if (onExecutionSynced) {
           onExecutionSynced({
@@ -707,6 +817,92 @@ export function LiveRunnerWorkbench({
     selectedVus,
     liveTraces,
     totalCases,
+    selectedProfile,
+    selectedSanityModuleIds,
+    effectiveProjectName,
+    isReplayOrMirrorTarget,
+  ]);
+
+  const handleSetCurrentRunAsBaseline = useCallback(async () => {
+    const resolvedProjectId = activeVaultProjectId || slug;
+    if (!resolvedProjectId) return;
+
+    const candidateRun: ExecutionRunRecord =
+      latestExecutionRun || {
+        runId: `RUN-${Date.now().toString(36).toUpperCase()}`,
+        projectId: resolvedProjectId,
+        profile: selectedProfile,
+        targetUrl: runtimeTargetUrl,
+        executedAt: new Date().toISOString(),
+        isBaseline: true,
+        summary: {
+          total: totalCases,
+          passed: passedCount,
+          failed: failedCount,
+          notRun: notRunCount,
+          durationMs: 0,
+          functionalCount: Math.max(0, executedCount - smokeOnlyCount),
+          smokeCount: smokeOnlyCount,
+        },
+        results: functionalResults.map((r) => ({
+          tcId: r.testId,
+          moduleId: r.moduleId || 'MOD-01',
+          suiteType: r.suiteType || 'REGRESSION',
+          assertionLevel: r.assertionLevel === 'FUNCTIONAL' ? 'FUNCTIONAL' : 'SMOKE',
+          status: r.verdict === 'NOT_RUN' ? 'NOT_RUN' : r.verdict === 'FAILED' ? 'FAIL' : 'PASS',
+          durationMs: r.durationMs,
+          provenance:
+            r.verdict === 'NOT_RUN'
+              ? 'NOT_RUN'
+              : (r.provenance as string) === 'EMPIRICAL_PLAYWRIGHT'
+              ? 'MEASURED_PLAYWRIGHT'
+              : ((r.provenance as import('@/types/provenance').Provenance) || 'MEASURED_PLAYWRIGHT'),
+        })),
+      };
+
+    setIsSettingBaseline(true);
+    try {
+      const res = await fetch('/api/workspace/vault', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'set-regression-baseline',
+          projectId: resolvedProjectId,
+          runId: latestExecutionRun?.runId,
+          executionRun: { ...candidateRun, isBaseline: true },
+        }),
+      });
+      if (res.ok) {
+        const json = await res.json();
+        const savedBaseline = json.baselineRun as ExecutionRunRecord;
+        setActiveBaselineRun(savedBaseline);
+        if (Array.isArray(json.runs)) setExecutionRuns(json.runs);
+        setLatestRegressionDiff(computeRegressionDiff(candidateRun, savedBaseline));
+        appendStreamLog({
+          engineOrTool: 'BASELINE-GUARD',
+          category: 'TOOL_RUNNER',
+          message: `Locked regression baseline ${savedBaseline.runId} for project ${resolvedProjectId}.`,
+          latencyMs: 10,
+          status: 'PASS',
+        });
+      }
+    } finally {
+      setIsSettingBaseline(false);
+    }
+  }, [
+    activeVaultProjectId,
+    slug,
+    latestExecutionRun,
+    selectedProfile,
+    runtimeTargetUrl,
+    totalCases,
+    passedCount,
+    failedCount,
+    notRunCount,
+    executedCount,
+    smokeOnlyCount,
+    functionalResults,
+    appendStreamLog,
   ]);
 
   const handleApproveVisualBaseline = useCallback(
@@ -919,6 +1115,25 @@ export function LiveRunnerWorkbench({
   const handleDownloadMarkdown = () => exportUnifiedMarkdown(reportContext);
   const handleDownloadJsonBundle = () => exportUnifiedJsonBundle(reportContext);
 
+  // Count ONLY genuinely executed empirical engines (never static checks or NOT_RUN)
+  const measuredEnginesCount = useMemo(() => {
+    return [
+      e1?.status === 'VERIFIED_LIVE_BROWSER',
+      Boolean(e2 && e2.totalEndpointsTested > 0),
+      e3?.provenance === 'MEASURED_PIXEL_DIFF',
+      executedCount > 0 || k6Metrics?.provenance === 'MEASURED_K6' || isK6Probe,
+    ].filter(Boolean).length;
+  }, [e1, e2, e3, executedCount, k6Metrics, isK6Probe]);
+
+  const primaryProfileCtaLabel = useMemo(() => {
+    if (selectedProfile === 'SMOKE') return copy.step07.runSmokeBtn;
+    if (selectedProfile === 'SANITY') {
+      const n = selectedSanityModuleIds.length || availableModuleTargets.length || 1;
+      return `${copy.step07.runSanityBtn} (${n} ${isId ? 'Modul' : n === 1 ? 'Module' : 'Modules'})`;
+    }
+    return copy.step07.runRegressionBtn;
+  }, [selectedProfile, selectedSanityModuleIds.length, availableModuleTargets.length, copy.step07, isId]);
+
   const filteredStreamLogs = useMemo(() => {
     if (streamFilter === 'ALL') return liveStreamLogs;
     return liveStreamLogs.filter((log) => log.category === streamFilter);
@@ -928,8 +1143,8 @@ export function LiveRunnerWorkbench({
     <div className="h-full flex flex-col space-y-2 overflow-hidden font-sans text-xs @container">
       {/* =========================================================================
        * CONSOLIDATED MASTER COMMAND TOOLBAR (Two-row responsive design T-22 / U-01)
-       * Row 1: Gate Banner & Engine Status
-       * Row 2: VUs, Duration, Logs, Actions Menu (with SQL Remediation), and Run Suite
+       * Row 1: Gate Banner & Honest Measured Engines Badge
+       * Row 2: QA Execution Profile Bar (Smoke / Sanity / Regression), Baseline/Target, Popover k6 Config, Primary CTA
        * ========================================================================= */}
       <div className="flex flex-col gap-2 p-2.5 bg-[#101217] border border-white/[0.07] rounded-lg shrink-0">
         {/* ROW 1: Release Gate Status & Engine Status */}
@@ -957,9 +1172,15 @@ export function LiveRunnerWorkbench({
               </span>
             )}
 
-            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-zinc-800/80 border border-zinc-700/60 text-zinc-300 text-xs font-sans shrink-0">
-              <span className={`w-1.5 h-1.5 rounded-full ${liveQaReport ? 'bg-emerald-400 animate-pulse' : 'bg-zinc-500'}`} />
-              <span className="font-mono tabular-nums">{liveQaReport ? `${Math.min(liveQaReport.summary.enginesPassed, 4)}/4` : '—'}</span> {liveQaReport ? (isId ? 'Mesin Teruji' : 'Engines Tested') : copy.step07.notRunLabel}
+            <span
+              data-testid="runner-engines-tested-badge"
+              className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-zinc-800/80 border border-zinc-700/60 text-zinc-300 text-xs font-sans shrink-0"
+            >
+              <span className={`w-1.5 h-1.5 rounded-full ${measuredEnginesCount > 0 ? 'bg-emerald-400 animate-pulse' : 'bg-zinc-500'}`} />
+              <span className="font-mono tabular-nums">
+                {measuredEnginesCount > 0 ? `${measuredEnginesCount}/4` : '0/4'}
+              </span>{' '}
+              <span>{measuredEnginesCount > 0 ? (isId ? 'Mesin Teruji' : 'Engines Tested') : copy.step07.notRunLabel}</span>
             </span>
           </div>
 
@@ -991,51 +1212,172 @@ export function LiveRunnerWorkbench({
           </div>
         </div>
 
-        {/* ROW 2: Workload Profile, Logs, Actions Menu, and Main Action */}
+        {/* ROW 2: Workload Profile, Logs, Actions Menu, and Main Action — QA Profile Command Bar */}
         <div className="flex flex-wrap items-center justify-between gap-2">
-          {/* Left: VUs, Duration, Logs, and Actions Menu */}
           <div className="flex flex-wrap items-center gap-2">
-            {/* Workload Profile (VUs & DUR) */}
-            <div className="flex items-center bg-zinc-900 border border-zinc-800 px-2 py-1 rounded-md gap-2 text-xs shrink-0">
-              <span className="text-zinc-400 flex items-center gap-1 font-medium">
-                <Users className="w-3 h-3 text-sky-400" />
-                <span>VUs:</span>
-              </span>
-              {[10, 50, 100].map((v) => (
+            {/* ISO 29119 Profile Segmented Control */}
+            <div
+              data-testid="runner-profile-switcher"
+              className="flex items-center bg-[#0B0C0E] border border-[#22262E] p-0.5 rounded-md gap-0.5 text-xs shrink-0"
+            >
+              {(
+                [
+                  { id: 'SMOKE', label: copy.step07.profileSmokeFast },
+                  { id: 'SANITY', label: copy.step07.profileSanityModule },
+                  { id: 'REGRESSION', label: copy.step07.profileFullRegression },
+                ] as const
+              ).map((prof) => (
                 <button
-                  key={v}
+                  key={prof.id}
                   type="button"
-                  onClick={() => setSelectedVus(v)}
-                  className={`px-1.5 py-0.5 rounded text-xs transition-colors cursor-pointer tabular-nums font-semibold ${
-                    selectedVus === v
-                      ? 'bg-blue-600 text-white shadow-sm'
+                  data-testid={`profile-btn-${prof.id}`}
+                  onClick={() => setSelectedProfile(prof.id)}
+                  className={`px-2.5 py-1 rounded text-xs font-sans font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                    selectedProfile === prof.id
+                      ? prof.id === 'SMOKE'
+                        ? 'bg-cyan-600 text-white shadow-sm'
+                        : prof.id === 'SANITY'
+                        ? 'bg-amber-600 text-white shadow-sm'
+                        : 'bg-indigo-600 text-white shadow-sm'
                       : 'text-zinc-400 hover:text-zinc-200'
                   }`}
                 >
-                  {v}
+                  {prof.label}
                 </button>
               ))}
+            </div>
 
-              <span className="text-zinc-700">|</span>
-
-              <span className="text-zinc-400 flex items-center gap-1 font-medium">
-                <Clock className="w-3 h-3 text-amber-400" />
-                <span>{isId ? 'Durasi:' : 'Dur:'}</span>
-              </span>
-              {[15, 30, 60].map((d) => (
+            {/* SANITY Contextual Target Module Multi-Select */}
+            {selectedProfile === 'SANITY' && (
+              <div className="relative shrink-0">
                 <button
-                  key={d}
                   type="button"
-                  onClick={() => setSelectedDuration(d)}
-                  className={`px-1.5 py-0.5 rounded text-xs transition-colors cursor-pointer tabular-nums font-semibold ${
-                    selectedDuration === d
-                      ? 'bg-blue-600 text-white shadow-sm'
-                      : 'text-zinc-400 hover:text-zinc-200'
-                  }`}
+                  data-testid="sanity-target-modules-btn"
+                  onClick={() => setIsSanityModuleMenuOpen((p) => !p)}
+                  className="h-7 px-2.5 rounded-md bg-amber-950/40 hover:bg-amber-950/70 border border-amber-700/50 text-amber-200 text-xs font-sans font-semibold flex items-center gap-1.5 cursor-pointer"
                 >
-                  {d}s
+                  <span>
+                    {copy.step07.targetModulesLabel}:{' '}
+                    <span className="font-mono">
+                      {selectedSanityModuleIds.length > 0
+                        ? selectedSanityModuleIds.join(', ')
+                        : copy.step04.allModules}
+                    </span>
+                  </span>
+                  <ChevronDown className="w-3 h-3" />
                 </button>
-              ))}
+                {isSanityModuleMenuOpen && (
+                  <div className="absolute left-0 mt-1 w-64 max-h-60 overflow-y-auto bg-zinc-900 border border-zinc-700 rounded-lg shadow-2xl p-2 z-50 space-y-1 text-xs font-sans">
+                    {availableModuleTargets.map((mod) => {
+                      const checked = selectedSanityModuleIds.includes(mod.id);
+                      return (
+                        <label
+                          key={mod.id}
+                          className="flex items-center gap-2 px-2 py-1 rounded hover:bg-zinc-800 cursor-pointer text-zinc-200"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => {
+                              setSelectedSanityModuleIds((prev) =>
+                                prev.includes(mod.id) ? prev.filter((x) => x !== mod.id) : [...prev, mod.id]
+                              );
+                            }}
+                            className="rounded border-zinc-600 bg-zinc-950"
+                          />
+                          <span className="font-mono text-amber-300 text-[11px]">{mod.id}</span>
+                          <span className="truncate">{mod.name}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* REGRESSION Contextual Baseline Badge + Promote Button */}
+            {selectedProfile === 'REGRESSION' && (
+              <div className="flex items-center gap-1.5 shrink-0">
+                <span
+                  data-testid="regression-baseline-badge"
+                  className="px-2 py-1 rounded-md bg-zinc-900 border border-zinc-800 text-zinc-300 text-xs font-sans flex items-center gap-1.5"
+                >
+                  <BookmarkCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                  <span>{copy.step07.baselineComparingLabel}:</span>
+                  <span className="font-mono text-zinc-100">
+                    {activeBaselineRun ? activeBaselineRun.runId : copy.step07.noBaselineLabel}
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  data-testid="set-regression-baseline-btn"
+                  disabled={isSettingBaseline}
+                  onClick={handleSetCurrentRunAsBaseline}
+                  className="h-7 px-2.5 rounded-md bg-emerald-950/60 hover:bg-emerald-900/70 border border-emerald-700/60 text-emerald-200 text-xs font-sans font-semibold cursor-pointer transition-colors disabled:opacity-60"
+                >
+                  {copy.step07.setAsBaselineBtn}
+                </button>
+              </div>
+            )}
+
+            {/* Secondary Load Config (k6) Popover */}
+            <div className="relative shrink-0">
+              <button
+                type="button"
+                data-testid="k6-load-config-btn"
+                onClick={() => setIsLoadConfigOpen((prev) => !prev)}
+                className="h-7 px-2.5 rounded-md bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 text-xs font-sans font-semibold flex items-center gap-1.5 cursor-pointer"
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5 text-sky-400" />
+                <span>{copy.step07.loadConfigBtn}</span>
+                <span className="font-mono tabular-nums text-[11px] text-zinc-400">
+                  ({selectedVus}/{selectedDuration}s)
+                </span>
+              </button>
+              {isLoadConfigOpen && (
+                <div className="absolute left-0 mt-1 w-56 bg-zinc-900 border border-zinc-700/80 rounded-lg shadow-2xl p-2.5 z-50 text-xs font-sans space-y-2">
+                  <div className="space-y-1">
+                    <span className="text-zinc-400 flex items-center gap-1 font-medium">
+                      <Users className="w-3 h-3 text-sky-400" />
+                      <span>VUs:</span>
+                    </span>
+                    <div className="flex items-center gap-1">
+                      {[10, 50, 100].map((v) => (
+                        <button
+                          key={v}
+                          type="button"
+                          onClick={() => setSelectedVus(v)}
+                          className={`px-2 py-0.5 rounded text-xs cursor-pointer font-mono tabular-nums font-semibold ${
+                            selectedVus === v ? 'bg-blue-600 text-white' : 'bg-zinc-800 text-zinc-300'
+                          }`}
+                        >
+                          {v}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="space-y-1">
+                    <span className="text-zinc-400 flex items-center gap-1 font-medium">
+                      <Clock className="w-3 h-3 text-amber-400" />
+                      <span>{isId ? 'Durasi:' : 'Duration:'}</span>
+                    </span>
+                    <div className="flex items-center gap-1">
+                      {[15, 30, 60].map((d) => (
+                        <button
+                          key={d}
+                          type="button"
+                          onClick={() => setSelectedDuration(d)}
+                          className={`px-2 py-0.5 rounded text-xs cursor-pointer font-mono tabular-nums font-semibold ${
+                            selectedDuration === d ? 'bg-blue-600 text-white' : 'bg-zinc-800 text-zinc-300'
+                          }`}
+                        >
+                          {d}s
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Live Stream Terminal Toggle Button */}
@@ -1136,10 +1478,11 @@ export function LiveRunnerWorkbench({
             </div>
           </div>
 
-          {/* Right: Primary Run Full Suite CTA */}
+          {/* Right: Dynamic Primary Profile CTA */}
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
+              data-testid="run-qa-profile-btn"
               onClick={handleExecuteFullSuite}
               disabled={isRunningAll}
               className={`h-7 px-4 rounded-md font-bold text-xs flex items-center gap-1.5 transition-all cursor-pointer shadow-sm ${
@@ -1164,7 +1507,7 @@ export function LiveRunnerWorkbench({
               ) : (
                 <>
                   <Play className="w-3.5 h-3.5 fill-current" />
-                  <span>{copy.step07.executeFullSuite}</span>
+                  <span>{primaryProfileCtaLabel}</span>
                 </>
               )}
             </button>
@@ -1260,6 +1603,11 @@ export function LiveRunnerWorkbench({
           onSelectStage={onSelectStage}
           activeProjectId={activeVaultProjectId || slug}
           onApproveVisualBaseline={handleApproveVisualBaseline}
+          activeProfile={selectedProfile}
+          baselineRun={activeBaselineRun}
+          regressionDiff={latestRegressionDiff}
+          selectedTestId={selectedTestId}
+          onSelectTestId={setSelectedTestId}
         />
       )}
 

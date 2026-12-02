@@ -626,19 +626,23 @@ test('Test 14: EvidenceChip, honest toolProbeService and ungrounded badge elimin
   assert.equal(k6MeasuredRes.status, 'VERIFIED');
   assert.match(k6MeasuredRes.liveEvidence, /\(k6\)/);
 
-  // 5. Component rendering tests for EvidenceChip & MetricValue
+  // 5. Component rendering tests for EvidenceChip & MetricValue (both EN default & ID locale)
   const chipK6 = renderToStaticMarkup(React.createElement(EvidenceChip, { provenance: 'MEASURED_K6' }));
   assert.match(chipK6, />k6</);
 
-  const chipProbe = renderToStaticMarkup(React.createElement(EvidenceChip, { provenance: 'MEASURED_HTTP_PROBE' }));
-  assert.match(chipProbe, />Probe HTTP</);
+  const chipProbeEn = renderToStaticMarkup(React.createElement(EvidenceChip, { provenance: 'MEASURED_HTTP_PROBE' }));
+  assert.match(chipProbeEn, />HTTP Probe</);
+  const chipProbeId = renderToStaticMarkup(React.createElement(EvidenceChip, { provenance: 'MEASURED_HTTP_PROBE', locale: 'id' }));
+  assert.match(chipProbeId, />Probe HTTP</);
 
-  const chipNotRun = renderToStaticMarkup(React.createElement(EvidenceChip, { provenance: 'NOT_RUN' }));
-  assert.match(chipNotRun, />Belum dijalankan</);
+  const chipNotRunEn = renderToStaticMarkup(React.createElement(EvidenceChip, { provenance: 'NOT_RUN' }));
+  assert.match(chipNotRunEn, />Not Run</);
+  const chipNotRunId = renderToStaticMarkup(React.createElement(EvidenceChip, { provenance: 'NOT_RUN', locale: 'id' }));
+  assert.match(chipNotRunId, />Belum dijalankan</);
 
-  const metricNull = renderToStaticMarkup(React.createElement(MetricValue, { metric: { value: null, provenance: 'NOT_RUN' } }));
-  assert.match(metricNull, />—</);
-  assert.match(metricNull, />Belum dijalankan</);
+  const metricNullEn = renderToStaticMarkup(React.createElement(MetricValue, { metric: { value: null, provenance: 'NOT_RUN' } }));
+  assert.match(metricNullEn, />—</);
+  assert.match(metricNullEn, />Not Run</);
 
   const metricVal = renderToStaticMarkup(React.createElement(MetricValue, { metric: { value: 86, unit: 'ms', provenance: 'MEASURED_K6' } }));
   assert.match(metricVal, /86/);

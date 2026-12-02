@@ -587,7 +587,7 @@ export function StageNav({
   return (
     <aside
       data-testid="stage-nav-sidebar"
-      className="w-[268px] min-w-[268px] max-w-[268px] bg-[#101217] border-r border-white/[0.07] flex flex-col justify-between overflow-y-auto select-none shrink-0"
+      className="w-[280px] min-w-[280px] max-w-[280px] bg-[#101217] border-r border-white/[0.07] flex flex-col justify-between overflow-y-auto select-none shrink-0"
     >
       {/* Stepper Navigation: 5 Stages (T-23 / U-03, U-06) */}
       <div className="py-2 space-y-2">
@@ -612,9 +612,9 @@ export function StageNav({
               <button
                 type="button"
                 onClick={() => toggleStage(stage.key)}
-                className="w-full px-3 py-1 flex items-center justify-between text-xs font-sans font-semibold text-zinc-300 hover:text-white uppercase tracking-wider text-left transition-colors cursor-pointer group"
+                className="w-full px-3 py-1 flex items-center justify-between gap-2 text-[11px] font-sans font-semibold text-zinc-300 hover:text-white uppercase tracking-normal text-left transition-colors cursor-pointer group"
               >
-                <div className="flex items-center gap-1.5 min-w-0">
+                <div className="flex items-center gap-1.5 min-w-0 flex-1 overflow-hidden">
                   {isOpen ? (
                     <ChevronDown className="w-3 h-3 text-zinc-400 group-hover:text-zinc-300 transition-transform shrink-0" />
                   ) : (
@@ -624,7 +624,7 @@ export function StageNav({
                 </div>
                 <span
                   data-testid={`stage-summary-${stage.key}`}
-                  className="flex items-center gap-1 text-xs font-mono tabular-nums shrink-0"
+                  className="flex items-center gap-1 text-[11px] font-mono tabular-nums shrink-0 whitespace-nowrap"
                   title={
                     isId
                       ? `Selesai: ${completedCount} · Parsial: ${partialCount} · Terblokir: ${blockedCount}`

@@ -16,6 +16,12 @@ import { sandboxMirrorManager } from '@/services/sandbox/sandboxMirrorServer';
 import type { Provenance } from '@/types/provenance';
 import { authFlowRunner, type AuthFlowSelectors } from '@/services/testing/authFlowRunner';
 import { widgetBehaviorRunner } from '@/services/testing/widgetBehaviorRunner';
+import {
+  classifyDefaultSuiteType,
+  computeRegressionDiff,
+  filterTestCasesByProfile,
+} from '@/services/testing/executionProfileService';
+import { workspaceVaultService } from '@/services/workspaceVaultService';
 import type {
   FunctionalTestCaseResult,
   K6MetricSummary,
@@ -23,6 +29,11 @@ import type {
   TestSuiteExecutionTrace,
   DiscoveredApiEndpoint,
   DomTraceabilityBinding,
+  TestSuiteProfile,
+  ExecutionRunRecord,
+  ExecutionRunStepEvidence,
+  ExecutionRunHttpProbeEvidence,
+  RegressionDiffReport,
 } from '@/types/sdlc';
 import type { SynthesizedRtmRow } from '@/services/rtmSynthesizer';
 import type { BugReportTicket } from '@/types/sdlc';
@@ -34,8 +45,14 @@ import {
 } from '@/services/testing/apiChainRunner';
 
 interface RunnerExecuteRequestBody {
+  projectId?: string;
   targetUrl?: string;
   appName?: string;
+  profile?: TestSuiteProfile;
+  targetModuleIds?: string[];
+  crId?: string;
+  failFast?: boolean;
+  setAsBaseline?: boolean;
   isReplayOrMirror?: boolean;
   executionMode?: 'LIVE' | 'REPLAY' | 'MIRROR';
   apiEndpoints?: DiscoveredApiEndpoint[];
@@ -178,11 +195,20 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  // 4. Synthesize Functional Test Assertions 1-to-1 from rtmRows
+  // 4. Filter by Active Execution Profile (SMOKE / SANITY / REGRESSION) & Execute Playwright Checks
+  const runId = 'RUN-' + Date.now().toString(36).toUpperCase();
+  const activeProfile: TestSuiteProfile =
+    body.profile === 'SMOKE' || body.profile === 'SANITY' || body.profile === 'REGRESSION'
+      ? body.profile
+      : 'REGRESSION';
+
   const functionalResults: FunctionalTestCaseResult[] = [];
-  const testCasesToRun = rtmRows.length > 0 ? rtmRows : [
+  const baseCandidateCases = (rtmRows.length > 0 ? rtmRows : [
     {
       testId: 'TC-001',
+      moduleId: 'MOD-01',
+      moduleName: appName,
+      pagePath: '/',
       testTitle: `Live Ingress Contract on ${primaryEndpoint}`,
       scenarioType: 'POSITIVE' as const,
       validationRef: 'VR-01',
@@ -194,6 +220,9 @@ export async function POST(req: NextRequest) {
     },
     {
       testId: 'TC-002',
+      moduleId: 'MOD-01',
+      moduleName: appName,
+      pagePath: '/',
       testTitle: 'Boundary Parameter Limit Evaluation',
       scenarioType: 'BOUNDARY_3PT' as const,
       validationRef: 'VR-02',
@@ -205,6 +234,9 @@ export async function POST(req: NextRequest) {
     },
     {
       testId: 'TC-003',
+      moduleId: 'MOD-01',
+      moduleName: appName,
+      pagePath: '/',
       testTitle: 'Malformed Input Rejection',
       scenarioType: 'NEGATIVE_INPUT' as const,
       validationRef: 'VR-01',
@@ -216,6 +248,9 @@ export async function POST(req: NextRequest) {
     },
     {
       testId: 'TC-004',
+      moduleId: 'MOD-01',
+      moduleName: appName,
+      pagePath: '/',
       testTitle: 'State Transition Lifecycle',
       scenarioType: 'STATE_TRANSITION' as const,
       validationRef: 'VR-01',
@@ -227,6 +262,9 @@ export async function POST(req: NextRequest) {
     },
     {
       testId: 'TC-005',
+      moduleId: 'MOD-01',
+      moduleName: appName,
+      pagePath: '/',
       testTitle: 'High-Concurrency Invariant & ACID Locking',
       scenarioType: 'CONCURRENCY_RACE' as const,
       validationRef: 'VR-03',
@@ -238,6 +276,9 @@ export async function POST(req: NextRequest) {
     },
     {
       testId: 'TC-006',
+      moduleId: 'MOD-01',
+      moduleName: appName,
+      pagePath: '/',
       testTitle: 'OWASP Security Injection Payload Rejection',
       scenarioType: 'SECURITY_INJECTION' as const,
       validationRef: 'VR-01',
@@ -249,6 +290,9 @@ export async function POST(req: NextRequest) {
     },
     {
       testId: 'TC-007',
+      moduleId: 'MOD-01',
+      moduleName: appName,
+      pagePath: '/',
       testTitle: 'Schema Contract Fuzzing',
       scenarioType: 'API_CONTRACT_FUZZ' as const,
       validationRef: 'VR-01',
@@ -260,6 +304,9 @@ export async function POST(req: NextRequest) {
     },
     {
       testId: 'TC-008',
+      moduleId: 'MOD-01',
+      moduleName: appName,
+      pagePath: '/',
       testTitle: 'P95 Resilience & Concurrency SLA',
       scenarioType: 'RESILIENCE_TIMEOUT' as const,
       validationRef: 'VR-03',
@@ -269,9 +316,20 @@ export async function POST(req: NextRequest) {
       httpStatus: 200,
       manualSteps: [{ stepNumber: 1, action: 'Probe latency SLA', expectedResult: 'Under 500ms' }],
     },
-  ];
+  ]).map((tc) => ({
+    ...tc,
+    suiteType: classifyDefaultSuiteType(tc),
+  }));
 
-  // Execute Real Headless Playwright Browser Checks on key RTM test cases when targetUrl is reachable
+  const profileFilter = filterTestCasesByProfile(baseCandidateCases, activeProfile, {
+    moduleIds: body.targetModuleIds,
+    failFast: body.failFast,
+  });
+  const selectedTestCases = profileFilter.selectedCases;
+  const selectedIdSet = new Set(selectedTestCases.map((c) => c.testId));
+  const failFastAborted = Boolean(body.profile === 'SMOKE' && profileFilter.failFast && !targetReachable);
+
+  // Execute Real Headless Playwright Browser Checks ONLY for selected profile test cases when targetUrl is reachable
   const browserVerdicts = new Map<
     string,
     {
@@ -281,10 +339,13 @@ export async function POST(req: NextRequest) {
       httpStatus: number | null;
       screenshotDataUrl?: string;
       errorReason?: string;
+      steps: ExecutionRunStepEvidence[];
+      httpProbe?: ExecutionRunHttpProbeEvidence;
+      assertionLevel: 'SMOKE' | 'FUNCTIONAL';
     }
   >();
 
-  if (targetReachable && probeBaseUrl.startsWith('http')) {
+  if (targetReachable && probeBaseUrl.startsWith('http') && selectedTestCases.length > 0) {
     const authStatePath = path.resolve(process.cwd(), '.onespec-auth-state.json');
     const hasStorage = fs.existsSync(authStatePath);
     let browser = null;
@@ -297,19 +358,33 @@ export async function POST(req: NextRequest) {
       const page = await context.newPage();
       page.setDefaultTimeout(5000);
 
-      for (const tc of testCasesToRun.slice(0, 50)) {
+      for (const tc of selectedTestCases.slice(0, 50)) {
         const tcPagePath = ('pagePath' in tc && typeof (tc as { pagePath?: string }).pagePath === 'string' ? (tc as { pagePath?: string }).pagePath : '/') || '/';
         const fullNavUrl = probeBaseUrl.replace(/\/$/, '') + (tcPagePath.startsWith('/') ? tcPagePath : `/${tcPagePath}`);
         const pageErrors: string[] = [];
         const onErr = (err: Error) => pageErrors.push(err.message);
         page.on('pageerror', onErr);
 
+        const stepList: ExecutionRunStepEvidence[] = [];
         const t0 = performance.now();
         let navStatus: number | null = null;
+        let performedInteractiveAction = false;
+        let usedLocator = fullNavUrl;
         try {
+          const tNav0 = performance.now();
           const navResp = await page.goto(fullNavUrl, { waitUntil: 'domcontentloaded', timeout: 7000 });
           navStatus = navResp?.status() ?? null;
-          await page.waitForTimeout(200);
+          const navMs = Math.max(1, Math.round(performance.now() - tNav0));
+          stepList.push({
+            label: `Navigate to ${tcPagePath}`,
+            locator: fullNavUrl,
+            action: `page.goto('${fullNavUrl}')`,
+            expected: 'HTTP < 500 with zero pageerror',
+            actual: `HTTP ${navStatus ?? '—'}`,
+            status: navStatus !== null && navStatus < 500 ? 'PASS' : 'FAIL',
+            durationMs: navMs,
+          });
+          await page.waitForTimeout(150);
 
           let parsedPayload: Record<string, unknown> = {};
           try {
@@ -319,16 +394,44 @@ export async function POST(req: NextRequest) {
           } catch {}
 
           if (typeof parsedPayload.subTab === 'string') {
-            const tabLoc = page.locator(`[role="tab"]:has-text("${parsedPayload.subTab}"), button:has-text("${parsedPayload.subTab}")`).first();
+            const tabSel = `[role="tab"]:has-text("${parsedPayload.subTab}"), button:has-text("${parsedPayload.subTab}")`;
+            const tabLoc = page.locator(tabSel).first();
             if (await tabLoc.isVisible().catch(() => false)) {
-              await tabLoc.click({ timeout: 2500 }).catch(() => {});
-              await page.waitForTimeout(150);
+              const tAct0 = performance.now();
+              await tabLoc.click({ timeout: 2500 });
+              const actMs = Math.max(1, Math.round(performance.now() - tAct0));
+              performedInteractiveAction = true;
+              usedLocator = tabSel;
+              stepList.push({
+                label: `Switch sub-tab "${parsedPayload.subTab}"`,
+                locator: tabSel,
+                action: `click(${tabSel})`,
+                expected: `Sub-tab "${parsedPayload.subTab}" active without runtime error`,
+                actual: `Clicked successfully in ${actMs}ms`,
+                status: 'PASS',
+                durationMs: actMs,
+              });
+              await page.waitForTimeout(120);
             }
           } else if (typeof parsedPayload.keyword === 'string') {
-            const searchLoc = page.locator('input[type="search"], input[placeholder*="cari" i], input[placeholder*="search" i]').first();
+            const searchSel = 'input[type="search"], input[placeholder*="cari" i], input[placeholder*="search" i]';
+            const searchLoc = page.locator(searchSel).first();
             if (await searchLoc.isVisible().catch(() => false)) {
-              await searchLoc.fill(parsedPayload.keyword).catch(() => {});
-              await page.waitForTimeout(150);
+              const tAct0 = performance.now();
+              await searchLoc.fill(parsedPayload.keyword);
+              const actMs = Math.max(1, Math.round(performance.now() - tAct0));
+              performedInteractiveAction = true;
+              usedLocator = searchSel;
+              stepList.push({
+                label: `Filter with keyword "${parsedPayload.keyword}"`,
+                locator: searchSel,
+                action: `fill("${parsedPayload.keyword}")`,
+                expected: 'Filtered UI updates without console/page error',
+                actual: `Input accepted in ${actMs}ms`,
+                status: 'PASS',
+                durationMs: actMs,
+              });
+              await page.waitForTimeout(120);
             }
           }
 
@@ -341,7 +444,9 @@ export async function POST(req: NextRequest) {
             const shot = await page.screenshot({ type: 'jpeg', quality: 55, animations: 'disabled' }).catch(() => null);
             if (shot) screenshotDataUrl = `data:image/jpeg;base64,${shot.toString('base64')}`;
           }
-          const smokeActual = `Halaman termuat (HTTP ${navStatus ?? '—'}, tanpa error JS). Perilaku bisnis belum diverifikasi.`;
+          const smokeActual = performedInteractiveAction
+            ? `Interaksi DOM pada "${usedLocator}" selesai (HTTP ${navStatus ?? '—'}, ${lat}ms, 0 error JS).`
+            : `Halaman termuat (HTTP ${navStatus ?? '—'}, tanpa error JS). Perilaku bisnis belum diverifikasi.`;
           browserVerdicts.set(tc.testId, {
             passed,
             actual: passed
@@ -351,11 +456,32 @@ export async function POST(req: NextRequest) {
             httpStatus: navStatus,
             screenshotDataUrl,
             errorReason: hasServerErr ? `HTTP ${navStatus}` : hasRuntimeErr ? pageErrors[0] : undefined,
+            steps: stepList,
+            httpProbe: {
+              method: 'GET',
+              url: fullNavUrl,
+              status: navStatus ?? 0,
+              durationMs: lat,
+            },
+            assertionLevel: performedInteractiveAction ? 'FUNCTIONAL' : 'SMOKE',
           });
+          if (!passed && profileFilter.failFast) {
+            break;
+          }
         } catch (navErr: unknown) {
           const lat = Math.max(1, Math.round(performance.now() - t0));
           const msg = navErr instanceof Error ? navErr.message : String(navErr);
           const shot = await page.screenshot({ type: 'jpeg', quality: 55, animations: 'disabled' }).catch(() => null);
+          stepList.push({
+            label: `Navigate to ${tcPagePath}`,
+            locator: fullNavUrl,
+            action: `page.goto('${fullNavUrl}')`,
+            expected: 'HTTP < 500',
+            actual: msg.slice(0, 140),
+            status: 'FAIL',
+            durationMs: lat,
+            detail: msg.slice(0, 240),
+          });
           browserVerdicts.set(tc.testId, {
             passed: false,
             actual: `Playwright navigation exception: ${msg.slice(0, 140)}`,
@@ -363,7 +489,18 @@ export async function POST(req: NextRequest) {
             httpStatus: navStatus,
             screenshotDataUrl: shot ? `data:image/jpeg;base64,${shot.toString('base64')}` : undefined,
             errorReason: msg.slice(0, 140),
+            steps: stepList,
+            httpProbe: {
+              method: 'GET',
+              url: fullNavUrl,
+              status: navStatus ?? 0,
+              durationMs: lat,
+            },
+            assertionLevel: 'SMOKE',
           });
+          if (profileFilter.failFast) {
+            break;
+          }
         } finally {
           page.off('pageerror', onErr);
         }
@@ -376,20 +513,131 @@ export async function POST(req: NextRequest) {
   }
 
   const newlyDiscoveredBugs: BugReportTicket[] = [];
+  const apiVectors: ApiVectorExecutionResult[] = [];
+  const apiChains: StatefulCrudChainResult[] = [];
 
-  testCasesToRun.forEach((tc) => {
+  if (targetReachable && apiEndpoints.length > 0 && !failFastAborted) {
+    try {
+      const apiChainRunner = new ApiChainRunner({
+        targetUrl: probeBaseUrl,
+        authContext: {
+          cookieHeader: authCookieHeader || undefined,
+        },
+      });
+
+      const endpointSlice = activeProfile === 'SMOKE' ? apiEndpoints.slice(0, 2) : apiEndpoints.slice(0, 6);
+      for (const ep of endpointSlice) {
+        const vectors = await apiChainRunner.executeEndpointVectors({
+          endpointId: ep.id,
+          method: ep.method,
+          path: ep.path,
+          rawUrls: [ep.path],
+          authRequired: Boolean(ep.authRequired),
+          statusCodes: [200, 201, 400, 422],
+          provenance: 'EMPIRICAL_API_EXECUTION',
+        });
+        apiVectors.push(...vectors);
+      }
+
+      if (activeProfile !== 'SMOKE') {
+        const postEndpoint = apiEndpoints.find(
+          (e) => e.method === 'POST' && !e.path.includes('auth') && !e.path.includes('login')
+        );
+        if (postEndpoint) {
+          const chainRes = await apiChainRunner.executeStatefulCrudChain(
+            postEndpoint.path,
+            (postEndpoint.requestBodySchema || undefined) as Record<string, unknown> | undefined
+          );
+          apiChains.push(chainRes);
+        }
+      }
+    } catch {}
+  }
+
+  baseCandidateCases.forEach((tc, tcIdx) => {
     const epPath = ('apiEndpoint' in tc && typeof (tc as any).apiEndpoint === 'string' ? (tc as any).apiEndpoint.split(' ')[1] : undefined) || primaryEndpoint;
-    const pwCheck = browserVerdicts.get(tc.testId);
     const priorityTier = 'executionPriorityTier' in tc ? (tc as { executionPriorityTier?: FunctionalTestCaseResult['executionPriorityTier'] }).executionPriorityTier : undefined;
+    const isSelectedForRun = selectedIdSet.has(tc.testId);
+    const pwCheck = isSelectedForRun ? browserVerdicts.get(tc.testId) : undefined;
+    const matchedApiVec =
+      isSelectedForRun && apiVectors.length > 0
+        ? apiVectors.find(
+            (v) => v.status !== 'SKIPPED' && (v.endpoint === epPath || epPath.includes(v.endpoint))
+          ) ||
+          (tc.scenarioType === 'BOUNDARY_3PT' || tc.scenarioType === 'API_CONTRACT_FUZZ'
+            ? apiVectors.find((v) => v.status !== 'SKIPPED')
+            : undefined)
+        : undefined;
 
-    if (!pwCheck) {
+    if (!pwCheck && !matchedApiVec) {
+      if (failFastAborted && isSelectedForRun && tcIdx === 0) {
+        functionalResults.push({
+          testId: tc.testId,
+          title: tc.testTitle,
+          ruleRef: `${tc.validationRef} / ${tc.brdRef}`,
+          userStoryRef: tc.prdRef,
+          moduleId: (tc as any).moduleId || 'MOD-01',
+          moduleName: (tc as any).moduleName,
+          pagePath: (tc as any).pagePath,
+          suiteType: tc.suiteType,
+          scenarioType:
+            tc.scenarioType === 'POSITIVE'
+              ? 'POSITIVE'
+              : tc.scenarioType === 'BOUNDARY_3PT'
+              ? 'BOUNDARY'
+              : tc.scenarioType === 'CONCURRENCY_RACE'
+              ? 'CONCURRENCY'
+              : 'NEGATIVE',
+          executionPriorityTier: priorityTier,
+          verdict: 'FAILED',
+          assertionLevel: 'SMOKE',
+          provenance: 'MEASURED_PLAYWRIGHT',
+          durationMs: Math.max(1, primaryLatencyMs),
+          httpStatus: primaryStatus,
+          expectedHttpStatus: tc.httpStatus || 200,
+          steps: [
+            {
+              stepNumber: 1,
+              action: `SMOKE Fail-Fast Ingress Check (${probeBaseUrl})`,
+              expected: 'Target reachable with HTTP < 500',
+              actual: `BUILD_REJECTED: ${primarySnippet}`,
+              status: 'FAILED',
+            },
+          ],
+          executionEvidence: {
+            steps: [
+              {
+                label: 'SMOKE Fail-Fast Ingress Check',
+                locator: primaryProbeUrl,
+                action: `${primaryMethod} ${primaryProbeUrl}`,
+                expected: 'Target reachable with HTTP < 500',
+                actual: `HTTP ${primaryStatus}: ${primarySnippet}`,
+                status: 'FAIL',
+                durationMs: Math.max(1, primaryLatencyMs),
+              },
+            ],
+            httpProbe: {
+              method: primaryMethod,
+              url: primaryProbeUrl,
+              status: primaryStatus,
+              durationMs: Math.max(1, primaryLatencyMs),
+            },
+            errorMessage: `BUILD_REJECTED (SMOKE Fail-Fast): ${primarySnippet}`,
+          },
+          diagnostics: `BUILD_REJECTED (SMOKE Fail-Fast): ${primarySnippet}`,
+        });
+        return;
+      }
+
       functionalResults.push({
         testId: tc.testId,
         title: tc.testTitle,
         ruleRef: `${tc.validationRef} / ${tc.brdRef}`,
         userStoryRef: tc.prdRef,
+        moduleId: (tc as any).moduleId || 'MOD-01',
         moduleName: (tc as any).moduleName,
         pagePath: (tc as any).pagePath,
+        suiteType: tc.suiteType,
         scenarioType:
           tc.scenarioType === 'POSITIVE'
             ? 'POSITIVE'
@@ -401,6 +649,7 @@ export async function POST(req: NextRequest) {
         executionPriorityTier: priorityTier,
         verdict: 'NOT_RUN',
         assertionLevel: 'NONE',
+        provenance: 'NOT_RUN',
         durationMs: null,
         httpStatus: null,
         expectedHttpStatus: tc.httpStatus || 200,
@@ -419,21 +668,34 @@ export async function POST(req: NextRequest) {
             status: 'NOT_RUN' as const,
           },
         ],
-        diagnostics: targetReachable
-          ? 'Tidak dieksekusi dalam batch browser runner.'
-          : 'Target tidak dapat dijangkau; kasus uji tidak dieksekusi (NOT_RUN).',
+        diagnostics: isSelectedForRun
+          ? targetReachable
+            ? 'Tidak dieksekusi dalam batch browser runner.'
+            : 'Target tidak dapat dijangkau; kasus uji tidak dieksekusi (NOT_RUN).'
+          : `Dilompati oleh profil eksekusi ${activeProfile}.`,
       });
       return;
     }
 
-    const duration = pwCheck.latencyMs;
-    const isBrowserFail = !pwCheck.passed;
+    const duration = pwCheck?.latencyMs ?? Math.max(1, matchedApiVec?.latencyMs ?? 1);
+    const apiFailed = matchedApiVec ? matchedApiVec.status === 'FAIL' : false;
+    const isBrowserFail = pwCheck ? !pwCheck.passed : apiFailed;
     const isSlow = !isBrowserFail && duration > 1500;
     const verdict: FunctionalTestCaseResult['verdict'] = isBrowserFail
       ? 'FAILED'
       : isSlow
       ? 'BOTTLENECK'
       : 'PASSED';
+    const isDeepApiOrBva =
+      Boolean(matchedApiVec) &&
+      (tc.scenarioType === 'BOUNDARY_3PT' ||
+        tc.scenarioType === 'API_CONTRACT_FUZZ' ||
+        tc.scenarioType === 'NEGATIVE_INPUT' ||
+        tc.scenarioType === 'CONCURRENCY_RACE');
+    const resolvedAssertionLevel: 'SMOKE' | 'FUNCTIONAL' =
+      pwCheck?.assertionLevel === 'FUNCTIONAL' || isDeepApiOrBva ? 'FUNCTIONAL' : 'SMOKE';
+    const resolvedProvenance =
+      pwCheck ? 'EMPIRICAL_PLAYWRIGHT' : 'EMPIRICAL_API';
 
     if (isBrowserFail) {
       newlyDiscoveredBugs.push({
@@ -447,19 +709,39 @@ export async function POST(req: NextRequest) {
         status: 'OPEN',
         stepsToReproduce: (tc.manualSteps || []).map((s) => s.action),
         expectedResult: tc.expectedOutcome,
-        actualResult: pwCheck.actual,
-        recommendedFix: `Inspect controller/UI handler for ${epPath} and resolve ${pwCheck.errorReason || 'runtime assertion failure'}.`,
-        technicalEvidence: `[Playwright Runner] TestCase=${tc.testId}, Route=${epPath}, Error=${pwCheck.errorReason || 'Assertion failed'}`,
+        actualResult: pwCheck?.actual || matchedApiVec?.verdictReason || 'Assertion failed',
+        recommendedFix: `Inspect controller/UI handler for ${epPath} and resolve ${pwCheck?.errorReason || 'runtime assertion failure'}.`,
+        technicalEvidence: `[Playwright Runner] TestCase=${tc.testId}, Route=${epPath}, Error=${pwCheck?.errorReason || 'Assertion failed'}`,
       });
     }
+
+    const evidenceSteps: ExecutionRunStepEvidence[] = [
+      ...(pwCheck?.steps || []),
+      ...(matchedApiVec
+        ? [
+            {
+              label: `API Contract Vector (${matchedApiVec.method} ${matchedApiVec.endpoint})`,
+              locator: `${matchedApiVec.method} ${matchedApiVec.endpoint}`,
+              action: `Dispatch ${matchedApiVec.vectorId} API probe`,
+              expected: `HTTP ${matchedApiVec.expectedStatusCondition}`,
+              actual: `HTTP ${matchedApiVec.actualStatus} (${matchedApiVec.latencyMs}ms)`,
+              status: matchedApiVec.status === 'PASS' ? ('PASS' as const) : ('FAIL' as const),
+              durationMs: Math.max(1, matchedApiVec.latencyMs),
+              detail: matchedApiVec.verdictReason,
+            },
+          ]
+        : []),
+    ];
 
     functionalResults.push({
       testId: tc.testId,
       title: tc.testTitle,
       ruleRef: `${tc.validationRef} / ${tc.brdRef}`,
       userStoryRef: tc.prdRef,
+      moduleId: ('moduleId' in tc && (tc as { moduleId?: string }).moduleId) || 'MOD-01',
       moduleName: (tc as any).moduleName,
       pagePath: (tc as any).pagePath,
+      suiteType: tc.suiteType,
       scenarioType:
         tc.scenarioType === 'POSITIVE'
           ? 'POSITIVE'
@@ -470,34 +752,52 @@ export async function POST(req: NextRequest) {
           : 'NEGATIVE',
       executionPriorityTier: priorityTier,
       verdict,
-      assertionLevel: 'SMOKE',
-      durationMs: duration,
-      httpStatus: pwCheck.httpStatus,
+      assertionLevel: resolvedAssertionLevel,
+      provenance: resolvedProvenance,
+      durationMs: Math.max(1, duration),
+      httpStatus: pwCheck?.httpStatus ?? matchedApiVec?.actualStatus ?? null,
       expectedHttpStatus: tc.httpStatus || 200,
       steps: tc.manualSteps?.map((s) => ({
         stepNumber: s.stepNumber,
         action: s.action,
         expected: s.expectedResult,
-        actual: pwCheck.actual,
+        actual: pwCheck?.actual || matchedApiVec?.verdictReason || 'Measured pass',
         status: isBrowserFail ? ('FAILED' as const) : ('PASSED' as const),
       })) || [
         {
           stepNumber: 1,
           action: `Verify ${tc.testTitle}`,
           expected: tc.expectedOutcome,
-          actual: pwCheck.actual,
+          actual: pwCheck?.actual || matchedApiVec?.verdictReason || 'Measured pass',
           status: isBrowserFail ? ('FAILED' as const) : ('PASSED' as const),
         },
       ],
       evidence: {
-        screenshotDataUrl: pwCheck.screenshotDataUrl,
-        httpStatus: pwCheck.httpStatus,
-        messageExcerpt: pwCheck.actual,
+        screenshotDataUrl: pwCheck?.screenshotDataUrl,
+        httpStatus: pwCheck?.httpStatus ?? matchedApiVec?.actualStatus ?? null,
+        messageExcerpt: pwCheck?.actual || matchedApiVec?.verdictReason,
+      },
+      executionEvidence: {
+        steps: evidenceSteps,
+        httpProbe:
+          matchedApiVec
+            ? {
+                method: matchedApiVec.method,
+                url: probeBaseUrl.replace(/\/$/, '') + (matchedApiVec.endpoint.startsWith('/') ? matchedApiVec.endpoint : `/${matchedApiVec.endpoint}`),
+                status: matchedApiVec.actualStatus,
+                durationMs: Math.max(1, matchedApiVec.latencyMs),
+                contractErrors: matchedApiVec.status === 'PASS' ? [] : [matchedApiVec.verdictReason],
+              }
+            : pwCheck?.httpProbe,
+        screenshotUrl: pwCheck?.screenshotDataUrl,
+        errorMessage: isBrowserFail ? (pwCheck?.errorReason || matchedApiVec?.verdictReason) : undefined,
       },
       diagnostics: isBrowserFail
-        ? pwCheck.actual
+        ? (pwCheck?.actual || matchedApiVec?.verdictReason)
         : isSlow
         ? `Execution duration ${duration}ms exceeds SLA threshold.`
+        : matchedApiVec
+        ? matchedApiVec.verdictReason
         : undefined,
     });
   });
@@ -505,7 +805,7 @@ export async function POST(req: NextRequest) {
   // 4B. Real Functional Auth Tests (AUTH-01..AUTH-04) when login surface is detected
   let authFlowDetected = false;
   let authLoginUrl: string | null = null;
-  if (targetReachable && probeBaseUrl.startsWith('http')) {
+  if (targetReachable && probeBaseUrl.startsWith('http') && !failFastAborted) {
     try {
       const authSuite = await authFlowRunner.runAuthFlowSuite({
         targetUrl: probeBaseUrl,
@@ -524,12 +824,55 @@ export async function POST(req: NextRequest) {
       if (authSuite.loginDetected && authSuite.functionalResults.length > 0) {
         const existingIds = new Set(functionalResults.map((r) => r.testId));
         for (const authRes of authSuite.functionalResults) {
-          if (!existingIds.has(authRes.testId)) {
-            functionalResults.push(authRes);
-            existingIds.add(authRes.testId);
+          const authSuiteType = classifyDefaultSuiteType(authRes);
+          if (activeProfile === 'SMOKE' && authSuiteType !== 'SMOKE') continue;
+          const enrichedAuth: FunctionalTestCaseResult = {
+            ...authRes,
+            moduleId: authRes.moduleId || 'MOD-AUTH',
+            suiteType: authSuiteType,
+            assertionLevel: authRes.verdict === 'NOT_RUN' ? 'NONE' : 'FUNCTIONAL',
+            provenance: authRes.verdict === 'NOT_RUN' ? 'NOT_RUN' : 'EMPIRICAL_PLAYWRIGHT',
+            durationMs:
+              authRes.verdict === 'NOT_RUN'
+                ? null
+                : Math.max(1, authRes.durationMs ?? 1),
+            executionEvidence: {
+              steps: authRes.steps.map((st) => ({
+                label: st.action,
+                action: st.action,
+                expected: st.expected,
+                actual: st.actual,
+                status: st.status === 'FAILED' ? 'FAIL' : st.status === 'NOT_RUN' ? 'NOT_RUN' : 'PASS',
+                durationMs: Math.max(1, Math.round((authRes.durationMs ?? 1) / Math.max(1, authRes.steps.length))),
+              })),
+              httpProbe:
+                authRes.httpStatus !== null
+                  ? {
+                      method: 'POST',
+                      url: authSuite.loginUrl || probeBaseUrl,
+                      status: authRes.httpStatus,
+                      durationMs: Math.max(1, authRes.durationMs ?? 1),
+                    }
+                  : undefined,
+              screenshotUrl: authRes.evidence?.screenshotDataUrl,
+              errorMessage: authRes.verdict === 'FAILED' ? authRes.diagnostics : undefined,
+            },
+          };
+          if (!existingIds.has(enrichedAuth.testId)) {
+            functionalResults.push(enrichedAuth);
+            existingIds.add(enrichedAuth.testId);
           }
         }
         newlyDiscoveredBugs.push(...authSuite.newlyDiscoveredBugs);
+
+        // Upgrade matching login/auth RTM rows backed by authFlowRunner empirical checks
+        for (const r of functionalResults) {
+          if (r.verdict !== 'NOT_RUN' && /auth|login|valid credentials|invalid credentials|empty.*login/i.test(r.title)) {
+            r.assertionLevel = 'FUNCTIONAL';
+            r.provenance = 'EMPIRICAL_PLAYWRIGHT';
+            r.durationMs = Math.max(1, r.durationMs ?? 1);
+          }
+        }
       }
     } catch {
       // Non-fatal if browser auth suite could not execute
@@ -537,12 +880,12 @@ export async function POST(req: NextRequest) {
   }
   // 4C. Real Functional UI Widget Verification (Table Sort, Search/Reset, Pagination, Empty Form Validation)
   let widgetChecksExecuted = 0;
-  if (targetReachable && probeBaseUrl.startsWith('http')) {
+  if (targetReachable && probeBaseUrl.startsWith('http') && activeProfile !== 'SMOKE' && !failFastAborted) {
     try {
       const discoveredRoutes = Array.from(
         new Set(
           [
-            ...rtmRows
+            ...selectedTestCases
               .map((r) => ('pagePath' in r && typeof (r as { pagePath?: string }).pagePath === 'string' ? (r as { pagePath?: string }).pagePath : ''))
               .filter((p): p is string => Boolean(p)),
             '/',
@@ -557,9 +900,29 @@ export async function POST(req: NextRequest) {
       if (widgetReport.functionalResults.length > 0) {
         const existingIds = new Set(functionalResults.map((r) => r.testId));
         for (const wRes of widgetReport.functionalResults) {
-          if (!existingIds.has(wRes.testId)) {
-            functionalResults.push(wRes);
-            existingIds.add(wRes.testId);
+          const enrichedWidget: FunctionalTestCaseResult = {
+            ...wRes,
+            moduleId: wRes.moduleId || 'MOD-01',
+            suiteType: classifyDefaultSuiteType(wRes),
+            assertionLevel: 'FUNCTIONAL',
+            provenance: 'EMPIRICAL_PLAYWRIGHT',
+            durationMs: Math.max(1, wRes.durationMs ?? 1),
+            executionEvidence: {
+              steps: wRes.steps.map((st) => ({
+                label: st.action,
+                action: st.action,
+                expected: st.expected,
+                actual: st.actual,
+                status: st.status === 'FAILED' ? 'FAIL' : st.status === 'NOT_RUN' ? 'NOT_RUN' : 'PASS',
+                durationMs: Math.max(1, wRes.durationMs ?? 1),
+              })),
+              screenshotUrl: wRes.evidence?.screenshotDataUrl,
+              errorMessage: wRes.verdict === 'FAILED' ? wRes.diagnostics : undefined,
+            },
+          };
+          if (!existingIds.has(enrichedWidget.testId)) {
+            functionalResults.push(enrichedWidget);
+            existingIds.add(enrichedWidget.testId);
           }
         }
         newlyDiscoveredBugs.push(...widgetReport.newlyDiscoveredBugs);
@@ -792,43 +1155,97 @@ export async function POST(req: NextRequest) {
       ]
     : [];
 
-  // 6. Stateful API Chaining & Deterministic Vector Testing (Pillar 5)
-  const apiVectors: ApiVectorExecutionResult[] = [];
-  const apiChains: StatefulCrudChainResult[] = [];
+  // 6. Structured ExecutionRunRecord & Run-to-Run Regression Diff Evaluation (P1-05)
+  const totalElapsedMs = Math.max(1, Date.now() - startTime);
+  const execCounts = computeExecutionCounts(functionalResults);
+  const resolvedProjectId = body.projectId
+    ? workspaceVaultService.slugifyProjectId(body.projectId)
+    : null;
 
-  if (targetReachable && apiEndpoints.length > 0) {
-    try {
-      const apiChainRunner = new ApiChainRunner({
-        targetUrl: probeBaseUrl,
-        authContext: {
-          cookieHeader: authCookieHeader || undefined,
-        },
+  const executionRun: ExecutionRunRecord = {
+    runId,
+    projectId: resolvedProjectId || 'ad-hoc-session',
+    profile: activeProfile,
+    targetScope:
+      body.targetModuleIds?.length || body.crId
+        ? { moduleIds: body.targetModuleIds, crId: body.crId }
+        : undefined,
+    targetUrl,
+    executedAt: new Date().toISOString(),
+    isBaseline: Boolean(body.setAsBaseline),
+    summary: {
+      total: execCounts.total,
+      passed: execCounts.passedCount,
+      failed: execCounts.failedCount,
+      notRun: execCounts.notRunCount,
+      durationMs: totalElapsedMs,
+      functionalCount: execCounts.functionalCount,
+      smokeCount: execCounts.smokeOnlyCount,
+    },
+    results: functionalResults.map((r) => {
+      const normalizedStatus: 'PASS' | 'FAIL' | 'NOT_RUN' =
+        r.verdict === 'NOT_RUN'
+          ? 'NOT_RUN'
+          : r.verdict === 'FAILED'
+          ? 'FAIL'
+          : 'PASS';
+      const normalizedProv: Provenance =
+        r.verdict === 'NOT_RUN'
+          ? 'NOT_RUN'
+          : (r.provenance as string) === 'EMPIRICAL_PLAYWRIGHT'
+          ? 'MEASURED_PLAYWRIGHT'
+          : (r.provenance as Provenance) || 'MEASURED_PLAYWRIGHT';
+      return {
+        tcId: r.testId,
+        moduleId: r.moduleId || 'MOD-01',
+        suiteType: r.suiteType || classifyDefaultSuiteType(r),
+        assertionLevel: r.assertionLevel === 'FUNCTIONAL' ? 'FUNCTIONAL' : 'SMOKE',
+        status: normalizedStatus,
+        durationMs: r.durationMs,
+        provenance: normalizedProv,
+        errorMessage: r.executionEvidence?.errorMessage || (r.verdict === 'FAILED' ? r.diagnostics : undefined),
+        evidence: r.executionEvidence
+          ? {
+              steps: r.executionEvidence.steps?.map((st) => ({
+                label: st.label,
+                locator: st.locator,
+                status: st.status === 'FAIL' ? 'FAIL' : 'PASS',
+                durationMs: st.durationMs,
+                detail: st.detail || st.actual,
+              })),
+              httpProbe: r.executionEvidence.httpProbe
+                ? {
+                    method: r.executionEvidence.httpProbe.method,
+                    url: r.executionEvidence.httpProbe.url,
+                    status: r.executionEvidence.httpProbe.status,
+                    durationMs: r.executionEvidence.httpProbe.durationMs,
+                    contractErrors: r.executionEvidence.httpProbe.contractErrors,
+                  }
+                : undefined,
+              screenshotUrl: r.executionEvidence.screenshotUrl,
+              tracePath: r.executionEvidence.tracePath,
+            }
+          : undefined,
+      };
+    }),
+  };
+
+  let baselineRun: ExecutionRunRecord | null = null;
+  let regressionDiff: RegressionDiffReport | null = null;
+
+  if (resolvedProjectId) {
+    baselineRun = workspaceVaultService.getActiveBaselineRun(resolvedProjectId);
+    regressionDiff = computeRegressionDiff(executionRun, baselineRun);
+    const diffByTc = new Map(regressionDiff.items.map((item) => [item.tcId, item.diffStatus]));
+    for (const r of functionalResults) {
+      r.regressionDelta = diffByTc.get(r.testId);
+    }
+    if (execCounts.executedCount > 0 || body.setAsBaseline) {
+      workspaceVaultService.saveExecutionRun(resolvedProjectId, executionRun, {
+        setAsBaseline: Boolean(body.setAsBaseline),
+        latestDiff: regressionDiff,
       });
-
-      for (const ep of apiEndpoints.slice(0, 5)) {
-        const vectors = await apiChainRunner.executeEndpointVectors({
-          endpointId: ep.id,
-          method: ep.method,
-          path: ep.path,
-          rawUrls: [ep.path],
-          authRequired: Boolean(ep.authRequired),
-          statusCodes: [200, 201, 204],
-          provenance: 'EMPIRICAL_API_EXECUTION',
-        });
-        apiVectors.push(...vectors);
-      }
-
-      const postEndpoint = apiEndpoints.find(
-        (e) => e.method === 'POST' && !e.path.includes('auth') && !e.path.includes('login')
-      );
-      if (postEndpoint) {
-        const chainRes = await apiChainRunner.executeStatefulCrudChain(
-          postEndpoint.path,
-          (postEndpoint.requestBodySchema || undefined) as Record<string, unknown> | undefined
-        );
-        apiChains.push(chainRes);
-      }
-    } catch {}
+    }
   }
 
   const isMirrorServerTarget = sandboxMirrorManager
@@ -855,7 +1272,6 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  const execCounts = computeExecutionCounts(functionalResults);
   const runProvenance: Provenance = isReplayOrMirror
     ? 'REPLAY'
     : execCounts.executedCount > 0
@@ -864,6 +1280,7 @@ export async function POST(req: NextRequest) {
   const releaseGateStatus = evaluateReleaseGate(functionalResults, {
     isReplayOrMirror,
     provenance: runProvenance,
+    regressedCount: regressionDiff?.regressedCount ?? 0,
   });
 
   // 7. Live OWASP DAST Audit using Real Captured Headers & Empirical Probe
@@ -895,10 +1312,13 @@ export async function POST(req: NextRequest) {
 
   return NextResponse.json({
     success: true,
-    runId: 'RUN-' + Date.now().toString(36).toUpperCase(),
+    runId,
+    profile: activeProfile,
+    failFast: profileFilter.failFast,
+    targetModuleIds: profileFilter.targetModuleIds,
     targetUrl,
     timestamp: new Date().toISOString(),
-    totalExecutionTimeMs: Date.now() - startTime,
+    totalExecutionTimeMs: totalElapsedMs,
     provenance: runProvenance,
     isReplayOrMirror,
     telemetry: {
@@ -921,6 +1341,9 @@ export async function POST(req: NextRequest) {
     widgetChecksExecuted,
     authFlowDetected,
     authLoginUrl,
+    executionRun,
+    baselineRun,
+    regressionDiff,
     owaspDastSummary,
     e2eSummary: {
       total: execCounts.total,

@@ -156,7 +156,7 @@ export class TsdSynthesizerService {
         linkedBrdRef: businessRules[1]?.ruleId || 'BR-02',
         linkedPrdRef: 'REQ-US-02',
         grepPattern: `\\$transaction|SELECT.*FOR UPDATE|UNIQUE\\(|409|CONFLICT`,
-        matchedFile: 'src/services/handler.ts',
+        matchedFile: 'Not scanned (black-box)',
         matchedSnippet: 'await prisma.$transaction(async (tx) => { ... });',
         verificationStatus: 'VERIFIED_IN_CODEBASE',
         sourceLanguage: 'typescript',
@@ -195,7 +195,7 @@ export class TsdSynthesizerService {
 **Standard Reference:** ISO/IEC/IEEE 29148:2018 Clause 8 & IEEE Std 1016-2009
 **Target Identifier:** \`${targetUrl}\`
 **Status:** NORMATIVE TECHNICAL SPECIFICATION APPROVED
-**Verification Engine:** morluto/rea Static AST Code Grep & Traceability Harvester
+**Verification Engine:** Static AST & Schema Contract Harvester
 
 ---
 

@@ -20,6 +20,7 @@ import type {
 } from '@/types/sdlc';
 import type { SynthesizedRtmRow } from './rtmSynthesizer';
 import { computeExecutionCounts, evaluateReleaseGate } from '@/lib/releaseGate';
+import { classifyDefaultSuiteType } from './testing/executionProfileService';
 
 export interface AutomationSynthesisState {
   appName?: string;
@@ -172,8 +173,12 @@ export class AutomationSynthesizerService {
                       actionLines.push(`    await expect(page.locator('main, body').first()).toBeVisible();`);
                     }
 
-                    return `  // ${tc.testId}: ${tc.testTitle} (${tc.scenarioType})
-  test('${tc.testId}: ${tc.testTitle.replace(/'/g, "\\'")}', async ({ page, request }) => {
+                    const suiteType = classifyDefaultSuiteType(tc);
+                    const suiteTag = suiteType === 'SMOKE' ? '@smoke' : suiteType === 'SANITY' ? '@sanity' : '@regression';
+                    const modTag = `@${(tc.moduleId || modName || 'core').toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
+                    const tags = suiteType === 'SANITY' ? [suiteTag, modTag] : [suiteTag];
+                    return `  // ${tc.testId}: ${tc.testTitle} (${tc.scenarioType}) [${suiteType}]
+  test('${tc.testId}: ${tc.testTitle.replace(/'/g, "\\'")}', { tag: [${tags.map((tg) => `'${tg}'`).join(', ')}] }, async ({ page, request }) => {
     const consoleErrors: string[] = [];
     page.on('console', (m) => { if (m.type() === 'error') consoleErrors.push(m.text()); });
 
@@ -661,7 +666,13 @@ export default function () {
     if (rtmRows.length > 0) {
       return rtmRows.map((tc) => {
         const rawVerdict = tc.executionVerdict;
-        const isNotRun = !rawVerdict || rawVerdict === 'NOT_RUN';
+        const rowProv = tc.provenance as string | undefined;
+        const isInferredOrStatic =
+          rowProv === 'INFERRED' ||
+          rowProv === 'STATIC_ANALYSIS' ||
+          rowProv === 'STATIC_AST';
+        const hasNoEmpiricalAssertion = !tc.assertionLevel || tc.assertionLevel === 'NONE';
+        const isNotRun = !rawVerdict || rawVerdict === 'NOT_RUN' || isInferredOrStatic || (hasNoEmpiricalAssertion && !tc.durationMs);
         const verdict: FunctionalTestCaseResult['verdict'] = isNotRun
           ? 'NOT_RUN'
           : rawVerdict === 'FAILED'
@@ -672,14 +683,17 @@ export default function () {
         const expectedStatus = tc.httpStatus || 200;
         const assertionLevel = isNotRun ? 'NONE' : (tc.assertionLevel ?? 'SMOKE');
         const smokeText = `Halaman termuat (HTTP ${expectedStatus}, tanpa error JS). Perilaku bisnis belum diverifikasi.`;
+        const suiteType = tc.suiteType ?? classifyDefaultSuiteType(tc);
 
         return {
           testId: tc.testId,
           title: tc.testTitle,
           ruleRef: `${tc.validationRef} / ${tc.brdRef}`,
           userStoryRef: tc.prdRef,
+          moduleId: tc.moduleId,
           moduleName: tc.moduleName,
           pagePath: tc.pagePath,
+          suiteType,
           scenarioType:
             tc.scenarioType === 'POSITIVE'
               ? 'POSITIVE'
@@ -691,7 +705,8 @@ export default function () {
           executionPriorityTier: tc.executionPriorityTier,
           verdict,
           assertionLevel,
-          durationMs: null,
+          provenance: isNotRun ? 'NOT_RUN' : (tc.provenance ?? 'MEASURED_PLAYWRIGHT'),
+          durationMs: isNotRun ? null : (tc.durationMs ?? null),
           httpStatus: isNotRun ? null : expectedStatus,
           expectedHttpStatus: expectedStatus,
           steps: tc.manualSteps?.map((step) => ({
@@ -711,7 +726,7 @@ export default function () {
               status: isNotRun ? ('NOT_RUN' as const) : verdict === 'FAILED' ? ('FAILED' as const) : ('PASSED' as const),
             },
           ],
-          diagnostics: isNotRun ? 'Belum dieksekusi oleh browser runner.' : undefined,
+          diagnostics: isNotRun ? 'Belum dieksekusi — jalankan profil Smoke, Sanity, atau Regression untuk mengumpulkan bukti empiris.' : undefined,
         };
       });
     }

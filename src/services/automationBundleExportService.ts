@@ -8,6 +8,7 @@ import { rbacDifferentialMatrixService } from './rbacDifferentialMatrixService';
 import { aiAugmentedQaService } from './aiAugmentedQaService';
 import { generateIsoConformanceStatementMarkdown } from '@/lib/isoClaims';
 import { computeExecutionCounts } from '@/lib/releaseGate';
+import { classifyDefaultSuiteType } from './testing/executionProfileService';
 
 export class AutomationBundleExportService {
   private static instance: AutomationBundleExportService;
@@ -39,9 +40,10 @@ export class AutomationBundleExportService {
         const searchSel = mod.searchFilterSelectors?.[0] || 'input[type="search"], input[placeholder*="cari" i], input';
         const firstSample = mod.cardItems?.[0]?.title || mod.sampleRowData?.[0] || mod.moduleName;
 
+        const modTag = `@${mod.moduleId.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
         return `
   test.describe('Module [${mod.moduleId}]: ${mod.moduleName.replace(/'/g, "\\'")} (${mod.routePath})', () => {
-    test('[${mod.moduleId}-RENDER] Verifikasi muat halaman, struktur tabel/kartu & 0 console error', async ({ page }) => {
+    test('[${mod.moduleId}-RENDER] Verifikasi muat halaman, struktur tabel/kartu & 0 console error', { tag: ['@smoke', '${modTag}'] }, async ({ page }) => {
       const consoleErrors: string[] = [];
       page.on('pageerror', (err) => consoleErrors.push(err.message));
       const response = await page.goto(BASE_URL + '${mod.routePath}', { waitUntil: 'domcontentloaded' });
@@ -50,7 +52,7 @@ export class AutomationBundleExportService {
       expect(consoleErrors).toHaveLength(0);
     });
 
-    test('[${mod.moduleId}-SEARCH-PROBE] Uji pencarian data aktual ("${String(firstSample).replace(/'/g, "\\'").slice(0, 30)}") & empty state "__INVALID_QUERY_999__"', async ({ page }) => {
+    test('[${mod.moduleId}-SEARCH-PROBE] Uji pencarian data aktual ("${String(firstSample).replace(/'/g, "\\'").slice(0, 30)}") & empty state "__INVALID_QUERY_999__"', { tag: ['@sanity', '${modTag}'] }, async ({ page }) => {
       await page.goto(BASE_URL + '${mod.routePath}', { waitUntil: 'domcontentloaded' });
       const searchBox = page.locator('${searchSel.replace(/'/g, "\\'")}').first();
       if (await searchBox.isVisible().catch(() => false)) {
@@ -66,7 +68,10 @@ ${modTests
   .map((tc) => {
     const targetApiPath = (mod.triggeredApis?.[0]?.path || mod.routePath || '/').replace(/'/g, "\\'");
     const primarySelector = (tc.selfHealingLocatorChain?.[0] || 'body').replace(/'/g, "\\'");
-    return `    test('${tc.testId}: ${tc.testTitle.replace(/'/g, "\\'")}', async ({ page, request }) => {
+    const suite = classifyDefaultSuiteType(tc);
+    const suiteTag = suite === 'SMOKE' ? '@smoke' : suite === 'SANITY' ? '@sanity' : '@regression';
+    const tags = suite === 'SANITY' ? [suiteTag, modTag] : [suiteTag];
+    return `    test('${tc.testId}: ${tc.testTitle.replace(/'/g, "\\'")}', { tag: [${tags.map((tg) => `'${tg}'`).join(', ')}] }, async ({ page, request }) => {
       // Self-Healing Locator Chain: ${(tc.selfHealingLocatorChain || ['main']).join(' -> ')}
       // Expected Outcome: ${tc.expectedOutcome.replace(/'/g, "\\'")}
       await page.goto(BASE_URL + '${mod.routePath}', { waitUntil: 'domcontentloaded' });
@@ -95,7 +100,7 @@ const USERNAME = process.env.ONESPEC_USER || 'operator_valid';
 const PASSWORD = process.env.ONESPEC_PASS || 'P@ssw0rd123!';
 
 test.describe('${appName.replace(/'/g, "\\'")} — Multi-Persona Login & RBAC Differential Gate', () => {
-  test('[RBAC-AUTH-01] Login Positif dengan Dropdown Konteks "${ctx1}" vs "${ctx2}"', async ({ page }) => {
+  test('[RBAC-AUTH-01] Login Positif dengan Dropdown Konteks "${ctx1}" vs "${ctx2}"', { tag: ['@smoke', '@auth'] }, async ({ page }) => {
     await page.goto(BASE_URL + '/login', { waitUntil: 'domcontentloaded' });
     const userField = page.locator('input[name*="user" i], input[type="email"], input[type="text"]').first();
     const passField = page.locator('input[type="password"]').first();
@@ -113,7 +118,7 @@ test.describe('${appName.replace(/'/g, "\\'")} — Multi-Persona Login & RBAC Di
     expect(await page.title()).toBeDefined();
   });
 
-  test('[RBAC-AUTH-02] Penolakan Login Negatif (Password Salah / Konteks Otorisasi Kosong -> HTTP 401/403)', async ({ page }) => {
+  test('[RBAC-AUTH-02] Penolakan Login Negatif (Password Salah / Konteks Otorisasi Kosong -> HTTP 401/403)', { tag: ['@smoke', '@auth'] }, async ({ page }) => {
     await page.goto(BASE_URL + '/login', { waitUntil: 'domcontentloaded' });
     const passField = page.locator('input[type="password"]').first();
     if (await passField.isVisible().catch(() => false)) {

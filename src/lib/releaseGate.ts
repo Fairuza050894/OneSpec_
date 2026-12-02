@@ -34,6 +34,8 @@ export interface GateInputRow {
 export interface ReleaseGateEvaluationOptions {
   provenance?: Provenance | string | null;
   isReplayOrMirror?: boolean;
+  regressedCount?: number;
+  baselineDiff?: { regressedCount: number } | null;
 }
 
 export interface ExecutionCounts {
@@ -103,6 +105,10 @@ export function evaluateReleaseGate(
     return 'NOT_EXECUTED';
   }
   if (counts.failedCount > 0) {
+    return 'NO_GO';
+  }
+  const regressedCount = options?.regressedCount ?? options?.baselineDiff?.regressedCount ?? 0;
+  if (regressedCount > 0) {
     return 'NO_GO';
   }
   const hasReplayConstraint =

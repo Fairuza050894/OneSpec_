@@ -661,11 +661,26 @@ export interface FeatureModuleSurface {
   recordedSteps?: import('./journey').JourneyStep[];
 }
 
+export type TestSuiteProfile = 'SMOKE' | 'SANITY' | 'REGRESSION';
+
+export type RegressionDiffStatus =
+  | 'REGRESSED'
+  | 'FIXED'
+  | 'STILL_FAILING'
+  | 'UNCHANGED_PASS'
+  | 'NEW_TEST'
+  | 'NOT_RUN';
+
 export interface TestScenarioItem {
   scenarioId: string;
   moduleId: string;
   moduleName: string;
   routePath: string;
+  suiteType?: TestSuiteProfile;
+  titleId?: string;
+  descriptionId?: string;
+  titleEn?: string;
+  descriptionEn?: string;
   category:
     | 'POSITIVE_VIEW_TABLE'
     | 'POSITIVE_SEARCH_FILTER'
@@ -1155,13 +1170,46 @@ export interface FunctionalTestCaseEvidence {
   attemptsMade?: number;
 }
 
+export interface ExecutionRunStepEvidence {
+  label: string;
+  locator?: string;
+  action?: string;
+  expected?: string;
+  actual?: string;
+  status: 'PASS' | 'FAIL' | 'NOT_RUN';
+  durationMs: number;
+  detail?: string;
+}
+
+export interface ExecutionRunHttpProbeEvidence {
+  method: string;
+  url: string;
+  status: number;
+  durationMs: number;
+  requestHeaders?: Record<string, string>;
+  responseHeaders?: Record<string, string>;
+  responseSnippet?: string;
+  contractErrors?: string[];
+}
+
+export interface ExecutionRunEvidence {
+  steps?: ExecutionRunStepEvidence[];
+  httpProbe?: ExecutionRunHttpProbeEvidence;
+  errorMessage?: string;
+  stackTrace?: string;
+  screenshotUrl?: string;
+  tracePath?: string;
+}
+
 export interface FunctionalTestCaseResult {
   testId: string; // e.g. "TC-001" or "UAT-E2E-001"
   title: string;
   ruleRef: string;
   userStoryRef: string;
+  moduleId?: string;
   moduleName?: string;
   pagePath?: string;
+  suiteType?: TestSuiteProfile;
   scenarioType: 'POSITIVE' | 'BOUNDARY' | 'NEGATIVE' | 'CONCURRENCY';
   executionPriorityTier?: 'P0_CRITICAL_SMOKE' | 'P1_CORE_REGRESSION' | 'P2_EDGE_AND_BVA';
   verdict: 'PASSED' | 'FAILED' | 'BOTTLENECK' | 'NOT_RUN' | 'OBSERVED_NO_LIMIT';
@@ -1173,8 +1221,86 @@ export interface FunctionalTestCaseResult {
   expectedHttpStatus: number;
   steps: FunctionalStepAssertion[];
   evidence?: FunctionalTestCaseEvidence;
+  executionEvidence?: ExecutionRunEvidence;
+  regressionDelta?: RegressionDiffStatus;
   errorPayload?: Record<string, unknown> | null;
   diagnostics?: string;
+}
+
+export interface ExecutionRunResultItem {
+  tcId: string;
+  moduleId: string;
+  suiteType: TestSuiteProfile;
+  assertionLevel: 'SMOKE' | 'FUNCTIONAL';
+  status: 'PASS' | 'FAIL' | 'NOT_RUN';
+  durationMs: number | null;
+  provenance: import('@/types/provenance').Provenance;
+  errorMessage?: string;
+  evidence?: {
+    steps?: Array<{
+      label: string;
+      locator?: string;
+      status: 'PASS' | 'FAIL';
+      durationMs: number;
+      detail?: string;
+    }>;
+    httpProbe?: {
+      method: string;
+      url: string;
+      status: number;
+      durationMs: number;
+      contractErrors?: string[];
+    };
+    screenshotUrl?: string;
+    tracePath?: string;
+  };
+}
+
+export interface ExecutionRunRecord {
+  runId: string;
+  projectId: string;
+  profile: TestSuiteProfile;
+  targetScope?: { moduleIds?: string[]; crId?: string };
+  targetUrl: string;
+  executedAt: string;
+  buildTag?: string;
+  isBaseline?: boolean;
+  summary: {
+    total: number;
+    passed: number;
+    failed: number;
+    notRun: number;
+    durationMs: number;
+    functionalCount: number;
+    smokeCount: number;
+  };
+  results: ExecutionRunResultItem[];
+}
+
+export interface RegressionDiffItem {
+  tcId: string;
+  moduleId: string;
+  suiteType: TestSuiteProfile;
+  baselineStatus: 'PASS' | 'FAIL' | 'NOT_RUN' | null;
+  currentStatus: 'PASS' | 'FAIL' | 'NOT_RUN';
+  diffStatus: RegressionDiffStatus;
+  baselineDurationMs: number | null;
+  currentDurationMs: number | null;
+  errorMessage?: string;
+}
+
+export interface RegressionDiffReport {
+  baselineRunId: string | null;
+  baselineExecutedAt: string | null;
+  currentRunId: string;
+  regressedCount: number;
+  fixedCount: number;
+  stillFailingCount: number;
+  unchangedPassCount: number;
+  newTestCount: number;
+  notRunCount: number;
+  gateRecommendation: 'NO_GO' | 'PASS_CHECK';
+  items: RegressionDiffItem[];
 }
 
 export interface UnifiedRunnerExecutionSummary {

@@ -111,7 +111,7 @@ test('V3-18: Injecting any forbidden pattern causes scanner to FAIL (regression 
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'onespec-nofab-'));
   try {
     fs.mkdirSync(path.join(tmpDir, 'src/services/testing'), { recursive: true });
-    fs.mkdirSync(path.join(tmpDir, 'src/components'), { recursive: true });
+    fs.mkdirSync(path.join(tmpDir, 'src/components/runner'), { recursive: true });
     fs.mkdirSync(path.join(tmpDir, 'src/lib'), { recursive: true });
 
     fs.writeFileSync(
@@ -130,6 +130,20 @@ test('V3-18: Injecting any forbidden pattern causes scanner to FAIL (regression 
         "export const arb = 'Unanimously approved';",
         "export const prov = 'EMPIRICAL';",
       ].join('\n')
+    );
+
+    fs.writeFileSync(
+      path.join(tmpDir, 'src/services/badTraceService.ts'),
+      [
+        "export const traceA = '50 requests in flight';",
+        "export const traceB = 'Transaction isolation evaluated';",
+        "export const traceC = 'src/services/handler.ts:88';",
+      ].join('\n')
+    );
+
+    fs.writeFileSync(
+      path.join(tmpDir, 'src/components/runner/LiveRunnerWorkbench.tsx'),
+      "export const staleRef = 'morluto/rea';\n"
     );
 
     fs.writeFileSync(
@@ -158,6 +172,8 @@ test('V3-18: Injecting any forbidden pattern causes scanner to FAIL (regression 
       'NO_GLOBAL_PROJECTS_ZERO_VISUAL_PARITY',
       'NO_FAKE_SQL_INDEX',
       'NO_FAKE_HANDLER_LINE',
+      'NO_FAKE_TRACE_STRINGS',
+      'NO_STATIC_MORLUTO_CLAIM',
       'NO_FAKE_TRANSACTION_INTEGRITY_100',
       'NO_FAKE_MOM_LINE',
       'NO_FAKE_COMPLETION_CERT',
