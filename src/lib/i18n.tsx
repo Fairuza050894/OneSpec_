@@ -383,6 +383,18 @@ export interface StudioCopy {
     viewportMobile: string;
     replayModeBanner: string;
     replayModeDesc: string;
+    visualDiffPanelTitle: string;
+    visualDiffBaselineCol: string;
+    visualDiffCurrentCol: string;
+    visualDiffOverlayCol: string;
+    visualDiffPixelsLabel: string;
+    visualTotalPixelsLabel: string;
+    visualDimensionDeltaLabel: string;
+    visualParityLabel: string;
+    approveVisualBaselineBtn: string;
+    approvingVisualBaselineBtn: string;
+    visualBaselineApprovedLabel: string;
+    visualNoDiffOverlayLabel: string;
   };
   step08: {
     title: string;
@@ -889,6 +901,18 @@ export const EN_COPY: StudioCopy = {
     viewportMobile: 'Mobile',
     replayModeBanner: 'Mode Replay: bukan sistem langsung',
     replayModeDesc: 'Tests executed against local replay/mirror fixtures cannot emit PRODUCTION_GO.',
+    visualDiffPanelTitle: 'Visual Regression Diff & Baseline Approval',
+    visualDiffBaselineCol: 'Baseline',
+    visualDiffCurrentCol: 'Current',
+    visualDiffOverlayCol: 'Diff Overlay',
+    visualDiffPixelsLabel: 'Diff Pixels',
+    visualTotalPixelsLabel: 'Total Pixels',
+    visualDimensionDeltaLabel: 'Dimension Delta',
+    visualParityLabel: 'Visual Parity',
+    approveVisualBaselineBtn: 'Approve Visual Baseline',
+    approvingVisualBaselineBtn: 'Approving...',
+    visualBaselineApprovedLabel: 'Baseline Approved',
+    visualNoDiffOverlayLabel: 'Identical pixels (0 diff)',
   },
   step08: {
     title: '08. Enterprise GRC, Risk Register & Merkle Audit Vault',
@@ -1395,6 +1419,18 @@ export const ID_COPY: StudioCopy = {
     viewportMobile: 'Seluler',
     replayModeBanner: 'Mode Replay: bukan sistem langsung',
     replayModeDesc: 'Pengujian pada fixture replay atau mirror lokal tidak dapat menghasilkan status PRODUCTION_GO.',
+    visualDiffPanelTitle: 'Diff Regresi Visual & Persetujuan Baseline',
+    visualDiffBaselineCol: 'Baseline',
+    visualDiffCurrentCol: 'Saat Ini',
+    visualDiffOverlayCol: 'Overlay Diff',
+    visualDiffPixelsLabel: 'Piksel Berbeda',
+    visualTotalPixelsLabel: 'Total Piksel',
+    visualDimensionDeltaLabel: 'Selisih Dimensi',
+    visualParityLabel: 'Paritas Visual',
+    approveVisualBaselineBtn: 'Setujui Baseline Visual',
+    approvingVisualBaselineBtn: 'Menyetujui...',
+    visualBaselineApprovedLabel: 'Baseline Disetujui',
+    visualNoDiffOverlayLabel: 'Piksel identik (0 perbedaan)',
   },
   step08: {
     title: '08. Tata Kelola Enterprise, Daftar Risiko & Brankas Merkle',

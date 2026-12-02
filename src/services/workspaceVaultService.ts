@@ -11,7 +11,11 @@ import * as crypto from 'node:crypto';
 import type { CompiledSdlcState } from './sdlcCompiler';
 import type { ReleaseAuditSignatureRecord, ReleaseSignOffCertificate } from '@/types/sdlc';
 import { CURRENT_ENGINE_BUILD_ID } from '@/lib/workspaceCache';
-import { externalizeStateScreenshots } from './assetStoreService';
+import {
+  externalizeStateScreenshots,
+  persistBase64ScreenshotToDisk,
+  resolveAssetToBase64,
+} from './assetStoreService';
 import { canonicalizeAndReindexEndpoints } from '@/lib/endpointCanonicalizer';
 
 export interface ReleaseSignOffPrerequisites {
@@ -175,6 +179,18 @@ export interface RegressionDiffSummary {
   plainDiffSummaryEn: string;
 }
 
+export interface VisualBaselineApprovalRecord {
+  projectId: string;
+  routePath: string;
+  approvedBy: string;
+  role: string;
+  approvedAt: string;
+  previousAssetUrl: string | null;
+  newAssetUrl: string;
+  previousAssetHash: string | null;
+  newAssetHash: string;
+}
+
 export interface SavedProjectRecord {
   projectId: string;
   projectName: string;
@@ -186,6 +202,8 @@ export interface SavedProjectRecord {
   snapshots: ProjectHistoricalSnapshot[];
   regressionDiffSummary?: RegressionDiffSummary | null;
   auditSignatures?: ReleaseAuditSignatureRecord[];
+  approvedVisualBaselines?: Record<string, string>;
+  visualBaselineAuditTrail?: VisualBaselineApprovalRecord[];
 }
 
 export interface ProjectIndexEntry {
@@ -1099,6 +1117,12 @@ export class WorkspaceVaultService {
       snapshots: updatedSnapshots,
       regressionDiffSummary,
       auditSignatures: mergedSignatures,
+      ...(existingRecord?.approvedVisualBaselines
+        ? { approvedVisualBaselines: existingRecord.approvedVisualBaselines }
+        : {}),
+      ...(existingRecord?.visualBaselineAuditTrail
+        ? { visualBaselineAuditTrail: existingRecord.visualBaselineAuditTrail }
+        : {}),
     };
 
     const externalizedRecord = externalizeStateScreenshots(record, projectId);
@@ -1299,6 +1323,130 @@ export class WorkspaceVaultService {
       success: true,
       record: externalizedRecord,
       certificate: cert,
+    };
+  }
+
+  private normalizeVisualRouteKey(routePath?: string): string {
+    const trimmed = (routePath || '/').trim();
+    if (!trimmed || trimmed === '/') return '/';
+    if (/^https?:\/\//i.test(trimmed)) return trimmed;
+    const withSlash = trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
+    return withSlash.replace(/\/+$/, '') || '/';
+  }
+
+  private computeAssetSha256(assetRef?: string | null): string | null {
+    if (!assetRef || typeof assetRef !== 'string') return null;
+    const resolved = resolveAssetToBase64(assetRef) || assetRef;
+    const match = /^data:image\/[a-zA-Z0-9.+-]+;base64,(.+)$/i.exec(resolved.trim());
+    if (match?.[1]) {
+      try {
+        const buf = Buffer.from(match[1], 'base64');
+        if (buf.length > 0) {
+          return crypto.createHash('sha256').update(buf).digest('hex');
+        }
+      } catch {}
+    }
+    return crypto.createHash('sha256').update(resolved.trim()).digest('hex');
+  }
+
+  /**
+   * Approves and persists a new visual baseline strictly isolated for (projectId, routePath)
+   * with full actor & SHA-256 asset hash audit trail (P1-03).
+   */
+  public approveVisualBaseline(params: {
+    projectId: string;
+    routePath: string;
+    screenshotDataUrl: string;
+    approvedBy?: string;
+    role?: string;
+  }): { record: SavedProjectRecord; approval: VisualBaselineApprovalRecord } | null {
+    this.ensureVaultDirectories();
+    const record = this.getProject(params.projectId);
+    if (!record) return null;
+
+    const routeKey = this.normalizeVisualRouteKey(params.routePath);
+    const persistedNewAssetUrl = persistBase64ScreenshotToDisk(
+      params.screenshotDataUrl,
+      params.projectId,
+      routeKey
+    );
+    if (!persistedNewAssetUrl) return null;
+
+    let previousAssetUrl: string | null =
+      record.approvedVisualBaselines?.[routeKey] ?? null;
+
+    if (!previousAssetUrl) {
+      for (const snap of record.snapshots || []) {
+        if (snap.screenshotsByRoute) {
+          for (const [r, shot] of Object.entries(snap.screenshotsByRoute)) {
+            if (this.normalizeVisualRouteKey(r) === routeKey && shot) {
+              previousAssetUrl = shot;
+              break;
+            }
+          }
+        }
+        if (previousAssetUrl) break;
+      }
+    }
+
+    if (!previousAssetUrl) {
+      const candidateModules = [
+        ...(record.latestState?.discoveredFeatureModules || []),
+        ...((record.latestState as unknown as { discoveryResult?: { featureModules?: Array<{ routePath?: string; screenshotDataUrl?: string }> } })?.discoveryResult?.featureModules || []),
+        ...((record.latestState as unknown as { userManuals?: Array<{ routePath?: string; screenshotDataUrl?: string }> })?.userManuals || []),
+      ];
+      for (const m of candidateModules) {
+        if (m.routePath && this.normalizeVisualRouteKey(m.routePath) === routeKey && m.screenshotDataUrl) {
+          previousAssetUrl = m.screenshotDataUrl;
+          break;
+        }
+      }
+    }
+
+    const previousAssetHash = this.computeAssetSha256(previousAssetUrl);
+    const newAssetHash =
+      this.computeAssetSha256(persistedNewAssetUrl) ||
+      crypto.createHash('sha256').update(persistedNewAssetUrl).digest('hex');
+
+    const approval: VisualBaselineApprovalRecord = {
+      projectId: params.projectId,
+      routePath: routeKey,
+      approvedBy: (params.approvedBy || 'QA Lead').trim() || 'QA Lead',
+      role: (params.role || 'QA Engineer').trim() || 'QA Engineer',
+      approvedAt: new Date().toISOString(),
+      previousAssetUrl,
+      newAssetUrl: persistedNewAssetUrl,
+      previousAssetHash,
+      newAssetHash,
+    };
+
+    record.approvedVisualBaselines = {
+      ...(record.approvedVisualBaselines || {}),
+      [routeKey]: persistedNewAssetUrl,
+    };
+    record.visualBaselineAuditTrail = [
+      approval,
+      ...(record.visualBaselineAuditTrail || []),
+    ].slice(0, 100);
+    record.updatedAt = approval.approvedAt;
+
+    const externalizedRecord = externalizeStateScreenshots(record, params.projectId);
+    const projectFilePath = path.join(PROJECTS_DIR, `${params.projectId}.json`);
+    const tmpFilePath = `${projectFilePath}.${crypto.randomUUID()}.tmp`;
+    fs.writeFileSync(tmpFilePath, JSON.stringify(externalizedRecord, null, 2), 'utf8');
+    fs.renameSync(tmpFilePath, projectFilePath);
+
+    const indexEntries = this.readIndexFile();
+    const updatedIndex = indexEntries.map((entry) =>
+      entry.projectId === params.projectId
+        ? { ...entry, updatedAt: approval.approvedAt }
+        : entry
+    );
+    this.writeIndexFile(updatedIndex);
+
+    return {
+      record: externalizedRecord,
+      approval,
     };
   }
 

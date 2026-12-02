@@ -28,7 +28,12 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const body = (await req.json()) as {
-      action?: 'SAVE_PROJECT' | 'CREATE_SNAPSHOT' | 'APPEND_AUDIT_SIGNATURE';
+      action?:
+        | 'SAVE_PROJECT'
+        | 'CREATE_SNAPSHOT'
+        | 'APPEND_AUDIT_SIGNATURE'
+        | 'approve-visual-baseline'
+        | 'APPROVE_VISUAL_BASELINE';
       projectId?: string;
       projectName?: string;
       targetUrl?: string;
@@ -38,7 +43,48 @@ export async function POST(req: NextRequest) {
       versionLabel?: string;
       signature?: ReleaseAuditSignatureRecord;
       prerequisites?: import('@/services/workspaceVaultService').ReleaseSignOffPrerequisites;
+      routePath?: string;
+      screenshotDataUrl?: string;
+      approvedBy?: string;
+      role?: string;
     };
+
+    if (
+      body.action === 'approve-visual-baseline' ||
+      body.action === 'APPROVE_VISUAL_BASELINE'
+    ) {
+      if (!body.projectId || !body.routePath || !body.screenshotDataUrl) {
+        return NextResponse.json(
+          {
+            success: false,
+            error:
+              'projectId, routePath, and screenshotDataUrl are required for approve-visual-baseline',
+          },
+          { status: 400 }
+        );
+      }
+
+      const approvalResult = workspaceVaultService.approveVisualBaseline({
+        projectId: body.projectId,
+        routePath: body.routePath,
+        screenshotDataUrl: body.screenshotDataUrl,
+        approvedBy: body.approvedBy,
+        role: body.role,
+      });
+
+      if (!approvalResult) {
+        return NextResponse.json(
+          { success: false, error: `Project "${body.projectId}" not found in vault` },
+          { status: 404 }
+        );
+      }
+
+      return NextResponse.json({
+        success: true,
+        project: approvalResult.record,
+        approval: approvalResult.approval,
+      });
+    }
 
     if (body.action === 'APPEND_AUDIT_SIGNATURE') {
       if (!body.projectId || !body.signature) {

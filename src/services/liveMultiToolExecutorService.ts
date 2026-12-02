@@ -13,7 +13,7 @@
 import sharp from 'sharp';
 import type { CompiledSdlcState } from './sdlcCompiler';
 import { workspaceVaultService } from './workspaceVaultService';
-import { resolveAssetToBase64 } from './assetStoreService';
+import { persistBase64ScreenshotToDisk, resolveAssetToBase64 } from './assetStoreService';
 import { aiAugmentedQaService, type AiAugmentedQaReport } from './aiAugmentedQaService';
 import { toolProbeService, type ToolProbeResult } from './toolProbeService';
 import type { DiscoveredApiEndpoint, ValidationRuleContract } from '@/types/sdlc';
@@ -93,6 +93,24 @@ export interface Engine2ApiBvaFuzzingReport {
   };
 }
 
+export interface VisualRouteDiffItem {
+  routePath: string;
+  baselineAssetUrl: string;
+  currentAssetUrl: string;
+  diffOverlayAssetUrl: string | null;
+  diffPixelCount: number;
+  totalPixels: number;
+  visualParity: number;
+  dimensionDelta: {
+    baseline: { width: number; height: number };
+    current: { width: number; height: number };
+    widthDiff: number;
+    heightDiff: number;
+  };
+  approvedAt?: string | null;
+  approvedBy?: string | null;
+}
+
 export interface Engine3VisualDomDiffReport {
   status: 'MEASURED_PIXEL_DIFF' | 'NOT_RUN' | 'FAILED';
   provenance: 'MEASURED_PIXEL_DIFF' | 'NOT_RUN';
@@ -114,6 +132,8 @@ export interface Engine3VisualDomDiffReport {
   totalPixels?: number;
   visualParity: number | null;
   visualParityPercent: number | null;
+  diffOverlayAssetUrl?: string | null;
+  routeDiffs?: VisualRouteDiffItem[];
   reason?: string;
 }
 
@@ -644,10 +664,18 @@ export class LiveMultiToolExecutorService {
     }
   }
 
+  private normalizeVisualRouteKey(routePath?: string): string {
+    const trimmed = (routePath || '/').trim();
+    if (!trimmed || trimmed === '/') return '/';
+    if (/^https?:\/\//i.test(trimmed)) return trimmed;
+    const withSlash = trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
+    return withSlash.replace(/\/+$/, '') || '/';
+  }
+
   /**
    * Engine 3: Live Visual Regression & DOM Layout Diff Engine (sharp + Vault Snapshot Comparator)
    */
-  private async executeEngine3VisualDomDiff(
+  public async executeEngine3VisualDomDiff(
     state: CompiledSdlcState,
     projectId?: string
   ): Promise<Engine3VisualDomDiffReport> {
@@ -667,7 +695,7 @@ export class LiveMultiToolExecutorService {
     const currentShotsByRoute = new Map<string, string>();
     for (const m of modules) {
       if (m.routePath && m.screenshotDataUrl) {
-        currentShotsByRoute.set(m.routePath, m.screenshotDataUrl);
+        currentShotsByRoute.set(this.normalizeVisualRouteKey(m.routePath), m.screenshotDataUrl);
       }
     }
 
@@ -720,31 +748,62 @@ export class LiveMultiToolExecutorService {
     }
 
     const baselineShotsByRoute = new Map<string, string>();
-    if (explicitBaselines) {
-      for (const [route, shot] of Object.entries(explicitBaselines)) {
-        if (shot) baselineShotsByRoute.set(route, shot);
-      }
-    } else if (activeProject && snapshots.length >= 2) {
+    const explicitOrApprovedRoutes = new Set<string>();
+
+    if (!explicitBaselines && activeProject && snapshots.length >= 2) {
       const storedMap = baselineSnapshot?.screenshotsByRoute;
       if (storedMap) {
         for (const [route, shot] of Object.entries(storedMap)) {
-          if (shot) baselineShotsByRoute.set(route, shot);
+          if (shot) baselineShotsByRoute.set(this.normalizeVisualRouteKey(route), shot);
         }
       }
-    } else if (activeProject && snapshots.length === 1) {
+    } else if (!explicitBaselines && activeProject && snapshots.length === 1) {
       // Single historical snapshot exists in vault for this active project:
       // compare against current capture when current module captures exist in incoming state.
       const storedMap = snapshots[0]?.screenshotsByRoute;
       if (storedMap) {
         for (const [route, shot] of Object.entries(storedMap)) {
-          if (shot) baselineShotsByRoute.set(route, shot);
+          if (shot) baselineShotsByRoute.set(this.normalizeVisualRouteKey(route), shot);
         }
       } else {
         for (const m of activeProject.latestState?.discoveredFeatureModules || []) {
-          if (m.routePath && m.screenshotDataUrl && m.screenshotDataUrl !== currentShotsByRoute.get(m.routePath)) {
-            baselineShotsByRoute.set(m.routePath, m.screenshotDataUrl);
+          const nr = this.normalizeVisualRouteKey(m.routePath);
+          if (m.routePath && m.screenshotDataUrl && m.screenshotDataUrl !== currentShotsByRoute.get(nr)) {
+            baselineShotsByRoute.set(nr, m.screenshotDataUrl);
           }
         }
+      }
+    }
+
+    // Per-(projectId, routePath) approved visual baselines always apply strictly for activeProject
+    if (activeProject?.approvedVisualBaselines) {
+      for (const [route, shot] of Object.entries(activeProject.approvedVisualBaselines)) {
+        if (shot) {
+          const nr = this.normalizeVisualRouteKey(route);
+          baselineShotsByRoute.set(nr, shot);
+          explicitOrApprovedRoutes.add(nr);
+        }
+      }
+    }
+
+    if (explicitBaselines) {
+      for (const [route, shot] of Object.entries(explicitBaselines)) {
+        if (shot) {
+          const nr = this.normalizeVisualRouteKey(route);
+          baselineShotsByRoute.set(nr, shot);
+          explicitOrApprovedRoutes.add(nr);
+        }
+      }
+    }
+
+    const latestApprovalByRoute = new Map<string, { approvedAt: string; approvedBy: string }>();
+    for (const approval of activeProject?.visualBaselineAuditTrail || []) {
+      const nr = this.normalizeVisualRouteKey(approval.routePath);
+      if (!latestApprovalByRoute.has(nr)) {
+        latestApprovalByRoute.set(nr, {
+          approvedAt: approval.approvedAt,
+          approvedBy: approval.approvedBy,
+        });
       }
     }
 
@@ -753,12 +812,14 @@ export class LiveMultiToolExecutorService {
     let comparisonsExecuted = 0;
     let dimensionDelta: Engine3VisualDomDiffReport['dimensionDelta'];
     let decodeFailureReason: string | null = null;
+    const routeDiffs: VisualRouteDiffItem[] = [];
+    const projectAssetSlug = resolvedProjectId || 'active-workspace';
 
     for (const [route, currShot] of currentShotsByRoute.entries()) {
       const baseShot = baselineShotsByRoute.get(route);
       if (!baseShot) continue;
       // Avoid fake 100% diffing an identical unversioned state against itself on initial single-snapshot save
-      if (!explicitBaselines && snapshots.length < 2 && baseShot === currShot) {
+      if (!explicitBaselines && !explicitOrApprovedRoutes.has(route) && snapshots.length < 2 && baseShot === currShot) {
         continue;
       }
 
@@ -816,6 +877,7 @@ export class LiveMultiToolExecutorService {
           continue;
         }
 
+        const diffRgba = Buffer.alloc(expectedBytes);
         let routeDiffPixels = 0;
         const channelThreshold = 16;
         for (let i = 0; i < expectedBytes; i += 4) {
@@ -830,8 +892,62 @@ export class LiveMultiToolExecutorService {
             da > channelThreshold
           ) {
             routeDiffPixels++;
+            diffRgba[i] = 239;
+            diffRgba[i + 1] = 68;
+            diffRgba[i + 2] = 68;
+            diffRgba[i + 3] = 255;
+          } else {
+            diffRgba[i] = Math.round(currPixels[i] * 0.28);
+            diffRgba[i + 1] = Math.round(currPixels[i + 1] * 0.28);
+            diffRgba[i + 2] = Math.round(currPixels[i + 2] * 0.28);
+            diffRgba[i + 3] = 255;
           }
         }
+
+        const baselineAssetUrl = persistBase64ScreenshotToDisk(baseShot, projectAssetSlug, route);
+        const currentAssetUrl = persistBase64ScreenshotToDisk(currShot, projectAssetSlug, route);
+        let diffOverlayAssetUrl: string | null = null;
+
+        if (routeDiffPixels > 0) {
+          try {
+            const diffPngBuffer = await sharp(diffRgba, {
+              raw: { width: targetW, height: targetH, channels: 4 },
+            })
+              .png()
+              .toBuffer();
+            const diffDataUrl = `data:image/png;base64,${diffPngBuffer.toString('base64')}`;
+            diffOverlayAssetUrl = persistBase64ScreenshotToDisk(
+              diffDataUrl,
+              projectAssetSlug,
+              `${route}-diff-overlay`
+            );
+          } catch (overlayErr) {
+            console.warn(
+              '[LiveMultiToolExecutor] Failed to encode diff overlay PNG:',
+              overlayErr instanceof Error ? overlayErr.message : String(overlayErr)
+            );
+          }
+        }
+
+        const routeVisualParity =
+          pixelCount > 0
+            ? Number((((pixelCount - routeDiffPixels) / pixelCount) * 100).toFixed(2))
+            : 100;
+        const latestApproval = latestApprovalByRoute.get(route);
+
+        routeDiffs.push({
+          routePath: route,
+          baselineAssetUrl,
+          currentAssetUrl,
+          diffOverlayAssetUrl,
+          diffPixelCount: routeDiffPixels,
+          totalPixels: pixelCount,
+          visualParity: routeVisualParity,
+          dimensionDelta: routeDimDelta,
+          approvedAt: latestApproval?.approvedAt ?? null,
+          approvedBy: latestApproval?.approvedBy ?? null,
+        });
+
         diffPixelsTotal += routeDiffPixels;
         totalPixelsCompared += pixelCount;
         comparisonsExecuted++;
@@ -862,6 +978,8 @@ export class LiveMultiToolExecutorService {
           dimensionDelta,
           visualParity: null,
           visualParityPercent: null,
+          diffOverlayAssetUrl: null,
+          routeDiffs: [],
           reason: `Gagal mendekode gambar untuk diff piksel: ${decodeFailureReason}`,
         };
       }
@@ -883,6 +1001,8 @@ export class LiveMultiToolExecutorService {
         imageDimensions,
         visualParity: null,
         visualParityPercent: null,
+        diffOverlayAssetUrl: null,
+        routeDiffs: [],
         reason: 'Belum ada baseline screenshot proyek aktif untuk perbandingan piksel nyata.',
       };
     }
@@ -890,12 +1010,16 @@ export class LiveMultiToolExecutorService {
     const measuredParity = Number(
       (((totalPixelsCompared - diffPixelsTotal) / totalPixelsCompared) * 100).toFixed(2)
     );
+    const primaryDiffOverlayAssetUrl =
+      routeDiffs.find((item) => item.diffOverlayAssetUrl)?.diffOverlayAssetUrl ?? null;
 
     return {
       status: 'MEASURED_PIXEL_DIFF',
       provenance: 'MEASURED_PIXEL_DIFF',
       projectId: resolvedProjectId || null,
-      baselineSnapshotId: baselineSnapshot?.snapshotId || 'EXPLICIT-BASELINE',
+      baselineSnapshotId:
+        baselineSnapshot?.snapshotId ||
+        (explicitOrApprovedRoutes.size > 0 ? 'APPROVED-BASELINE' : 'EXPLICIT-BASELINE'),
       comparedSnapshotId: comparedSnapshot?.snapshotId || 'CURRENT-CAPTURE',
       modulesChecked: modules.length,
       visualCalloutPinsShifted: diffPixelsTotal > 0 ? 1 : 0,
@@ -911,6 +1035,8 @@ export class LiveMultiToolExecutorService {
       totalPixels: totalPixelsCompared,
       visualParity: measuredParity,
       visualParityPercent: measuredParity,
+      diffOverlayAssetUrl: primaryDiffOverlayAssetUrl,
+      routeDiffs,
     };
   }
 

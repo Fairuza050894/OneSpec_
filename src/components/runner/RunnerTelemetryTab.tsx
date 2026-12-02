@@ -200,6 +200,8 @@ export interface RunnerTelemetryTabProps {
   isRunningAll: boolean;
   activeRunningStageIndex: number;
   onSelectStage: (stage: ExecutionPipelineStage, trace: TestSuiteExecutionTrace) => void;
+  activeProjectId?: string;
+  onApproveVisualBaseline?: (routePath: string, currentAssetUrl: string) => Promise<void> | void;
 }
 
 export function RunnerTelemetryTab({
@@ -234,9 +236,12 @@ export function RunnerTelemetryTab({
   isRunningAll,
   activeRunningStageIndex,
   onSelectStage,
+  activeProjectId,
+  onApproveVisualBaseline,
 }: RunnerTelemetryTabProps) {
   const { locale, copy } = useStudioLocale();
   const activeCopy = locale === 'id' ? copy : isId ? ID_COPY : copy;
+  const [approvingRoute, setApprovingRoute] = useState<string | null>(null);
   const computedCounts = useMemo(() => computeExecutionCounts(functionalResults), [functionalResults]);
   const effectiveExecutedCount = executedCount ?? computedCounts.executedCount;
   const effectiveNotRunCount = notRunCount ?? computedCounts.notRunCount;
@@ -704,6 +709,176 @@ export function RunnerTelemetryTab({
           </div>
         </div>
       </div>
+
+      {/* Engine 03 Measured 3-Column Visual Diff & Baseline Approval (P1-03) */}
+      {e3?.provenance === 'MEASURED_PIXEL_DIFF' && Array.isArray(e3?.routeDiffs) && e3.routeDiffs.length > 0 && (
+        <div
+          data-testid="runner-visual-diff-comparison-panel"
+          className="bg-[#101217] border border-white/[0.07] rounded-lg p-3 space-y-3 shrink-0"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.07] pb-2">
+            <div className="flex items-center gap-2">
+              <Layers className="w-4 h-4 text-purple-400 shrink-0" />
+              <h3 className="text-xs font-semibold text-zinc-100 font-sans">
+                {activeCopy.step07.visualDiffPanelTitle}
+              </h3>
+              <EvidenceChip provenance="MEASURED_PIXEL_DIFF" />
+              {activeProjectId && (
+                <span className="px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-700 text-xs text-zinc-300 font-mono">
+                  {activeProjectId}
+                </span>
+              )}
+            </div>
+          </div>
+
+          <div className="space-y-3">
+            {e3.routeDiffs.map((diffItem: any, idx: number) => {
+              const isApprovingThis = approvingRoute === diffItem.routePath;
+              return (
+                <div
+                  key={`${diffItem.routePath}-${idx}`}
+                  data-testid={`runner-visual-route-diff-${idx}`}
+                  className="bg-[#0B0D12] border border-white/[0.06] rounded-md p-2.5 space-y-2.5"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2 text-xs">
+                      <span className="px-2 py-0.5 rounded bg-purple-950/60 border border-purple-800/50 text-purple-200 font-mono">
+                        {diffItem.routePath}
+                      </span>
+                      <span className="text-zinc-400 font-sans">
+                        {activeCopy.step07.visualParityLabel}:{' '}
+                        <span
+                          className={`font-mono tabular-nums font-semibold ${
+                            diffItem.visualParity === 100 ? 'text-emerald-400' : 'text-amber-300'
+                          }`}
+                        >
+                          {diffItem.visualParity}%
+                        </span>
+                      </span>
+                      <span className="text-zinc-400 font-sans">
+                        {activeCopy.step07.visualDiffPixelsLabel}:{' '}
+                        <span className="font-mono tabular-nums text-zinc-200">
+                          {Number(diffItem.diffPixelCount ?? 0).toLocaleString()}
+                        </span>
+                      </span>
+                      <span className="text-zinc-400 font-sans">
+                        {activeCopy.step07.visualTotalPixelsLabel}:{' '}
+                        <span className="font-mono tabular-nums text-zinc-200">
+                          {Number(diffItem.totalPixels ?? 0).toLocaleString()}
+                        </span>
+                      </span>
+                      {diffItem.dimensionDelta && (
+                        <span className="text-zinc-400 font-sans">
+                          {activeCopy.step07.visualDimensionDeltaLabel}:{' '}
+                          <span className="font-mono tabular-nums text-zinc-200">
+                            {diffItem.dimensionDelta.widthDiff}x{diffItem.dimensionDelta.heightDiff}
+                          </span>
+                        </span>
+                      )}
+                      {diffItem.approvedAt && (
+                        <span className="px-1.5 py-0.5 rounded bg-emerald-950/60 border border-emerald-800/60 text-emerald-300 text-xs font-sans">
+                          {activeCopy.step07.visualBaselineApprovedLabel}
+                          {diffItem.approvedBy ? ` · ${diffItem.approvedBy}` : ''}
+                        </span>
+                      )}
+                    </div>
+
+                    {onApproveVisualBaseline && diffItem.currentAssetUrl && (
+                      <button
+                        type="button"
+                        data-testid={`approve-visual-baseline-btn-${idx}`}
+                        disabled={isApprovingThis}
+                        onClick={async () => {
+                          setApprovingRoute(diffItem.routePath);
+                          try {
+                            await onApproveVisualBaseline(
+                              diffItem.routePath,
+                              diffItem.currentAssetUrl
+                            );
+                          } finally {
+                            setApprovingRoute(null);
+                          }
+                        }}
+                        className="px-2.5 py-1 rounded-[3px] text-xs font-semibold font-sans bg-emerald-700 hover:bg-emerald-600 disabled:opacity-60 text-white transition-colors cursor-pointer shrink-0"
+                      >
+                        {isApprovingThis
+                          ? activeCopy.step07.approvingVisualBaselineBtn
+                          : activeCopy.step07.approveVisualBaselineBtn}
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+                    <div className="bg-[#12151D] border border-white/[0.06] rounded p-2 space-y-1.5">
+                      <div className="flex items-center justify-between text-xs text-zinc-300 font-sans">
+                        <span>{activeCopy.step07.visualDiffBaselineCol}</span>
+                        {diffItem.dimensionDelta?.baseline && (
+                          <span className="font-mono tabular-nums text-zinc-400">
+                            {diffItem.dimensionDelta.baseline.width}x{diffItem.dimensionDelta.baseline.height}
+                          </span>
+                        )}
+                      </div>
+                      {diffItem.baselineAssetUrl ? (
+                        <img
+                          src={diffItem.baselineAssetUrl}
+                          alt={`${activeCopy.step07.visualDiffBaselineCol} ${diffItem.routePath}`}
+                          className="w-full h-36 object-contain bg-zinc-950 rounded border border-white/[0.05]"
+                        />
+                      ) : (
+                        <div className="w-full h-36 flex items-center justify-center bg-zinc-950 rounded text-xs text-zinc-500 font-mono">
+                          —
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="bg-[#12151D] border border-white/[0.06] rounded p-2 space-y-1.5">
+                      <div className="flex items-center justify-between text-xs text-zinc-300 font-sans">
+                        <span>{activeCopy.step07.visualDiffCurrentCol}</span>
+                        {diffItem.dimensionDelta?.current && (
+                          <span className="font-mono tabular-nums text-zinc-400">
+                            {diffItem.dimensionDelta.current.width}x{diffItem.dimensionDelta.current.height}
+                          </span>
+                        )}
+                      </div>
+                      {diffItem.currentAssetUrl ? (
+                        <img
+                          src={diffItem.currentAssetUrl}
+                          alt={`${activeCopy.step07.visualDiffCurrentCol} ${diffItem.routePath}`}
+                          className="w-full h-36 object-contain bg-zinc-950 rounded border border-white/[0.05]"
+                        />
+                      ) : (
+                        <div className="w-full h-36 flex items-center justify-center bg-zinc-950 rounded text-xs text-zinc-500 font-mono">
+                          —
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="bg-[#12151D] border border-white/[0.06] rounded p-2 space-y-1.5">
+                      <div className="flex items-center justify-between text-xs text-zinc-300 font-sans">
+                        <span>{activeCopy.step07.visualDiffOverlayCol}</span>
+                        <span className="font-mono tabular-nums text-rose-300">
+                          {Number(diffItem.diffPixelCount ?? 0).toLocaleString()} px
+                        </span>
+                      </div>
+                      {diffItem.diffOverlayAssetUrl ? (
+                        <img
+                          src={diffItem.diffOverlayAssetUrl}
+                          alt={`${activeCopy.step07.visualDiffOverlayCol} ${diffItem.routePath}`}
+                          className="w-full h-36 object-contain bg-zinc-950 rounded border border-rose-900/40"
+                        />
+                      ) : (
+                        <div className="w-full h-36 flex items-center justify-center bg-zinc-950 rounded text-xs text-emerald-400 font-sans border border-white/[0.05]">
+                          {activeCopy.step07.visualNoDiffOverlayLabel}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* Full-vertical Split: Live Pipeline Trace (Left) & Test Execution Table (Right) */}
       <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-3 min-h-[380px] overflow-hidden">

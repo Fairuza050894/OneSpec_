@@ -43,6 +43,7 @@ import {
   isReplayOrMirrorProvenance,
 } from '@/lib/releaseGate';
 import type { InAppLiveQaExecutionReport } from '@/services/liveMultiToolExecutorService';
+import { loadLocalUserProfile } from '@/lib/userProfile';
 import { toolProbeService } from '@/services/toolProbeService';
 import { automationSynthesizerService } from '@/services/automationSynthesizer';
 import { useStudioLocale } from '@/lib/i18n';
@@ -708,6 +709,66 @@ export function LiveRunnerWorkbench({
     totalCases,
   ]);
 
+  const handleApproveVisualBaseline = useCallback(
+    async (routePath: string, currentAssetUrl: string) => {
+      const resolvedProjectId = activeVaultProjectId || slug;
+      if (!resolvedProjectId || !currentAssetUrl) return;
+      const profile = loadLocalUserProfile();
+      const actorName = profile.name || 'QA Lead';
+      const actorRole = profile.role || 'Lead Systems Architect';
+      try {
+        const approveRes = await fetch('/api/workspace/vault', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'approve-visual-baseline',
+            projectId: resolvedProjectId,
+            routePath,
+            screenshotDataUrl: currentAssetUrl,
+            approvedBy: actorName,
+            role: actorRole,
+          }),
+        });
+        if (!approveRes.ok) {
+          throw new Error(`HTTP ${approveRes.status}`);
+        }
+        appendStreamLog({
+          engineOrTool: 'VISUAL-DIFF',
+          category: 'TOOL_RUNNER',
+          message: `Approved visual baseline for ${routePath} (${resolvedProjectId}) by ${actorName}.`,
+          latencyMs: 12,
+          status: 'PASS',
+        });
+
+        const freshRes = await fetch('/api/sdlc/live-qa-executor', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            projectId: resolvedProjectId,
+            compiledState: effectiveCompiledState,
+          }),
+        });
+        if (freshRes.ok) {
+          const freshReport = await freshRes.json();
+          if (freshReport?.summary) {
+            setLiveQaReport(freshReport);
+          }
+        }
+      } catch (err) {
+        appendStreamLog({
+          engineOrTool: 'VISUAL-DIFF',
+          category: 'TOOL_RUNNER',
+          message: `Failed to approve visual baseline for ${routePath}: ${
+            err instanceof Error ? err.message : String(err)
+          }`,
+          latencyMs: 0,
+          status: 'WARN',
+        });
+      }
+    },
+    [activeVaultProjectId, slug, effectiveCompiledState, appendStreamLog]
+  );
+
   // Generated Scripts
   const { playwrightSpecCode, cypressSpecCode, restAssuredJavaCode, k6ScriptCode } = useMemo(
     () =>
@@ -1197,6 +1258,8 @@ export function LiveRunnerWorkbench({
           isRunningAll={isRunningAll}
           activeRunningStageIndex={activeRunningStageIndex}
           onSelectStage={onSelectStage}
+          activeProjectId={activeVaultProjectId || slug}
+          onApproveVisualBaseline={handleApproveVisualBaseline}
         />
       )}
 
