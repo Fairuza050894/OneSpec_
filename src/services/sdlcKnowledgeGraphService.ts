@@ -29,6 +29,7 @@ import type { DelphiConsensusSummary } from '@/services/delphiConsensusService';
 import { architectureDeconstructorService, type DeconstructedArchitecture } from '@/services/architectureDeconstructor';
 import { architectureMapEngine } from '@/services/architectureMapEngine';
 import type { RegressionDiffSummary } from '@/services/workspaceVaultService';
+import type { RecordedJourney } from '@/types/journey';
 import { computeUnifiedQualityMetrics, cleanProjectDisplayName, type CompiledSdlcState } from '@/services/sdlcCompiler';
 import { enterpriseLibraryPortalService } from '@/services/enterpriseLibraryPortalService';
 import { iso26514UserManualService, type Iso26514ModuleManual } from '@/services/iso26514UserManualService';
@@ -237,6 +238,7 @@ export interface BuildGraphParams {
   executionTraces?: TestSuiteExecutionTrace[];
   deconstructedArchitecture?: DeconstructedArchitecture;
   regressionDiffSummary?: RegressionDiffSummary | null;
+  recordedJourney?: RecordedJourney | null;
 }
 export class SdlcKnowledgeGraphService {
   private static instance: SdlcKnowledgeGraphService;
@@ -1222,7 +1224,9 @@ RETURN b.ruleId, inv.verdict, t.tableName, c.framework`,
           locale,
           params.regressionDiffSummary,
           validationRules,
-          databaseTables
+          databaseTables,
+          undefined,
+          params.recordedJourney
         );
 
         featureUserGuides.push({
@@ -1294,7 +1298,9 @@ RETURN b.ruleId, inv.verdict, t.tableName, c.framework`,
             locale,
             params.regressionDiffSummary,
             validationRules,
-            databaseTables
+            databaseTables,
+            undefined,
+            params.recordedJourney
           ),
         });
       }
@@ -1332,7 +1338,9 @@ RETURN b.ruleId, inv.verdict, t.tableName, c.framework`,
           locale,
           params.regressionDiffSummary,
           validationRules,
-          databaseTables
+          databaseTables,
+          undefined,
+          params.recordedJourney
         ),
       });
     }

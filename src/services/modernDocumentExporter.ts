@@ -573,6 +573,24 @@ export class ModernDocumentExporterService {
             );
           });
           addBody(sop.expectedResult, { boldPrefix: isId ? '   Hasil Diharapkan:' : '   Expected Result:', color: '059669' });
+          if (sop.stepScreenshots && sop.stepScreenshots.length > 0) {
+            for (const shot of sop.stepScreenshots) {
+              const stepImg = await bakeCalloutPinsOntoImage(shot.screenshotDataUrl, []);
+              if (stepImg) {
+                addBody(`${isId ? 'Langkah' : 'Step'} #${shot.stepIndex}: ${shot.actionLabel}`, {
+                  boldPrefix: '📸',
+                  color: '1D4ED8',
+                });
+                children.push(
+                  new Paragraph({
+                    alignment: AlignmentType.CENTER,
+                    spacing: { before: 40, after: 60 },
+                    children: [stepImg],
+                  })
+                );
+              }
+            }
+          }
         }
 
         addHeading3(m.section6_TroubleshootingAndFaq.heading);
@@ -1043,6 +1061,31 @@ export class ModernDocumentExporterService {
         [12, 22, 18, 14, 34]
       )
     );
+
+    const recordedUatRows = compiledState.recordedJourney?.uatEvidenceRows || [];
+    if (recordedUatRows.length > 0) {
+      addHeading2(
+        isId
+          ? 'Bukti Eksekusi UAT Terekam (Interactive Journey)'
+          : 'Recorded UAT Execution Evidence (Interactive Journey)'
+      );
+      children.push(
+        makeStyledTable(
+          ['Step', 'Action', 'Input (Masked)', 'Expected UI/API', 'Actual', 'Screenshot Ref', 'Timestamp', 'Verdict'],
+          recordedUatRows.map((row) => [
+            row.step,
+            row.action,
+            row.inputMasked,
+            row.expectedUiOrApi,
+            row.actual,
+            row.screenshotRef,
+            row.timestamp,
+            row.verdict,
+          ]),
+          [11, 14, 11, 16, 15, 13, 12, 8]
+        )
+      );
+    }
 
     const doc = new Document({
       creator: 'OneSpec SDLC Studio',

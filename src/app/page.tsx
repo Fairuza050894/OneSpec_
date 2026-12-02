@@ -111,6 +111,7 @@ import { OwaspDastWorkbench } from '@/components/security/OwaspDastWorkbench';
 import { IsoRiskAuditWorkbench } from '@/components/compliance/IsoRiskAuditWorkbench';
 import { SmtFormalVerifierWorkbench } from '@/components/formal/SmtFormalVerifierWorkbench';
 import { DelphiConsensusWorkbench } from '@/components/consensus/DelphiConsensusWorkbench';
+import type { RecordedJourney } from '@/types/journey';
 import { Step01IngestionWorkbench, type ExtractedEntity } from '@/components/ingestion/Step01IngestionWorkbench';
 import { Step03NormativeSpecsWorkbench } from '@/components/specs/Step03NormativeSpecsWorkbench';
 import { Step05TechnicalDiscoveryWorkbench } from '@/components/discovery/Step05TechnicalDiscoveryWorkbench';
@@ -328,6 +329,8 @@ export default function OneSpecEngineeringWorkbench() {
     apisCount: number;
     inputsCount: number;
     tablesCount: number;
+    recordedStepsCount: number;
+    recordedJourney: RecordedJourney | null;
     latestResult: BlindCrawlResult | null;
     logs: string[];
   }>({
@@ -337,6 +340,8 @@ export default function OneSpecEngineeringWorkbench() {
     apisCount: 0,
     inputsCount: 0,
     tablesCount: 0,
+    recordedStepsCount: 0,
+    recordedJourney: null,
     latestResult: null,
     logs: [],
   });
@@ -1324,6 +1329,8 @@ Attendees: Head of Product, Lead QA Architect, Senior Backend Engineer, Security
             apisCount: typeof d.apisCount === 'number' ? d.apisCount : prev.apisCount,
             inputsCount: typeof d.inputsCount === 'number' ? d.inputsCount : prev.inputsCount,
             tablesCount: typeof d.tablesCount === 'number' ? d.tablesCount : prev.tablesCount,
+            recordedStepsCount: typeof d.recordedStepsCount === 'number' ? d.recordedStepsCount : prev.recordedStepsCount,
+            recordedJourney: d.recordedJourney || prev.recordedJourney,
             latestResult: d.latestResult || prev.latestResult,
             logs: Array.isArray(d.logs) ? d.logs : prev.logs,
           }));
@@ -1740,6 +1747,8 @@ Attendees: Head of Product, Lead QA Architect, Senior Backend Engineer, Security
           apisCount: 0,
           inputsCount: 0,
           tablesCount: 0,
+          recordedStepsCount: 0,
+          recordedJourney: null,
           latestResult: null,
           logs: [`[HUMAN MODE] Browser session initialized for ${target}`],
         });
@@ -1825,9 +1834,22 @@ Attendees: Head of Product, Lead QA Architect, Senior Backend Engineer, Security
       const json = (await res.json()) as {
         success?: boolean;
         crawlResult?: BlindCrawlResult | null;
-        data?: { crawlResult?: BlindCrawlResult | null };
+        recordedJourney?: RecordedJourney | null;
+        data?: { crawlResult?: BlindCrawlResult | null; recordedJourney?: RecordedJourney | null };
       };
-      setInteractiveSession((prev) => ({ ...prev, isRunning: false, status: 'COMPLETED' }));
+      const resolvedJourney =
+        json.recordedJourney ||
+        json.data?.recordedJourney ||
+        json.crawlResult?.recordedJourney ||
+        interactiveSession.recordedJourney ||
+        null;
+      setInteractiveSession((prev) => ({
+        ...prev,
+        isRunning: false,
+        status: 'COMPLETED',
+        recordedStepsCount: resolvedJourney?.steps?.length ?? prev.recordedStepsCount,
+        recordedJourney: resolvedJourney,
+      }));
 
       const crawlResult = json.crawlResult || json.data?.crawlResult || interactiveSession.latestResult;
       if (json.success && crawlResult) {
@@ -2272,6 +2294,12 @@ Attendees: Head of Product, Lead QA Architect, Senior Backend Engineer, Security
               isBlindCrawling={isBlindCrawling}
               handleAnalyzeSourceAndBuildPipeline={handleAnalyzeSourceAndBuildPipeline}
               interactiveSession={interactiveSession}
+              recordedJourney={
+                compiledSdlcState?.recordedJourney ||
+                interactiveSession.recordedJourney ||
+                interactiveSession.latestResult?.recordedJourney ||
+                null
+              }
               handleTriggerRobotExploration={handleTriggerRobotExploration}
               handleFinishInteractiveSession={handleFinishInteractiveSession}
               step1SourceTab={step1SourceTab}

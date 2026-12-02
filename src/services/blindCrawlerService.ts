@@ -1,4 +1,5 @@
 import { runDeepSpaHarvester } from './deepSpaHarvester';
+import { launchResilientChromium, sanitizeRuntimeErrorMessage } from './crawler';
 /**
  * OneSpec SDLC Workbench - Blind URL / Zero-Doc Reverse-Engineering Engine
  * Capabilities:
@@ -7,7 +8,7 @@ import { runDeepSpaHarvester } from './deepSpaHarvester';
  * - Back-generates full SDLC Specs (Steps 01–07) from bare URL / IP:Port with ZERO documentation
  */
 
-import { chromium, type Page, type Cookie, type Browser, type BrowserContext } from 'playwright';
+import type { Page, Cookie, Browser, BrowserContext } from 'playwright';
 import * as fs from 'fs';
 import * as path from 'path';
 import type {
@@ -35,6 +36,8 @@ import type {
 import { generateCanonicalBpmn2Xml } from './bpmnXmlGenerator';
 import { detectEnvironment } from '@/lib/environmentDetector';
 import { isNoiseUiControlOrInternalId } from './sdlcCompiler';
+import { JourneyRecorder } from './crawler/journeyRecorder';
+import type { RecordedJourney } from '@/types/journey';
 
 import {
   formatHumanFieldLabel,
@@ -67,6 +70,8 @@ import {
   waitForPostLoginSettlement,
   buildFactualCrawlResult,
   type BuildFactualCrawlResultParams,
+  convertToSystemIr,
+  SandboxSnapshotRecorder,
 } from './crawler';
 
 export {
@@ -120,6 +125,8 @@ export interface InteractiveSessionState {
   rawJsSnippetsRef?: Array<{ chunkUrl: string; jsCode: string }>;
   discoveredJsApisRef?: Array<{ path: string; sourceChunk: string }>;
   discoveredPagesRef?: string[];
+  sandboxRecorder?: SandboxSnapshotRecorder;
+  journeyRecorder?: JourneyRecorder;
   currentModuleRef?: { name: string };
   /** Latest harvested pre-login surface (screenshot + dropdowns + tabs + pins). */
   loginSurface?: LoginSurfaceSnapshot | null;
@@ -1410,7 +1417,7 @@ export class BlindCrawlerService {
 
     let browser: Browser | null = null;
     try {
-      browser = await chromium.launch({
+      browser = await launchResilientChromium({
         headless: true,
         args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage'],
       });
@@ -1816,7 +1823,7 @@ export class BlindCrawlerService {
 
     let browser: Browser | null = null;
     try {
-      browser = await chromium.launch({
+      browser = await launchResilientChromium({
         headless: true,
         args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage'],
       });
@@ -2194,7 +2201,7 @@ export class BlindCrawlerService {
         currentModuleRef,
       });
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : String(err);
+      const msg = sanitizeRuntimeErrorMessage(err);
       console.warn(`[BLIND CRAWLER AUTO-ROBOT] Notice: ${msg}`);
     } finally {
       if (browser) {
@@ -2282,7 +2289,7 @@ export class BlindCrawlerService {
     const moduleErrors: ModuleRuntimeError[] = [];
     const currentModuleRef = { name: 'Ingress Portal' };
     try {
-      const browser = await chromium.launch({
+      const browser = await launchResilientChromium({
         headless: true,
         args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage'],
       });
@@ -2505,7 +2512,7 @@ export class BlindCrawlerService {
       } catch {}
       await browser.close();
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : String(err);
+      const msg = sanitizeRuntimeErrorMessage(err);
       console.warn(`[BLIND CRAWLER] Live browser crawl warning: ${msg}`);
     }
 
@@ -2596,6 +2603,8 @@ export class BlindCrawlerService {
     apisCount: number;
     inputsCount: number;
     tablesCount: number;
+    recordedStepsCount: number;
+    recordedJourney?: RecordedJourney | null;
     latestResult: BlindCrawlResult | null;
     finalUrl?: string;
   } {
@@ -2608,9 +2617,15 @@ export class BlindCrawlerService {
         apisCount: 0,
         inputsCount: 0,
         tablesCount: 0,
+        recordedStepsCount: 0,
+        recordedJourney: null,
         latestResult: null,
       };
     }
+
+    const journeySnap = this.activeInteractiveSession.journeyRecorder
+      ? this.activeInteractiveSession.journeyRecorder.getSnapshot()
+      : this.activeInteractiveSession.latestResult?.recordedJourney || null;
 
     return {
       isRunning: this.activeInteractiveSession.isRunning,
@@ -2620,6 +2635,8 @@ export class BlindCrawlerService {
       apisCount: this.activeInteractiveSession.apisCount,
       inputsCount: this.activeInteractiveSession.inputsCount,
       tablesCount: this.activeInteractiveSession.tablesCount,
+      recordedStepsCount: journeySnap?.steps?.length ?? 0,
+      recordedJourney: journeySnap,
       latestResult: this.activeInteractiveSession.latestResult,
       finalUrl: this.activeInteractiveSession.finalUrl,
     };
@@ -2676,7 +2693,7 @@ export class BlindCrawlerService {
     const logs: string[] = [`[HUMAN MODE] Membuka jendela Chrome untuk perekaman pasif di ${cleanTarget}...`];
 
     try {
-      const browser = await chromium.launch({
+      const browser = await launchResilientChromium({
         headless: false,
         args: [
           '--start-maximized',
@@ -2690,6 +2707,16 @@ export class BlindCrawlerService {
       const context = await browser.newContext({ viewport: null, ignoreHTTPSErrors: true });
       await context.addInitScript("window.__name = window.__name || function(fn){ return fn; };");
       const page = await context.newPage();
+      const sandboxSlug = (pageTitle || 'interactive-session').toLowerCase().replace(/[^a-z0-9_-]+/g, '-') || 'interactive-session';
+      const sandboxRecorder = new SandboxSnapshotRecorder(sandboxSlug, cleanTarget);
+      sandboxRecorder.attachToPage(page);
+      const journeyRecorder = new JourneyRecorder({
+        projectId: sandboxSlug,
+        projectSlug: sandboxSlug,
+        startUrl: cleanTarget,
+      });
+      await journeyRecorder.attachToPage(page, context);
+
       page.on('pageerror', (err) => {
         moduleErrors.push({ module: currentModuleRef.name, message: err.message || String(err), source: 'pageerror' });
       });
@@ -2716,6 +2743,8 @@ export class BlindCrawlerService {
         browser,
         context,
         page,
+        sandboxRecorder,
+        journeyRecorder,
         featureModules,
         moduleErrors,
         capturedNetworkRef: capturedNetwork,
@@ -2945,6 +2974,16 @@ export class BlindCrawlerService {
             latencyMs,
             featureModule: currentModuleRef.name,
           });
+          journeyRecorder.recordNetworkResponse({
+            method: res.request().method(),
+            url: u,
+            path: pathname,
+            status: res.status(),
+            latencyMs,
+            timestamp: Date.now(),
+            headers: res.request().headers(),
+            responseSample: respSnippet,
+          });
           sessionState.apisCount =
             capturedNetwork.filter((n) => n.path.includes('/api') || n.path.includes('/v1')).length ||
             capturedNetwork.length;
@@ -2997,6 +3036,9 @@ export class BlindCrawlerService {
             featureModules,
             preLoginSurface: sessionState.loginSurface ?? null,
           });
+          if (sessionState.latestResult && journeyRecorder) {
+            sessionState.latestResult.recordedJourney = journeyRecorder.getSnapshot();
+          }
         } catch {}
         return sessionState.latestResult;
       };
@@ -3032,7 +3074,7 @@ export class BlindCrawlerService {
         message: 'Chrome terbuka dalam Mode By Human. Silakan login & jelajahi menu secara manual.',
       };
     } catch (err: unknown) {
-      const errMsg = err instanceof Error ? err.message : String(err);
+      const errMsg = sanitizeRuntimeErrorMessage(err);
       logs.push(`[HUMAN MODE ERROR] Gagal membuka Chrome: ${errMsg}`);
       return {
         success: false,
@@ -3119,7 +3161,7 @@ export class BlindCrawlerService {
         latestResult: session.latestResult,
       };
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : String(err);
+      const msg = sanitizeRuntimeErrorMessage(err);
       session.status = 'READY_TO_FINISH';
       if (session.buildSnapshot) await session.buildSnapshot();
       return {
@@ -3285,6 +3327,18 @@ export class BlindCrawlerService {
       } catch {}
     }
 
+    if (session.page && !session.page.isClosed() && session.sandboxRecorder) {
+      try {
+        const html = await session.page.content().catch(() => '');
+        if (html) session.sandboxRecorder.saveHtmlSnapshot(html, session.page.url());
+      } catch {}
+    }
+    if (session.sandboxRecorder) {
+      try {
+        session.sandboxRecorder.flushToDisk();
+      } catch {}
+    }
+
     if (session.browser) {
       await session.browser.close().catch(() => {});
     }
@@ -3300,6 +3354,9 @@ export class BlindCrawlerService {
         });
       } catch (e) {
         console.warn('[INTERACTIVE SESSION] runDeepSpaHarvester warning:', e);
+      }
+      if (session.journeyRecorder) {
+        session.latestResult.recordedJourney = session.journeyRecorder.finalize();
       }
     }
 
@@ -3370,6 +3427,19 @@ export class BlindCrawlerService {
    */
   public buildFactualCrawlResult(params: BuildFactualCrawlResultParams): BlindCrawlResult {
     return buildFactualCrawlResult(params);
+  }
+
+  /**
+   * Returns canonical SystemIR for the given crawl result.
+   */
+  public getSystemIr(crawlResult: BlindCrawlResult): import('@/types/systemIr').SystemIR {
+    if (crawlResult.systemIr) {
+      return crawlResult.systemIr;
+    }
+    return convertToSystemIr(crawlResult, {
+      appName: crawlResult.appName,
+      targetUrl: crawlResult.targetUrl,
+    });
   }
 }
 

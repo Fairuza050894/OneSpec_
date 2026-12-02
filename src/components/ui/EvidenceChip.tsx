@@ -39,6 +39,12 @@ const PROVENANCE_MAP: Record<Provenance, ProvenanceConfig> = {
     colorClass: 'text-sky-400 bg-sky-950/60 border-sky-800/60',
     ariaLabel: 'Probe konkurensi HTTP ringan (bukan beban k6)',
   },
+  EMPIRICAL_JOURNEY_RECORDING: {
+    label: 'Rekaman Perjalanan',
+    labelEn: 'Journey Recording',
+    colorClass: 'text-teal-300 bg-teal-950/60 border-teal-700/60',
+    ariaLabel: 'Rekaman alur interaksi pengguna nyata pada sesi browser terpandu',
+  },
   STATIC_ANALYSIS: {
     label: 'Statik',
     colorClass: 'text-violet-300 bg-violet-950/60 border-violet-800/60',

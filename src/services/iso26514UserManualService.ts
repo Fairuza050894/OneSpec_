@@ -10,6 +10,7 @@ import type {
   ValidationRuleContract,
   DatabaseErdTable,
 } from '@/types/sdlc';
+import type { JourneyStep, RecordedJourney } from '@/types/journey';
 import type { RegressionDiffSummary } from './workspaceVaultService';
 import { domainLogicBrainService } from './domainLogicBrainService';
 import {
@@ -44,6 +45,12 @@ export interface Iso26514SopItem {
   sopTitle: string;
   steps: string[];
   expectedResult: string;
+  provenance?: 'EMPIRICAL_JOURNEY_RECORDING' | 'AS_BUILT_DISCOVERED' | 'TEMPLATE_HEURISTIC';
+  stepScreenshots?: Array<{
+    stepIndex: number;
+    actionLabel: string;
+    screenshotDataUrl: string;
+  }>;
 }
 
 export interface Iso26514FaqItem {
@@ -510,7 +517,8 @@ export class Iso26514UserManualService {
     regressionDiff?: RegressionDiffSummary | null,
     validationRules?: ValidationRuleContract[],
     databaseTables?: DatabaseErdTable[],
-    enabledDomainPacks?: string[]
+    enabledDomainPacks?: string[],
+    recordedJourney?: RecordedJourney | null
   ): Iso26514ModuleManual {
     const isId = locale === 'id';
     const newVer = regressionDiff?.newVersion || 'v1.x';
@@ -1158,6 +1166,85 @@ export class Iso26514UserManualService {
         },
       ];
       sops.splice(0, sops.length, ...(isId ? loginSopsId : loginSopsEn));
+    }
+
+    // Inject empirically recorded human journey steps (P1-01) when available for this module
+    const recordedModuleSteps: JourneyStep[] =
+      mod.recordedSteps && mod.recordedSteps.length > 0
+        ? mod.recordedSteps
+        : (recordedJourney?.steps || []).filter(
+            (st) =>
+              st.routePath === mod.routePath ||
+              st.moduleName.toLowerCase() === mod.moduleName.toLowerCase()
+          );
+
+    if (recordedModuleSteps.length > 0) {
+      const recordedStepsList = recordedModuleSteps.map((st) => {
+        const apiNote =
+          st.triggeredApis && st.triggeredApis.length > 0
+            ? ` [API: ${st.triggeredApis.map((a) => `${a.method} ${a.path} -> HTTP ${a.status}`).join(', ')}]`
+            : '';
+        if (isId) {
+          if (st.action === 'navigate') {
+            return `Buka halaman "${st.moduleName}" pada rute ${st.routePath}.${apiNote}`;
+          }
+          if (st.action === 'fill') {
+            const valText = st.inputValueMasked ? ` dengan nilai "${st.inputValueMasked}"` : '';
+            return `Isi kolom "${st.targetLabel}"${valText}.${apiNote}`;
+          }
+          if (st.action === 'select') {
+            return `Pilih opsi "${st.selectedOptionLabel || st.inputValueMasked || 'target'}" pada "${st.targetLabel}".${apiNote}`;
+          }
+          if (st.action === 'check') {
+            return `Centang atau ubah kotak pilih "${st.targetLabel}".${apiNote}`;
+          }
+          return `Klik "${st.targetLabel}" (${st.primaryLocator}).${apiNote}`;
+        }
+
+        if (st.action === 'navigate') {
+          return `Open "${st.moduleName}" at route ${st.routePath}.${apiNote}`;
+        }
+        if (st.action === 'fill') {
+          const valText = st.inputValueMasked ? ` with value "${st.inputValueMasked}"` : '';
+          return `Enter input into "${st.targetLabel}"${valText}.${apiNote}`;
+        }
+        if (st.action === 'select') {
+          return `Select option "${st.selectedOptionLabel || st.inputValueMasked || 'target'}" on "${st.targetLabel}".${apiNote}`;
+        }
+        if (st.action === 'check') {
+          return `Toggle checkbox "${st.targetLabel}".${apiNote}`;
+        }
+        return `Select "${st.targetLabel}" (${st.primaryLocator}).${apiNote}`;
+      });
+
+      const recordedShots = recordedModuleSteps
+        .map((st) => ({
+          stepIndex: st.stepIndex,
+          actionLabel: `${st.action.toUpperCase()}: ${st.targetLabel}`,
+          screenshotDataUrl: st.highlightedScreenshotAssetUrl || st.screenshotAssetUrl || '',
+        }))
+        .filter((item) => item.screenshotDataUrl.length > 0);
+
+      const hasFailedStep = recordedModuleSteps.some((st) =>
+        st.triggeredApis?.some((a) => a.status >= 400)
+      );
+
+      sops.unshift({
+        sopId: 'SOP-REC-01',
+        sopTitle: isId
+          ? `Alur Operasional Terekam: "${mod.moduleName}" (${recordedModuleSteps.length} Langkah Empiris)`
+          : `Recorded Operational Flow: "${mod.moduleName}" (${recordedModuleSteps.length} Empirical Steps)`,
+        steps: recordedStepsList,
+        expectedResult: isId
+          ? hasFailedStep
+            ? 'Sebagian langkah merekam status HTTP >= 400; periksa bukti API dan perbaikan di Step 07.'
+            : 'Seluruh langkah terekam berjalan sukses dengan respons API tervalidasi.'
+          : hasFailedStep
+          ? 'Some recorded steps captured HTTP >= 400 responses; inspect API evidence and UAT ledger.'
+          : 'All recorded steps execute cleanly with verified HTTP responses.',
+        provenance: 'EMPIRICAL_JOURNEY_RECORDING',
+        stepScreenshots: recordedShots,
+      });
     }
 
     // Section 6: Troubleshooting & FAQ for Laypersons
@@ -2017,8 +2104,12 @@ export class Iso26514UserManualService {
       isBlankOrMissingScreenshot(mod.screenshotDataUrl)
     );
 
+    const recordedFallbackShot = recordedModuleSteps
+      .map((st) => st.highlightedScreenshotAssetUrl || st.screenshotAssetUrl)
+      .find((u) => typeof u === 'string' && u.length > 0);
+
     const resolvedScreenshotDataUrl = isBadShot
-      ? this.buildRichModuleBlueprintSvgDataUrl(mod, buttonsList, filtersList)
+      ? recordedFallbackShot || this.buildRichModuleBlueprintSvgDataUrl(mod, buttonsList, filtersList)
       : mod.screenshotDataUrl;
 
     return {

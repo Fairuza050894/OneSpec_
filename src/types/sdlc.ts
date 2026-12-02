@@ -658,6 +658,7 @@ export interface FeatureModuleSurface {
   screenshotProvenance?: Provenance;
   capturedAt?: string;
   customCalloutPins?: VisualCalloutPinItem[];
+  recordedSteps?: import('./journey').JourneyStep[];
 }
 
 export interface TestScenarioItem {
@@ -772,6 +773,7 @@ export interface BlindCrawlResult {
   };
   executedEngines?: ExecutedEngineRecord[];
   systemIr?: import('./systemIr').SystemIR;
+  recordedJourney?: import('./journey').RecordedJourney;
 }
 
 export interface ExecutedEngineRecord {

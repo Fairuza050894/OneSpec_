@@ -172,6 +172,21 @@ export interface StudioCopy {
     uploadNotesBtn: string;
     humanNotesPlaceholder: string;
     withoutNotesConfirmLabel: string;
+    journeyStepsLabel: string;
+    journeyCardTitle: string;
+    journeyStepsCountUnit: string;
+    journeyApisCountUnit: string;
+    journeyCopyPomBtn: string;
+    journeyCopySpecBtn: string;
+    journeyCopiedNotice: string;
+    journeyTabUat: string;
+    journeyTabPom: string;
+    colJourneyStep: string;
+    colJourneyAction: string;
+    colJourneyInput: string;
+    colJourneyExpected: string;
+    colJourneyActual: string;
+    colJourneyVerdict: string;
   };
   step02: {
     title: string;
@@ -649,6 +664,21 @@ export const EN_COPY: StudioCopy = {
     uploadNotesBtn: 'Upload Notes (.md, .txt, .docx, .vtt)',
     humanNotesPlaceholder: 'Paste or upload meeting minutes, interview notes, or PRD (.md, .txt, .docx, .vtt)...',
     withoutNotesConfirmLabel: 'Confirm: crawl without stakeholder notes (As-Built only)',
+    journeyStepsLabel: 'Steps',
+    journeyCardTitle: 'Interactive Journey Recorder (3-in-1 Output)',
+    journeyStepsCountUnit: 'recorded steps',
+    journeyApisCountUnit: 'correlated APIs',
+    journeyCopyPomBtn: 'Copy POM',
+    journeyCopySpecBtn: 'Copy Spec',
+    journeyCopiedNotice: 'Copied',
+    journeyTabUat: 'UAT Evidence',
+    journeyTabPom: 'POM + Spec',
+    colJourneyStep: 'Step',
+    colJourneyAction: 'Action',
+    colJourneyInput: 'Input (Masked)',
+    colJourneyExpected: 'Expected UI/API',
+    colJourneyActual: 'Actual',
+    colJourneyVerdict: 'Verdict',
   },
   step02: {
     title: '02. Process Orchestrator & Architecture Engine',
@@ -1126,6 +1156,21 @@ export const ID_COPY: StudioCopy = {
     uploadNotesBtn: 'Unggah Notulen (.md, .txt, .docx, .vtt)',
     humanNotesPlaceholder: 'Tempel atau unggah notulen rapat, wawancara, atau dokumen PRD (.md, .txt, .docx, .vtt)...',
     withoutNotesConfirmLabel: 'Konfirmasi: tanpa notulen (khusus As-Built)',
+    journeyStepsLabel: 'Langkah',
+    journeyCardTitle: 'Perekam Perjalanan Interaktif (Output 3-in-1)',
+    journeyStepsCountUnit: 'langkah terekam',
+    journeyApisCountUnit: 'API berkorelasi',
+    journeyCopyPomBtn: 'Salin POM',
+    journeyCopySpecBtn: 'Salin Spec',
+    journeyCopiedNotice: 'Tersalin',
+    journeyTabUat: 'Bukti UAT',
+    journeyTabPom: 'POM + Spec',
+    colJourneyStep: 'Langkah',
+    colJourneyAction: 'Aksi',
+    colJourneyInput: 'Input (Samaran)',
+    colJourneyExpected: 'Hasil Diharapkan UI/API',
+    colJourneyActual: 'Aktual',
+    colJourneyVerdict: 'Vonis',
   },
   step02: {
     title: '02. Orkestrator Proses & Mesin Arsitektur',

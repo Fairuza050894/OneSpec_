@@ -33,6 +33,8 @@ import type {
   ValidationRuleContract,
 } from '@/types/sdlc';
 import type { UpstreamLinkedProjectInfo } from '@/services/architectureDeconstructor';
+import type { RecordedJourney } from '@/types/journey';
+import { EvidenceChip } from '@/components/ui/EvidenceChip';
 import { detectEnvironment } from '@/lib/environmentDetector';
 import type { useStudioLocale } from '@/lib/i18n';
 
@@ -52,6 +54,8 @@ export interface InteractiveSessionState {
   apisCount: number;
   inputsCount: number;
   tablesCount: number;
+  recordedStepsCount?: number;
+  recordedJourney?: RecordedJourney | null;
 }
 
 export interface Step01IngestionWorkbenchProps {
@@ -62,6 +66,7 @@ export interface Step01IngestionWorkbenchProps {
   isBlindCrawling: boolean;
   handleAnalyzeSourceAndBuildPipeline: () => void;
   interactiveSession: InteractiveSessionState;
+  recordedJourney?: RecordedJourney | null;
   handleTriggerRobotExploration: () => void;
   handleFinishInteractiveSession: () => void;
   step1SourceTab: 'WEB_URL' | 'GIT_REPO' | 'ZIP_FOLDER' | 'STAKEHOLDER_MOM';
@@ -129,6 +134,7 @@ export function Step01IngestionWorkbench({
   isBlindCrawling,
   handleAnalyzeSourceAndBuildPipeline,
   interactiveSession,
+  recordedJourney,
   handleTriggerRobotExploration,
   handleFinishInteractiveSession,
   step1SourceTab,
@@ -193,6 +199,13 @@ export function Step01IngestionWorkbench({
 
   const [activeNotesMode, setActiveNotesMode] = React.useState<'HUMAN_MOM' | 'AUTONOMOUS_SUMMARY'>(
     isAutonomousZeroDoc ? 'AUTONOMOUS_SUMMARY' : 'HUMAN_MOM'
+  );
+  const [journeyPreviewTab, setJourneyPreviewTab] = React.useState<'UAT' | 'POM'>('UAT');
+  const [journeyCopyState, setJourneyCopyState] = React.useState<'IDLE' | 'POM' | 'SPEC'>('IDLE');
+  const effectiveJourney = recordedJourney || interactiveSession.recordedJourney || null;
+  const totalCorrelatedApis = (effectiveJourney?.steps || []).reduce(
+    (sum, s) => sum + (s.triggeredApis?.length || 0),
+    0
   );
   const [humanNotes, setHumanNotes] = React.useState<string>(
     isAutonomousZeroDoc ? '' : rawMoMNotes
@@ -389,6 +402,10 @@ export function Step01IngestionWorkbench({
                     <span className="tabular-nums">{interactiveSession.apisCount}</span> | Controls:{' '}
                     <span className="tabular-nums">
                       {interactiveSession.inputsCount + interactiveSession.tablesCount}
+                    </span>{' '}
+                    | {copy.step01.journeyStepsLabel}:{' '}
+                    <span className="tabular-nums">
+                      {interactiveSession.recordedStepsCount ?? effectiveJourney?.steps?.length ?? 0}
                     </span>
                   </span>
                 </span>
@@ -1427,6 +1444,109 @@ export function Step01IngestionWorkbench({
           </div>
         </div>
       </div>
+
+      {/* 3-in-1 Interactive Journey Recorder Summary Panel (P1-01) */}
+      {effectiveJourney && effectiveJourney.steps.length > 0 && (
+        <div
+          data-testid="recorded-journey-summary-panel"
+          className="bg-[#111317] border border-[#22262E] rounded-[4px] p-3 space-y-2.5 shrink-0 font-sans"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#22262E]">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="text-xs font-bold text-[#EDEDED]">
+                {copy.step01.journeyCardTitle}
+              </span>
+              <EvidenceChip provenance={effectiveJourney.provenance} />
+              <span className="text-xs text-[#94A3B8] font-mono tabular-nums">
+                {effectiveJourney.steps.length} {copy.step01.journeyStepsCountUnit} · {totalCorrelatedApis} {copy.step01.journeyApisCountUnit}
+              </span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setJourneyPreviewTab('UAT')}
+                className={`px-2 py-1 rounded-[3px] text-xs font-medium cursor-pointer border ${
+                  journeyPreviewTab === 'UAT'
+                    ? 'bg-[#2563EB] text-white border-[#3B82F6]'
+                    : 'bg-[#16191F] text-[#94A3B8] border-[#22262E] hover:text-white'
+                }`}
+              >
+                {copy.step01.journeyTabUat}
+              </button>
+              <button
+                type="button"
+                onClick={() => setJourneyPreviewTab('POM')}
+                className={`px-2 py-1 rounded-[3px] text-xs font-medium cursor-pointer border ${
+                  journeyPreviewTab === 'POM'
+                    ? 'bg-[#2563EB] text-white border-[#3B82F6]'
+                    : 'bg-[#16191F] text-[#94A3B8] border-[#22262E] hover:text-white'
+                }`}
+              >
+                {copy.step01.journeyTabPom}
+              </button>
+              {effectiveJourney.generatedPom && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard?.writeText(effectiveJourney.generatedPom!.pageObjectCode);
+                      setJourneyCopyState('POM');
+                      setTimeout(() => setJourneyCopyState('IDLE'), 1500);
+                    }}
+                    className="px-2 py-1 rounded-[3px] text-xs bg-[#16191F] border border-[#22262E] text-[#EDEDED] hover:border-[#3B82F6] cursor-pointer"
+                  >
+                    {journeyCopyState === 'POM' ? copy.step01.journeyCopiedNotice : copy.step01.journeyCopyPomBtn}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard?.writeText(effectiveJourney.generatedPom!.specCode);
+                      setJourneyCopyState('SPEC');
+                      setTimeout(() => setJourneyCopyState('IDLE'), 1500);
+                    }}
+                    className="px-2 py-1 rounded-[3px] text-xs bg-[#16191F] border border-[#22262E] text-[#10B981] hover:border-[#10B981] cursor-pointer"
+                  >
+                    {journeyCopyState === 'SPEC' ? copy.step01.journeyCopiedNotice : copy.step01.journeyCopySpecBtn}
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+
+          {journeyPreviewTab === 'UAT' ? (
+            <div className="overflow-x-auto border border-[#22262E] rounded-[3px] max-h-[220px]">
+              <table className="w-full text-left text-xs border-collapse">
+                <thead className="bg-[#16191F] text-[#94A3B8] border-b border-[#22262E] sticky top-0">
+                  <tr>
+                    <th className="py-1.5 px-2.5">{copy.step01.colJourneyStep}</th>
+                    <th className="py-1.5 px-2.5">{copy.step01.colJourneyAction}</th>
+                    <th className="py-1.5 px-2.5">{copy.step01.colJourneyInput}</th>
+                    <th className="py-1.5 px-2.5">{copy.step01.colJourneyExpected}</th>
+                    <th className="py-1.5 px-2.5">{copy.step01.colJourneyActual}</th>
+                    <th className="py-1.5 px-2.5">{copy.step01.colJourneyVerdict}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#22262E]">
+                  {effectiveJourney.uatEvidenceRows.map((row) => (
+                    <tr key={row.stepIndex} className="hover:bg-[#16191F]">
+                      <td className="py-1.5 px-2.5 font-mono text-[#EDEDED] whitespace-nowrap">{row.step}</td>
+                      <td className="py-1.5 px-2.5 text-[#EDEDED]">{row.action}</td>
+                      <td className="py-1.5 px-2.5 font-mono text-[#94A3B8]">{row.inputMasked}</td>
+                      <td className="py-1.5 px-2.5 text-[#94A3B8]">{row.expectedUiOrApi}</td>
+                      <td className="py-1.5 px-2.5 text-[#34D399] font-mono">{row.actual}</td>
+                      <td className="py-1.5 px-2.5 font-mono font-bold text-[#10B981]">{row.verdict}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <pre className="p-2.5 bg-[#0B0C0E] border border-[#22262E] rounded-[3px] text-[11px] font-mono text-[#34D399] overflow-x-auto max-h-[220px]">
+              {effectiveJourney.generatedPom?.specCode || ''}
+            </pre>
+          )}
+        </div>
+      )}
     </div>
   );
 }

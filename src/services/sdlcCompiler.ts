@@ -27,6 +27,7 @@ import type {
   TraceFinding,
   RuleEvidenceRef,
 } from '@/types/sdlc';
+import type { RecordedJourney } from '@/types/journey';
 import {
   extractStakeholderKpiFromText,
   formatEvidenceSourceLine,
@@ -154,6 +155,7 @@ export interface CompiledSdlcState {
   regressionDiffSummary?: RegressionDiffSummary | null;
   releaseSignOff?: import('@/types/sdlc').ReleaseSignOffCertificate | null;
   k6Summary?: import('@/types/sdlc').K6MetricSummary;
+  recordedJourney?: RecordedJourney;
 }
 
 /**
@@ -433,13 +435,24 @@ export function synthesizeFullSdlcFromCrawl(
   const discoveredModules = crawlResult.discoveredModules || [];
   // Guarantee 1:1 manual coverage: every discovered route/page and API resource group
   // receives a complete FeatureModuleSurface, even if the crawler only captured Login.
-  const discoveredFeatureModules = ensureCompleteFeatureModuleCoverage({
+  const baseFeatureModules = ensureCompleteFeatureModuleCoverage({
     featureModules: crawlResult.discoveredFeatureModules || crawlResult.featureModules || [],
     discoveredModules,
     discoveredPages: pages,
     apiEndpoints: apis,
     targetUrl,
   });
+  const recordedJourney = crawlResult.recordedJourney;
+  const discoveredFeatureModules = recordedJourney?.steps?.length
+    ? baseFeatureModules.map((fm) => {
+        const matchedSteps = recordedJourney.steps.filter(
+          (st) =>
+            st.routePath === fm.routePath ||
+            st.moduleName.toLowerCase() === fm.moduleName.toLowerCase()
+        );
+        return matchedSteps.length > 0 ? { ...fm, recordedSteps: matchedSteps } : fm;
+      })
+    : baseFeatureModules;
   const pagesCount = pages.length;
   const apisCount = apis.length;
   const domCount = domBindings.length;
@@ -1347,6 +1360,7 @@ export function synthesizeFullSdlcFromCrawl(
     delphiConsensusSummary,
     executionTraces,
     deconstructedArchitecture,
+    recordedJourney: crawlResult.recordedJourney || null,
   });
 
   const rawIsoSpecMarkdown = `# ISO/IEC/IEEE 29148:2018 System Requirements & Design Specification (StRS / SyRS / TSD)
@@ -1417,6 +1431,7 @@ ${tsdMarkdown}
     smtVerificationSummary,
     delphiConsensusSummary,
     knowledgeGraphSummary,
+    recordedJourney: crawlResult.recordedJourney,
   };
 }
 

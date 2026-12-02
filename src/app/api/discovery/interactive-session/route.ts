@@ -65,13 +65,16 @@ export async function POST(req: NextRequest) {
 
     if (action === 'FINISH_SESSION') {
       const res = await blindCrawlerService.finishInteractiveSession();
+      const recordedJourney = res.crawlResult?.recordedJourney || null;
       return NextResponse.json({
         success: res.success,
         crawlResult: res.crawlResult,
+        recordedJourney,
         cookies: res.cookies,
         message: res.message,
         data: {
           crawlResult: res.crawlResult,
+          recordedJourney,
           cookies: res.cookies,
         },
       });

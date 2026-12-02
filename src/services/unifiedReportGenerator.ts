@@ -854,6 +854,27 @@ ${executionTrace.stages
       columnWidths: [14, 22, 20, 36, 60, 50, 22, 34],
     });
 
+    const recordedUatRows = (cleanState?.recordedJourney || params.compiledState?.recordedJourney)?.uatEvidenceRows || [];
+    if (recordedUatRows.length > 0) {
+      sheets.push({
+        name: isId ? 'Bukti UAT Terekam' : 'UAT Evidence',
+        rows: [
+          ['Step', 'Action', 'Input (Masked)', 'Expected UI/API', 'Actual', 'Screenshot Ref', 'Timestamp', 'Verdict'],
+          ...recordedUatRows.map((row) => [
+            row.step,
+            row.action,
+            row.inputMasked,
+            row.expectedUiOrApi,
+            row.actual,
+            row.screenshotRef,
+            row.timestamp,
+            row.verdict,
+          ]),
+        ],
+        columnWidths: [24, 30, 20, 38, 34, 36, 26, 14],
+      });
+    }
+
     sheets.push({
       name: isId ? 'Kontrol Manual' : 'Manual Controls',
       rows: [
@@ -1457,6 +1478,16 @@ ${executionTrace.stages
       <h3>${isId ? 'Cuplikan Test Suite Playwright (@playwright/test .spec.ts)' : 'Playwright Test Suite Preview (@playwright/test .spec.ts)'}</h3>
       <pre style="background: #0E1015; color: #10B981; padding: 12px; border-radius: 4px; overflow-x: auto; font-family: monospace; font-size: 11px;">${esc(playwrightCode.slice(0, 3500))}...</pre>
     </div>`;
+  })() : ''}
+  ${(params.compiledState?.recordedJourney?.uatEvidenceRows?.length ?? 0) > 0 ? (() => {
+    const recRows = params.compiledState!.recordedJourney!.uatEvidenceRows;
+    return `<h2>17. ${isId ? 'Bukti Eksekusi UAT Terekam (Interactive Journey Recorder)' : 'Recorded UAT Execution Evidence (Interactive Journey Recorder)'} (${recRows.length})</h2>
+    <table>
+      <thead><tr><th>Step</th><th>Action</th><th>Input (Masked)</th><th>Expected UI/API</th><th>Actual</th><th>Screenshot Ref</th><th>Timestamp</th><th>Verdict</th></tr></thead>
+      <tbody>
+        ${recRows.map((r) => `<tr><td>${esc(r.step)}</td><td>${esc(r.action)}</td><td><code>${esc(r.inputMasked)}</code></td><td>${esc(r.expectedUiOrApi)}</td><td>${esc(r.actual)}</td><td><code>${esc(r.screenshotRef)}</code></td><td>${esc(r.timestamp)}</td><td><b>${esc(r.verdict)}</b></td></tr>`).join('')}
+      </tbody>
+    </table>`;
   })() : ''}
 </body>
 </html>`;
