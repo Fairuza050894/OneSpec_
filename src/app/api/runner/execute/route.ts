@@ -15,6 +15,7 @@ import { evaluateReleaseGate, isReplayOrMirrorProvenance } from '@/lib/releaseGa
 import { sandboxMirrorManager } from '@/services/sandbox/sandboxMirrorServer';
 import type { Provenance } from '@/types/provenance';
 import { authFlowRunner, type AuthFlowSelectors } from '@/services/testing/authFlowRunner';
+import { widgetBehaviorRunner } from '@/services/testing/widgetBehaviorRunner';
 import type {
   FunctionalTestCaseResult,
   K6MetricSummary,
@@ -534,6 +535,39 @@ export async function POST(req: NextRequest) {
       // Non-fatal if browser auth suite could not execute
     }
   }
+  // 4C. Real Functional UI Widget Verification (Table Sort, Search/Reset, Pagination, Empty Form Validation)
+  let widgetChecksExecuted = 0;
+  if (targetReachable && probeBaseUrl.startsWith('http')) {
+    try {
+      const discoveredRoutes = Array.from(
+        new Set(
+          [
+            ...rtmRows
+              .map((r) => ('pagePath' in r && typeof (r as { pagePath?: string }).pagePath === 'string' ? (r as { pagePath?: string }).pagePath : ''))
+              .filter((p): p is string => Boolean(p)),
+            '/',
+          ]
+        )
+      ).slice(0, 5);
+      const widgetReport = await widgetBehaviorRunner.runWidgetBehaviorSuite({
+        targetUrl: probeBaseUrl,
+        routes: discoveredRoutes,
+      });
+      widgetChecksExecuted = widgetReport.checks.length;
+      if (widgetReport.functionalResults.length > 0) {
+        const existingIds = new Set(functionalResults.map((r) => r.testId));
+        for (const wRes of widgetReport.functionalResults) {
+          if (!existingIds.has(wRes.testId)) {
+            functionalResults.push(wRes);
+            existingIds.add(wRes.testId);
+          }
+        }
+        newlyDiscoveredBugs.push(...widgetReport.newlyDiscoveredBugs);
+      }
+    } catch {
+      // Non-fatal if widget verifier could not execute
+    }
+  }
   // 5. Real Load Probe Execution: Check for k6 binary on system first (Supply-Chain Verified)
   let k6Binary: string | null = null;
   const possibleK6Paths = ['/opt/homebrew/bin/k6', '/usr/local/bin/k6', '/usr/bin/k6'];
@@ -884,6 +918,7 @@ export async function POST(req: NextRequest) {
     apiChains,
     newlyDiscoveredBugs,
     playwrightExecutedCount: browserVerdicts.size,
+    widgetChecksExecuted,
     authFlowDetected,
     authLoginUrl,
     owaspDastSummary,

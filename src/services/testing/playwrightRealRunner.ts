@@ -19,6 +19,7 @@ import path from 'node:path';
 import { execFile } from 'node:child_process';
 import type { SystemIR, EvidenceProvenance } from '@/types/systemIr';
 import { sanitizeRuntimeErrorMessage } from '../crawler/browserLauncher';
+import { widgetBehaviorRunner, type WidgetBehaviorSuiteReport } from './widgetBehaviorRunner';
 
 export interface PlaywrightParsedRtmResult {
   testId: string;
@@ -43,6 +44,7 @@ export interface PlaywrightExecutionReport {
   skippedTests: number;
   totalDurationMs: number;
   rtmResults: PlaywrightParsedRtmResult[];
+  widgetBehaviorReport?: WidgetBehaviorSuiteReport;
   rawJsonOutput?: Record<string, unknown>;
   errorMessage?: string;
   executedAt: string;
@@ -53,6 +55,7 @@ export interface PlaywrightRunnerOptions {
   systemIr?: SystemIR;
   specCodeOverride?: string;
   dryRun?: boolean;
+  verifyWidgets?: boolean;
   timeoutMs?: number;
   tempDir?: string;
   execCommandFn?: (
@@ -488,6 +491,27 @@ export class PlaywrightRealRunner {
 
       if (parsedJson) {
         const rtmResults = parsePlaywrightJsonOutput(parsedJson);
+        let widgetBehaviorReport: WidgetBehaviorSuiteReport | undefined;
+        if (options.verifyWidgets && options.targetUrl) {
+          const widgetRoutes = (options.systemIr?.modules || []).map((m) => m.routePath).filter(Boolean);
+          widgetBehaviorReport = await widgetBehaviorRunner.runWidgetBehaviorSuite({
+            targetUrl: options.targetUrl,
+            routes: widgetRoutes.length > 0 ? widgetRoutes : ['/'],
+            timeoutMs,
+          });
+          for (const chk of widgetBehaviorReport.checks) {
+            if (chk.verdict === 'NOT_RUN') continue;
+            rtmResults.push({
+              testId: chk.checkId,
+              testTitle: chk.title,
+              verdict: chk.verdict,
+              durationMs: chk.durationMs,
+              provenance: 'EMPIRICAL_PLAYWRIGHT',
+              errorStack: chk.errorReason,
+              targetPath: chk.routePath,
+            });
+          }
+        }
         const passedTests = rtmResults.filter((r) => r.verdict === 'PASSED').length;
         const failedTests = rtmResults.filter((r) => r.verdict === 'FAILED').length;
         const skippedTests = rtmResults.filter((r) => r.verdict === 'SKIPPED').length;
@@ -503,6 +527,7 @@ export class PlaywrightRealRunner {
           skippedTests,
           totalDurationMs,
           rtmResults,
+          widgetBehaviorReport,
           rawJsonOutput: parsedJson,
           errorMessage: exitCode !== 0 && failedTests > 0 ? `Playwright reported ${failedTests} failed test(s).` : undefined,
           executedAt,
