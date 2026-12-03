@@ -28,8 +28,56 @@ export class AutomationBundleExportService {
   public generatePlaywrightSpecTs(state: CompiledSdlcState): string {
     const appName = state.appName || 'Enterprise Application';
     const baseUrl = (state.targetUrl || 'http://localhost:3000').replace(/\/$/, '');
-    const modules = state.discoveredFeatureModules || [];
     const rtmRows = state.rtmRows || [];
+    const featureModMap = new Map<string, NonNullable<typeof state.discoveredFeatureModules>[number]>();
+    for (const fm of state.discoveredFeatureModules || []) {
+      const key = `${(fm.moduleName || fm.routePath || '').toLowerCase()}::${fm.routePath || '/'}`;
+      if (!featureModMap.has(key)) featureModMap.set(key, fm);
+    }
+    for (const dm of state.discoveredModules || []) {
+      const key = `${(dm.moduleName || dm.pagePath || '').toLowerCase()}::${dm.pagePath || '/'}`;
+      if (!featureModMap.has(key)) {
+        featureModMap.set(key, {
+          moduleId: `MOD-${String(featureModMap.size + 1).padStart(2, '0')}`,
+          moduleName: dm.moduleName || dm.pagePath || 'Core',
+          routePath: dm.pagePath || '/',
+          fullUrl: `${baseUrl}${dm.pagePath?.startsWith('/') ? dm.pagePath : `/${dm.pagePath || ''}`}`,
+          pageHeading: dm.moduleName || 'Core',
+          interactiveButtons: dm.buttons || [],
+          inputFields: [],
+          searchFilterSelectors: [],
+          toolbarButtons: [],
+          tableColumns: [],
+          formsAndModals: [],
+          subTabs: [],
+          triggeredApis: [],
+          observedAnomalies: [],
+        } as unknown as NonNullable<typeof state.discoveredFeatureModules>[number]);
+      }
+    }
+    for (const row of rtmRows) {
+      if (!row.moduleName) continue;
+      const key = `${row.moduleName.toLowerCase()}::${row.pagePath || '/'}`;
+      if (!featureModMap.has(key)) {
+        featureModMap.set(key, {
+          moduleId: row.moduleId || `MOD-${String(featureModMap.size + 1).padStart(2, '0')}`,
+          moduleName: row.moduleName,
+          routePath: row.pagePath || '/',
+          fullUrl: `${baseUrl}${(row.pagePath || '/').startsWith('/') ? row.pagePath || '/' : `/${row.pagePath}`}`,
+          pageHeading: row.moduleName,
+          interactiveButtons: [],
+          inputFields: [],
+          searchFilterSelectors: [],
+          toolbarButtons: [],
+          tableColumns: [],
+          formsAndModals: [],
+          subTabs: [],
+          triggeredApis: [],
+          observedAnomalies: [],
+        } as unknown as NonNullable<typeof state.discoveredFeatureModules>[number]);
+      }
+    }
+    const modules = Array.from(featureModMap.values());
     const rbac = rbacDifferentialMatrixService.buildDifferentialMatrix(state);
     const ctx1 = rbac.detectedLoginContexts[0] || 'Pancaran';
     const ctx2 = rbac.detectedLoginContexts[1] || 'Eksternal';

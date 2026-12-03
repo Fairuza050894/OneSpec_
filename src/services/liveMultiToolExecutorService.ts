@@ -170,6 +170,7 @@ export interface Engine5GuardrailsReport {
 }
 
 export interface InAppLiveQaExecutionReport {
+  projectId?: string;
   summary: {
     executedAt: string;
     durationMs: number;
@@ -258,6 +259,7 @@ export class LiveMultiToolExecutorService {
     const overallPassRatePercent = Math.round((enginesPassed / 5) * 100);
 
     const report: InAppLiveQaExecutionReport = {
+      projectId: projectId || undefined,
       summary: {
         executedAt: new Date().toISOString(),
         durationMs,
@@ -1141,8 +1143,12 @@ export class LiveMultiToolExecutorService {
   /**
    * Executes a live empirical probe for any of the 16 enterprise tools against the active project state.
    */
-  public executeToolProbe(toolId: string, state: CompiledSdlcState): ToolProbeResult {
-    return toolProbeService.executeToolProbe(toolId, state);
+  public executeToolProbe(
+    toolId: string,
+    state: CompiledSdlcState,
+    locale: 'id' | 'en' = 'id'
+  ): ToolProbeResult {
+    return toolProbeService.executeToolProbe(toolId, state, locale);
   }
 }
 

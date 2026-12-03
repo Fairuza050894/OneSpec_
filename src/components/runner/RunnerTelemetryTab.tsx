@@ -212,6 +212,7 @@ export interface RunnerTelemetryTabProps {
   regressionDiff?: RegressionDiffReport | null;
   selectedTestId?: string;
   onSelectTestId?: (testId: string) => void;
+  hasCompletedRun?: boolean;
 }
 
 export function RunnerTelemetryTab({
@@ -253,6 +254,7 @@ export function RunnerTelemetryTab({
   regressionDiff,
   selectedTestId,
   onSelectTestId,
+  hasCompletedRun = false,
 }: RunnerTelemetryTabProps) {
   const { locale, copy } = useStudioLocale();
   const activeCopy = locale === 'id' ? copy : isId ? ID_COPY : copy;
@@ -345,7 +347,7 @@ export function RunnerTelemetryTab({
   // Assertions Table Filter & Search State
   const [testFilter, setTestFilter] = useState<'ALL' | 'PASSED' | 'NOT_RUN' | 'BOTTLENECK' | 'FAILED'>('ALL');
   const [testSearch, setTestSearch] = useState<string>('');
-  const [expandedTestId, setExpandedTestId] = useState<string | null>(null);
+  const [expandedTestId, setExpandedTestId] = useState<string | null>(() => functionalResults[0]?.testId ?? null);
 
   // ReactFlow Nodes & Edges Setup
   const initialNodes: Node[] = useMemo(() => {
@@ -603,79 +605,108 @@ export function RunnerTelemetryTab({
         </div>
       </div>
 
-      {/* Sequential Multi-Engine Live Telemetry Grid (strictly Measured<T> — zero fake demo numbers) */}
+      {/* Sequential Multi-Engine Live Telemetry Grid (strictly Measured<T> — 1:1 synced with X/4 Engines Tested) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 shrink-0">
         {/* Engine 01 */}
-        <div className="bg-[#101217] border border-white/[0.07] rounded-lg p-2.5 flex flex-col gap-1.5">
-          <div className="flex items-center justify-between border-b border-white/[0.07] pb-1.5">
-            <span className="text-xs font-semibold text-zinc-100 flex items-center gap-1.5 whitespace-nowrap">
-              <Smartphone className="w-3.5 h-3.5 text-sky-400 shrink-0" />
-              <span>Viewport &amp; Touch</span>
-            </span>
-            <EvidenceChip provenance={e1?.desktop ? 'MEASURED_PLAYWRIGHT' : 'NOT_RUN'} />
-          </div>
-          <div className="space-y-1">
-            <div className="flex items-center justify-between gap-2 text-xs leading-5">
-              <span className="text-zinc-400 whitespace-nowrap">{activeCopy.step07.viewportDesktop}</span>
-              <span className="text-zinc-200 font-mono tabular-nums whitespace-nowrap text-right">
-                {e1?.desktop ? `${e1.desktop.avgDomContentLoadedMs}ms · ${e1.desktop.consoleErrorsCount} Err` : '—'}
-              </span>
+        {(() => {
+          const e1Live = Boolean((hasCompletedRun || effectiveExecutedCount > 0) && e1?.status === 'VERIFIED_LIVE_BROWSER');
+          const e1PreRun = Boolean(!e1Live && e1?.desktop);
+          return (
+            <div className="bg-[#101217] border border-white/[0.07] rounded-lg p-2.5 flex flex-col gap-1.5">
+              <div className="flex items-center justify-between border-b border-white/[0.07] pb-1.5 gap-1">
+                <span className="text-xs font-semibold text-zinc-100 flex items-center gap-1.5 whitespace-nowrap">
+                  <Smartphone className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+                  <span>Viewport &amp; Touch</span>
+                </span>
+                {e1Live ? (
+                  <EvidenceChip provenance="MEASURED_PLAYWRIGHT" locale={effectiveLocale} />
+                ) : e1PreRun ? (
+                  <span className="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-sans border tracking-wide font-semibold select-none whitespace-nowrap shrink-0 text-amber-300 bg-amber-950/60 border-amber-800/60">
+                    {activeCopy.step07.preRunDiscoveryLabel}
+                  </span>
+                ) : (
+                  <EvidenceChip provenance="NOT_RUN" locale={effectiveLocale} />
+                )}
+              </div>
+              <div className="space-y-1">
+                <div className="flex items-center justify-between gap-2 text-xs leading-5">
+                  <span className="text-zinc-400 whitespace-nowrap">{activeCopy.step07.viewportDesktop}</span>
+                  <span className="text-zinc-200 font-mono tabular-nums whitespace-nowrap text-right">
+                    {e1Live && e1?.desktop
+                      ? `${e1.desktop.avgDomContentLoadedMs}ms · ${e1.desktop.consoleErrorsCount} Err`
+                      : '—'}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2 text-xs leading-5">
+                  <span className="text-zinc-400 whitespace-nowrap">{activeCopy.step07.viewportTablet}</span>
+                  <span className={`font-mono tabular-nums whitespace-nowrap text-right ${e1Live ? 'text-emerald-400' : 'text-zinc-500'}`}>
+                    {e1Live ? (isId ? 'Lulus' : 'Pass') : '—'}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2 text-xs leading-5">
+                  <span className="text-zinc-400 whitespace-nowrap">{activeCopy.step07.viewportMobile}</span>
+                  <span className={`font-mono tabular-nums whitespace-nowrap text-right ${
+                    e1Live && e1?.mobile ? (e1.mobile.horizontalOverflowDetected ? 'text-amber-400' : 'text-emerald-400') : 'text-zinc-500'
+                  }`}>
+                    {e1Live && e1?.mobile
+                      ? e1.mobile.horizontalOverflowDetected
+                        ? 'Overflow'
+                        : isId ? 'Lulus' : 'Pass'
+                      : '—'}
+                  </span>
+                </div>
+              </div>
             </div>
-            <div className="flex items-center justify-between gap-2 text-xs leading-5">
-              <span className="text-zinc-400 whitespace-nowrap">{activeCopy.step07.viewportTablet}</span>
-              <span className={`font-mono tabular-nums whitespace-nowrap text-right ${e1?.status === 'VERIFIED_LIVE_BROWSER' ? 'text-emerald-400' : 'text-zinc-500'}`}>
-                {e1?.status === 'VERIFIED_LIVE_BROWSER' ? (isId ? 'Lulus' : 'Pass') : '—'}
-              </span>
-            </div>
-            <div className="flex items-center justify-between gap-2 text-xs leading-5">
-              <span className="text-zinc-400 whitespace-nowrap">{activeCopy.step07.viewportMobile}</span>
-              <span className={`font-mono tabular-nums whitespace-nowrap text-right ${
-                e1?.mobile ? (e1.mobile.horizontalOverflowDetected ? 'text-amber-400' : 'text-emerald-400') : 'text-zinc-500'
-              }`}>
-                {e1?.mobile
-                  ? e1.mobile.horizontalOverflowDetected
-                    ? 'Overflow'
-                    : isId ? 'Lulus' : 'Pass'
-                  : '—'}
-              </span>
-            </div>
-          </div>
-        </div>
+          );
+        })()}
 
         {/* Engine 02 */}
-        <div className="bg-[#101217] border border-white/[0.07] rounded-lg p-2.5 flex flex-col gap-1.5">
-          <div className="flex items-center justify-between border-b border-white/[0.07] pb-1.5">
-            <span className="text-xs font-semibold text-zinc-100 flex items-center gap-1.5 whitespace-nowrap">
-              <Cpu className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-              <span>API &amp; BVA Probes</span>
-            </span>
-            <EvidenceChip provenance={e2 ? 'MEASURED_HTTP_PROBE' : 'NOT_RUN'} />
-          </div>
-          <div className="space-y-1">
-            <div className="flex items-center justify-between gap-2 text-xs leading-5">
-              <span className="text-zinc-400 whitespace-nowrap">{isId ? 'Endpoint' : 'Endpoints'}</span>
-              <span className="text-zinc-200 font-mono tabular-nums whitespace-nowrap text-right">
-                {e2
-                  ? `${e2.positiveContractPassCount}/${e2.totalEndpointsTested} (${e2.avgLatencyMs}ms)`
-                  : epCount > 0
-                  ? `${epCount} terdeteksi`
-                  : '—'}
-              </span>
+        {(() => {
+          const e2Live = Boolean((hasCompletedRun || effectiveExecutedCount > 0) && e2 && e2.totalEndpointsTested > 0);
+          return (
+            <div className="bg-[#101217] border border-white/[0.07] rounded-lg p-2.5 flex flex-col gap-1.5">
+              <div className="flex items-center justify-between border-b border-white/[0.07] pb-1.5 gap-1">
+                <span className="text-xs font-semibold text-zinc-100 flex items-center gap-1.5 whitespace-nowrap">
+                  <Cpu className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                  <span>API &amp; BVA Probes</span>
+                </span>
+                {e2Live ? (
+                  <EvidenceChip provenance="MEASURED_HTTP_PROBE" locale={effectiveLocale} />
+                ) : epCount > 0 && !e2Live && e2 ? (
+                  <span className="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-sans border tracking-wide font-semibold select-none whitespace-nowrap shrink-0 text-amber-300 bg-amber-950/60 border-amber-800/60">
+                    {activeCopy.step07.preRunDiscoveryLabel}
+                  </span>
+                ) : (
+                  <EvidenceChip provenance="NOT_RUN" locale={effectiveLocale} />
+                )}
+              </div>
+              <div className="space-y-1">
+                <div className="flex items-center justify-between gap-2 text-xs leading-5">
+                  <span className="text-zinc-400 whitespace-nowrap">{isId ? 'Endpoint' : 'Endpoints'}</span>
+                  <span className="text-zinc-200 font-mono tabular-nums whitespace-nowrap text-right">
+                    {e2Live && e2
+                      ? `${e2.positiveContractPassCount}/${e2.totalEndpointsTested} (${e2.avgLatencyMs}ms)`
+                      : epCount > 0
+                      ? `${epCount} ${isId ? 'terdeteksi' : 'detected'}`
+                      : '—'}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2 text-xs leading-5">
+                  <span className="text-zinc-400 whitespace-nowrap">3-Point BVA</span>
+                  <span className={`font-mono tabular-nums whitespace-nowrap text-right ${e2Live ? 'text-emerald-400' : 'text-zinc-500'}`}>
+                    {e2Live && e2 ? `${e2.bvaProbesPassCount} Probes` : '—'}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2 text-xs leading-5">
+                  <span className="text-zinc-400 whitespace-nowrap">Auth Gate</span>
+                  <span className={`font-mono tabular-nums whitespace-nowrap text-right ${e2Live ? 'text-indigo-400' : 'text-zinc-500'}`}>
+                    {e2Live && e2 ? `${e2.unauthenticatedGatePassCount} Routes` : '—'}
+                  </span>
+                </div>
+              </div>
             </div>
-            <div className="flex items-center justify-between gap-2 text-xs leading-5">
-              <span className="text-zinc-400 whitespace-nowrap">3-Point BVA</span>
-              <span className={`font-mono tabular-nums whitespace-nowrap text-right ${e2 ? 'text-emerald-400' : 'text-zinc-500'}`}>
-                {e2 ? `${e2.bvaProbesPassCount} Probes` : '—'}
-              </span>
-            </div>
-            <div className="flex items-center justify-between gap-2 text-xs leading-5">
-              <span className="text-zinc-400 whitespace-nowrap">Auth Gate</span>
-              <span className={`font-mono tabular-nums whitespace-nowrap text-right ${e2 ? 'text-indigo-400' : 'text-zinc-500'}`}>
-                {e2 ? `${e2.unauthenticatedGatePassCount} Routes` : '—'}
-              </span>
-            </div>
-          </div>
-        </div>
+          );
+        })()}
 
         {/* Engine 03 */}
         <div
@@ -786,7 +817,11 @@ export function RunnerTelemetryTab({
                     >
                       {g5.zeroDataLeakage.unmaskedSecretsFound === 0
                         ? activeCopy.step07.leaksFoundZero
-                        : `${g5.zeroDataLeakage.unmaskedSecretsFound} ${activeCopy.step07.leaksFoundCount}`}
+                        : `${g5.zeroDataLeakage.unmaskedSecretsFound} ${
+                            g5.zeroDataLeakage.unmaskedSecretsFound === 1
+                              ? activeCopy.step07.leakFoundSingular
+                              : activeCopy.step07.leakFoundPlural
+                          }`}
                     </span>
                     <EvidenceChip provenance="STATIC_ANALYSIS" locale={effectiveLocale} />
                   </>
@@ -1008,13 +1043,13 @@ export function RunnerTelemetryTab({
           className="lg:col-span-5 border border-white/[0.07] bg-[#101217] rounded-lg overflow-hidden flex flex-col min-h-[380px]"
         >
           {/* Header with View Mode Switcher */}
-          <div className="p-2 bg-[#161922] border-b border-[#22262E] flex items-center justify-between gap-2 text-xs text-[#8B9BB4] shrink-0">
-            <div className="flex items-center gap-2 min-w-0">
+          <div className="p-2 bg-[#161922] border-b border-[#22262E] flex flex-wrap items-center justify-between gap-2 text-xs text-[#8B9BB4] shrink-0">
+            <div className="flex items-center flex-wrap gap-1.5 min-w-0">
               <Activity className="h-3.5 w-3.5 text-[#38BDF8] shrink-0" />
-              <span className="font-bold text-[#EDEDED] truncate">
+              <span className="font-bold text-[#EDEDED] whitespace-nowrap">
                 {activeCopy.step07.empiricalInspectorTitle}
               </span>
-              <span className="px-1.5 py-0.2 rounded bg-blue-950/80 text-blue-300 font-bold font-mono shrink-0">
+              <span className="px-1.5 py-0.2 rounded bg-blue-950/80 text-blue-300 font-bold font-mono whitespace-nowrap shrink-0">
                 {selectedTestCase ? selectedTestCase.testId : activeTrace ? activeTrace.testId : '—'}
               </span>
               {selectedTestCase && (
@@ -1041,7 +1076,7 @@ export function RunnerTelemetryTab({
               <button
                 type="button"
                 onClick={() => setPipelineViewMode('CARDS')}
-                className={`px-2 py-0.5 rounded-[2px] font-bold cursor-pointer transition-colors ${
+                className={`px-2 py-0.5 rounded-[2px] font-bold cursor-pointer transition-colors whitespace-nowrap ${
                   pipelineViewMode === 'CARDS' ? 'bg-blue-600 text-white' : 'text-[#8B9BB4] hover:text-[#EDEDED]'
                 }`}
               >
@@ -1050,7 +1085,7 @@ export function RunnerTelemetryTab({
               <button
                 type="button"
                 onClick={() => setPipelineViewMode('CANVAS')}
-                className={`px-2 py-0.5 rounded-[2px] font-bold cursor-pointer transition-colors ${
+                className={`px-2 py-0.5 rounded-[2px] font-bold cursor-pointer transition-colors whitespace-nowrap ${
                   pipelineViewMode === 'CANVAS' ? 'bg-blue-600 text-white' : 'text-[#8B9BB4] hover:text-[#EDEDED]'
                 }`}
               >
@@ -1064,12 +1099,21 @@ export function RunnerTelemetryTab({
             <div className="flex-1 p-2.5 overflow-y-auto space-y-2.5">
               {(() => {
                 const ev = selectedTestCase?.executionEvidence;
+                const empiricalSteps =
+                  ev?.steps && ev.steps.length > 0
+                    ? ev.steps
+                    : selectedTestCase?.evidence?.steps && selectedTestCase.evidence.steps.length > 0
+                    ? selectedTestCase.evidence.steps
+                    : [];
                 const shotUrl = (ev?.screenshotUrl || selectedTestCase?.evidence?.screenshotDataUrl || '').trim();
                 const hasEmpiricalTestData = Boolean(
                   selectedTestCase &&
-                    (selectedTestCase.verdict !== 'NOT_RUN' ||
-                      (ev?.steps && ev.steps.length > 0) ||
-                      ev?.httpProbe)
+                    selectedTestCase.verdict !== 'NOT_RUN' &&
+                    (empiricalSteps.length > 0 ||
+                      Boolean(ev?.httpProbe) ||
+                      Boolean(shotUrl) ||
+                      selectedTestCase.durationMs !== null ||
+                      selectedTestCase.httpStatus !== null)
                 );
 
                 if (functionalResults.length === 0 && realStages.length === 0) {
@@ -1147,34 +1191,20 @@ export function RunnerTelemetryTab({
                           </div>
                         </div>
 
-                        {/* Executed Empirical Steps */}
-                        {((ev?.steps && ev.steps.length > 0) || selectedTestCase.steps.length > 0) && (
+                        {/* Executed Empirical Steps (Rendered strictly from empirical steps evidence; zero fallback templates) */}
+                        {empiricalSteps.length > 0 && (
                           <div className="space-y-1">
-                            {(ev?.steps && ev.steps.length > 0
-                              ? ev.steps.map((s, idx) => ({
-                                  key: `${selectedTestCase.testId}-ev-${idx}`,
-                                  label: s.label || s.action || `Step ${idx + 1}`,
-                                  locator: s.locator,
-                                  expected: s.expected,
-                                  actual: s.actual || s.detail || '—',
-                                  status: s.status,
-                                  durationMs: s.durationMs,
-                                }))
-                              : selectedTestCase.steps.map((s) => ({
-                                  key: `${selectedTestCase.testId}-st-${s.stepNumber}`,
-                                  label: s.action,
-                                  locator: undefined,
-                                  expected: s.expected,
-                                  actual: s.actual,
-                                  status:
-                                    s.status === 'PASSED'
-                                      ? ('PASS' as const)
-                                      : s.status === 'FAILED'
-                                      ? ('FAIL' as const)
-                                      : ('NOT_RUN' as const),
-                                  durationMs: null as number | null,
-                                }))
-                            ).map((stepItem, idx) => (
+                            {empiricalSteps
+                              .map((s, idx) => ({
+                                key: `${selectedTestCase.testId}-ev-${idx}`,
+                                label: s.label || s.action || `Step ${idx + 1}`,
+                                locator: s.locator,
+                                expected: s.expected,
+                                actual: s.actual || s.detail || '—',
+                                status: s.status,
+                                durationMs: s.durationMs,
+                              }))
+                              .map((stepItem, idx) => (
                               <div
                                 key={stepItem.key}
                                 className="p-2 bg-[#121620] border border-[#22293C] rounded-[3px] text-xs space-y-1"
@@ -1266,8 +1296,8 @@ export function RunnerTelemetryTab({
                       </div>
                     )}
 
-                    {/* Strictly Measured Runtime Stages (e.g. Real DB Explain Plans & Slow Queries) */}
-                    {realStages.length > 0 && (
+                    {/* Strictly Measured Runtime Stages (e.g. Real DB Explain Plans — never shown beneath a NOT_RUN test) */}
+                    {(!selectedTestCase || hasEmpiricalTestData) && realStages.length > 0 && (
                       <div className="space-y-2 pt-1">
                         {realStages.map((stg) => {
                           const isBottleneck = stg.status === 'BOTTLENECK';

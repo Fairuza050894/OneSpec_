@@ -1168,6 +1168,7 @@ export interface FunctionalTestCaseEvidence {
   messageExcerpt?: string;
   finalUrl?: string;
   attemptsMade?: number;
+  steps?: ExecutionRunStepEvidence[];
 }
 
 export interface ExecutionRunStepEvidence {

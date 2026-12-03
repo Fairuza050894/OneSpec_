@@ -333,11 +333,19 @@ test.describe('OneSpec SDLC Studio — E2E Enterprise Quality & Accessibility Ga
     const inspector = page.locator('[data-testid="empirical-evidence-inspector"]');
     await expect(inspector).toBeVisible({ timeout: 10000 });
 
+    // Assert POM tab exists in Generated Scripts and Export Only is shown in Integrations tab
+    await page.locator('[data-testid="runner-tab-tab_3_scripts"]').click();
+    await expect(page.locator('[data-testid="scripts-tab-pom"]')).toBeVisible({ timeout: 10000 });
+    await page.locator('[data-testid="runner-tab-tab_4_ecosystem"]').click();
+    await expect(page.locator('[data-testid="tool-export-only-cypress"]')).toBeVisible({ timeout: 10000 });
+    await page.locator('[data-testid="runner-tab-tab_1_live_stream"]').click();
+
     // Assert zero mock trace payloads or static morluto/rea leakage in Step 07 view
     const step7Text = await page.evaluate(() => document.body.innerText);
     expect(step7Text).not.toContain('handler.ts:88');
     expect(step7Text).not.toContain('50 requests in flight');
     expect(step7Text).not.toContain('Transaction isolation evaluated');
+    expect(step7Text).not.toContain('DOM Event: submit dispatched');
     expect(step7Text.toLowerCase()).not.toContain('morluto/rea');
 
     // Check WCAG 2.2 AA accessibility on Step 04/07 flow

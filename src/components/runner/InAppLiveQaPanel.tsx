@@ -241,7 +241,7 @@ export function InAppLiveQaPanel({
                 <span className="text-xs text-[#64748B] font-semibold">5. LOG CLUSTER</span>
                 <div className="my-0.5">
                   <span className="text-[13px] font-bold text-[#EC4899]">
-                    {caps?.lgLogCluster?.clusters?.length || 4}
+                    {caps?.lgLogCluster?.clusters?.length ?? 0}
                   </span>
                   <span className="text-xs text-[#94A3B8] ml-1">Clusters</span>
                 </div>
@@ -255,11 +255,13 @@ export function InAppLiveQaPanel({
                 <span className="text-xs text-[#64748B] font-semibold">6. FLAKY DETECT</span>
                 <div className="my-0.5">
                   <span className="text-[13px] font-bold text-[#06B6D4]">
-                    {100 - (caps?.flFlakyDetect?.suiteFlakinessRiskPercent || 2)}/100
+                    {caps?.flFlakyDetect?.suiteFlakinessRiskPercent != null
+                      ? `${100 - caps.flFlakyDetect.suiteFlakinessRiskPercent}/100`
+                      : '—'}
                   </span>
                 </div>
                 <span className="text-xs text-[#64748B] truncate">
-                  {caps?.flFlakyDetect?.flakinessRating || 'STABLE_LOW_RISK'}
+                  {caps?.flFlakyDetect?.flakinessRating || 'NOT_RUN'}
                 </span>
               </div>
 

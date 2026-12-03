@@ -138,6 +138,7 @@ test('V3-18: Injecting any forbidden pattern causes scanner to FAIL (regression 
         "export const traceA = '50 requests in flight';",
         "export const traceB = 'Transaction isolation evaluated';",
         "export const traceC = 'src/services/handler.ts:88';",
+        "export const traceD = 'DOM Event: submit dispatched';",
       ].join('\n')
     );
 

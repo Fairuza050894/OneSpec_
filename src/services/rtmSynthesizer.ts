@@ -100,8 +100,21 @@ export interface SynthesizeTestCasesContext {
 }
 
 const SCENARIO_TEXT_REPLACEMENTS: Array<[RegExp, string, string]> = [
-  [/Verifikasi muat halaman, struktur kartu\/tabel, dan data aktual/gi, 'Verifikasi muat halaman, struktur kartu/tabel, dan data aktual', 'Verify initial page load, card/table layout, and live data for'],
+  [/Validasi pemilihan opsi otorisasi login/gi, 'Validasi pemilihan opsi otorisasi login', 'Validate login authorization dropdown selection'],
+  [/& redirect sesuai hak akses/gi, '& redirect sesuai hak akses', '& role-scoped redirect'],
+  [/Penolakan login saat dropdown otorisasi/gi, 'Penolakan login saat dropdown otorisasi', 'Reject sign-in when authorization dropdown'],
+  [/dikosongkan atau tidak sesuai hak akses akun/gi, 'dikosongkan atau tidak sesuai hak akses akun', 'is unselected or unauthorized for account'],
+  [/(?:Memastikan|Ensure)\s+pemilihan nilai valid pada dropdown otorisasi login/gi, 'Memastikan pemilihan nilai valid pada dropdown otorisasi login', 'Ensure selecting a valid login authorization dropdown value'],
+  [/menerbitkan token sesi sesuai cakupan role\/tenant\/cabang\.?/gi, 'menerbitkan token sesi sesuai cakupan role/tenant/cabang.', 'issues a session token scoped to the authorized role/tenant/branch.'],
+  [/(?:Memastikan|Ensure)\s+sistem menolak autentikasi \(HTTP 403\/422\) apabila pengguna tidak memilih dropdown/gi, 'Memastikan sistem menolak autentikasi (HTTP 403/422) apabila pengguna tidak memilih dropdown', 'Ensure authentication is rejected (HTTP 403/422) when the user omits dropdown selection'],
+  [/atau memilih unit yang tidak terdaftar pada akunnya\.?/gi, 'atau memilih unit yang tidak terdaftar pada akunnya.', 'or selects a unit/branch not assigned to their account.'],
+  [/Guard validasi konteks dropdown otorisasi/gi, 'Guard validasi konteks dropdown otorisasi', 'Authorization dropdown context validation guard'],
+  [/\baktif\./gi, 'aktif.', 'active.'],
+  [/Pembatasan percobaan login berulang \(proteksi brute-force & credential stuffing\)/gi, 'Pembatasan percobaan login berulang (proteksi brute-force & credential stuffing)', 'Repeated login attempt throttling (brute-force & credential stuffing protection)'],
+  [/Penolakan pengosongan kolom Username atau Password wajib/gi, 'Penolakan pengosongan kolom Username atau Password wajib', 'Reject empty mandatory Username or Password submission'],
+  [/Penolakan kredensial tidak valid tanpa kebocoran status akun/gi, 'Penolakan kredensial tidak valid tanpa kebocoran status akun', 'Reject invalid credentials without leaking account existence'],
   [/Verifikasi kelengkapan form autentikasi dan kontrol masuk/gi, 'Verifikasi kelengkapan form autentikasi dan kontrol masuk', 'Verify authentication form completeness and sign-in controls for'],
+  [/Verifikasi muat halaman, struktur kartu\/tabel, dan data aktual/gi, 'Verifikasi muat halaman, struktur kartu/tabel, dan data aktual', 'Verify initial page load, card/table layout, and live data for'],
   [/Autentikasi berhasil dengan kredensial sah & penerbitan token sesi\/cookie/gi, 'Autentikasi berhasil dengan kredensial sah & penerbitan token sesi/cookie', 'Successful sign-in with valid credentials & session token/cookie issuance'],
   [/Penolakan kredensial tidak valid tanpa kebocoran status akun/gi, 'Penolakan kredensial tidak valid tanpa kebocoran status akun', 'Reject invalid credentials without account enumeration leak'],
   [/Penolakan pengosongan kolom Username atau Password wajib/gi, 'Penolakan pengosongan kolom Username atau Password wajib', 'Reject empty mandatory Username or Password fields'],

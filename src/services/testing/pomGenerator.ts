@@ -334,3 +334,181 @@ export function generatePlaywrightPomFromJourney(
     combinedRunnableSpec,
   };
 }
+
+export interface GeneratedPomFileEntry {
+  fileName: string;
+  filePath: string;
+  moduleName: string;
+  className: string;
+  routePath: string;
+  source: 'RECORDED_JOURNEY' | 'DISCOVERED_MODULE';
+  code: string;
+}
+
+/**
+ * Generates typed Playwright Page Object Model (.page.ts) files across all discovered
+ * modules (plus any recorded interactive journeys) for display & export in Step 07.
+ */
+export function generatePomFilesFromCompiledState(state?: {
+  appName?: string;
+  targetUrl?: string;
+  recordedJourneys?: RecordedJourney[];
+  discoveredFeatureModules?: Array<{
+    moduleId?: string;
+    moduleName: string;
+    routePath: string;
+    interactiveButtons?: string[];
+    inputFields?: string[];
+    searchFilterSelectors?: string[];
+    tableColumns?: string[];
+    screenControlsCatalog?: Array<{ controlName?: string; cssSelector?: string }>;
+  }>;
+  discoveredModules?: Array<{ moduleName: string; pagePath: string }>;
+  rtmRows?: Array<{
+    moduleId?: string;
+    moduleName?: string;
+    pagePath?: string;
+    selfHealingLocatorChain?: string[];
+  }>;
+}): GeneratedPomFileEntry[] {
+  const results: GeneratedPomFileEntry[] = [];
+  const seenPaths = new Set<string>();
+  const baseUrl = (state?.targetUrl || 'http://127.0.0.1:3000').replace(/\/$/, '');
+
+  // 1. Prioritize recorded journeys first (highest empirical locator fidelity)
+  for (const journey of state?.recordedJourneys || []) {
+    const pom = generatePlaywrightPomFromJourney(journey);
+    if (seenPaths.has(pom.pageObjectPath)) continue;
+    seenPaths.add(pom.pageObjectPath);
+    results.push({
+      fileName: pom.pageObjectPath.replace(/^pages\//, ''),
+      filePath: pom.pageObjectPath,
+      moduleName: journey.moduleName || journey.title,
+      className: pom.className,
+      routePath: journey.startUrl || '/',
+      source: 'RECORDED_JOURNEY',
+      code: pom.pageObjectCode,
+    });
+  }
+
+  // 2. Merge all discovered feature modules, crawler modules, and RTM module entries
+  const mergedModules: Array<{
+    moduleName: string;
+    routePath: string;
+    selectors: Array<{ prop: string; selector: string }>;
+  }> = [];
+  const seenModKey = new Set<string>();
+
+  for (const mod of state?.discoveredFeatureModules || []) {
+    const route = mod.routePath || '/';
+    const key = `${mod.moduleName.toLowerCase()}::${route}`;
+    if (seenModKey.has(key)) continue;
+    seenModKey.add(key);
+
+    const selectors: Array<{ prop: string; selector: string }> = [];
+    const usedProps = new Set<string>();
+    const addSel = (rawName: string, selector: string) => {
+      let prop = toCamelCase(rawName, `element${selectors.length + 1}`);
+      if (usedProps.has(prop)) prop = `${prop}_${selectors.length + 1}`;
+      usedProps.add(prop);
+      selectors.push({ prop, selector });
+    };
+
+    (Array.isArray(mod.searchFilterSelectors) ? mod.searchFilterSelectors : []).slice(0, 4).forEach((sel, idx) => {
+      if (typeof sel === 'string') addSel(`searchFilter${idx + 1}`, sel);
+    });
+    (Array.isArray(mod.screenControlsCatalog) ? mod.screenControlsCatalog : []).slice(0, 8).forEach((ctrl, idx) => {
+      if (ctrl?.cssSelector) {
+        addSel(ctrl.controlName || `control${idx + 1}`, ctrl.cssSelector);
+      }
+    });
+    (Array.isArray(mod.interactiveButtons) ? mod.interactiveButtons : []).slice(0, 6).forEach((btnText) => {
+      if (typeof btnText === 'string' && btnText.trim().length > 0 && btnText.length <= 40) {
+        addSel(`${btnText}Btn`, `button:has-text("${escapeSingleQuotes(btnText.trim())}")`);
+      }
+    });
+
+    mergedModules.push({ moduleName: mod.moduleName, routePath: route, selectors });
+  }
+
+  for (const cm of state?.discoveredModules || []) {
+    const route = cm.pagePath || '/';
+    const key = `${cm.moduleName.toLowerCase()}::${route}`;
+    if (seenModKey.has(key)) continue;
+    seenModKey.add(key);
+    mergedModules.push({ moduleName: cm.moduleName, routePath: route, selectors: [] });
+  }
+
+  for (const row of state?.rtmRows || []) {
+    if (!row.moduleName) continue;
+    const route = row.pagePath || '/';
+    const key = `${row.moduleName.toLowerCase()}::${route}`;
+    if (seenModKey.has(key)) continue;
+    seenModKey.add(key);
+    const selectors = (Array.isArray(row.selfHealingLocatorChain) ? row.selfHealingLocatorChain : [])
+      .slice(0, 3)
+      .map((sel, idx) => ({ prop: `locator${idx + 1}`, selector: sel }));
+    mergedModules.push({ moduleName: row.moduleName, routePath: route, selectors });
+  }
+
+  for (const mod of mergedModules) {
+    const slug = toSlug(mod.moduleName || mod.routePath, 'module');
+    const filePath = `pages/${slug}.page.ts`;
+    if (seenPaths.has(filePath)) continue;
+    seenPaths.add(filePath);
+
+    const className = `${toPascalCase(mod.moduleName || mod.routePath, 'Module')}Page`;
+    const fullUrl = mod.routePath.startsWith('http')
+      ? mod.routePath
+      : `${baseUrl}${mod.routePath.startsWith('/') ? mod.routePath : `/${mod.routePath}`}`;
+
+    const locatorGetters =
+      mod.selectors.length > 0
+        ? mod.selectors.map(
+            (s) => `  get ${s.prop}(): Locator {\n    return this.page.locator('${escapeSingleQuotes(s.selector)}').first();\n  }`
+          )
+        : [
+            `  get mainContainer(): Locator {\n    return this.page.locator('main, [role="main"], body').first();\n  }`,
+          ];
+
+    const code = [
+      `import type { Page, Locator } from '@playwright/test';`,
+      ``,
+      `/**`,
+      ` * Auto-generated Playwright Page Object Model`,
+      ` * Module: ${mod.moduleName} (${mod.routePath})`,
+      ` */`,
+      `export class ${className} {`,
+      `  readonly page: Page;`,
+      ``,
+      `  constructor(page: Page) {`,
+      `    this.page = page;`,
+      `  }`,
+      ``,
+      ...locatorGetters,
+      ``,
+      `  async goto(baseUrl: string = '${escapeSingleQuotes(baseUrl)}'): Promise<void> {`,
+      `    await this.page.goto(\`\${baseUrl.replace(/\\/$/, '')}${escapeSingleQuotes(mod.routePath.startsWith('/') ? mod.routePath : `/${mod.routePath}`)}\`, { waitUntil: 'domcontentloaded' });`,
+      `  }`,
+      ``,
+      `  async verifyLoaded(): Promise<boolean> {`,
+      `    await this.page.locator('body').waitFor({ state: 'visible', timeout: 8000 });`,
+      `    return this.page.url().includes('${escapeSingleQuotes(mod.routePath || fullUrl)}');`,
+      `  }`,
+      `}`,
+      ``,
+    ].join('\n');
+
+    results.push({
+      fileName: `${slug}.page.ts`,
+      filePath,
+      moduleName: mod.moduleName,
+      className,
+      routePath: mod.routePath,
+      source: 'DISCOVERED_MODULE',
+      code,
+    });
+  }
+
+  return results;
+}

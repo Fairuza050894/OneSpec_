@@ -64,7 +64,42 @@ export class AutomationSynthesizerService {
     const primaryEp = endpoints[0]?.path || '/';
     const primaryMethod = (endpoints[0]?.method || 'GET').toLowerCase();
     const domBindings = state?.domBindings || [];
-    const modules = state?.discoveredModules || [];
+    const mergedModuleMap = new Map<string, { moduleId: string; moduleName: string; pagePath: string }>();
+    for (const fm of state?.discoveredFeatureModules || []) {
+      const p = fm.routePath || '/';
+      const key = `${(fm.moduleName || p).toLowerCase()}::${p}`;
+      if (!mergedModuleMap.has(key)) {
+        mergedModuleMap.set(key, {
+          moduleId: fm.moduleId || `MOD-${String(mergedModuleMap.size + 1).padStart(2, '0')}`,
+          moduleName: fm.moduleName || p,
+          pagePath: p,
+        });
+      }
+    }
+    for (const dm of state?.discoveredModules || []) {
+      const p = dm.pagePath || '/';
+      const key = `${(dm.moduleName || p).toLowerCase()}::${p}`;
+      if (!mergedModuleMap.has(key)) {
+        mergedModuleMap.set(key, {
+          moduleId: `MOD-${String(mergedModuleMap.size + 1).padStart(2, '0')}`,
+          moduleName: dm.moduleName || p,
+          pagePath: p,
+        });
+      }
+    }
+    for (const r of rtmRows) {
+      if (!r.moduleName) continue;
+      const p = r.pagePath || '/';
+      const key = `${r.moduleName.toLowerCase()}::${p}`;
+      if (!mergedModuleMap.has(key)) {
+        mergedModuleMap.set(key, {
+          moduleId: r.moduleId || `MOD-${String(mergedModuleMap.size + 1).padStart(2, '0')}`,
+          moduleName: r.moduleName,
+          pagePath: p,
+        });
+      }
+    }
+    const modules = Array.from(mergedModuleMap.values());
 
     const seenPropNames = new Set<string>();
     const locatorsCode =
@@ -113,7 +148,8 @@ export class AutomationSynthesizerService {
                     const tcPath = epParts[1] || primaryEp;
                     const tcPagePath = tc.pagePath || '/';
                     const targetFullUrl = `${targetUrl.replace(/\/$/, '')}${tcPagePath.startsWith('/') ? tcPagePath : `/${tcPagePath}`}`;
-                    const titleLower = tc.testTitle.toLowerCase();
+                    const tcTitle = tc.testTitle || tc.testId || 'Test Scenario';
+                    const titleLower = tcTitle.toLowerCase();
                     let parsedInput: Record<string, unknown> = {};
                     try {
                       parsedInput = tc.testDataInput ? JSON.parse(tc.testDataInput) : {};
@@ -177,8 +213,8 @@ export class AutomationSynthesizerService {
                     const suiteTag = suiteType === 'SMOKE' ? '@smoke' : suiteType === 'SANITY' ? '@sanity' : '@regression';
                     const modTag = `@${(tc.moduleId || modName || 'core').toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
                     const tags = suiteType === 'SANITY' ? [suiteTag, modTag] : [suiteTag];
-                    return `  // ${tc.testId}: ${tc.testTitle} (${tc.scenarioType}) [${suiteType}]
-  test('${tc.testId}: ${tc.testTitle.replace(/'/g, "\\'")}', { tag: [${tags.map((tg) => `'${tg}'`).join(', ')}] }, async ({ page, request }) => {
+                    return `  // ${tc.testId}: ${tcTitle} (${tc.scenarioType}) [${suiteType}]
+  test('${tc.testId}: ${tcTitle.replace(/'/g, "\\'")}', { tag: [${tags.map((tg) => `'${tg}'`).join(', ')}] }, async ({ page, request }) => {
     const consoleErrors: string[] = [];
     page.on('console', (m) => { if (m.type() === 'error') consoleErrors.push(m.text()); });
 

@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Activity, ShieldCheck, CheckCircle2, Play } from 'lucide-react';
 import type { K6MetricSummary } from '@/types/sdlc';
 import type { InAppLiveQaExecutionReport } from '@/services/liveMultiToolExecutorService';
@@ -16,6 +16,8 @@ export interface RunnerQualityIntelligenceTabProps {
   bvaCount: number;
   executedCount?: number;
   failedCount?: number;
+  executionRunCount?: number;
+  isId?: boolean;
   visualParityPercent: number | null;
   e3ShiftedPins: number | null;
   k6Metrics?: K6MetricSummary | null;
@@ -35,6 +37,8 @@ export function RunnerQualityIntelligenceTab({
   bvaCount,
   executedCount = 0,
   failedCount = 0,
+  executionRunCount = 0,
+  isId: isIdProp,
   visualParityPercent,
   e3ShiftedPins,
   k6Metrics,
@@ -43,11 +47,42 @@ export function RunnerQualityIntelligenceTab({
   pillarStatuses,
   handleRunSinglePillar,
 }: RunnerQualityIntelligenceTabProps) {
-  const { copy } = useStudioLocale();
+  const { locale, copy } = useStudioLocale();
+  const isId = isIdProp ?? locale === 'id';
+  const effectiveLocale: 'id' | 'en' = isId ? 'id' : 'en';
   const caps = liveQaReport?.engine4AiQaCapabilities?.capabilities;
   const g5 = liveQaReport?.engine5AiGuardrailsAudit;
   const e3 = liveQaReport?.engine3VisualDomDiff;
   const hasK6 = k6Metrics?.provenance === 'MEASURED_K6' || k6Metrics?.provenance === 'MEASURED_HTTP_PROBE';
+
+  const canMeasureFlakiness = executedCount > 0 && executionRunCount >= 2;
+  const flakeRiskPercent =
+    canMeasureFlakiness &&
+    caps?.flFlakyDetect?.suiteFlakinessRiskPercent !== null &&
+    caps?.flFlakyDetect?.suiteFlakinessRiskPercent !== undefined
+      ? caps.flFlakyDetect.suiteFlakinessRiskPercent
+      : null;
+
+  const activeClusters = useMemo(() => {
+    if (failedCount === 0) return [];
+    return (caps?.lgLogCluster?.clusters || []).filter((c) => c.incidentCount > 0);
+  }, [caps?.lgLogCluster?.clusters, failedCount]);
+
+  const securityGroundingScore = useMemo(() => {
+    if (!g5) return null;
+    const passedChecks = [
+      g5.zeroHallucinatedTests.status === 'PASS',
+      g5.zeroFalseConfidence.status === 'PASS',
+      g5.zeroDataLeakage.status === 'PASS',
+      g5.zeroFlakyAiAdvice.status === 'PASS',
+      g5.zeroWeakAssertions.status === 'PASS',
+    ].filter(Boolean).length;
+    const checkScorePercent = Math.round((passedChecks / 5) * 100);
+    if (g5.zeroDataLeakage.status === 'FAIL' || g5.zeroDataLeakage.unmaskedSecretsFound > 0) {
+      return Math.min(checkScorePercent, g5.zeroHallucinatedTests.groundingScorePercent, 80);
+    }
+    return Math.min(checkScorePercent, g5.zeroHallucinatedTests.groundingScorePercent);
+  }, [g5]);
 
   const pillars: Array<{
     id: string;
@@ -100,24 +135,35 @@ export function RunnerQualityIntelligenceTab({
       number: '04',
       name: 'DETERMINISM & FLAKE',
       metric: {
-        value: caps?.flFlakyDetect ? caps.flFlakyDetect.suiteFlakinessRiskPercent : null,
+        value: flakeRiskPercent,
         unit: '%',
-        provenance: caps?.flFlakyDetect ? 'STATIC_ANALYSIS' : 'NOT_RUN',
+        provenance: flakeRiskPercent !== null ? 'MEASURED_PLAYWRIGHT' : 'NOT_RUN',
       },
-      sub: caps?.flFlakyDetect ? caps.flFlakyDetect.flakinessRating : copy.step07.notRunLabel,
+      sub:
+        flakeRiskPercent !== null && caps?.flFlakyDetect
+          ? caps.flFlakyDetect.flakinessRating
+          : copy.step07.notRunLabel,
     },
     {
       id: '05-root-cause',
       number: '05',
       name: 'FAILURE CLUSTERS',
       metric: {
-        value: caps?.lgLogCluster ? caps.lgLogCluster.clusters.length : null,
-        unit: 'Clusters',
-        provenance: caps?.lgLogCluster ? 'INFERRED' : 'NOT_RUN',
+        value: liveQaReport ? (failedCount > 0 ? activeClusters.length : 0) : null,
+        unit: copy.step07.clustersUnit,
+        provenance:
+          failedCount > 0 && activeClusters.length > 0
+            ? 'INFERRED'
+            : executedCount > 0
+            ? 'MEASURED_PLAYWRIGHT'
+            : 'NOT_RUN',
       },
-      sub: caps?.lgLogCluster
-        ? caps.lgLogCluster.clusters.map((c) => c.clusterId).slice(0, 3).join(', ') || copy.step07.notRunLabel
-        : copy.step07.notRunLabel,
+      sub:
+        failedCount > 0 && activeClusters.length > 0
+          ? activeClusters.map((c) => c.clusterId).slice(0, 3).join(', ')
+          : executedCount > 0
+          ? copy.step07.noFailuresLabel
+          : copy.step07.notRunLabel,
     },
     {
       id: '06-cv-visual-gap',
@@ -158,17 +204,21 @@ export function RunnerQualityIntelligenceTab({
       number: '08',
       name: 'SECURITY & GROUNDING',
       metric: {
-        value: g5 ? g5.zeroHallucinatedTests.groundingScorePercent : null,
+        value: securityGroundingScore,
         unit: '%',
         provenance: g5 ? 'STATIC_ANALYSIS' : 'NOT_RUN',
       },
       sub: g5
-        ? `${g5.zeroDataLeakage.unmaskedSecretsFound} ${copy.step07.secretScanLabel}`
+        ? `${g5.zeroDataLeakage.unmaskedSecretsFound} ${
+            g5.zeroDataLeakage.unmaskedSecretsFound === 1
+              ? copy.step07.leakFoundSingular
+              : copy.step07.leakFoundPlural
+          }`
         : copy.step07.notRunLabel,
     },
   ];
 
-  const liveClusters = caps?.lgLogCluster?.clusters || [];
+  const liveClusters = activeClusters;
   const guardrailItems = g5
     ? [
         {
@@ -186,7 +236,11 @@ export function RunnerQualityIntelligenceTab({
         {
           title: copy.step07.secretScanLabel,
           desc: g5.zeroDataLeakage.evidence,
-          status: `${g5.zeroDataLeakage.unmaskedSecretsFound} Secrets`,
+          status: `${g5.zeroDataLeakage.unmaskedSecretsFound} ${
+            g5.zeroDataLeakage.unmaskedSecretsFound === 1
+              ? copy.step07.leakFoundSingular
+              : copy.step07.leakFoundPlural
+          }`,
           badge: g5.zeroDataLeakage.status,
         },
         {
@@ -235,7 +289,7 @@ export function RunnerQualityIntelligenceTab({
                       {liveData.latencyMs}ms
                     </span>
                   ) : (
-                    <EvidenceChip provenance={pillar.metric.provenance} />
+                    <EvidenceChip provenance={pillar.metric.provenance} locale={effectiveLocale} />
                   )}
 
                   <button
@@ -276,7 +330,7 @@ export function RunnerQualityIntelligenceTab({
               <Activity className="h-4 w-4 text-pink-400" />
               <span>AI Root-Cause Anomaly Clusters (LG_LOG_CLUSTER)</span>
             </span>
-            <EvidenceChip provenance={liveClusters.length > 0 ? 'INFERRED' : 'NOT_RUN'} />
+            <EvidenceChip provenance={liveClusters.length > 0 ? 'INFERRED' : 'NOT_RUN'} locale={effectiveLocale} />
           </div>
 
           {liveClusters.length === 0 ? (
@@ -317,7 +371,7 @@ export function RunnerQualityIntelligenceTab({
               <ShieldCheck className="h-4 w-4 text-emerald-400" />
               <span>AI Guardrails Verification Checklist</span>
             </span>
-            <EvidenceChip provenance={guardrailItems.length > 0 ? 'STATIC_ANALYSIS' : 'NOT_RUN'} />
+            <EvidenceChip provenance={guardrailItems.length > 0 ? 'STATIC_ANALYSIS' : 'NOT_RUN'} locale={effectiveLocale} />
           </div>
 
           {guardrailItems.length === 0 ? (

@@ -8,6 +8,9 @@ const LEGACY_STAGE_PATTERNS: RegExp[] = [
   new RegExp(['handler', 'ts:88'].join('\\.'), 'i'),
   new RegExp(['50', 'requests', 'in', 'flight'].join(' '), 'i'),
   new RegExp(['Transaction', 'isolation', 'evaluated'].join(' '), 'i'),
+  new RegExp(['DOM', 'Event:', 'submit', 'dispatched'].join(' '), 'i'),
+  new RegExp(['page\\.locator\\(', "'#username'", '\\)'].join(''), 'i'),
+  new RegExp(['1\\. Playwright', 'UI Action'].join(' '), 'i'),
 ];
 
 export function containsLegacyMockStage(entry: unknown): boolean {

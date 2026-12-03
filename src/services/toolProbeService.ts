@@ -37,7 +37,12 @@ export class ToolProbeService {
    * Enforces Rule R3 & T-07: VERIFIED only when real probe succeeded, otherwise NOT_RUN.
    * File export integrations return connectionMode: FILE_EXPORT without claiming remote connection.
    */
-  public executeToolProbe(toolId: string, state: CompiledSdlcState | null | undefined): ToolProbeResult {
+  public executeToolProbe(
+    toolId: string,
+    state: CompiledSdlcState | null | undefined,
+    locale: 'id' | 'en' = 'id'
+  ): ToolProbeResult {
+    const isId = locale === 'id';
     const norm = toolId.toLowerCase().replace(/[^a-z0-9]+/g, '-');
     const rtmRows = state?.rtmRows || [];
     const traces = state?.executionTraces || [];
@@ -54,7 +59,9 @@ export class ToolProbeService {
             name: 'Playwright',
             status: 'VERIFIED',
             latencyMs: lat,
-            liveEvidence: `${rtmRows.length} kasus uji terverifikasi • ${traces.length} trace terekam`,
+            liveEvidence: isId
+              ? `${rtmRows.length} kasus uji terverifikasi • ${traces.length} trace terekam`
+              : `${rtmRows.length} verified test cases • ${traces.length} recorded traces`,
             provenance: 'MEASURED_PLAYWRIGHT',
             connectionMode: 'LOCAL_BINARY',
           };
@@ -64,7 +71,9 @@ export class ToolProbeService {
           name: 'Playwright',
           status: 'NOT_RUN',
           latencyMs: 0,
-          liveEvidence: 'Belum dijalankan (tidak ada trace Playwright)',
+          liveEvidence: isId
+            ? 'Belum dijalankan (tidak ada trace Playwright)'
+            : 'Not executed (no Playwright trace recorded)',
           provenance: 'NOT_RUN',
           connectionMode: 'LOCAL_BINARY',
         };
@@ -76,7 +85,9 @@ export class ToolProbeService {
           name: 'Cypress',
           status: 'NOT_RUN',
           latencyMs: 0,
-          liveEvidence: 'Templat Belum Divalidasi (suite Cypress belum divalidasi/dijalankan)',
+          liveEvidence: isId
+            ? 'Templat Belum Divalidasi (suite Cypress belum divalidasi/dijalankan)'
+            : 'Unvalidated Template (Cypress suite not validated or executed)',
           provenance: 'TEMPLATE_UNVALIDATED',
           connectionMode: 'LOCAL_BINARY',
         };
@@ -88,7 +99,9 @@ export class ToolProbeService {
           name: 'Appium Mobile',
           status: 'NOT_RUN',
           latencyMs: 0,
-          liveEvidence: 'Templat Belum Divalidasi (skrip Appium belum divalidasi/dijalankan)',
+          liveEvidence: isId
+            ? 'Templat Belum Divalidasi (skrip Appium belum divalidasi/dijalankan)'
+            : 'Unvalidated Template (Appium script not validated or executed)',
           provenance: 'TEMPLATE_UNVALIDATED',
           connectionMode: 'LOCAL_BINARY',
         };
@@ -100,7 +113,9 @@ export class ToolProbeService {
           name: 'Selenium WebDriver',
           status: 'NOT_RUN',
           latencyMs: 0,
-          liveEvidence: 'Templat Belum Divalidasi (skrip WebDriver belum divalidasi/dijalankan)',
+          liveEvidence: isId
+            ? 'Templat Belum Divalidasi (skrip WebDriver belum divalidasi/dijalankan)'
+            : 'Unvalidated Template (Selenium WebDriver script not validated or executed)',
           provenance: 'TEMPLATE_UNVALIDATED',
           connectionMode: 'LOCAL_BINARY',
         };
@@ -115,7 +130,9 @@ export class ToolProbeService {
             name: 'Postman v2.1',
             status: 'VERIFIED',
             latencyMs: 16,
-            liveEvidence: `${apis.length} endpoint terverifikasi via probe HTTP`,
+            liveEvidence: isId
+              ? `${apis.length} endpoint terverifikasi via probe HTTP`
+              : `${apis.length} endpoints verified via live HTTP probe`,
             provenance: 'MEASURED_HTTP_PROBE',
             connectionMode: 'LIVE_PROBE',
           };
@@ -125,7 +142,9 @@ export class ToolProbeService {
           name: 'Postman v2.1',
           status: 'NOT_RUN',
           latencyMs: 0,
-          liveEvidence: 'Belum dijalankan (kontrak koleksi Postman belum diprobe)',
+          liveEvidence: isId
+            ? 'Belum dijalankan (kontrak koleksi Postman belum diprobe)'
+            : 'Not executed (Postman collection contracts not probed yet)',
           provenance: 'NOT_RUN',
           connectionMode: 'LIVE_PROBE',
         };
@@ -137,7 +156,9 @@ export class ToolProbeService {
           name: 'REST-assured',
           status: 'NOT_RUN',
           latencyMs: 0,
-          liveEvidence: 'Templat Belum Divalidasi (skrip REST-assured / JUnit 5 belum dikompilasi/dijalankan)',
+          liveEvidence: isId
+            ? 'Templat Belum Divalidasi (skrip REST-assured / JUnit 5 belum dikompilasi/dijalankan)'
+            : 'Unvalidated Template (REST-assured / JUnit 5 source not compiled or executed)',
           provenance: 'TEMPLATE_UNVALIDATED',
           connectionMode: 'LOCAL_BINARY',
         };
@@ -153,7 +174,9 @@ export class ToolProbeService {
             name: 'OWASP ZAP DAST',
             status: 'VERIFIED',
             latencyMs: 31,
-            liveEvidence: `Active HTTP security probe • ${testedCount} vektor keamanan diuji secara empiris`,
+            liveEvidence: isId
+              ? `Active HTTP security probe • ${testedCount} vektor keamanan diuji secara empiris`
+              : `Active HTTP security probe • ${testedCount} security vectors tested empirically`,
             provenance: 'MEASURED_HTTP_PROBE',
             connectionMode: 'LIVE_PROBE',
           };
@@ -163,7 +186,9 @@ export class ToolProbeService {
           name: 'OWASP ZAP DAST',
           status: 'NOT_RUN',
           latencyMs: 0,
-          liveEvidence: 'Belum dijalankan (DAST security probe belum dieksekusi)',
+          liveEvidence: isId
+            ? 'Belum dijalankan (DAST security probe belum dieksekusi)'
+            : 'Not executed (DAST security probes not executed yet)',
           provenance: 'NOT_RUN',
           connectionMode: 'LIVE_PROBE',
         };
@@ -190,7 +215,9 @@ export class ToolProbeService {
             name: 'k6 Load Testing',
             status: 'VERIFIED',
             latencyMs: k6.latency?.p95 ?? 42,
-            liveEvidence: `Probe Konkurensi HTTP (bukan beban k6) • ${k6.throughputRps} req/s • p95: ${k6.latency?.p95}ms`,
+            liveEvidence: isId
+              ? `Probe Konkurensi HTTP (bukan beban k6) • ${k6.throughputRps} req/s • p95: ${k6.latency?.p95}ms`
+              : `HTTP Concurrency Probe (not k6 load) • ${k6.throughputRps} req/s • p95: ${k6.latency?.p95}ms`,
             provenance: 'MEASURED_HTTP_PROBE',
             connectionMode: 'LIVE_PROBE',
           };
@@ -200,7 +227,9 @@ export class ToolProbeService {
           name: 'k6 Load Testing',
           status: 'NOT_RUN',
           latencyMs: 0,
-          liveEvidence: 'k6 belum dijalankan (tidak terpasang atau belum dieksekusi)',
+          liveEvidence: isId
+            ? 'k6 belum dijalankan (tidak terpasang atau belum dieksekusi)'
+            : 'k6 not executed (binary not installed or load test not run)',
           provenance: 'NOT_RUN',
           connectionMode: 'LOCAL_BINARY',
         };
@@ -214,7 +243,7 @@ export class ToolProbeService {
           name: 'Jira Xray',
           status: 'NOT_RUN',
           latencyMs: 0,
-          liveEvidence: 'Ekspor berkas (tidak terhubung)',
+          liveEvidence: isId ? 'Ekspor berkas (tidak terhubung)' : 'File export (disconnected)',
           provenance: 'STATIC_ANALYSIS',
           connectionMode: 'FILE_EXPORT',
         };
@@ -226,7 +255,7 @@ export class ToolProbeService {
           name: 'Zephyr Scale',
           status: 'NOT_RUN',
           latencyMs: 0,
-          liveEvidence: 'Ekspor berkas (tidak terhubung)',
+          liveEvidence: isId ? 'Ekspor berkas (tidak terhubung)' : 'File export (disconnected)',
           provenance: 'STATIC_ANALYSIS',
           connectionMode: 'FILE_EXPORT',
         };
@@ -238,7 +267,7 @@ export class ToolProbeService {
           name: 'TestRail Cases',
           status: 'NOT_RUN',
           latencyMs: 0,
-          liveEvidence: 'Ekspor berkas (tidak terhubung)',
+          liveEvidence: isId ? 'Ekspor berkas (tidak terhubung)' : 'File export (disconnected)',
           provenance: 'STATIC_ANALYSIS',
           connectionMode: 'FILE_EXPORT',
         };
@@ -251,7 +280,7 @@ export class ToolProbeService {
           name: 'Allure 2 Report',
           status: 'NOT_RUN',
           latencyMs: 0,
-          liveEvidence: 'Ekspor berkas (tidak terhubung)',
+          liveEvidence: isId ? 'Ekspor berkas (tidak terhubung)' : 'File export (disconnected)',
           provenance: 'STATIC_ANALYSIS',
           connectionMode: 'FILE_EXPORT',
         };
@@ -263,7 +292,7 @@ export class ToolProbeService {
           name: 'GitHub Actions',
           status: 'NOT_RUN',
           latencyMs: 0,
-          liveEvidence: 'Ekspor berkas (tidak terhubung)',
+          liveEvidence: isId ? 'Ekspor berkas (tidak terhubung)' : 'File export (disconnected)',
           provenance: 'STATIC_ANALYSIS',
           connectionMode: 'FILE_EXPORT',
         };
@@ -275,7 +304,7 @@ export class ToolProbeService {
           name: 'GitLab CI',
           status: 'NOT_RUN',
           latencyMs: 0,
-          liveEvidence: 'Ekspor berkas (tidak terhubung)',
+          liveEvidence: isId ? 'Ekspor berkas (tidak terhubung)' : 'File export (disconnected)',
           provenance: 'STATIC_ANALYSIS',
           connectionMode: 'FILE_EXPORT',
         };
@@ -287,7 +316,7 @@ export class ToolProbeService {
           name: 'Promptfoo RAG',
           status: 'NOT_RUN',
           latencyMs: 0,
-          liveEvidence: 'Ekspor berkas (tidak terhubung)',
+          liveEvidence: isId ? 'Ekspor berkas (tidak terhubung)' : 'File export (disconnected)',
           provenance: 'STATIC_ANALYSIS',
           connectionMode: 'FILE_EXPORT',
         };
@@ -297,10 +326,10 @@ export class ToolProbeService {
       default:
         return {
           toolId: 'git-patch',
-          name: 'Contoh Patch (ilustratif)',
+          name: isId ? 'Contoh Patch (ilustratif)' : 'Sample Patch (illustrative)',
           status: 'NOT_RUN',
           latencyMs: 0,
-          liveEvidence: 'Ekspor berkas (tidak terhubung)',
+          liveEvidence: isId ? 'Ekspor berkas (tidak terhubung)' : 'File export (disconnected)',
           provenance: 'SIMULATED',
           connectionMode: 'FILE_EXPORT',
         };

@@ -1,6 +1,10 @@
 import { automationSynthesizerService } from '@/services/automationSynthesizer';
 import { automationBundleExportService } from '@/services/automationBundleExportService';
 import { unifiedReportGenerator } from '@/services/unifiedReportGenerator';
+import {
+  generatePomFilesFromCompiledState,
+  type GeneratedPomFileEntry,
+} from '@/services/testing/pomGenerator';
 import type {
   FunctionalTestCaseResult,
   K6MetricSummary,
@@ -24,20 +28,47 @@ export function generateRunnerScripts(
   playwrightCode?: string,
   k6Code?: string
 ) {
-  let playwrightSpecCode = playwrightCode;
-  if (!playwrightSpecCode) {
+  const pomFiles: GeneratedPomFileEntry[] = generatePomFilesFromCompiledState({
+    appName: effectiveProjectName,
+    targetUrl: effectiveTargetUrl,
+    recordedJourneys: effectiveCompiledState?.recordedJourney
+      ? [effectiveCompiledState.recordedJourney]
+      : undefined,
+    discoveredFeatureModules: effectiveCompiledState?.discoveredFeatureModules,
+    discoveredModules: discoveredModules || effectiveCompiledState?.discoveredModules,
+    rtmRows: rtmRows || effectiveCompiledState?.rtmRows,
+  });
+
+  const hasLiveModuleData =
+    (effectiveCompiledState?.discoveredFeatureModules?.length ?? 0) > 0 ||
+    (discoveredModules?.length ?? 0) > 0 ||
+    (rtmRows?.length ?? 0) > 0;
+
+  let playwrightSpecCode = '';
+  if (hasLiveModuleData) {
     try {
-      playwrightSpecCode = automationBundleExportService.generatePlaywrightSpecTs(effectiveCompiledState);
-    } catch {
       playwrightSpecCode = automationSynthesizerService.generatePlaywrightSpec({
         appName: effectiveProjectName,
         targetUrl: effectiveTargetUrl,
-        rtmRows,
-        apiEndpoints: discoveryResult?.apiEndpoints,
-        domBindings: discoveryResult?.domTraceability,
-        discoveredModules,
+        rtmRows: rtmRows || effectiveCompiledState?.rtmRows,
+        apiEndpoints: discoveryResult?.apiEndpoints || effectiveCompiledState?.discoveryResult?.apiEndpoints,
+        domBindings: discoveryResult?.domTraceability || effectiveCompiledState?.discoveryResult?.domTraceability,
+        discoveredModules: discoveredModules || effectiveCompiledState?.discoveredModules,
+        discoveredFeatureModules: effectiveCompiledState?.discoveredFeatureModules,
       });
+    } catch {
+      playwrightSpecCode = automationBundleExportService.generatePlaywrightSpecTs(effectiveCompiledState);
     }
+  } else {
+    playwrightSpecCode = playwrightCode || automationSynthesizerService.generatePlaywrightSpec({
+      appName: effectiveProjectName,
+      targetUrl: effectiveTargetUrl,
+      rtmRows,
+      apiEndpoints: discoveryResult?.apiEndpoints,
+      domBindings: discoveryResult?.domTraceability,
+      discoveredModules,
+      discoveredFeatureModules: effectiveCompiledState?.discoveredFeatureModules,
+    });
   }
 
   let cypressSpecCode = '';
@@ -64,6 +95,7 @@ export function generateRunnerScripts(
 
   return {
     playwrightSpecCode,
+    pomFiles,
     cypressSpecCode,
     restAssuredJavaCode,
     k6ScriptCode,

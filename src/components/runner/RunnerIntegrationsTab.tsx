@@ -20,6 +20,7 @@ import type { SynthesizedRtmRow } from '@/services/rtmSynthesizer';
 import type { K6MetricSummary } from '@/types/sdlc';
 import { automationSynthesizerService } from '@/services/automationSynthesizer';
 import { EvidenceChip } from '@/components/ui/EvidenceChip';
+import { useStudioLocale } from '@/lib/i18n';
 
 export interface RunnerIntegrationsTabProps {
   isId: boolean;
@@ -56,6 +57,8 @@ export function RunnerIntegrationsTab({
   getToolLiveEvidence,
   downloadFile,
 }: RunnerIntegrationsTabProps) {
+  const { locale, copy } = useStudioLocale();
+  const effectiveLocale: 'id' | 'en' = isId ? 'id' : locale;
   return (
     <div className="flex-1 flex flex-col space-y-3 overflow-y-auto p-1 min-h-0">
       {/* Top Live 16-Tool Execution Console Bar */}
@@ -83,12 +86,12 @@ export function RunnerIntegrationsTab({
           {isRunningAll ? (
             <>
               <RotateCw className="h-3 w-3 animate-spin" />
-              <span>Probing All Tools...</span>
+              <span>{isId ? 'Menguji Semua Alat...' : 'Probing All Tools...'}</span>
             </>
           ) : (
             <>
               <Play className="h-3 w-3 fill-current" />
-              <span>Run All 16 Tool Probes</span>
+              <span>{isId ? 'Jalankan Probe 16 Alat' : 'Run All 16 Tool Probes'}</span>
             </>
           )}
         </button>
@@ -157,7 +160,7 @@ export function RunnerIntegrationsTab({
                         {tool.ext}
                       </span>
                       {isUnvalidatedScript ? (
-                        <EvidenceChip provenance="TEMPLATE_UNVALIDATED" />
+                        <EvidenceChip provenance="TEMPLATE_UNVALIDATED" locale={effectiveLocale} />
                       ) : (
                         <span
                           className={`text-xs px-1.5 py-0.2 rounded font-bold ${
@@ -172,7 +175,7 @@ export function RunnerIntegrationsTab({
                             ? 'RUNNING...'
                             : stat?.status === 'VERIFIED'
                             ? `VERIFIED • ${stat?.latencyMs || 14}ms`
-                            : (isId ? 'Belum dijalankan' : 'NOT_RUN')}
+                            : copy.step07.notRunLabel}
                         </span>
                       )}
                     </div>
@@ -182,16 +185,28 @@ export function RunnerIntegrationsTab({
                   </div>
 
                   <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-center">
-                    <button
-                      type="button"
-                      onClick={() => handleRunSingleTool(tool.key, tool.name)}
-                      disabled={isToolRunning}
-                      className="h-6 px-2.5 rounded bg-blue-600/30 hover:bg-blue-600 text-blue-300 hover:text-white border border-blue-500/50 text-xs font-bold flex items-center gap-1 cursor-pointer transition-colors"
-                      title={`Execute live probe for ${tool.name}`}
-                    >
-                      <Play className="h-2.5 w-2.5 fill-current" />
-                      <span>Run</span>
-                    </button>
+                    {isUnvalidatedScript ? (
+                      <button
+                        type="button"
+                        disabled
+                        data-testid={`tool-export-only-${tool.key}`}
+                        className="h-6 px-2.5 rounded bg-zinc-900 text-zinc-400 border border-zinc-700/70 text-xs font-semibold cursor-not-allowed opacity-80"
+                        title={copy.step07.exportOnlyTooltipTemplate}
+                      >
+                        {copy.step07.exportOnlyBtn}
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => handleRunSingleTool(tool.key, tool.name)}
+                        disabled={isToolRunning}
+                        className="h-6 px-2.5 rounded bg-blue-600/30 hover:bg-blue-600 text-blue-300 hover:text-white border border-blue-500/50 text-xs font-bold flex items-center gap-1 cursor-pointer transition-colors"
+                        title={`Execute live probe for ${tool.name}`}
+                      >
+                        <Play className="h-2.5 w-2.5 fill-current" />
+                        <span>Run</span>
+                      </button>
+                    )}
 
                     <a
                       href={`/api/sdlc/automation-bundle?format=${tool.fmt}${projectParam}`}
@@ -289,8 +304,8 @@ export function RunnerIntegrationsTab({
                           </span>
                           {isK6Probe ? (
                             <div className="flex items-center gap-1.5 flex-wrap">
-                              <EvidenceChip provenance="MEASURED_HTTP_PROBE" />
-                              <EvidenceChip provenance="TEMPLATE_UNVALIDATED" />
+                              <EvidenceChip provenance="MEASURED_HTTP_PROBE" locale={effectiveLocale} />
+                              <EvidenceChip provenance="TEMPLATE_UNVALIDATED" locale={effectiveLocale} />
                             </div>
                           ) : (
                             <EvidenceChip
@@ -299,11 +314,12 @@ export function RunnerIntegrationsTab({
                                   ? 'MEASURED_K6'
                                   : 'TEMPLATE_UNVALIDATED'
                               }
+                              locale={effectiveLocale}
                             />
                           )}
                         </div>
                       ) : tool.key === 'rest-assured' ? (
-                        <EvidenceChip provenance="TEMPLATE_UNVALIDATED" />
+                        <EvidenceChip provenance="TEMPLATE_UNVALIDATED" locale={effectiveLocale} />
                       ) : (
                         <span
                           className={`text-xs px-1.5 py-0.2 rounded font-bold ${
@@ -318,7 +334,7 @@ export function RunnerIntegrationsTab({
                             ? 'RUNNING...'
                             : stat?.status === 'VERIFIED'
                             ? `VERIFIED • ${stat?.latencyMs || 18}ms`
-                            : (isId ? 'Belum dijalankan' : 'NOT_RUN')}
+                            : copy.step07.notRunLabel}
                         </span>
                       )}
                     </div>
@@ -328,16 +344,28 @@ export function RunnerIntegrationsTab({
                   </div>
 
                   <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-center">
-                    <button
-                      type="button"
-                      onClick={() => handleRunSingleTool(tool.key, tool.name)}
-                      disabled={isToolRunning}
-                      className="h-6 px-2.5 rounded bg-blue-600/30 hover:bg-blue-600 text-blue-300 hover:text-white border border-blue-500/50 text-xs font-bold flex items-center gap-1 cursor-pointer transition-colors"
-                      title={`Execute live probe for ${tool.name}`}
-                    >
-                      <Play className="h-2.5 w-2.5 fill-current" />
-                      <span>Run</span>
-                    </button>
+                    {tool.key === 'rest-assured' || (tool.key === 'k6' && k6Metrics.provenance !== 'MEASURED_K6') ? (
+                      <button
+                        type="button"
+                        disabled
+                        data-testid={`tool-export-only-${tool.key}`}
+                        className="h-6 px-2.5 rounded bg-zinc-900 text-zinc-400 border border-zinc-700/70 text-xs font-semibold cursor-not-allowed opacity-80"
+                        title={copy.step07.exportOnlyTooltipTemplate}
+                      >
+                        {copy.step07.exportOnlyBtn}
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => handleRunSingleTool(tool.key, tool.name)}
+                        disabled={isToolRunning}
+                        className="h-6 px-2.5 rounded bg-blue-600/30 hover:bg-blue-600 text-blue-300 hover:text-white border border-blue-500/50 text-xs font-bold flex items-center gap-1 cursor-pointer transition-colors"
+                        title={`Execute live probe for ${tool.name}`}
+                      >
+                        <Play className="h-2.5 w-2.5 fill-current" />
+                        <span>Run</span>
+                      </button>
+                    )}
 
                     {tool.fmt === 'k6' ? (
                       <button
@@ -443,13 +471,12 @@ export function RunnerIntegrationsTab({
                   <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-center">
                     <button
                       type="button"
-                      onClick={() => handleRunSingleTool(tool.key, tool.name)}
-                      disabled={isToolRunning}
-                      className="h-6 px-2.5 rounded bg-blue-600/30 hover:bg-blue-600 text-blue-300 hover:text-white border border-blue-500/50 text-xs font-bold flex items-center gap-1 cursor-pointer transition-colors"
-                      title={`Execute live probe for ${tool.name}`}
+                      disabled
+                      data-testid={`tool-export-only-${tool.key}`}
+                      className="h-6 px-2.5 rounded bg-zinc-900 text-zinc-400 border border-zinc-700/70 text-xs font-semibold cursor-not-allowed opacity-80"
+                      title={copy.step07.exportOnlyTooltipDisconnected}
                     >
-                      <Play className="h-2.5 w-2.5 fill-current" />
-                      <span>Run</span>
+                      {copy.step07.exportOnlyBtn}
                     </button>
 
                     <a
@@ -504,7 +531,7 @@ export function RunnerIntegrationsTab({
               },
               {
                 key: 'git-patch',
-                name: 'Contoh Patch (ilustratif)',
+                name: isId ? 'Contoh Patch (ilustratif)' : 'Sample Patch (illustrative)',
                 ext: '.patch',
                 fmt: 'git-patch',
                 icon: <ShieldCheck className="h-3.5 w-3.5 text-emerald-300 shrink-0" />,
@@ -545,13 +572,12 @@ export function RunnerIntegrationsTab({
                   <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-center">
                     <button
                       type="button"
-                      onClick={() => handleRunSingleTool(tool.key, tool.name)}
-                      disabled={isToolRunning}
-                      className="h-6 px-2.5 rounded bg-blue-600/30 hover:bg-blue-600 text-blue-300 hover:text-white border border-blue-500/50 text-xs font-bold flex items-center gap-1 cursor-pointer transition-colors"
-                      title={`Execute live probe for ${tool.name}`}
+                      disabled
+                      data-testid={`tool-export-only-${tool.key}`}
+                      className="h-6 px-2.5 rounded bg-zinc-900 text-zinc-400 border border-zinc-700/70 text-xs font-semibold cursor-not-allowed opacity-80"
+                      title={copy.step07.exportOnlyTooltipDisconnected}
                     >
-                      <Play className="h-2.5 w-2.5 fill-current" />
-                      <span>Run</span>
+                      {copy.step07.exportOnlyBtn}
                     </button>
 
                     {tool.fmt === 'gha' ? (

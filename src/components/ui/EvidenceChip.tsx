@@ -168,7 +168,7 @@ export function EvidenceChip({
       role="status"
       aria-label={displayAria}
       title={displayAria}
-      className={`inline-flex items-center px-1.5 py-0.5 rounded text-xs font-sans border tracking-wide font-semibold select-none ${cfg.colorClass} ${className}`}
+      className={`inline-flex items-center px-1.5 py-0.5 rounded text-xs font-sans border tracking-wide font-semibold select-none whitespace-nowrap shrink-0 ${cfg.colorClass} ${className}`}
     >
       {displayLabel}
     </span>

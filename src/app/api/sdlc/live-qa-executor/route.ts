@@ -31,8 +31,8 @@ export async function POST(request: Request) {
   try {
     let bodyState: CompiledSdlcState | null = null;
     let projectId: string | null = null;
-
     let toolId: string | null = null;
+    let locale: 'id' | 'en' = 'id';
 
     try {
       const body = await request.json();
@@ -40,6 +40,7 @@ export async function POST(request: Request) {
         if (body.compiledState) bodyState = body.compiledState as CompiledSdlcState;
         if (body.projectId) projectId = body.projectId;
         if (body.toolId) toolId = body.toolId;
+        if (body.locale === 'en' || body.locale === 'id') locale = body.locale;
       }
     } catch {}
 
@@ -52,7 +53,7 @@ export async function POST(request: Request) {
     }
 
     if (toolId) {
-      const toolProbe = liveMultiToolExecutorService.executeToolProbe(toolId, state);
+      const toolProbe = liveMultiToolExecutorService.executeToolProbe(toolId, state, locale);
       return NextResponse.json(
         { toolProbe },
         {
@@ -82,10 +83,15 @@ export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
     const projectId = searchParams.get('projectId');
+    const cachedOnly = searchParams.get('cachedOnly') === 'true';
 
     const lastReport = liveMultiToolExecutorService.getLastExecutionReport();
-    if (lastReport) {
+    if (lastReport && (!projectId || lastReport.projectId === projectId)) {
       return NextResponse.json(lastReport, { status: 200 });
+    }
+
+    if (cachedOnly) {
+      return NextResponse.json({ summary: null }, { status: 200 });
     }
 
     const state = resolveActiveState(projectId);

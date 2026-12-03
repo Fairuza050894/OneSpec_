@@ -1,9 +1,11 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
-import { FileCode, Cpu, Zap, Copy, Check, Download } from 'lucide-react';
+import { FileCode, Cpu, Zap, Copy, Check, Download, Layers } from 'lucide-react';
 import { EvidenceChip } from '@/components/ui/EvidenceChip';
+import { useStudioLocale } from '@/lib/i18n';
+import type { GeneratedPomFileEntry } from '@/services/testing/pomGenerator';
 
 const MonacoEditor = dynamic(() => import('@monaco-editor/react'), {
   ssr: false,
@@ -16,12 +18,15 @@ const MonacoEditor = dynamic(() => import('@monaco-editor/react'), {
 
 export interface RunnerScriptsTabProps {
   slug: string;
-  activeScriptTab: 'PLAYWRIGHT' | 'CYPRESS' | 'REST_ASSURED' | 'K6';
-  setActiveScriptTab: (tab: 'PLAYWRIGHT' | 'CYPRESS' | 'REST_ASSURED' | 'K6') => void;
+  activeScriptTab: 'PLAYWRIGHT' | 'POM' | 'CYPRESS' | 'REST_ASSURED' | 'K6';
+  setActiveScriptTab: (tab: 'PLAYWRIGHT' | 'POM' | 'CYPRESS' | 'REST_ASSURED' | 'K6') => void;
   playwrightSpecCode: string;
+  pomFiles?: GeneratedPomFileEntry[];
   cypressSpecCode: string;
   restAssuredJavaCode: string;
   k6ScriptCode: string;
+  executedCount?: number;
+  failedCount?: number;
   copiedKey: string | null;
   handleCopyCode: (text: string, key: string) => void;
   downloadFile: (filename: string, content: string, mimeType: string) => void;
@@ -32,13 +37,34 @@ export function RunnerScriptsTab({
   activeScriptTab,
   setActiveScriptTab,
   playwrightSpecCode,
+  pomFiles = [],
   cypressSpecCode,
   restAssuredJavaCode,
   k6ScriptCode,
+  executedCount = 0,
+  failedCount = 0,
   copiedKey,
   handleCopyCode,
   downloadFile,
 }: RunnerScriptsTabProps) {
+  const { locale, copy } = useStudioLocale();
+  const [selectedPomPath, setSelectedPomPath] = useState<string>(pomFiles[0]?.filePath || '');
+
+  useEffect(() => {
+    if (pomFiles.length > 0 && !pomFiles.some((f) => f.filePath === selectedPomPath)) {
+      setSelectedPomPath(pomFiles[0].filePath);
+    }
+  }, [pomFiles, selectedPomPath]);
+
+  const activePomEntry = pomFiles.find((f) => f.filePath === selectedPomPath) || pomFiles[0] || null;
+  const pomFallbackCode = `import type { Page } from '@playwright/test';\n\nexport class AppPage {\n  constructor(readonly page: Page) {}\n}\n`;
+  const playwrightProvenance =
+    executedCount > 0
+      ? failedCount === 0
+        ? 'MEASURED_PLAYWRIGHT'
+        : 'OBSERVED_TRAFFIC'
+      : 'NOT_RUN';
+
   return (
     <div className="flex-1 flex flex-col border border-[#22262E] bg-[#111317] rounded-[4px] overflow-hidden min-h-0">
       {/* Script Selector Header */}
@@ -46,38 +72,46 @@ export function RunnerScriptsTab({
         <div className="flex items-center gap-1.5 flex-wrap">
           {[
             {
-              id: 'PLAYWRIGHT',
+              id: 'PLAYWRIGHT' as const,
               name: `${slug}.spec.ts`,
               tag: 'Playwright E2E',
-              unvalidated: false,
+              provenance: playwrightProvenance,
               icon: <FileCode className="h-3 w-3 text-amber-400" />,
             },
             {
-              id: 'CYPRESS',
+              id: 'POM' as const,
+              name: `pages/*.page.ts (${pomFiles.length})`,
+              tag: copy.step07.pomTabLabel,
+              provenance: pomFiles.length > 0 ? 'STATIC_ANALYSIS' : 'NOT_RUN',
+              icon: <Layers className="h-3 w-3 text-indigo-400" />,
+            },
+            {
+              id: 'CYPRESS' as const,
               name: `${slug}.cy.ts`,
               tag: 'Cypress E2E',
-              unvalidated: true,
+              provenance: 'TEMPLATE_UNVALIDATED' as const,
               icon: <FileCode className="h-3 w-3 text-cyan-400" />,
             },
             {
-              id: 'REST_ASSURED',
+              id: 'REST_ASSURED' as const,
               name: 'ApiContractTest.java',
               tag: 'REST-assured JUnit 5',
-              unvalidated: true,
+              provenance: 'TEMPLATE_UNVALIDATED' as const,
               icon: <Cpu className="h-3 w-3 text-yellow-400" />,
             },
             {
-              id: 'K6',
+              id: 'K6' as const,
               name: `${slug}.k6.js`,
               tag: 'k6 Load & Stress',
-              unvalidated: true,
+              provenance: 'TEMPLATE_UNVALIDATED' as const,
               icon: <Zap className="h-3 w-3 text-emerald-400" />,
             },
           ].map((s) => (
             <button
               key={s.id}
               type="button"
-              onClick={() => setActiveScriptTab(s.id as typeof activeScriptTab)}
+              data-testid={`scripts-tab-${s.id.toLowerCase()}`}
+              onClick={() => setActiveScriptTab(s.id)}
               className={`h-7 px-2.5 rounded-[3px] flex items-center gap-1.5 transition-colors cursor-pointer text-xs font-bold ${
                 activeScriptTab === s.id
                   ? 'bg-[#1E2330] text-[#EDEDED] border border-blue-500'
@@ -87,18 +121,35 @@ export function RunnerScriptsTab({
               {s.icon}
               <span>{s.name}</span>
               <span className="text-xs px-1 rounded bg-[#0B0C0E] text-[#8B9BB4]">{s.tag}</span>
-              {s.unvalidated && <EvidenceChip provenance="TEMPLATE_UNVALIDATED" />}
+              <EvidenceChip provenance={s.provenance} locale={locale} />
             </button>
           ))}
         </div>
 
         <div className="flex items-center gap-1.5">
+          {activeScriptTab === 'POM' && pomFiles.length > 0 && (
+            <select
+              aria-label="Select Page Object Model file"
+              data-testid="pom-file-selector"
+              value={activePomEntry?.filePath || ''}
+              onChange={(e) => setSelectedPomPath(e.target.value)}
+              className="h-6 px-2 text-xs bg-[#0B0C0E] border border-[#22262E] text-zinc-200 rounded-[2px] font-mono outline-none cursor-pointer max-w-[220px]"
+            >
+              {pomFiles.map((pom) => (
+                <option key={pom.filePath} value={pom.filePath} className="bg-[#111317] text-white">
+                  {pom.filePath} ({pom.moduleName})
+                </option>
+              ))}
+            </select>
+          )}
           <button
             type="button"
             onClick={() => {
               const code =
                 activeScriptTab === 'PLAYWRIGHT'
                   ? playwrightSpecCode
+                  : activeScriptTab === 'POM'
+                  ? activePomEntry?.code || pomFallbackCode
                   : activeScriptTab === 'CYPRESS'
                   ? cypressSpecCode
                   : activeScriptTab === 'REST_ASSURED'
@@ -126,6 +177,12 @@ export function RunnerScriptsTab({
             onClick={() => {
               if (activeScriptTab === 'PLAYWRIGHT') {
                 downloadFile(`${slug}-e2e.spec.ts`, playwrightSpecCode, 'application/typescript');
+              } else if (activeScriptTab === 'POM') {
+                downloadFile(
+                  activePomEntry?.fileName || `${slug}.page.ts`,
+                  activePomEntry?.code || pomFallbackCode,
+                  'application/typescript'
+                );
               } else if (activeScriptTab === 'CYPRESS') {
                 downloadFile(`${slug}-cypress.cy.ts`, cypressSpecCode, 'application/typescript');
               } else if (activeScriptTab === 'REST_ASSURED') {
@@ -157,6 +214,8 @@ export function RunnerScriptsTab({
           value={
             activeScriptTab === 'PLAYWRIGHT'
               ? playwrightSpecCode
+              : activeScriptTab === 'POM'
+              ? activePomEntry?.code || pomFallbackCode
               : activeScriptTab === 'CYPRESS'
               ? cypressSpecCode
               : activeScriptTab === 'REST_ASSURED'

@@ -426,6 +426,15 @@ export interface StudioCopy {
     suiteColumn: string;
     leaksFoundZero: string;
     leaksFoundCount: string;
+    leakFoundSingular: string;
+    leakFoundPlural: string;
+    noFailuresLabel: string;
+    preRunDiscoveryLabel: string;
+    exportOnlyBtn: string;
+    exportOnlyTooltipTemplate: string;
+    exportOnlyTooltipDisconnected: string;
+    clustersUnit: string;
+    pomTabLabel: string;
     breakdownFunctionalPassed: string;
     breakdownSmokePassed: string;
   };
@@ -977,6 +986,15 @@ export const EN_COPY: StudioCopy = {
     suiteColumn: 'Suite',
     leaksFoundZero: '0 Leaks Found',
     leaksFoundCount: 'Leaks Found',
+    leakFoundSingular: 'Leak Found',
+    leakFoundPlural: 'Leaks Found',
+    noFailuresLabel: 'No Failures',
+    preRunDiscoveryLabel: 'Pre-Run Discovery',
+    exportOnlyBtn: 'Export Only',
+    exportOnlyTooltipTemplate: 'Static script template cannot run in browser — export and execute via CLI',
+    exportOnlyTooltipDisconnected: 'File export only — remote integration is not connected',
+    clustersUnit: 'Clusters',
+    pomTabLabel: 'Page Object Model (POM)',
     breakdownFunctionalPassed: 'Functional Passed',
     breakdownSmokePassed: 'Smoke Passed',
   },
@@ -1528,6 +1546,15 @@ export const ID_COPY: StudioCopy = {
     suiteColumn: 'Suite',
     leaksFoundZero: '0 Kebocoran',
     leaksFoundCount: 'Kebocoran',
+    leakFoundSingular: 'Kebocoran',
+    leakFoundPlural: 'Kebocoran',
+    noFailuresLabel: 'Tidak Ada Kegagalan',
+    preRunDiscoveryLabel: 'Temuan Pra-Run',
+    exportOnlyBtn: 'Ekspor Saja',
+    exportOnlyTooltipTemplate: 'Templat skrip statis tidak bisa dijalankan di browser — ekspor dan jalankan via CLI',
+    exportOnlyTooltipDisconnected: 'Hanya ekspor berkas — integrasi jarak jauh tidak terhubung',
+    clustersUnit: 'Klaster',
+    pomTabLabel: 'Page Object Model (POM)',
     breakdownFunctionalPassed: 'Lulus Fungsional',
     breakdownSmokePassed: 'Lulus Smoke',
   },

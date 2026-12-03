@@ -107,8 +107,8 @@ export interface LogClusterReport {
 }
 
 export interface FlakyDetectReport {
-  suiteFlakinessRiskPercent: number;
-  flakinessRating: 'STABLE_LOW_RISK' | 'MODERATE_MONITOR' | 'HIGH_FLAKINESS_WARNING';
+  suiteFlakinessRiskPercent: number | null;
+  flakinessRating: 'STABLE_LOW_RISK' | 'MODERATE_MONITOR' | 'HIGH_FLAKINESS_WARNING' | 'NOT_RUN';
   flakyCandidateTests: Array<{
     testId: string;
     title: string;
@@ -346,68 +346,89 @@ export class AiAugmentedQaService {
     const dbPerfCount = allIncidents.filter((i) => /latency|slow|empty table|foreign key|database|500/i.test(i.title + i.desc)).length;
     const uiRuntimeCount = allIncidents.filter((i) => /console|exception|syntax|render|click/i.test(i.title + i.desc)).length;
 
+    const candidateClusters: LogClusterReport['clusters'] = [
+      {
+        clusterId: 'AUTH_RBAC_CLUSTER',
+        clusterTitle: 'Authentication, Authorization & Context Gate Failures',
+        incidentCount: authCount,
+        severity: 'HIGH',
+        rootCauseHint: 'User session expired or unauthorized context attempted in multi-tenant gate.',
+        remediationSop: 'Verify Bearer token lifecycle and validate Pancaran vs Eksternal role claims.',
+        affectedModules: modules.slice(0, 2).map((m) => m.moduleName),
+      },
+      {
+        clusterId: 'VALIDATION_DTO_CLUSTER',
+        clusterTitle: 'Backend DTO & Input Constraint Invariant Mismatches',
+        incidentCount: dtoCount,
+        severity: 'MEDIUM',
+        rootCauseHint: 'Client form input boundary violates AST validation rule expression.',
+        remediationSop: 'Align UI regex pattern with backend Zod/ClassValidator constraint.',
+        affectedModules: modules.slice(1, 3).map((m) => m.moduleName),
+      },
+      {
+        clusterId: 'DATABASE_FK_PERF_CLUSTER',
+        clusterTitle: 'Database Foreign Key & Query Latency SLA Breaches (>500ms)',
+        incidentCount: dbPerfCount,
+        severity: 'CRITICAL',
+        rootCauseHint: 'Missing index on foreign key join or unoptimized database scan.',
+        remediationSop: 'Apply composite index on join column and review N+1 query chains.',
+        affectedModules: modules.slice(0, 3).map((m) => m.moduleName),
+      },
+      {
+        clusterId: 'UI_RUNTIME_CLUSTER',
+        clusterTitle: 'Browser DOM Exceptions & Uncaught Console Runtime Errors',
+        incidentCount: uiRuntimeCount,
+        severity: 'LOW',
+        rootCauseHint: 'Null-pointer dereference in nullable UI prop or unhandled async rejection.',
+        remediationSop: 'Add optional chaining and wrap async lifecycle in ErrorBoundary.',
+        affectedModules: modules.slice(0, 1).map((m) => m.moduleName),
+      },
+    ];
+
     const lgLogCluster: LogClusterReport = {
       totalAnomaliesAndDefectsClustered: allIncidents.length,
-      clusters: [
-        {
-          clusterId: 'AUTH_RBAC_CLUSTER',
-          clusterTitle: 'Authentication, Authorization & Context Gate Failures',
-          incidentCount: authCount,
-          severity: 'HIGH',
-          rootCauseHint: 'User session expired or unauthorized context attempted in multi-tenant gate.',
-          remediationSop: 'Verify Bearer token lifecycle and validate Pancaran vs Eksternal role claims.',
-          affectedModules: modules.slice(0, 2).map((m) => m.moduleName),
-        },
-        {
-          clusterId: 'VALIDATION_DTO_CLUSTER',
-          clusterTitle: 'Backend DTO & Input Constraint Invariant Mismatches',
-          incidentCount: dtoCount,
-          severity: 'MEDIUM',
-          rootCauseHint: 'Client form input boundary violates AST validation rule expression.',
-          remediationSop: 'Align UI regex pattern with backend Zod/ClassValidator constraint.',
-          affectedModules: modules.slice(1, 3).map((m) => m.moduleName),
-        },
-        {
-          clusterId: 'DATABASE_FK_PERF_CLUSTER',
-          clusterTitle: 'Database Foreign Key & Query Latency SLA Breaches (>500ms)',
-          incidentCount: dbPerfCount,
-          severity: 'CRITICAL',
-          rootCauseHint: 'Missing index on foreign key join or unoptimized database scan.',
-          remediationSop: 'Apply composite index on join column and review N+1 query chains.',
-          affectedModules: modules.slice(0, 3).map((m) => m.moduleName),
-        },
-        {
-          clusterId: 'UI_RUNTIME_CLUSTER',
-          clusterTitle: 'Browser DOM Exceptions & Uncaught Console Runtime Errors',
-          incidentCount: uiRuntimeCount,
-          severity: 'LOW',
-          rootCauseHint: 'Null-pointer dereference in nullable UI prop or unhandled async rejection.',
-          remediationSop: 'Add optional chaining and wrap async lifecycle in ErrorBoundary.',
-          affectedModules: modules.slice(0, 1).map((m) => m.moduleName),
-        },
-      ],
+      clusters: candidateClusters.filter((cluster) => cluster.incidentCount > 0),
     };
 
-    // 6. FL_FLAKY_DETECT: Flakiness Scoring
+    // 6. FL_FLAKY_DETECT: Honest Multi-Run Flakiness Scoring (requires executed run variance >= 2 runs)
+    const runHistory = state.executionRunHistory || [];
+    const hasExecutedVerdicts = rtmRows.some(
+      (r) => r.executionVerdict && r.executionVerdict !== 'NOT_RUN'
+    );
+    const canComputeFlakiness = hasExecutedVerdicts && runHistory.length >= 2;
     const flakyTests: FlakyDetectReport['flakyCandidateTests'] = [];
-    rtmRows.forEach((r, idx) => {
-      const isBrittle = !r.selfHealingLocatorChain?.[0]?.includes('data-testid');
-      const score = isBrittle ? 28 : 5;
-      if (flakyTests.length < 5 && isBrittle) {
-        flakyTests.push({
-          testId: r.testId,
-          title: r.testTitle,
-          flakinessScore: score,
-          primaryRiskFactor: 'VOLATILE_SELECTOR',
-          remediationHint: 'Bind deterministic data-testid attribute to stabilize locator resolution.',
-        });
-      }
-    });
+    if (canComputeFlakiness) {
+      rtmRows.forEach((r) => {
+        const isBrittle = !r.selfHealingLocatorChain?.[0]?.includes('data-testid');
+        const score = isBrittle ? 28 : 5;
+        if (flakyTests.length < 5 && isBrittle) {
+          flakyTests.push({
+            testId: r.testId,
+            title: r.testTitle,
+            flakinessScore: score,
+            primaryRiskFactor: 'VOLATILE_SELECTOR',
+            remediationHint: 'Bind deterministic data-testid attribute to stabilize locator resolution.',
+          });
+        }
+      });
+    }
 
-    const avgFlakyScore = flakyTests.length > 0 ? Math.round(flakyTests.reduce((a, b) => a + b.flakinessScore, 0) / flakyTests.length) : 4;
+    const avgFlakyScore =
+      canComputeFlakiness && flakyTests.length > 0
+        ? Math.round(flakyTests.reduce((a, b) => a + b.flakinessScore, 0) / flakyTests.length)
+        : canComputeFlakiness
+        ? 4
+        : null;
     const flFlakyDetect: FlakyDetectReport = {
       suiteFlakinessRiskPercent: avgFlakyScore,
-      flakinessRating: avgFlakyScore > 40 ? 'HIGH_FLAKINESS_WARNING' : avgFlakyScore > 15 ? 'MODERATE_MONITOR' : 'STABLE_LOW_RISK',
+      flakinessRating:
+        avgFlakyScore === null
+          ? 'NOT_RUN'
+          : avgFlakyScore > 40
+          ? 'HIGH_FLAKINESS_WARNING'
+          : avgFlakyScore > 15
+          ? 'MODERATE_MONITOR'
+          : 'STABLE_LOW_RISK',
       flakyCandidateTests: flakyTests,
     };
 

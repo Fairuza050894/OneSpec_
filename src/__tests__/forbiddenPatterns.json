@@ -87,8 +87,8 @@
     },
     {
       "id": "NO_FAKE_TRACE_STRINGS",
-      "description": "Prohibits hardcoded demo trace payloads ('50 requests in flight', 'Transaction isolation evaluated')",
-      "pattern": "50 requests in flight|Transaction isolation evaluated",
+      "description": "Prohibits hardcoded demo trace payloads ('50 requests in flight', 'Transaction isolation evaluated', 'DOM Event: submit dispatched')",
+      "pattern": "50 requests in flight|Transaction isolation evaluated|DOM Event: submit dispatched",
       "flags": "g",
       "allowedFiles": []
     },

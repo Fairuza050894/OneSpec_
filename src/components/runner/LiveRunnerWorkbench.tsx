@@ -63,8 +63,8 @@ import { RunnerTerminalDrawer } from './RunnerTerminalDrawer';
 import {
   DEFAULT_STREAM_LOGS,
   getDefaultToolStatuses,
-  DEFAULT_PILLAR_STATUSES,
-  RUNNER_16_TOOL_KEYS,
+  getDefaultPillarStatuses,
+  getRunner16ToolKeys,
   RUNNER_8_PILLAR_SPECS,
 } from './runnerDefaults';
 import {
@@ -303,18 +303,19 @@ export function LiveRunnerWorkbench({
     'IDLE'
   );
   const [activeRunningStageIndex, setActiveRunningStageIndex] = useState<number>(-1);
-  const [hasCompletedRun, setHasCompletedRun] = useState<boolean>(true);
+  const [hasCompletedRun, setHasCompletedRun] = useState<boolean>(false);
 
   // Live Multi-Engine Report State
   const [liveQaReport, setLiveQaReport] = useState<InAppLiveQaExecutionReport | null>(null);
 
-  // Load Initial Live QA Evaluation
+  // Load only cached post-run Live QA Evaluation on mount (never pre-run engines before clicking Run)
   useEffect(() => {
     let isMounted = true;
     async function loadInitialQaReport() {
       try {
-        const query = activeVaultProjectId ? `?projectId=${encodeURIComponent(activeVaultProjectId)}` : '';
-        const res = await fetch(`/api/sdlc/live-qa-executor${query}`);
+        const params = new URLSearchParams({ cachedOnly: 'true' });
+        if (activeVaultProjectId) params.set('projectId', activeVaultProjectId);
+        const res = await fetch(`/api/sdlc/live-qa-executor?${params.toString()}`);
         if (res.ok) {
           const data = await res.json();
           if (isMounted && data?.summary) {
@@ -330,7 +331,7 @@ export function LiveRunnerWorkbench({
   }, [activeVaultProjectId]);
 
   // Tab 3 Script Selector State
-  const [activeScriptTab, setActiveScriptTab] = useState<'PLAYWRIGHT' | 'CYPRESS' | 'REST_ASSURED' | 'K6'>('PLAYWRIGHT');
+  const [activeScriptTab, setActiveScriptTab] = useState<'PLAYWRIGHT' | 'POM' | 'CYPRESS' | 'REST_ASSURED' | 'K6'>('PLAYWRIGHT');
 
   // Tab 1 Pipeline View Mode State: 'CARDS' (Clear & Legible) vs 'CANVAS' (ReactFlow)
   const [pipelineViewMode, setPipelineViewMode] = useState<'CARDS' | 'CANVAS'>('CARDS');
@@ -421,14 +422,21 @@ export function LiveRunnerWorkbench({
   const [isStreamExpanded, setIsStreamExpanded] = useState<boolean>(false);
   const [streamFilter, setStreamFilter] = useState<'ALL' | 'AI_PILLAR' | 'TOOL_RUNNER' | 'E2E_K6'>('ALL');
 
-  // Live Empirical Statuses for 16 Tools (T-07: Real status only; file exports labeled (tidak terhubung))
+  // Live Empirical Statuses for 16 Tools (T-07: Real status only; file exports cleanly localized)
   const [toolStatuses, setToolStatuses] = useState<Record<string, { status: 'IDLE' | 'RUNNING' | 'VERIFIED' | 'NOT_RUN' | 'FILE_EXPORT'; latencyMs: number; liveEvidence: string }>>(() =>
-    getDefaultToolStatuses(functionalResults.length, passedCount, totalCases, epCount, k6Metrics, isK6Probe, selectedVus, executedCount)
+    getDefaultToolStatuses(functionalResults.length, passedCount, totalCases, epCount, k6Metrics, isK6Probe, selectedVus, executedCount, locale)
   );
+
+  useEffect(() => {
+    if (isRunningAll || hasCompletedRun) return;
+    setToolStatuses(
+      getDefaultToolStatuses(functionalResults.length, passedCount, totalCases, epCount, k6Metrics, isK6Probe, selectedVus, executedCount, locale)
+    );
+  }, [locale, functionalResults.length, passedCount, totalCases, epCount, k6Metrics, isK6Probe, selectedVus, executedCount, isRunningAll, hasCompletedRun]);
 
   // Live Statuses & Traces for 8 AI QA Pillars
   const [pillarStatuses, setPillarStatuses] = useState<Record<string, { status: 'IDLE' | 'RUNNING' | 'VERIFIED' | 'NOT_RUN'; latencyMs: number; liveTrace: string }>>(
-    DEFAULT_PILLAR_STATUSES
+    () => getDefaultPillarStatuses(locale)
   );
 
   const appendStreamLog = useCallback(
@@ -451,37 +459,32 @@ export function LiveRunnerWorkbench({
   // Synchronized Evidence Formatter for 16 Tools (Guarantees zero contradiction across tabs — T-07)
   const getToolLiveEvidence = useCallback(
     (toolKey: string, fallbackEvidence?: string): string => {
-      switch (toolKey) {
-        case 'playwright':
-          return executedCount > 0
+      const probeSummary = toolProbeService.executeToolProbe(toolKey, effectiveCompiledState, locale);
+      if (toolKey === 'playwright') {
+        return executedCount > 0
+          ? isId
             ? `${passedCount}/${executedCount} asersi tereksekusi lulus (total ${totalCases})`
-            : 'Belum dijalankan (tidak ada trace Playwright)';
-        case 'k6': {
-          const isProbe = k6Metrics.provenance === 'MEASURED_HTTP_PROBE' || (k6Metrics.provenance as string) === 'HTTP_CONCURRENCY_PROBE';
-          if (isProbe) {
-            return `Probe Konkurensi HTTP (bukan beban k6) • ${k6Metrics.throughputRps} req/s • p95: ${k6Metrics.latency.p95}ms (Info)`;
-          }
-          if (k6Metrics.provenance === 'MEASURED_K6') {
-            return `${k6Metrics.effective?.vus ?? selectedVus} VUs concurrency • ${k6Metrics.throughputRps} req/s • p95: ${k6Metrics.latency.p95}ms (${k6Metrics.thresholds.httpReqDurationP95Pass ? 'SLO PASS' : 'SLO FAIL'})`;
-          }
-          return 'Belum dijalankan (k6 tidak terpasang atau belum diuji)';
-        }
-        case 'postman':
-          return fallbackEvidence || 'Belum dijalankan';
-        case 'jira':
-        case 'zephyr':
-        case 'testrail':
-        case 'allure':
-        case 'github-actions':
-        case 'gitlab':
-        case 'promptfoo':
-        case 'git-patch':
-          return fallbackEvidence || 'Ekspor berkas (tidak terhubung)';
-        default:
-          return fallbackEvidence || 'Belum dijalankan';
+            : `${passedCount}/${executedCount} executed assertions passed (${totalCases} total)`
+          : probeSummary.liveEvidence;
       }
+      if (toolKey === 'k6') {
+        const isProbe = k6Metrics.provenance === 'MEASURED_HTTP_PROBE' || (k6Metrics.provenance as string) === 'HTTP_CONCURRENCY_PROBE';
+        if (isProbe) {
+          return isId
+            ? `Probe Konkurensi HTTP (bukan beban k6) • ${k6Metrics.throughputRps} req/s • p95: ${k6Metrics.latency.p95}ms`
+            : `HTTP Concurrency Probe (not k6 load) • ${k6Metrics.throughputRps} req/s • p95: ${k6Metrics.latency.p95}ms`;
+        }
+        if (k6Metrics.provenance === 'MEASURED_K6') {
+          return `${k6Metrics.effective?.vus ?? selectedVus} VUs concurrency • ${k6Metrics.throughputRps} req/s • p95: ${k6Metrics.latency.p95}ms (${k6Metrics.thresholds.httpReqDurationP95Pass ? 'SLO PASS' : 'SLO FAIL'})`;
+        }
+        return probeSummary.liveEvidence;
+      }
+      if (fallbackEvidence && !isId && /Belum dijalankan|Templat Belum Divalidasi|Ekspor berkas/i.test(fallbackEvidence)) {
+        return probeSummary.liveEvidence;
+      }
+      return fallbackEvidence || probeSummary.liveEvidence;
     },
-    [passedCount, executedCount, totalCases, selectedVus, k6Metrics]
+    [effectiveCompiledState, locale, isId, passedCount, executedCount, totalCases, selectedVus, k6Metrics]
   );
 
   // Single Tool Live Probe Trigger
@@ -502,7 +505,7 @@ export function LiveRunnerWorkbench({
 
       await delay(200);
 
-      const probeRes = toolProbeService.executeToolProbe(toolKey, effectiveCompiledState);
+      const probeRes = toolProbeService.executeToolProbe(toolKey, effectiveCompiledState, locale);
       const isFileExport = ['jira', 'zephyr', 'testrail', 'allure', 'github-actions', 'gitlab', 'promptfoo', 'git-patch'].includes(toolKey);
       setToolStatuses((prev) => ({
         ...prev,
@@ -518,13 +521,13 @@ export function LiveRunnerWorkbench({
         engineOrTool: toolName.toUpperCase(),
         category: 'TOOL_RUNNER',
         message: isFileExport
-          ? `${toolName}: Ekspor berkas siap unduh (tidak terhubung)`
+          ? `${toolName}: ${isId ? 'Ekspor berkas siap unduh (tidak terhubung)' : 'File export ready (disconnected)'}`
           : `${probeRes.liveEvidence} • ${probeRes.status} (${probeRes.latencyMs}ms)`,
         latencyMs: probeRes.latencyMs,
         status: 'PASS',
       });
     },
-    [appendStreamLog, effectiveCompiledState]
+    [appendStreamLog, effectiveCompiledState, locale, isId]
   );
 
   // Single Pillar Live Re-Test Trigger (calls real live-qa-executor endpoint; measures actual elapsed ms)
@@ -549,7 +552,7 @@ export function LiveRunnerWorkbench({
         const res = await fetch('/api/sdlc/live-qa-executor', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ compiledState: effectiveCompiledState, projectId: activeVaultProjectId }),
+          body: JSON.stringify({ compiledState: effectiveCompiledState, projectId: activeVaultProjectId, locale }),
         });
         if (res.ok) {
           const data = await res.json();
@@ -567,7 +570,7 @@ export function LiveRunnerWorkbench({
           ...prev[pillarId],
           status: qaSuccess ? 'VERIFIED' : 'NOT_RUN',
           latencyMs: qaSuccess ? measuredMs : 0,
-          liveTrace: qaSuccess ? `Live QA evaluation completed in ${measuredMs}ms` : 'Belum dijalankan',
+          liveTrace: qaSuccess ? `Live QA evaluation completed in ${measuredMs}ms` : copy.step07.notRunLabel,
         },
       }));
       setActiveRunningItem(null);
@@ -580,7 +583,7 @@ export function LiveRunnerWorkbench({
         status: qaSuccess ? 'PASS' : 'WARN',
       });
     },
-    [appendStreamLog, effectiveCompiledState, activeVaultProjectId]
+    [appendStreamLog, effectiveCompiledState, activeVaultProjectId, locale, copy.step07.notRunLabel]
   );
 
   // Run All 16 Tools Live Sequence
@@ -594,7 +597,7 @@ export function LiveRunnerWorkbench({
       status: 'RUNNING',
     });
 
-    const toolKeys = RUNNER_16_TOOL_KEYS;
+    const toolKeys = getRunner16ToolKeys(locale);
 
     for (const [key, name] of toolKeys) {
       setToolStatuses((prev) => ({
@@ -604,7 +607,7 @@ export function LiveRunnerWorkbench({
       setActiveRunningItem(`TOOL: ${name}`);
       await delay(90);
 
-      const probe = toolProbeService.executeToolProbe(key, effectiveCompiledState);
+      const probe = toolProbeService.executeToolProbe(key, effectiveCompiledState, locale);
       const isFileExport = ['jira', 'zephyr', 'testrail', 'allure', 'github-actions', 'gitlab', 'promptfoo', 'git-patch'].includes(key);
       setToolStatuses((prev) => ({
         ...prev,
@@ -619,7 +622,7 @@ export function LiveRunnerWorkbench({
         engineOrTool: name.toUpperCase(),
         category: 'TOOL_RUNNER',
         message: isFileExport
-          ? `${name}: Ekspor berkas siap unduh (tidak terhubung)`
+          ? `${name}: ${isId ? 'Ekspor berkas siap unduh (tidak terhubung)' : 'File export ready (disconnected)'}`
           : `${probe.liveEvidence} • ${probe.status} (${probe.latencyMs}ms)`,
         latencyMs: probe.latencyMs,
         status: 'PASS',
@@ -635,7 +638,7 @@ export function LiveRunnerWorkbench({
       latencyMs: 140,
       status: 'PASS',
     });
-  }, [appendStreamLog, effectiveCompiledState]);
+  }, [appendStreamLog, effectiveCompiledState, locale, isId]);
 
   // UNIFIED 1-CLICK EXECUTE BY QA PROFILE (SMOKE / SANITY / FULL REGRESSION)
   const handleExecuteFullSuite = useCallback(async () => {
@@ -691,7 +694,7 @@ export function LiveRunnerWorkbench({
         .catch(() => null);
 
       // Checkpoints while real API calls execute (do not fabricate fake 24ms VERIFIED latencies)
-      const pillars = RUNNER_8_PILLAR_SPECS(totalCases);
+      const pillars = RUNNER_8_PILLAR_SPECS(totalCases, locale);
       for (const [id, label, msg] of pillars) {
         setPillarStatuses((prev) => ({
           ...prev,
@@ -731,7 +734,7 @@ export function LiveRunnerWorkbench({
             ...prev[id],
             status: qaReady ? 'VERIFIED' : 'NOT_RUN',
             latencyMs: qaReady ? qaDurationMs : 0,
-            liveTrace: qaReady ? `Evaluated in ${qaDurationMs}ms` : 'Belum dijalankan',
+            liveTrace: qaReady ? `Evaluated in ${qaDurationMs}ms` : copy.step07.notRunLabel,
           },
         }));
       }
@@ -965,8 +968,8 @@ export function LiveRunnerWorkbench({
     [activeVaultProjectId, slug, effectiveCompiledState, appendStreamLog]
   );
 
-  // Generated Scripts
-  const { playwrightSpecCode, cypressSpecCode, restAssuredJavaCode, k6ScriptCode } = useMemo(
+  // Generated Scripts (syncs ALL workspace modules + generates Playwright POM classes)
+  const { playwrightSpecCode, pomFiles, cypressSpecCode, restAssuredJavaCode, k6ScriptCode } = useMemo(
     () =>
       generateRunnerScripts(
         effectiveCompiledState,
@@ -1115,15 +1118,15 @@ export function LiveRunnerWorkbench({
   const handleDownloadMarkdown = () => exportUnifiedMarkdown(reportContext);
   const handleDownloadJsonBundle = () => exportUnifiedJsonBundle(reportContext);
 
-  // Count ONLY genuinely executed empirical engines (never static checks or NOT_RUN)
+  // Count ONLY genuinely executed empirical engines matching the 4 Engine Cards 1:1
   const measuredEnginesCount = useMemo(() => {
-    return [
-      e1?.status === 'VERIFIED_LIVE_BROWSER',
-      Boolean(e2 && e2.totalEndpointsTested > 0),
-      e3?.provenance === 'MEASURED_PIXEL_DIFF',
-      executedCount > 0 || k6Metrics?.provenance === 'MEASURED_K6' || isK6Probe,
-    ].filter(Boolean).length;
-  }, [e1, e2, e3, executedCount, k6Metrics, isK6Probe]);
+    const activeRunCompleted = hasCompletedRun || executedCount > 0;
+    const e1Live = Boolean(activeRunCompleted && e1?.status === 'VERIFIED_LIVE_BROWSER');
+    const e2Live = Boolean(activeRunCompleted && e2 && e2.totalEndpointsTested > 0);
+    const e3Live = Boolean(e3?.provenance === 'MEASURED_PIXEL_DIFF');
+    const e4Live = Boolean(executedCount > 0 || k6Metrics?.provenance === 'MEASURED_K6' || isK6Probe);
+    return [e1Live, e2Live, e3Live, e4Live].filter(Boolean).length;
+  }, [hasCompletedRun, executedCount, e1, e2, e3, k6Metrics, isK6Probe]);
 
   const primaryProfileCtaLabel = useMemo(() => {
     if (selectedProfile === 'SMOKE') return copy.step07.runSmokeBtn;
@@ -1158,7 +1161,7 @@ export function LiveRunnerWorkbench({
               />
             </div>
 
-            <EvidenceChip provenance={isEffectiveReplayRun ? 'REPLAY' : unifiedQuality.provenance} />
+            <EvidenceChip provenance={isEffectiveReplayRun ? 'REPLAY' : unifiedQuality.provenance} locale={locale} />
 
             {isEffectiveReplayRun && (
               <span
@@ -1174,13 +1177,16 @@ export function LiveRunnerWorkbench({
 
             <span
               data-testid="runner-engines-tested-badge"
-              className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-zinc-800/80 border border-zinc-700/60 text-zinc-300 text-xs font-sans shrink-0"
+              className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-zinc-800/80 border border-zinc-700/60 text-zinc-300 text-xs font-sans shrink-0 whitespace-nowrap"
             >
               <span className={`w-1.5 h-1.5 rounded-full ${measuredEnginesCount > 0 ? 'bg-emerald-400 animate-pulse' : 'bg-zinc-500'}`} />
               <span className="font-mono tabular-nums">
                 {measuredEnginesCount > 0 ? `${measuredEnginesCount}/4` : '0/4'}
               </span>{' '}
-              <span>{measuredEnginesCount > 0 ? (isId ? 'Mesin Teruji' : 'Engines Tested') : copy.step07.notRunLabel}</span>
+              <span>{isId ? 'Mesin Teruji' : 'Engines Tested'}</span>
+              {measuredEnginesCount === 0 && (
+                <span className="text-zinc-400">· {copy.step07.notRunLabel}</span>
+              )}
             </span>
           </div>
 
@@ -1214,7 +1220,7 @@ export function LiveRunnerWorkbench({
 
         {/* ROW 2: Workload Profile, Logs, Actions Menu, and Main Action — QA Profile Command Bar */}
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
             {/* ISO 29119 Profile Segmented Control */}
             <div
               data-testid="runner-profile-switcher"
@@ -1246,79 +1252,6 @@ export function LiveRunnerWorkbench({
                 </button>
               ))}
             </div>
-
-            {/* SANITY Contextual Target Module Multi-Select */}
-            {selectedProfile === 'SANITY' && (
-              <div className="relative shrink-0">
-                <button
-                  type="button"
-                  data-testid="sanity-target-modules-btn"
-                  onClick={() => setIsSanityModuleMenuOpen((p) => !p)}
-                  className="h-7 px-2.5 rounded-md bg-amber-950/40 hover:bg-amber-950/70 border border-amber-700/50 text-amber-200 text-xs font-sans font-semibold flex items-center gap-1.5 cursor-pointer"
-                >
-                  <span>
-                    {copy.step07.targetModulesLabel}:{' '}
-                    <span className="font-mono">
-                      {selectedSanityModuleIds.length > 0
-                        ? selectedSanityModuleIds.join(', ')
-                        : copy.step04.allModules}
-                    </span>
-                  </span>
-                  <ChevronDown className="w-3 h-3" />
-                </button>
-                {isSanityModuleMenuOpen && (
-                  <div className="absolute left-0 mt-1 w-64 max-h-60 overflow-y-auto bg-zinc-900 border border-zinc-700 rounded-lg shadow-2xl p-2 z-50 space-y-1 text-xs font-sans">
-                    {availableModuleTargets.map((mod) => {
-                      const checked = selectedSanityModuleIds.includes(mod.id);
-                      return (
-                        <label
-                          key={mod.id}
-                          className="flex items-center gap-2 px-2 py-1 rounded hover:bg-zinc-800 cursor-pointer text-zinc-200"
-                        >
-                          <input
-                            type="checkbox"
-                            checked={checked}
-                            onChange={() => {
-                              setSelectedSanityModuleIds((prev) =>
-                                prev.includes(mod.id) ? prev.filter((x) => x !== mod.id) : [...prev, mod.id]
-                              );
-                            }}
-                            className="rounded border-zinc-600 bg-zinc-950"
-                          />
-                          <span className="font-mono text-amber-300 text-[11px]">{mod.id}</span>
-                          <span className="truncate">{mod.name}</span>
-                        </label>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* REGRESSION Contextual Baseline Badge + Promote Button */}
-            {selectedProfile === 'REGRESSION' && (
-              <div className="flex items-center gap-1.5 shrink-0">
-                <span
-                  data-testid="regression-baseline-badge"
-                  className="px-2 py-1 rounded-md bg-zinc-900 border border-zinc-800 text-zinc-300 text-xs font-sans flex items-center gap-1.5"
-                >
-                  <BookmarkCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                  <span>{copy.step07.baselineComparingLabel}:</span>
-                  <span className="font-mono text-zinc-100">
-                    {activeBaselineRun ? activeBaselineRun.runId : copy.step07.noBaselineLabel}
-                  </span>
-                </span>
-                <button
-                  type="button"
-                  data-testid="set-regression-baseline-btn"
-                  disabled={isSettingBaseline}
-                  onClick={handleSetCurrentRunAsBaseline}
-                  className="h-7 px-2.5 rounded-md bg-emerald-950/60 hover:bg-emerald-900/70 border border-emerald-700/60 text-emerald-200 text-xs font-sans font-semibold cursor-pointer transition-colors disabled:opacity-60"
-                >
-                  {copy.step07.setAsBaselineBtn}
-                </button>
-              </div>
-            )}
 
             {/* Secondary Load Config (k6) Popover */}
             <div className="relative shrink-0">
@@ -1479,13 +1412,13 @@ export function LiveRunnerWorkbench({
           </div>
 
           {/* Right: Dynamic Primary Profile CTA */}
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-2 shrink-0 ml-auto">
             <button
               type="button"
               data-testid="run-qa-profile-btn"
               onClick={handleExecuteFullSuite}
               disabled={isRunningAll}
-              className={`h-7 px-4 rounded-md font-bold text-xs flex items-center gap-1.5 transition-all cursor-pointer shadow-sm ${
+              className={`h-7 px-4 rounded-md font-bold text-xs flex items-center gap-1.5 transition-all cursor-pointer shadow-sm whitespace-nowrap ${
                 isRunningAll
                   ? 'bg-amber-600/80 text-white cursor-wait animate-pulse'
                   : 'bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white'
@@ -1513,6 +1446,85 @@ export function LiveRunnerWorkbench({
             </button>
           </div>
         </div>
+
+        {/* ROW 2B: Slim Contextual Control Bar for SANITY Target Modules or REGRESSION Baseline */}
+        {(selectedProfile === 'SANITY' || selectedProfile === 'REGRESSION') && (
+          <div
+            data-testid="runner-profile-context-bar"
+            className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-white/[0.05] text-xs"
+          >
+            {selectedProfile === 'SANITY' && (
+              <div className="relative flex items-center gap-2 flex-wrap">
+                <button
+                  type="button"
+                  data-testid="sanity-target-modules-btn"
+                  onClick={() => setIsSanityModuleMenuOpen((p) => !p)}
+                  className="h-7 px-2.5 rounded-md bg-amber-950/40 hover:bg-amber-950/70 border border-amber-700/50 text-amber-200 text-xs font-sans font-semibold flex items-center gap-1.5 cursor-pointer"
+                >
+                  <span>
+                    {copy.step07.targetModulesLabel}:{' '}
+                    <span className="font-mono">
+                      {selectedSanityModuleIds.length > 0
+                        ? selectedSanityModuleIds.join(', ')
+                        : copy.step04.allModules}
+                    </span>
+                  </span>
+                  <ChevronDown className="w-3 h-3" />
+                </button>
+                {isSanityModuleMenuOpen && (
+                  <div className="absolute left-0 top-8 w-64 max-h-60 overflow-y-auto bg-zinc-900 border border-zinc-700 rounded-lg shadow-2xl p-2 z-50 space-y-1 text-xs font-sans">
+                    {availableModuleTargets.map((mod) => {
+                      const checked = selectedSanityModuleIds.includes(mod.id);
+                      return (
+                        <label
+                          key={mod.id}
+                          className="flex items-center gap-2 px-2 py-1 rounded hover:bg-zinc-800 cursor-pointer text-zinc-200"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => {
+                              setSelectedSanityModuleIds((prev) =>
+                                prev.includes(mod.id) ? prev.filter((x) => x !== mod.id) : [...prev, mod.id]
+                              );
+                            }}
+                            className="rounded border-zinc-600 bg-zinc-950"
+                          />
+                          <span className="font-mono text-amber-300 text-[11px]">{mod.id}</span>
+                          <span className="truncate">{mod.name}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {selectedProfile === 'REGRESSION' && (
+              <div className="flex flex-wrap items-center gap-2">
+                <span
+                  data-testid="regression-baseline-badge"
+                  className="px-2 py-1 rounded-md bg-zinc-900 border border-zinc-800 text-zinc-300 text-xs font-sans flex items-center gap-1.5"
+                >
+                  <BookmarkCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                  <span>{copy.step07.baselineComparingLabel}:</span>
+                  <span className="font-mono text-zinc-100">
+                    {activeBaselineRun ? activeBaselineRun.runId : copy.step07.noBaselineLabel}
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  data-testid="set-regression-baseline-btn"
+                  disabled={isSettingBaseline}
+                  onClick={handleSetCurrentRunAsBaseline}
+                  className="h-7 px-2.5 rounded-md bg-emerald-950/60 hover:bg-emerald-900/70 border border-emerald-700/60 text-emerald-200 text-xs font-sans font-semibold cursor-pointer transition-colors disabled:opacity-60"
+                >
+                  {copy.step07.setAsBaselineBtn}
+                </button>
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Expandable Live Execution Terminal Stream Drawer */}
@@ -1608,6 +1620,7 @@ export function LiveRunnerWorkbench({
           regressionDiff={latestRegressionDiff}
           selectedTestId={selectedTestId}
           onSelectTestId={setSelectedTestId}
+          hasCompletedRun={hasCompletedRun}
         />
       )}
 
@@ -1620,6 +1633,8 @@ export function LiveRunnerWorkbench({
           bvaCount={bvaCount}
           executedCount={executedCount}
           failedCount={failedCount}
+          executionRunCount={executionRuns.length}
+          isId={isId}
           visualParityPercent={visualParityPercent}
           e3ShiftedPins={e3ShiftedPins}
           k6Metrics={k6Metrics}
@@ -1637,9 +1652,12 @@ export function LiveRunnerWorkbench({
           activeScriptTab={activeScriptTab}
           setActiveScriptTab={setActiveScriptTab}
           playwrightSpecCode={playwrightSpecCode}
+          pomFiles={pomFiles}
           cypressSpecCode={cypressSpecCode}
           restAssuredJavaCode={restAssuredJavaCode}
           k6ScriptCode={k6ScriptCode}
+          executedCount={executedCount}
+          failedCount={failedCount}
           copiedKey={copiedKey}
           handleCopyCode={handleCopyCode}
           downloadFile={downloadFile}
