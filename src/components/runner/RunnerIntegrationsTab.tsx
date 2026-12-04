@@ -2,6 +2,8 @@
 
 import React, { useEffect, useState } from 'react';
 import {
+  Check,
+  Copy,
   Layers,
   RotateCw,
   Play,
@@ -66,8 +68,50 @@ export function RunnerIntegrationsTab({
   const [schemathesisAvail, setSchemathesisAvail] = useState<SchemathesisAvailability | null>(null);
   const [schemathesisResult, setSchemathesisResult] = useState<SchemathesisRunResult | null>(null);
   const [isRunningSchemathesis, setIsRunningSchemathesis] = useState<boolean>(false);
+  const [copiedCli, setCopiedCli] = useState<boolean>(false);
 
   const envCheck = detectEnvironment(effectiveTargetUrl || 'http://127.0.0.1:3000');
+  const installCmd =
+    schemathesisAvail?.installHint ||
+    'pipx install schemathesis || docker pull schemathesis/schemathesis';
+
+  const uiTools = [
+    { key: 'playwright', name: 'Playwright', ext: '.spec.ts', fmt: 'playwright', icon: <Code2 className="h-3.5 w-3.5 text-amber-400 shrink-0" /> },
+    { key: 'cypress', name: 'Cypress', ext: '.cy.ts', fmt: 'cypress', icon: <FileCode className="h-3.5 w-3.5 text-cyan-400 shrink-0" /> },
+    { key: 'appium', name: 'Appium Mobile', ext: '.spec.ts', fmt: 'appium', icon: <Smartphone className="h-3.5 w-3.5 text-rose-400 shrink-0" /> },
+    { key: 'selenium', name: 'Selenium WebDriver', ext: '.spec.ts', fmt: 'selenium', icon: <Code2 className="h-3.5 w-3.5 text-emerald-400 shrink-0" /> },
+  ];
+  const apiTools = [
+    { key: 'postman', name: 'Postman v2.1', ext: '.json', fmt: 'postman', icon: <Send className="h-3.5 w-3.5 text-pink-400 shrink-0" /> },
+    { key: 'rest-assured', name: 'REST-assured', ext: '.java', fmt: 'rest-assured', icon: <Cpu className="h-3.5 w-3.5 text-yellow-400 shrink-0" /> },
+    { key: 'owasp-zap', name: 'OWASP ZAP DAST', ext: '.json', fmt: 'allure', icon: <ShieldCheck className="h-3.5 w-3.5 text-rose-400 shrink-0" /> },
+    { key: 'k6', name: 'k6 Load Testing', ext: '.k6.js', fmt: 'k6', icon: <Zap className="h-3.5 w-3.5 text-emerald-400 shrink-0" /> },
+  ];
+  const defectTools = [
+    { key: 'jira', name: 'Jira Xray', ext: '.csv', fmt: 'jira', icon: <Download className="h-3.5 w-3.5 text-sky-400 shrink-0" /> },
+    { key: 'zephyr', name: 'Zephyr Scale', ext: '.csv', fmt: 'testrail', icon: <Download className="h-3.5 w-3.5 text-indigo-400 shrink-0" /> },
+    { key: 'testrail', name: 'TestRail Cases', ext: '.csv', fmt: 'testrail', icon: <Download className="h-3.5 w-3.5 text-purple-400 shrink-0" /> },
+    { key: 'allure', name: 'Allure 2 Report', ext: '.json', fmt: 'allure', icon: <Layers className="h-3.5 w-3.5 text-orange-400 shrink-0" /> },
+  ];
+  const cicdTools = [
+    { key: 'github-actions', name: 'GitHub Actions', ext: '.yml', fmt: 'gha', icon: <Zap className="h-3.5 w-3.5 text-emerald-400 shrink-0" /> },
+    { key: 'gitlab', name: 'GitLab CI', ext: '.yml', fmt: 'gitlab', icon: <Zap className="h-3.5 w-3.5 text-amber-400 shrink-0" /> },
+    { key: 'promptfoo', name: 'Promptfoo RAG', ext: '.yaml', fmt: 'promptfoo', icon: <Sparkles className="h-3.5 w-3.5 text-indigo-400 shrink-0" /> },
+    { key: 'git-patch', name: isId ? 'Contoh Patch (ilustratif)' : 'Sample Patch (illustrative)', ext: '.patch', fmt: 'git-patch', icon: <ShieldCheck className="h-3.5 w-3.5 text-emerald-300 shrink-0" /> },
+  ];
+
+  // Category 2 includes Schemathesis card alongside the 4 API/security tools
+  const apiCategoryCount = apiTools.length + 1;
+  const totalToolCount = uiTools.length + apiCategoryCount + defectTools.length + cicdTools.length;
+  const toolUnitLabel = isId ? 'Alat' : 'Tools';
+
+  const handleCopySchemathesisCli = () => {
+    if (typeof navigator !== 'undefined' && navigator.clipboard) {
+      void navigator.clipboard.writeText(installCmd).catch(() => {});
+    }
+    setCopiedCli(true);
+    setTimeout(() => setCopiedCli(false), 1800);
+  };
 
   useEffect(() => {
     let active = true;
@@ -106,13 +150,15 @@ export function RunnerIntegrationsTab({
   };
   return (
     <div className="flex-1 flex flex-col space-y-3 overflow-y-auto p-1 min-h-0">
-      {/* Top Live 16-Tool Execution Console Bar */}
+      {/* Top Live Ecosystem Execution Console Bar */}
       <div className="p-2.5 bg-[#0F1218] border border-[#1F2636] rounded-[4px] flex flex-wrap items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-2">
           <Layers className="h-4 w-4 text-[#38BDF8]" />
           <div>
             <span className="font-bold text-xs text-[#EDEDED] block">
-              {isId ? '16 Alat Otomasi & Ekosistem CI/CD' : '16 Automation Tools & CI/CD Ecosystem'}
+              {isId
+                ? `${totalToolCount} Alat Otomasi & Ekosistem CI/CD`
+                : `${totalToolCount} Automation Tools & CI/CD Ecosystem`}
             </span>
             <span className="text-xs text-[#8B9BB4]">
               {isId
@@ -136,7 +182,11 @@ export function RunnerIntegrationsTab({
           ) : (
             <>
               <Play className="h-3 w-3 fill-current" />
-              <span>{isId ? 'Jalankan Probe 16 Alat' : 'Run All 16 Tool Probes'}</span>
+              <span>
+                {isId
+                  ? `Jalankan Probe ${totalToolCount} Alat`
+                  : `Run All ${totalToolCount} Tool Probes`}
+              </span>
             </>
           )}
         </button>
@@ -152,41 +202,12 @@ export function RunnerIntegrationsTab({
               <span>1. UI &amp; Mobile E2E Suite</span>
             </span>
             <span className="text-xs px-2 py-0.2 rounded bg-sky-950/80 text-sky-300 font-bold border border-sky-800/50">
-              4 Tools
+              {uiTools.length} {toolUnitLabel}
             </span>
           </div>
 
           <div className="space-y-2">
-            {[
-              {
-                key: 'playwright',
-                name: 'Playwright',
-                ext: '.spec.ts',
-                fmt: 'playwright',
-                icon: <Code2 className="h-3.5 w-3.5 text-amber-400 shrink-0" />,
-              },
-              {
-                key: 'cypress',
-                name: 'Cypress',
-                ext: '.cy.ts',
-                fmt: 'cypress',
-                icon: <FileCode className="h-3.5 w-3.5 text-cyan-400 shrink-0" />,
-              },
-              {
-                key: 'appium',
-                name: 'Appium Mobile',
-                ext: '.spec.ts',
-                fmt: 'appium',
-                icon: <Smartphone className="h-3.5 w-3.5 text-rose-400 shrink-0" />,
-              },
-              {
-                key: 'selenium',
-                name: 'Selenium WebDriver',
-                ext: '.spec.ts',
-                fmt: 'selenium',
-                icon: <Code2 className="h-3.5 w-3.5 text-emerald-400 shrink-0" />,
-              },
-            ].map((tool) => {
+            {uiTools.map((tool) => {
               const stat = toolStatuses[tool.key];
               const isToolRunning = stat?.status === 'RUNNING';
               const isUnvalidatedScript =
@@ -276,41 +297,12 @@ export function RunnerIntegrationsTab({
               <span>2. API Contract &amp; Security</span>
             </span>
             <span className="text-xs px-2 py-0.2 rounded bg-amber-950/80 text-amber-300 font-bold border border-amber-800/50">
-              {5}
+              {apiCategoryCount} {toolUnitLabel}
             </span>
           </div>
 
           <div className="space-y-2">
-            {[
-              {
-                key: 'postman',
-                name: 'Postman v2.1',
-                ext: '.json',
-                fmt: 'postman',
-                icon: <Send className="h-3.5 w-3.5 text-pink-400 shrink-0" />,
-              },
-              {
-                key: 'rest-assured',
-                name: 'REST-assured',
-                ext: '.java',
-                fmt: 'rest-assured',
-                icon: <Cpu className="h-3.5 w-3.5 text-yellow-400 shrink-0" />,
-              },
-              {
-                key: 'owasp-zap',
-                name: 'OWASP ZAP DAST',
-                ext: '.json',
-                fmt: 'allure',
-                icon: <ShieldCheck className="h-3.5 w-3.5 text-rose-400 shrink-0" />,
-              },
-              {
-                key: 'k6',
-                name: 'k6 Load Testing',
-                ext: '.k6.js',
-                fmt: 'k6',
-                icon: <Zap className="h-3.5 w-3.5 text-emerald-400 shrink-0" />,
-              },
-            ].map((tool) => {
+            {apiTools.map((tool) => {
               const stat = toolStatuses[tool.key];
               const isToolRunning = stat?.status === 'RUNNING';
 
@@ -465,18 +457,37 @@ export function RunnerIntegrationsTab({
                 </span>
               </div>
 
-              <div className="text-xs text-[#94A3B8] font-mono bg-[#0B0C0E] p-1.5 rounded border border-[#1E232E] break-all flex items-center justify-between gap-2">
-                <span className="truncate">
+              <div
+                title={schemathesisResult ? undefined : installCmd}
+                className="text-xs text-[#94A3B8] font-mono bg-[#0B0C0E] p-1.5 rounded border border-[#1E232E] flex flex-wrap items-center justify-between gap-2"
+              >
+                <span className="whitespace-normal break-words flex-1 min-w-[200px]">
                   {schemathesisResult
                     ? `${schemathesisResult.summary.passed}/${schemathesisResult.summary.totalChecks} ${copy.schemathesis.findingsLabel} · ${schemathesisResult.summary.durationMs}ms`
                     : schemathesisAvail?.installed
                     ? copy.schemathesis.notRunNotice
-                    : `${copy.schemathesis.installHintLabel} ${schemathesisAvail?.installHint || 'pipx install schemathesis'}`}
+                    : `${copy.schemathesis.installHintLabel} ${installCmd}`}
                 </span>
-                <EvidenceChip
-                  provenance={schemathesisResult?.provenance || 'NOT_RUN'}
-                  locale={effectiveLocale}
-                />
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    data-testid="schemathesis-copy-cli-btn"
+                    title={installCmd}
+                    onClick={handleCopySchemathesisCli}
+                    className="h-6 px-2 rounded bg-[#161922] hover:bg-[#1E2330] border border-[#2A303C] text-xs font-sans font-medium text-[#CBD5E1] flex items-center gap-1 cursor-pointer"
+                  >
+                    {copiedCli ? (
+                      <Check className="h-3 w-3 text-emerald-400" />
+                    ) : (
+                      <Copy className="h-3 w-3 text-sky-400" />
+                    )}
+                    <span>{copiedCli ? copy.schemathesis.copiedCliLabel : copy.schemathesis.copyCliBtn}</span>
+                  </button>
+                  <EvidenceChip
+                    provenance={schemathesisResult?.provenance || 'NOT_RUN'}
+                    locale={effectiveLocale}
+                  />
+                </div>
               </div>
 
               <div className="flex items-center gap-1.5">
@@ -503,41 +514,12 @@ export function RunnerIntegrationsTab({
               <span>3. Agile &amp; Defect Hub</span>
             </span>
             <span className="text-xs px-2 py-0.2 rounded bg-purple-950/80 text-purple-300 font-bold border border-purple-800/50">
-              4 Tools
+              {defectTools.length} {toolUnitLabel}
             </span>
           </div>
 
           <div className="space-y-2">
-            {[
-              {
-                key: 'jira',
-                name: 'Jira Xray',
-                ext: '.csv',
-                fmt: 'jira',
-                icon: <Download className="h-3.5 w-3.5 text-sky-400 shrink-0" />,
-              },
-              {
-                key: 'zephyr',
-                name: 'Zephyr Scale',
-                ext: '.csv',
-                fmt: 'testrail',
-                icon: <Download className="h-3.5 w-3.5 text-indigo-400 shrink-0" />,
-              },
-              {
-                key: 'testrail',
-                name: 'TestRail Cases',
-                ext: '.csv',
-                fmt: 'testrail',
-                icon: <Download className="h-3.5 w-3.5 text-purple-400 shrink-0" />,
-              },
-              {
-                key: 'allure',
-                name: 'Allure 2 Report',
-                ext: '.json',
-                fmt: 'allure',
-                icon: <Layers className="h-3.5 w-3.5 text-orange-400 shrink-0" />,
-              },
-            ].map((tool) => {
+            {defectTools.map((tool) => {
               const stat = toolStatuses[tool.key];
               const isToolRunning = stat?.status === 'RUNNING';
 
@@ -604,41 +586,12 @@ export function RunnerIntegrationsTab({
               <span>4. AI Eval &amp; CI/CD Gate</span>
             </span>
             <span className="text-xs px-2 py-0.2 rounded bg-emerald-950/80 text-emerald-300 font-bold border border-emerald-800/50">
-              4 Tools
+              {cicdTools.length} {toolUnitLabel}
             </span>
           </div>
 
           <div className="space-y-2">
-            {[
-              {
-                key: 'github-actions',
-                name: 'GitHub Actions',
-                ext: '.yml',
-                fmt: 'gha',
-                icon: <Zap className="h-3.5 w-3.5 text-emerald-400 shrink-0" />,
-              },
-              {
-                key: 'gitlab',
-                name: 'GitLab CI',
-                ext: '.yml',
-                fmt: 'gitlab',
-                icon: <Zap className="h-3.5 w-3.5 text-amber-400 shrink-0" />,
-              },
-              {
-                key: 'promptfoo',
-                name: 'Promptfoo RAG',
-                ext: '.yaml',
-                fmt: 'promptfoo',
-                icon: <Sparkles className="h-3.5 w-3.5 text-indigo-400 shrink-0" />,
-              },
-              {
-                key: 'git-patch',
-                name: isId ? 'Contoh Patch (ilustratif)' : 'Sample Patch (illustrative)',
-                ext: '.patch',
-                fmt: 'git-patch',
-                icon: <ShieldCheck className="h-3.5 w-3.5 text-emerald-300 shrink-0" />,
-              },
-            ].map((tool) => {
+            {cicdTools.map((tool) => {
               const stat = toolStatuses[tool.key];
               const isToolRunning = stat?.status === 'RUNNING';
 

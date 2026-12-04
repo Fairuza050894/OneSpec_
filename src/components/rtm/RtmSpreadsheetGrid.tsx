@@ -28,6 +28,7 @@ import {
   Zap,
   Plus,
   Play,
+  FileSpreadsheet,
 } from 'lucide-react';
 import {
   normalizeBilingualScenarioText,
@@ -48,9 +49,20 @@ import { changeImpactService, type ChangeImpactAnalysisReport } from '@/services
 import type { CompiledSdlcState } from '@/services/sdlcCompiler';
 import { ModuleScreenshot } from '@/components/shared/ModuleScreenshot';
 import { buildFeatureModuleBlueprintSvgDataUrl } from '@/lib/featureModuleBlueprint';
+export type RtmWorkbookTabId =
+  | 'SCENARIO_MATRIX'
+  | 'DETAILED_CASES'
+  | 'BUG_REPORTS'
+  | 'UAT_SIGNOFF'
+  | 'DATA_DRIVEN';
+
 interface RtmSpreadsheetGridProps {
   displayMode?: 'EXECUTIVE' | 'TECHNICAL';
-  initialTab?: 'SCENARIO_MATRIX' | 'DETAILED_CASES' | 'BUG_REPORTS' | 'UAT_SIGNOFF';
+  initialTab?: RtmWorkbookTabId;
+  activeTab?: RtmWorkbookTabId;
+  onTabChange?: (tab: RtmWorkbookTabId) => void;
+  dataDrivenSlot?: React.ReactNode;
+  dataDrivenRowCount?: number;
   data: SynthesizedRtmRow[];
   testScenarios?: TestScenarioItem[];
   bugReports?: BugReportTicket[];
@@ -112,6 +124,10 @@ function humanizeScenarioCategory(raw: string, isId: boolean): string {
 export function RtmSpreadsheetGrid({
   displayMode = 'TECHNICAL',
   initialTab = 'SCENARIO_MATRIX',
+  activeTab,
+  onTabChange,
+  dataDrivenSlot,
+  dataDrivenRowCount = 0,
   data,
   testScenarios = [],
   bugReports = [],
@@ -134,7 +150,12 @@ export function RtmSpreadsheetGrid({
 }: RtmSpreadsheetGridProps) {
   const { locale, copy } = useStudioLocale();
   const isId = locale === 'id';
-  const [activeWorkbookTab, setActiveWorkbookTab] = useState<'SCENARIO_MATRIX' | 'DETAILED_CASES' | 'BUG_REPORTS' | 'UAT_SIGNOFF'>(initialTab);
+  const [internalWorkbookTab, setInternalWorkbookTab] = useState<RtmWorkbookTabId>(initialTab);
+  const effectiveWorkbookTab: RtmWorkbookTabId = activeTab ?? internalWorkbookTab;
+  const selectWorkbookTab = (tab: RtmWorkbookTabId) => {
+    setInternalWorkbookTab(tab);
+    onTabChange?.(tab);
+  };
   const [selectedModuleFilter, setSelectedModuleFilter] = useState<string>('ALL');
   const [suiteFilter, setSuiteFilter] = useState<'ALL' | TestSuiteProfile>('ALL');
   const [levelFilter, setLevelFilter] = useState<'ALL' | 'FUNCTIONAL' | 'SMOKE'>('ALL');
@@ -508,18 +529,18 @@ export function RtmSpreadsheetGrid({
 
   return (
     <div className="w-full h-full flex flex-col bg-[#111317] border border-[#22262E] rounded-[2px] overflow-hidden select-none">
-      {/* ROW 1 (Full-Width Navigation): 4 Primary Tabs without clipping on 1280px–1440px */}
+      {/* ROW 1 (Full-Width Navigation): 5 Tabs including Data-Driven Matrix without clipping on 1280px–1440px */}
       <div
         data-testid="rtm-primary-tabs-row"
-        className="min-h-[42px] px-3 bg-[#111317] border-b border-[#22262E] flex items-center justify-between gap-2 text-xs font-sans shrink-0 select-none"
+        className="min-h-[42px] px-2.5 bg-[#111317] border-b border-[#22262E] flex items-center justify-between gap-2 text-xs font-sans shrink-0 select-none"
       >
-        <div className="flex items-center gap-2 sm:gap-4 h-10 min-w-0 flex-1 overflow-x-auto">
+        <div className="flex items-center gap-1.5 sm:gap-2 h-10 min-w-0 flex-1 overflow-x-auto">
           <button
             type="button"
             data-testid="rtm-tab-SCENARIO_MATRIX"
-            onClick={() => setActiveWorkbookTab('SCENARIO_MATRIX')}
-            className={`h-full px-3 flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 text-xs border-b-2 -mb-px ${
-              activeWorkbookTab === 'SCENARIO_MATRIX'
+            onClick={() => selectWorkbookTab('SCENARIO_MATRIX')}
+            className={`h-full px-2.5 flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 text-xs border-b-2 -mb-px ${
+              effectiveWorkbookTab === 'SCENARIO_MATRIX'
                 ? 'border-blue-500 text-white font-semibold'
                 : 'border-transparent text-[#B4BAC8] hover:text-white font-medium'
             }`}
@@ -532,9 +553,9 @@ export function RtmSpreadsheetGrid({
           <button
             type="button"
             data-testid="rtm-tab-DETAILED_CASES"
-            onClick={() => setActiveWorkbookTab('DETAILED_CASES')}
-            className={`h-full px-3 flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 text-xs border-b-2 -mb-px ${
-              activeWorkbookTab === 'DETAILED_CASES'
+            onClick={() => selectWorkbookTab('DETAILED_CASES')}
+            className={`h-full px-2.5 flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 text-xs border-b-2 -mb-px ${
+              effectiveWorkbookTab === 'DETAILED_CASES'
                 ? 'border-blue-500 text-white font-semibold'
                 : 'border-transparent text-[#B4BAC8] hover:text-white font-medium'
             }`}
@@ -547,9 +568,9 @@ export function RtmSpreadsheetGrid({
           <button
             type="button"
             data-testid="rtm-tab-BUG_REPORTS"
-            onClick={() => setActiveWorkbookTab('BUG_REPORTS')}
-            className={`h-full px-3 flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 text-xs border-b-2 -mb-px ${
-              activeWorkbookTab === 'BUG_REPORTS'
+            onClick={() => selectWorkbookTab('BUG_REPORTS')}
+            className={`h-full px-2.5 flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 text-xs border-b-2 -mb-px ${
+              effectiveWorkbookTab === 'BUG_REPORTS'
                 ? 'border-red-500 text-white font-semibold'
                 : 'border-transparent text-[#B4BAC8] hover:text-white font-medium'
             }`}
@@ -562,9 +583,9 @@ export function RtmSpreadsheetGrid({
           <button
             type="button"
             data-testid="rtm-tab-UAT_SIGNOFF"
-            onClick={() => setActiveWorkbookTab('UAT_SIGNOFF')}
-            className={`h-full px-3 flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 text-xs border-b-2 -mb-px ${
-              activeWorkbookTab === 'UAT_SIGNOFF'
+            onClick={() => selectWorkbookTab('UAT_SIGNOFF')}
+            className={`h-full px-2.5 flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 text-xs border-b-2 -mb-px ${
+              effectiveWorkbookTab === 'UAT_SIGNOFF'
                 ? 'border-amber-500 text-white font-semibold'
                 : 'border-transparent text-[#B4BAC8] hover:text-white font-medium'
             }`}
@@ -573,6 +594,23 @@ export function RtmSpreadsheetGrid({
             <span>{copy.step04.tabUat}</span>
             <span className="font-mono text-xs text-[#8D94A5]">({filteredUats.length})</span>
           </button>
+
+          {dataDrivenSlot && (
+            <button
+              type="button"
+              data-testid="rtm-tab-DATA_DRIVEN"
+              onClick={() => selectWorkbookTab('DATA_DRIVEN')}
+              className={`h-full px-2.5 flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 text-xs border-b-2 -mb-px ${
+                effectiveWorkbookTab === 'DATA_DRIVEN'
+                  ? 'border-emerald-500 text-white font-semibold'
+                  : 'border-transparent text-[#B4BAC8] hover:text-white font-medium'
+              }`}
+            >
+              <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
+              <span>{copy.dataDriven.tabLabel}</span>
+              <span className="font-mono text-xs text-[#8D94A5]">({dataDrivenRowCount})</span>
+            </button>
+          )}
         </div>
 
         {onSaveOverridesToVault && hasUnsavedOverrides && (
@@ -589,6 +627,8 @@ export function RtmSpreadsheetGrid({
       </div>
 
       {/* ROW 2 (Compact Filter & CR Toolbar): Suite | Module | Level | Search | CR Impact */}
+      {effectiveWorkbookTab !== 'DATA_DRIVEN' && (
+      <>
       <div
         data-testid="rtm-filter-toolbar-row"
         className="min-h-[38px] px-3 py-1.5 bg-[#0E1015] border-b border-[#22262E] flex flex-wrap items-center justify-between gap-2 text-xs font-sans shrink-0 select-none"
@@ -798,9 +838,11 @@ export function RtmSpreadsheetGrid({
           )}
         </div>
       )}
+      </>
+      )}
 
       {/* TAB 1: Test Scenario Matrix (Grouped Per Module + Humanized Category) */}
-      {activeWorkbookTab === 'SCENARIO_MATRIX' && (
+      {effectiveWorkbookTab === 'SCENARIO_MATRIX' && (
         <div className="flex-1 overflow-auto bg-[#0E1015]">
           <table className="w-full text-left font-sans text-xs border-collapse">
             <thead className="bg-[#16191F] text-[#B4BAC8] border-b border-[#22262E] sticky top-0 z-10">
@@ -862,7 +904,7 @@ export function RtmSpreadsheetGrid({
                         key={sc.scenarioId}
                         onClick={() => {
                           const targetTc = data.find((r) => sc.linkedTestCaseIds.includes(r.testId));
-                          setActiveWorkbookTab('DETAILED_CASES');
+                          selectWorkbookTab('DETAILED_CASES');
                           if (targetTc && onRowSelect) onRowSelect(targetTc, [targetTc]);
                         }}
                         className="hover:bg-[#16191F] cursor-pointer transition-colors"
@@ -922,7 +964,7 @@ export function RtmSpreadsheetGrid({
       )}
 
       {/* TAB 2: Detailed Test Cases & Test Report (Grouped Per Module, Zero Repeated Column) */}
-      {activeWorkbookTab === 'DETAILED_CASES' && (
+      {effectiveWorkbookTab === 'DETAILED_CASES' && (
         <>
           <div className="min-h-[34px] py-1.5 bg-[#111317] border-b border-[#22262E] px-3 flex flex-wrap items-center justify-between gap-2 font-sans text-xs shrink-0">
             <div className="flex items-center gap-1 bg-[#0B0C0E] border border-[#22262E] p-0.5 rounded-[2px] overflow-x-auto">
@@ -1049,7 +1091,7 @@ export function RtmSpreadsheetGrid({
       )}
 
       {/* TAB 3: Bug Report & Defect Log */}
-      {activeWorkbookTab === 'BUG_REPORTS' && (
+      {effectiveWorkbookTab === 'BUG_REPORTS' && (
         <div className="flex-1 overflow-auto bg-[#0E1015]">
           {filteredBugs.length === 0 ? (
             <div className="h-full flex flex-col items-center justify-center p-8 text-center font-sans space-y-2">
@@ -1142,7 +1184,7 @@ export function RtmSpreadsheetGrid({
       )}
 
       {/* TAB 4: E2E & UAT Sign-Off Matrix */}
-      {activeWorkbookTab === 'UAT_SIGNOFF' && (
+      {effectiveWorkbookTab === 'UAT_SIGNOFF' && (
         <div className="flex-1 overflow-auto bg-[#0E1015] p-3 space-y-4">
           {/* Section A: Stakeholder-Authored Acceptance Scenarios (SOURCE_REQUIREMENT) */}
           <div
@@ -1396,6 +1438,13 @@ export function RtmSpreadsheetGrid({
           );
           })}
           </div>
+        </div>
+      )}
+
+      {/* TAB 5: Data-Driven Test Matrix (P2-02) */}
+      {effectiveWorkbookTab === 'DATA_DRIVEN' && dataDrivenSlot && (
+        <div className="flex-1 min-h-0 flex flex-col overflow-hidden bg-[#0E1015]">
+          {dataDrivenSlot}
         </div>
       )}
 

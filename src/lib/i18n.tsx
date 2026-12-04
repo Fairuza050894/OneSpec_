@@ -576,23 +576,34 @@ export interface StudioCopy {
     pinLabelCol: string;
     pinVisibleLabel: string;
     pinHiddenLabel: string;
+    addPinBtn: string;
+    deletePinBtn: string;
+    pinsListTitle: string;
+    liveShotMissingNotice: string;
+    noModulesNotice: string;
     savePinsBtn: string;
     driftWarning: string;
     savedNotice: string;
   };
   dataDriven: {
     toggleBtn: string;
+    tabLabel: string;
+    backToRtmBtn: string;
     title: string;
     subtitle: string;
     uploadBtn: string;
     exportCsvBtn: string;
     exportXlsxBtn: string;
+    exportMatrixXlsxBtn: string;
+    autoSeedBtn: string;
     addRowBtn: string;
     runMatrixBtn: string;
     runningLabel: string;
     modeApi: string;
     modeUi: string;
     endpointLabel: string;
+    customPathOption: string;
+    endpointPlaceholder: string;
     colRowId: string;
     colType: string;
     colTargetTc: string;
@@ -610,6 +621,8 @@ export interface StudioCopy {
     runFuzzBtn: string;
     runningLabel: string;
     installHintLabel: string;
+    copyCliBtn: string;
+    copiedCliLabel: string;
     findingsLabel: string;
     notRunNotice: string;
   };
@@ -961,7 +974,7 @@ export const EN_COPY: StudioCopy = {
     tabLiveStream: 'Execution & Telemetry',
     tabAiQa: 'Quality Intelligence (8)',
     tabAutomationScripts: 'Generated Scripts',
-    tabEcosystemHub: 'CI/CD & Integrations (16)',
+    tabEcosystemHub: 'CI/CD & Integrations (17)',
     executeFullSuite: 'Run Test Suite',
     patchReport: 'Git Patch (.patch)',
     gatePass: 'RELEASE GATE: READY FOR RELEASE (SLOs PASS)',
@@ -1198,25 +1211,36 @@ export const EN_COPY: StudioCopy = {
     pinEditorTitle: 'Interactive Screenshot Callout Pin Studio',
     pinEditorHint: 'Drag pins directly on the screenshot or adjust X%/Y% coordinates, rename labels, or toggle visibility before DOCX/HTML export.',
     pinLabelCol: 'Pin Label',
-    pinVisibleLabel: 'Visible',
+    pinVisibleLabel: 'Show',
     pinHiddenLabel: 'Hidden',
+    addPinBtn: '+ Add Pin',
+    deletePinBtn: 'Delete',
+    pinsListTitle: 'Editable Callout Pins',
+    liveShotMissingNotice: 'Live screenshot not yet captured — displaying ISO 26514 UI wireframe blueprint for interactive pin placement.',
+    noModulesNotice: 'No discovered modules loaded yet. Run Discovery in Step 01/05 or save Corporate Metadata above.',
     savePinsBtn: 'Lock Pin Layout (HUMAN_VERIFIED)',
     driftWarning: 'Source Drift Detected: Underlying UI controls changed during last crawl — please review locked copy.',
     savedNotice: 'Locked in Vault (.onespec-vault/curations/) as HUMAN_VERIFIED.',
   },
   dataDriven: {
     toggleBtn: 'Data-Driven Matrix',
+    tabLabel: '5. Data-Driven Matrix',
+    backToRtmBtn: 'Back to RTM',
     title: 'Data-Driven Test Matrix (CSV / XLSX ↔ Runner)',
     subtitle: 'Import or author test datasets per row, execute empirically against endpoints or UI forms, and write results into Excel QA Workbook.',
     uploadBtn: 'Import CSV / XLSX',
     exportCsvBtn: 'CSV Template',
     exportXlsxBtn: 'XLSX Template',
+    exportMatrixXlsxBtn: 'Export Matrix (.xlsx)',
+    autoSeedBtn: 'Auto-Seed Sample Rows',
     addRowBtn: 'Add Data Row',
     runMatrixBtn: 'Run Matrix Suite',
     runningLabel: 'Executing...',
     modeApi: 'API Payload Mode',
     modeUi: 'UI Form Mode',
     endpointLabel: 'Target Endpoint / Route',
+    customPathOption: 'Custom path...',
+    endpointPlaceholder: '/api/... or route path',
     colRowId: 'Row ID',
     colType: 'Dataset Type',
     colTargetTc: 'Target TC',
@@ -1224,7 +1248,7 @@ export const EN_COPY: StudioCopy = {
     colExpected: 'Expected Outcome',
     colActual: 'Empirical Result',
     colVerdict: 'Verdict',
-    emptyNotice: 'Import a CSV/XLSX matrix or add rows to run data-driven cases.',
+    emptyNotice: 'Import a CSV/XLSX matrix, click Auto-Seed Sample Rows, or add rows manually.',
   },
   schemathesis: {
     cardTitle: 'Schemathesis OpenAPI Fuzzer',
@@ -1234,6 +1258,8 @@ export const EN_COPY: StudioCopy = {
     runFuzzBtn: 'Run Fuzz',
     runningLabel: 'Fuzzing...',
     installHintLabel: 'Install CLI:',
+    copyCliBtn: 'Copy CLI',
+    copiedCliLabel: 'Copied!',
     findingsLabel: 'Checks',
     notRunNotice: 'Awaiting local CLI / Docker installation or staging target trigger.',
   },
@@ -1585,7 +1611,7 @@ export const ID_COPY: StudioCopy = {
     tabLiveStream: 'Eksekusi & Telemetri',
     tabAiQa: 'Intelijen Kualitas (8)',
     tabAutomationScripts: 'Skrip Otomasi',
-    tabEcosystemHub: 'CI/CD & Integrasi (16)',
+    tabEcosystemHub: 'CI/CD & Integrasi (17)',
     executeFullSuite: 'Jalankan Test Suite',
     patchReport: 'Patch Git (.patch)',
     gatePass: 'GERBANG RILIS: LAYAK PRODUKSI (SLO TERPENUHI)',
@@ -1823,24 +1849,35 @@ export const ID_COPY: StudioCopy = {
     pinEditorHint: 'Geser pin langsung di atas gambar atau ubah koordinat X%/Y%, sunting label, atau sembunyikan pin sebelum ekspor DOCX/HTML.',
     pinLabelCol: 'Label Pin',
     pinVisibleLabel: 'Tampil',
-    pinHiddenLabel: 'Disembunyikan',
+    pinHiddenLabel: 'Sembunyi',
+    addPinBtn: '+ Tambah Pin',
+    deletePinBtn: 'Hapus',
+    pinsListTitle: 'Daftar Pin Callout',
+    liveShotMissingNotice: 'Screenshot langsung belum tersedia — menampilkan blueprint wireframe UI ISO 26514 untuk penempatan pin interaktif.',
+    noModulesNotice: 'Belum ada modul terpetakan. Jalankan Discovery pada Langkah 01/05 atau simpan Profil Korporat di atas.',
     savePinsBtn: 'Kunci Tata Letak Pin (HUMAN_VERIFIED)',
     driftWarning: 'Perubahan Sumber Terdeteksi: Kontrol UI pada crawl terbaru berubah — harap tinjau ulang naskah terkunci.',
     savedNotice: 'Terkunci aman di Vault (.onespec-vault/curations/) dengan status HUMAN_VERIFIED.',
   },
   dataDriven: {
     toggleBtn: 'Matriks Data-Driven',
+    tabLabel: '5. Matriks Data-Driven',
+    backToRtmBtn: 'Kembali ke RTM',
     title: 'Matriks Pengujian Data-Driven (CSV / XLSX ↔ Runner)',
     subtitle: 'Impor atau sunting data uji per baris, eksekusi nyata terhadap API atau form UI, dan tulis hasil kembali ke Workbook Excel QA.',
     uploadBtn: 'Impor CSV / XLSX',
     exportCsvBtn: 'Templat CSV',
     exportXlsxBtn: 'Templat XLSX',
+    exportMatrixXlsxBtn: 'Ekspor Matriks (.xlsx)',
+    autoSeedBtn: 'Isi Contoh Otomatis',
     addRowBtn: 'Tambah Baris Data',
     runMatrixBtn: 'Jalankan Matriks',
     runningLabel: 'Menjalankan...',
     modeApi: 'Mode Payload API',
     modeUi: 'Mode Form UI',
     endpointLabel: 'Endpoint / Rute Target',
+    customPathOption: 'Ketik path kustom...',
+    endpointPlaceholder: '/api/... atau path rute',
     colRowId: 'ID Baris',
     colType: 'Tipe Dataset',
     colTargetTc: 'Target TC',
@@ -1848,7 +1885,7 @@ export const ID_COPY: StudioCopy = {
     colExpected: 'Hasil Harapan',
     colActual: 'Hasil Aktual Empiris',
     colVerdict: 'Vonis',
-    emptyNotice: 'Unggah berkas CSV/XLSX atau tambahkan baris data untuk menjalankan pengujian data-driven.',
+    emptyNotice: 'Unggah berkas CSV/XLSX, klik Isi Contoh Otomatis, atau tambahkan baris data.',
   },
   schemathesis: {
     cardTitle: 'Schemathesis OpenAPI Fuzzer',
@@ -1858,6 +1895,8 @@ export const ID_COPY: StudioCopy = {
     runFuzzBtn: 'Jalankan Fuzz',
     runningLabel: 'Menguji...',
     installHintLabel: 'Perintah Instalasi:',
+    copyCliBtn: 'Salin CLI',
+    copiedCliLabel: 'Tersalin!',
     findingsLabel: 'Pemeriksaan',
     notRunNotice: 'Menunggu instalasi binary CLI / Docker lokal serta target non-produksi.',
   },

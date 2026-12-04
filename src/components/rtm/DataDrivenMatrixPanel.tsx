@@ -2,10 +2,12 @@
 
 import React, { useRef, useState } from 'react';
 import {
+  ArrowLeft,
   Download,
   FileSpreadsheet,
   Play,
   Plus,
+  Sparkles,
   Trash2,
   Upload,
 } from 'lucide-react';
@@ -14,8 +16,13 @@ import type {
   DataDrivenDatasetType,
   DataDrivenRow,
 } from '@/types/testing';
+import type { DiscoveredApiEndpoint, FeatureModuleSurface } from '@/types/sdlc';
 import { useStudioLocale } from '@/lib/i18n';
 import { EvidenceChip } from '@/components/ui/EvidenceChip';
+import {
+  buildAutoSeedRowsForTarget,
+  exportDataDrivenExecutionWorkbookXlsx,
+} from '@/services/testing/dataDrivenMatrixService';
 
 export interface DataDrivenMatrixPanelProps {
   projectId: string;
@@ -23,6 +30,9 @@ export interface DataDrivenMatrixPanelProps {
   datasets: DataDrivenDataset[];
   onDatasetsChange: (nextDatasets: DataDrivenDataset[]) => void;
   defaultTcId?: string;
+  apiEndpoints?: DiscoveredApiEndpoint[];
+  featureModules?: FeatureModuleSurface[];
+  onBackToRtm?: () => void;
 }
 
 export function DataDrivenMatrixPanel({
@@ -31,18 +41,52 @@ export function DataDrivenMatrixPanel({
   datasets,
   onDatasetsChange,
   defaultTcId = 'TC-001',
+  apiEndpoints = [],
+  featureModules = [],
+  onBackToRtm,
 }: DataDrivenMatrixPanelProps) {
-  const { copy } = useStudioLocale();
+  const { locale, copy } = useStudioLocale();
   const d = copy.dataDriven;
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const uniqueApis = React.useMemo(() => {
+    const seen = new Set<string>();
+    const list: DiscoveredApiEndpoint[] = [];
+    for (const ep of apiEndpoints) {
+      const k = `${(ep.method || 'GET').toUpperCase()}::${ep.path}`;
+      if (!ep.path || seen.has(k)) continue;
+      seen.add(k);
+      list.push(ep);
+    }
+    return list;
+  }, [apiEndpoints]);
+
+  const uniqueRoutes = React.useMemo(() => {
+    const seen = new Set<string>();
+    const list: Array<{ moduleId: string; moduleName: string; routePath: string }> = [];
+    for (const fm of featureModules) {
+      const route = (fm.routePath || '/').trim() || '/';
+      if (seen.has(route)) continue;
+      seen.add(route);
+      list.push({
+        moduleId: fm.moduleId,
+        moduleName: fm.moduleName,
+        routePath: route,
+      });
+    }
+    return list;
+  }, [featureModules]);
+
+  const defaultApiEp = uniqueApis[0];
+  const defaultUiRoute = uniqueRoutes[0]?.routePath || '/';
 
   const activeDataset: DataDrivenDataset = datasets[0] || {
     datasetId: 'DDT-001',
     projectId: projectId || 'active-project',
     name: 'Primary Test Data Matrix',
-    targetEndpoint: '/api/health',
-    httpMethod: 'GET',
-    targetRoutePath: '/',
+    targetEndpoint: defaultApiEp?.path || '',
+    httpMethod: defaultApiEp?.method || 'GET',
+    targetRoutePath: defaultUiRoute,
     updatedAt: new Date(0).toISOString(),
     rows: [],
   };
@@ -159,6 +203,39 @@ export function DataDrivenMatrixPanel({
     }
   };
 
+  const handleAutoSeedRows = () => {
+    setErrorBanner(null);
+    const seeded = buildAutoSeedRowsForTarget({
+      mode: runMode,
+      targetEndpoint: activeDataset.targetEndpoint,
+      httpMethod: activeDataset.httpMethod,
+      targetRoutePath: activeDataset.targetRoutePath,
+      apiEndpoints: uniqueApis,
+      featureModules,
+      defaultTcId,
+      existingRowCount: activeDataset.rows.length,
+    });
+    commitDataset({
+      ...activeDataset,
+      updatedAt: new Date().toISOString(),
+      rows: [...activeDataset.rows, ...seeded],
+    });
+  };
+
+  const handleExportExecutionMatrixXlsx = () => {
+    setErrorBanner(null);
+    const bytes = exportDataDrivenExecutionWorkbookXlsx([activeDataset], locale);
+    const blob = new Blob([bytes.buffer as ArrayBuffer], {
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${activeDataset.datasetId.toLowerCase()}-execution-matrix.xlsx`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   const handleAddRow = () => {
     const nextNum = activeDataset.rows.length + 1;
     const newRow: DataDrivenRow = {
@@ -213,7 +290,18 @@ export function DataDrivenMatrixPanel({
       {/* Header & Controls */}
       <div className="p-3 bg-[#111317] border border-[#22262E] rounded space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
+          <div className="flex items-center gap-2.5 min-w-0">
+            {onBackToRtm && (
+              <button
+                type="button"
+                data-testid="ddt-back-to-rtm-btn"
+                onClick={onBackToRtm}
+                className="px-2.5 py-1 bg-[#1A1D24] hover:bg-[#232833] border border-[#2E3440] text-xs font-semibold text-[#EDEDED] rounded flex items-center gap-1 cursor-pointer shrink-0"
+              >
+                <ArrowLeft className="h-3.5 w-3.5 text-sky-400" />
+                <span>{d.backToRtmBtn}</span>
+              </button>
+            )}
             <FileSpreadsheet className="h-4 w-4 text-emerald-400 shrink-0" />
             <div className="min-w-0">
               <h3 className="text-sm font-bold text-[#EDEDED]">{d.title}</h3>
@@ -254,6 +342,24 @@ export function DataDrivenMatrixPanel({
             </button>
             <button
               type="button"
+              data-testid="ddt-export-matrix-xlsx-btn"
+              onClick={handleExportExecutionMatrixXlsx}
+              className="px-2.5 py-1 bg-indigo-950/60 hover:bg-indigo-900/70 border border-indigo-700/60 text-xs font-semibold text-indigo-200 rounded flex items-center gap-1 cursor-pointer"
+            >
+              <Download className="h-3.5 w-3.5 text-indigo-300" />
+              <span>{d.exportMatrixXlsxBtn}</span>
+            </button>
+            <button
+              type="button"
+              data-testid="ddt-auto-seed-btn"
+              onClick={handleAutoSeedRows}
+              className="px-2.5 py-1 bg-amber-950/50 hover:bg-amber-900/60 border border-amber-700/60 text-xs font-semibold text-amber-200 rounded flex items-center gap-1 cursor-pointer"
+            >
+              <Sparkles className="h-3.5 w-3.5 text-amber-300" />
+              <span>{d.autoSeedBtn}</span>
+            </button>
+            <button
+              type="button"
               data-testid="ddt-add-row-btn"
               onClick={handleAddRow}
               className="px-2.5 py-1 bg-[#1A1D24] hover:bg-[#232833] border border-[#2E3440] text-xs font-medium text-[#EDEDED] rounded flex items-center gap-1 cursor-pointer"
@@ -274,32 +380,87 @@ export function DataDrivenMatrixPanel({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 text-xs pt-1 border-t border-[#1E232E]">
+        <div className="flex flex-wrap items-center gap-2.5 text-xs pt-1.5 border-t border-[#1E232E]">
           <div className="flex items-center gap-1.5">
             <select
               value={runMode}
+              aria-label={d.modeApi}
               onChange={(e) => setRunMode(e.target.value as 'API' | 'UI')}
               className="px-2 py-1 bg-[#0B0C0E] border border-[#2A303C] rounded text-xs text-[#EDEDED]"
             >
               <option value="API">{d.modeApi}</option>
               <option value="UI">{d.modeUi}</option>
             </select>
-            <select
-              value={activeDataset.httpMethod || 'GET'}
-              onChange={(e) => commitDataset({ ...activeDataset, httpMethod: e.target.value })}
-              className="px-2 py-1 bg-[#0B0C0E] border border-[#2A303C] rounded text-xs text-[#EDEDED]"
-            >
-              <option value="GET">GET</option>
-              <option value="POST">POST</option>
-              <option value="PUT">PUT</option>
-              <option value="DELETE">DELETE</option>
-            </select>
+            {runMode === 'API' && (
+              <select
+                value={activeDataset.httpMethod || 'GET'}
+                aria-label="HTTP Method"
+                onChange={(e) => commitDataset({ ...activeDataset, httpMethod: e.target.value })}
+                className="px-2 py-1 bg-[#0B0C0E] border border-[#2A303C] rounded text-xs text-[#EDEDED]"
+              >
+                <option value="GET">GET</option>
+                <option value="POST">POST</option>
+                <option value="PUT">PUT</option>
+                <option value="PATCH">PATCH</option>
+                <option value="DELETE">DELETE</option>
+              </select>
+            )}
           </div>
-          <label className="flex items-center gap-1.5 flex-1 min-w-[220px]">
+          <label className="flex flex-wrap items-center gap-1.5 flex-1 min-w-[260px]">
             <span className="text-xs text-[#94A3B8] whitespace-nowrap">{d.endpointLabel}:</span>
+            <select
+              data-testid="ddt-endpoint-picker"
+              aria-label={d.endpointLabel}
+              value={
+                runMode === 'UI'
+                  ? uniqueRoutes.some((r) => r.routePath === activeDataset.targetRoutePath)
+                    ? activeDataset.targetRoutePath
+                    : '__custom__'
+                  : uniqueApis.some(
+                      (ep) =>
+                        ep.path === activeDataset.targetEndpoint &&
+                        ep.method.toUpperCase() === (activeDataset.httpMethod || 'GET').toUpperCase()
+                    )
+                  ? `${(activeDataset.httpMethod || 'GET').toUpperCase()}::${activeDataset.targetEndpoint}`
+                  : '__custom__'
+              }
+              onChange={(e) => {
+                const val = e.target.value;
+                if (val === '__custom__') return;
+                if (runMode === 'UI') {
+                  commitDataset({ ...activeDataset, targetRoutePath: val });
+                } else {
+                  const sep = val.indexOf('::');
+                  if (sep > 0) {
+                    const method = val.slice(0, sep);
+                    const path = val.slice(sep + 2);
+                    commitDataset({ ...activeDataset, httpMethod: method, targetEndpoint: path });
+                  }
+                }
+              }}
+              className="px-2 py-1 bg-[#0B0C0E] border border-[#2A303C] rounded text-xs text-[#EDEDED] max-w-[280px]"
+            >
+              {runMode === 'UI'
+                ? uniqueRoutes.map((r) => (
+                    <option key={r.routePath} value={r.routePath}>
+                      {r.moduleId} · {r.moduleName} ({r.routePath})
+                    </option>
+                  ))
+                : uniqueApis.map((ep) => (
+                    <option
+                      key={`${ep.method}::${ep.path}`}
+                      value={`${ep.method.toUpperCase()}::${ep.path}`}
+                    >
+                      {ep.method.toUpperCase()} {ep.path}
+                    </option>
+                  ))}
+              <option value="__custom__">{d.customPathOption}</option>
+            </select>
             <input
               type="text"
-              value={runMode === 'UI' ? activeDataset.targetRoutePath || '/' : activeDataset.targetEndpoint || '/'}
+              data-testid="ddt-endpoint-input"
+              placeholder={d.endpointPlaceholder}
+              value={runMode === 'UI' ? activeDataset.targetRoutePath || '' : activeDataset.targetEndpoint || ''}
               onChange={(e) =>
                 commitDataset(
                   runMode === 'UI'
@@ -307,7 +468,7 @@ export function DataDrivenMatrixPanel({
                     : { ...activeDataset, targetEndpoint: e.target.value }
                 )
               }
-              className="flex-1 px-2 py-1 bg-[#0B0C0E] border border-[#2A303C] rounded text-xs text-[#EDEDED] font-mono"
+              className="flex-1 min-w-[160px] px-2 py-1 bg-[#0B0C0E] border border-[#2A303C] rounded text-xs text-[#EDEDED] font-mono"
             />
           </label>
         </div>

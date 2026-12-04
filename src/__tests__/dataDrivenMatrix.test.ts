@@ -1,7 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as http from 'node:http';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import {
+  buildAutoSeedRowsForTarget,
+  exportDataDrivenExecutionWorkbookXlsx,
   exportDataDrivenTemplateXlsx,
   parseDataDrivenCsv,
   sanitizeCsvCell,
@@ -12,6 +16,7 @@ import { executeDataDrivenDataset } from '@/services/testing/dataDrivenRunner';
 import { unifiedReportGenerator } from '@/services/unifiedReportGenerator';
 import { automationSynthesizerService } from '@/services/automationSynthesizer';
 import { readXlsxSheetRows } from '@/lib/xlsxReader';
+import { DataDrivenMatrixPanel } from '@/components/rtm/DataDrivenMatrixPanel';
 
 test('P2-02 (1): CSV & XLSX Data-Driven import/export round-trip with CSV formula injection defense', () => {
   assert.equal(sanitizeCsvCell('=CMD|calc!A0'), `"'=CMD|calc!A0"`.replace(/"/g, '') ? "'=CMD|calc!A0" : '');
@@ -192,4 +197,84 @@ test('P2-02 (2): Ephemeral live server Data-Driven execution captures PASS/FAIL 
   } finally {
     server.close();
   }
+});
+
+test('P2-POLISH (Step 04): Auto-seed rows from OpenAPI/UI schema, execution .xlsx export, endpoint picker & Back to RTM UI', () => {
+  const apiSeeded = buildAutoSeedRowsForTarget({
+    mode: 'API',
+    targetEndpoint: '/api/orders',
+    httpMethod: 'POST',
+    apiEndpoints: [
+      {
+        id: 'EP-01',
+        method: 'POST',
+        path: '/api/orders',
+        controllerPath: 'src/routes/orders.ts',
+        lineNumber: 12,
+        summary: 'Create order',
+        requestBodySchema: {
+          type: 'object',
+          properties: {
+            customerEmail: { type: 'string' },
+            amount: { type: 'number' },
+          },
+        },
+        linkedTestCaseIds: ['TC-014'],
+        linkedRequirementId: 'REQ-01',
+      },
+    ],
+  });
+  assert.equal(apiSeeded.length, 3);
+  assert.equal(apiSeeded[0].datasetType, 'POSITIVE');
+  assert.equal(apiSeeded[0].targetTcId, 'TC-014');
+  assert.equal(apiSeeded[0].inputs.customerEmail, 'qa.lead@onespec.local');
+  assert.equal(apiSeeded[0].inputs.amount, 100);
+  assert.equal(apiSeeded[1].datasetType, 'NEGATIVE');
+  assert.equal(apiSeeded[2].datasetType, 'BOUNDARY');
+
+  const execXlsx = exportDataDrivenExecutionWorkbookXlsx(
+    [
+      {
+        datasetId: 'DDT-ORD-01',
+        projectId: 'orders-app',
+        name: 'Orders Matrix',
+        targetEndpoint: '/api/orders',
+        httpMethod: 'POST',
+        updatedAt: new Date().toISOString(),
+        rows: apiSeeded,
+      },
+    ],
+    'en'
+  );
+  const parsedExecRows = readXlsxSheetRows(execXlsx, 'Data-Driven Execution');
+  assert.equal(parsedExecRows.length, 4);
+  assert.equal(parsedExecRows[1][1], 'ROW-001');
+
+  const panelHtml = renderToStaticMarkup(
+    React.createElement(DataDrivenMatrixPanel, {
+      projectId: 'orders-app',
+      targetUrl: 'http://127.0.0.1:3000',
+      datasets: [],
+      onDatasetsChange: () => {},
+      onBackToRtm: () => {},
+      apiEndpoints: [
+        {
+          id: 'EP-01',
+          method: 'POST',
+          path: '/api/orders',
+          controllerPath: 'src/routes/orders.ts',
+          lineNumber: 12,
+          summary: 'Create order',
+          linkedTestCaseIds: ['TC-014'],
+          linkedRequirementId: 'REQ-01',
+        },
+      ],
+    })
+  );
+  assert.ok(panelHtml.includes('data-testid="ddt-back-to-rtm-btn"'));
+  assert.ok(panelHtml.includes('data-testid="ddt-endpoint-picker"'));
+  assert.ok(panelHtml.includes('POST /api/orders'));
+  assert.ok(panelHtml.includes('data-testid="ddt-auto-seed-btn"'));
+  assert.ok(panelHtml.includes('data-testid="ddt-export-matrix-xlsx-btn"'));
+  assert.ok(!panelHtml.includes('/api/health'), 'Default picker must use discovered endpoints, not /api/health');
 });

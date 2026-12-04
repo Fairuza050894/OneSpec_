@@ -382,27 +382,35 @@ test.describe('OneSpec SDLC Studio — E2E Enterprise Quality & Accessibility Ga
     const curatorStudio = page.locator('[data-testid="technical-writer-curator-studio"]');
     await expect(curatorStudio).toBeVisible({ timeout: 10000 });
     await expect(page.locator('[data-testid="save-corporate-metadata-btn"]')).toBeVisible();
+    await expect(page.locator('[data-testid="curator-add-pin-btn"]')).toBeVisible();
     await page.keyboard.press('Escape').catch(() => {});
     const closeBtn = curatorStudio.locator('button', { hasText: /Close|Tutup/i }).first();
     if (await closeBtn.isVisible()) await closeBtn.click();
 
-    // 2. Open Step 04 Data-Driven Matrix Panel and add a row
+    // 2. Open Step 04 integrated 5. Data-Driven Matrix tab, auto-seed & return cleanly via Back to RTM
     await page.locator('[data-testid="stage-step-btn-4"]').click();
-    const ddtToggle = page.locator('[data-testid="step04-data-driven-toggle"]');
-    await expect(ddtToggle).toBeVisible({ timeout: 10000 });
-    await ddtToggle.click();
+    const ddtTab = page.locator('[data-testid="rtm-tab-DATA_DRIVEN"]');
+    await expect(ddtTab).toBeVisible({ timeout: 10000 });
+    await ddtTab.click();
 
     const ddtPanel = page.locator('[data-testid="data-driven-matrix-panel"]');
     await expect(ddtPanel).toBeVisible({ timeout: 10000 });
-    await page.locator('[data-testid="ddt-add-row-btn"]').click();
+    await expect(page.locator('[data-testid="ddt-endpoint-picker"]')).toBeVisible();
+    await expect(page.locator('[data-testid="ddt-export-matrix-xlsx-btn"]')).toBeVisible();
+    await page.locator('[data-testid="ddt-auto-seed-btn"]').click();
     await expect(ddtPanel.locator('text=ROW-001')).toBeVisible({ timeout: 5000 });
-    await ddtToggle.click();
+    await expect(ddtPanel.locator('text=ROW-003')).toBeVisible({ timeout: 5000 });
+    await page.locator('[data-testid="ddt-back-to-rtm-btn"]').click();
+    await expect(page.locator('[data-testid="rtm-filter-toolbar-row"]')).toBeVisible({ timeout: 5000 });
 
-    // 3. Check Step 07 Integrations tab renders honest Schemathesis card
+    // 3. Check Step 07 Integrations tab renders 17 tools + 5 Tools badge + Schemathesis Copy CLI
     await page.locator('[data-testid="stage-step-btn-7"]').click();
     await page.locator('[data-testid="runner-tab-tab_4_ecosystem"]').click();
     await expect(page.locator('[data-testid="schemathesis-fuzzer-card"]')).toBeVisible({ timeout: 10000 });
     await expect(page.locator('[data-testid="schemathesis-run-btn"]')).toBeVisible();
+    await expect(page.locator('[data-testid="schemathesis-copy-cli-btn"]')).toBeVisible();
+    await expect(page.locator('text=5 Tools').first()).toBeVisible();
+    await expect(page.locator('text=17 Automation Tools').first()).toBeVisible();
 
     expect(consoleErrors, `Console errors detected in Test 8: ${consoleErrors.join('\n')}`).toEqual([]);
   });

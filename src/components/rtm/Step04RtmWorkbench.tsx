@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { Camera, FileSpreadsheet } from 'lucide-react';
-import { RtmSpreadsheetGrid } from '@/components/rtm/RtmSpreadsheetGrid';
+import { RtmSpreadsheetGrid, type RtmWorkbookTabId } from '@/components/rtm/RtmSpreadsheetGrid';
 import { DataDrivenMatrixPanel } from '@/components/rtm/DataDrivenMatrixPanel';
 import type { BugReportTicket, TestSuiteProfile, UatFeatureFlow } from '@/types/sdlc';
 import type { DataDrivenDataset } from '@/types/testing';
@@ -68,8 +68,36 @@ export const Step04RtmWorkbench: React.FC<Step04RtmWorkbenchProps> = ({
   projectId,
   onUpdateCompiledState,
 }) => {
-  const [showDataDrivenPanel, setShowDataDrivenPanel] = useState<boolean>(false);
+  const [activeRtmTab, setActiveRtmTab] = useState<RtmWorkbookTabId>('SCENARIO_MATRIX');
   const [standaloneDataDriven, setStandaloneDataDriven] = useState<DataDrivenDataset[]>([]);
+  const activeDatasets = compiledSdlcState?.dataDrivenDatasets ?? standaloneDataDriven;
+  const totalDataDrivenRows = activeDatasets.reduce((sum, ds) => sum + (ds.rows?.length || 0), 0);
+
+  const dataDrivenPanelEl = (
+    <DataDrivenMatrixPanel
+      projectId={projectId || effectiveTargetAppName || 'active-project'}
+      targetUrl={currentTargetUrl}
+      datasets={activeDatasets}
+      defaultTcId={selectedRtmRow?.testId || 'TC-001'}
+      apiEndpoints={compiledSdlcState?.discoveryResult?.apiEndpoints || []}
+      featureModules={
+        qaWorkbook.featureModules?.length
+          ? qaWorkbook.featureModules
+          : compiledSdlcState?.discoveredFeatureModules || []
+      }
+      onBackToRtm={() => setActiveRtmTab('DETAILED_CASES')}
+      onDatasetsChange={(nextDatasets) => {
+        setStandaloneDataDriven(nextDatasets);
+        if (compiledSdlcState && onUpdateCompiledState) {
+          onUpdateCompiledState({
+            ...compiledSdlcState,
+            dataDrivenDatasets: nextDatasets,
+          });
+        }
+        appendTerminalLog(`[P2-02 DATA-DRIVEN] Updated ${nextDatasets[0]?.rows?.length || 0} dataset row(s).`);
+      }}
+    />
+  );
 
   return (
     <div className="h-full flex flex-col space-y-4">
@@ -87,15 +115,23 @@ export const Step04RtmWorkbench: React.FC<Step04RtmWorkbenchProps> = ({
           <button
             type="button"
             data-testid="step04-data-driven-toggle"
-            onClick={() => setShowDataDrivenPanel((v) => !v)}
+            onClick={() =>
+              setActiveRtmTab((prev) =>
+                prev === 'DATA_DRIVEN' ? 'SCENARIO_MATRIX' : 'DATA_DRIVEN'
+              )
+            }
             className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-sans font-medium rounded border transition-colors shadow-sm cursor-pointer whitespace-nowrap ${
-              showDataDrivenPanel
+              activeRtmTab === 'DATA_DRIVEN'
                 ? 'bg-emerald-950/60 border-emerald-600 text-emerald-200'
                 : 'bg-[#171A21] hover:bg-[#1E232B] border-[#2E3440] hover:border-emerald-500 text-[#EDEDED]'
             }`}
           >
             <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-400" />
-            <span>{copy.dataDriven.toggleBtn}</span>
+            <span>
+              {activeRtmTab === 'DATA_DRIVEN'
+                ? `← ${copy.dataDriven.backToRtmBtn}`
+                : copy.dataDriven.toggleBtn}
+            </span>
           </button>
           <button
             type="button"
@@ -124,33 +160,19 @@ export const Step04RtmWorkbench: React.FC<Step04RtmWorkbenchProps> = ({
         </div>
       </div>
 
-      {/* 100% Full-Width Spreadsheet Grid or Modular Data-Driven Matrix */}
+      {/* 100% Full-Width RTM & Integrated Data-Driven Matrix Tab */}
       <div className="flex-1 bg-[#111317] border border-[#22262E] rounded-[4px] overflow-hidden">
-        {showDataDrivenPanel ? (
-          <DataDrivenMatrixPanel
-            projectId={projectId || effectiveTargetAppName || 'active-project'}
-            targetUrl={currentTargetUrl}
-            datasets={compiledSdlcState?.dataDrivenDatasets ?? standaloneDataDriven}
-            defaultTcId={selectedRtmRow?.testId || 'TC-001'}
-            onDatasetsChange={(nextDatasets) => {
-              setStandaloneDataDriven(nextDatasets);
-              if (compiledSdlcState && onUpdateCompiledState) {
-                onUpdateCompiledState({
-                  ...compiledSdlcState,
-                  dataDrivenDatasets: nextDatasets,
-                });
-              }
-              appendTerminalLog(`[P2-02 DATA-DRIVEN] Updated ${nextDatasets[0]?.rows?.length || 0} dataset row(s).`);
-            }}
-          />
-        ) : (
-          <RtmSpreadsheetGrid
-            displayMode={displayMode}
-            data={
-              rtmScenarioFilter === 'ALL'
-                ? rtmRows
-                : rtmRows.filter((r) => r.scenarioType === rtmScenarioFilter)
-            }
+        <RtmSpreadsheetGrid
+          displayMode={displayMode}
+          activeTab={activeRtmTab}
+          onTabChange={setActiveRtmTab}
+          dataDrivenSlot={dataDrivenPanelEl}
+          dataDrivenRowCount={totalDataDrivenRows}
+          data={
+            rtmScenarioFilter === 'ALL'
+              ? rtmRows
+              : rtmRows.filter((r) => r.scenarioType === rtmScenarioFilter)
+          }
             testScenarios={qaWorkbook.testScenarios}
             bugReports={qaWorkbook.bugReports}
             uatFlows={qaWorkbook.uatFlows}
@@ -176,7 +198,6 @@ export const Step04RtmWorkbench: React.FC<Step04RtmWorkbenchProps> = ({
             onRunSanityForModule={onRunSanityForModule}
             onUpdateTestSuiteType={onUpdateTestSuiteType}
           />
-        )}
       </div>
     </div>
   );

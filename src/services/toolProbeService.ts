@@ -51,8 +51,17 @@ export class ToolProbeService {
 
     switch (norm) {
       case 'playwright': {
-        const hasTraces = traces.length > 0;
-        if (hasTraces) {
+        const executedRows = rtmRows.filter(
+          (r) =>
+            r.executionVerdict === 'PASSED' ||
+            r.executionVerdict === 'FAILED' ||
+            r.provenance === 'MEASURED_PLAYWRIGHT' ||
+            r.provenance === 'EMPIRICAL_PLAYWRIGHT'
+        );
+        const passedRows = executedRows.filter((r) => r.executionVerdict === 'PASSED');
+        if (executedRows.length > 0 && passedRows.length > 0) {
+          const passCount = passedRows.length;
+          const execCount = executedRows.length;
           const lat = traces[0]?.totalDurationMs || 14;
           return {
             toolId: 'playwright',
@@ -60,18 +69,23 @@ export class ToolProbeService {
             status: 'VERIFIED',
             latencyMs: lat,
             liveEvidence: isId
-              ? `${rtmRows.length} kasus uji terverifikasi • ${traces.length} trace terekam`
-              : `${rtmRows.length} verified test cases • ${traces.length} recorded traces`,
+              ? `${passCount}/${execCount} kasus uji terverifikasi (${rtmRows.length} total) • ${traces.length} trace terekam`
+              : `${passCount}/${execCount} verified test cases (${rtmRows.length} total) • ${traces.length} recorded traces`,
             provenance: 'MEASURED_PLAYWRIGHT',
             connectionMode: 'LOCAL_BINARY',
           };
         }
+        const hasSynthesizedOrTraces = rtmRows.length > 0 || traces.length > 0;
         return {
           toolId: 'playwright',
           name: 'Playwright',
           status: 'NOT_RUN',
           latencyMs: 0,
-          liveEvidence: isId
+          liveEvidence: hasSynthesizedOrTraces
+            ? isId
+              ? `${rtmRows.length} kasus uji tersintesis · ${traces.length} trace terekam`
+              : `${rtmRows.length} synthesized test cases · ${traces.length} recorded traces`
+            : isId
             ? 'Belum dijalankan (tidak ada trace Playwright)'
             : 'Not executed (no Playwright trace recorded)',
           provenance: 'NOT_RUN',
@@ -230,6 +244,36 @@ export class ToolProbeService {
           liveEvidence: isId
             ? 'k6 belum dijalankan (tidak terpasang atau belum dieksekusi)'
             : 'k6 not executed (binary not installed or load test not run)',
+          provenance: 'NOT_RUN',
+          connectionMode: 'LOCAL_BINARY',
+        };
+      }
+
+      case 'schemathesis':
+      case 'schemathesis-openapi':
+      case 'schemathesis-openapi-fuzzer': {
+        const sch = state?.schemathesisReport;
+        if (sch && sch.provenance === 'EMPIRICAL_SCHEMATHESIS') {
+          return {
+            toolId: 'schemathesis',
+            name: 'Schemathesis OpenAPI Fuzzer',
+            status: sch.status === 'FAILED' ? 'FAILED' : 'VERIFIED',
+            latencyMs: sch.summary.durationMs,
+            liveEvidence: isId
+              ? `${sch.summary.passed}/${sch.summary.totalChecks} pemeriksaan OpenAPI lulus`
+              : `${sch.summary.passed}/${sch.summary.totalChecks} OpenAPI property checks passed`,
+            provenance: 'EMPIRICAL_SCHEMATHESIS',
+            connectionMode: 'LOCAL_BINARY',
+          };
+        }
+        return {
+          toolId: 'schemathesis',
+          name: 'Schemathesis OpenAPI Fuzzer',
+          status: 'NOT_RUN',
+          latencyMs: 0,
+          liveEvidence: isId
+            ? 'Belum dijalankan (gunakan tombol Run Fuzz pada kartu Schemathesis)'
+            : 'Not executed (use Run Fuzz on the Schemathesis card)',
           provenance: 'NOT_RUN',
           connectionMode: 'LOCAL_BINARY',
         };

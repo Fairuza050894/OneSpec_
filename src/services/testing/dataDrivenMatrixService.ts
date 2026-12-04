@@ -9,6 +9,7 @@ import type {
   DataDrivenDatasetType,
   DataDrivenRow,
 } from '@/types/testing';
+import type { DiscoveredApiEndpoint, FeatureModuleSurface } from '@/types/sdlc';
 import type { Provenance } from '@/types/provenance';
 import { buildXlsxWorkbook, type XlsxSheet } from '@/lib/xlsxWriter';
 
@@ -346,4 +347,233 @@ export function buildDataDrivenExecutionSheet(
     rows,
     columnWidths: [16, 14, 15, 15, 36, 15, 24, 14, 34, 16, 14, 22, 26],
   };
+}
+
+/**
+ * Generates an executable OOXML (.xlsx) workbook directly from active Data-Driven Execution rows.
+ */
+export function exportDataDrivenExecutionWorkbookXlsx(
+  datasets: DataDrivenDataset[],
+  locale: 'id' | 'en' = 'en'
+): Uint8Array {
+  return buildXlsxWorkbook([buildDataDrivenExecutionSheet(datasets, locale)]);
+}
+
+function samplePositiveValueForField(key: string, fieldType?: string): string | number | boolean {
+  const k = key.toLowerCase();
+  const t = (fieldType || '').toLowerCase();
+  if (t === 'boolean') return true;
+  if (k.includes('password') || k.includes('sandi')) return 'ValidPass#2026';
+  if (k.includes('email')) return 'qa.lead@onespec.local';
+  if (k.includes('date') || k.includes('tgl')) return '2026-12-01';
+  if (k.includes('limit') || k.includes('size')) return 20;
+  if (k.includes('page')) return 1;
+  if (
+    t === 'number' ||
+    t === 'integer' ||
+    /amount|qty|quantity|count|price|total|rate|num|id$/.test(k)
+  ) {
+    return 100;
+  }
+  return `sample_${key.replace(/[^a-z0-9]/gi, '_').slice(0, 16) || 'value'}`;
+}
+
+/**
+ * Deterministically generates 3 starter rows (POSITIVE, NEGATIVE, BOUNDARY) grounded in the
+ * selected OpenAPI endpoint schema or discovered UI module form/filter controls.
+ */
+export function buildAutoSeedRowsForTarget(params: {
+  mode: 'API' | 'UI';
+  targetEndpoint?: string;
+  httpMethod?: string;
+  targetRoutePath?: string;
+  apiEndpoints?: DiscoveredApiEndpoint[];
+  featureModules?: FeatureModuleSurface[];
+  defaultTcId?: string;
+  existingRowCount?: number;
+}): DataDrivenRow[] {
+  const {
+    mode,
+    targetEndpoint,
+    httpMethod = 'GET',
+    targetRoutePath,
+    apiEndpoints = [],
+    featureModules = [],
+    defaultTcId = 'TC-001',
+    existingRowCount = 0,
+  } = params;
+
+  const baseIdx = existingRowCount;
+  const fmtRowId = (offset: number) => `ROW-${String(baseIdx + offset).padStart(3, '0')}`;
+
+  if (mode === 'UI') {
+    const matchedMod =
+      featureModules.find((m) => m.routePath === targetRoutePath) || featureModules[0];
+    const modTc = defaultTcId;
+    const formInputs = (matchedMod?.formsAndModals?.[0]?.inputs || []).filter(
+      (i) => (i.name || i.labelText || '').trim().length > 0
+    );
+    const filterCtrls = (matchedMod?.screenControlsCatalog || []).filter(
+      (c) =>
+        (c.controlType === 'FILTER_CONTROL' || c.controlType === 'SEARCH_INPUT') &&
+        (c.controlName || '').trim().length > 0
+    );
+
+    const posInputs: Record<string, string | number | boolean> = {};
+    for (const inp of formInputs.slice(0, 4)) {
+      const k = (inp.name || inp.labelText || '').trim();
+      if (!k) continue;
+      posInputs[k] = samplePositiveValueForField(k, inp.type);
+    }
+    if (Object.keys(posInputs).length === 0) {
+      for (const flt of filterCtrls.slice(0, 2)) {
+        const k = flt.controlName.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_');
+        posInputs[k || 'search'] =
+          flt.availableOptionsOrSample?.split(',')[0]?.trim() || 'nominal';
+      }
+    }
+    if (Object.keys(posInputs).length === 0 && (matchedMod?.searchFilterSelectors?.length || 0) > 0) {
+      posInputs.filter = 'nominal';
+    }
+    if (Object.keys(posInputs).length === 0) {
+      posInputs.search = 'nominal';
+    }
+
+    const keys = Object.keys(posInputs);
+    const primaryKey = keys[0];
+    const negInputs: Record<string, string | number | boolean> = {
+      ...posInputs,
+      [primaryKey]: '',
+    };
+    const bvaInputs: Record<string, string | number | boolean> = {
+      ...posInputs,
+      [primaryKey]: typeof posInputs[primaryKey] === 'number' ? 0 : 'B'.repeat(128),
+    };
+
+    const expLabel = matchedMod?.moduleName || '';
+    return [
+      {
+        rowId: fmtRowId(1),
+        datasetType: 'POSITIVE',
+        targetTcId: modTc,
+        inputs: posInputs,
+        expectedStatus: 200,
+        expectedUiText: expLabel || undefined,
+        executionStatus: 'NOT_RUN',
+        provenance: 'NOT_RUN',
+      },
+      {
+        rowId: fmtRowId(2),
+        datasetType: 'NEGATIVE',
+        targetTcId: modTc,
+        inputs: negInputs,
+        expectedStatus: 422,
+        executionStatus: 'NOT_RUN',
+        provenance: 'NOT_RUN',
+      },
+      {
+        rowId: fmtRowId(3),
+        datasetType: 'BOUNDARY',
+        targetTcId: modTc,
+        inputs: bvaInputs,
+        expectedStatus: 400,
+        executionStatus: 'NOT_RUN',
+        provenance: 'NOT_RUN',
+      },
+    ];
+  }
+
+  // API mode: derive inputs from OpenAPI requestBodySchema or queryParameters
+  const matchedEp =
+    apiEndpoints.find(
+      (ep) =>
+        ep.path === targetEndpoint &&
+        (!httpMethod || ep.method.toUpperCase() === httpMethod.toUpperCase())
+    ) || apiEndpoints.find((ep) => ep.path === targetEndpoint);
+
+  const effectiveMethod = (matchedEp?.method || httpMethod || 'GET').toUpperCase();
+  const isMutating = ['POST', 'PUT', 'PATCH'].includes(effectiveMethod);
+  const tcId = matchedEp?.linkedTestCaseIds?.[0] || defaultTcId;
+
+  const posInputs: Record<string, string | number | boolean> = {};
+  const schemaObj = (matchedEp?.requestBodySchema || {}) as Record<string, unknown>;
+  const propsObj =
+    schemaObj.properties && typeof schemaObj.properties === 'object'
+      ? (schemaObj.properties as Record<string, { type?: string }>)
+      : null;
+
+  if (propsObj) {
+    for (const [k, def] of Object.entries(propsObj).slice(0, 5)) {
+      posInputs[k] = samplePositiveValueForField(k, def?.type);
+    }
+  } else if (schemaObj && Object.keys(schemaObj).length > 0) {
+    for (const [k, v] of Object.entries(schemaObj).slice(0, 5)) {
+      if (k === 'type' || k === 'required') continue;
+      posInputs[k] =
+        typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean'
+          ? v
+          : samplePositiveValueForField(k);
+    }
+  }
+
+  if (matchedEp?.queryParameters) {
+    for (const [k, meta] of Object.entries(matchedEp.queryParameters).slice(0, 4)) {
+      if (!(k in posInputs)) {
+        posInputs[k] = meta?.example ?? samplePositiveValueForField(k, meta?.type);
+      }
+    }
+  }
+
+  if (Object.keys(posInputs).length === 0) {
+    if (isMutating) {
+      posInputs.name = 'nominal_record';
+      posInputs.amount = 100;
+    } else {
+      posInputs.page = 1;
+      posInputs.limit = 20;
+    }
+  }
+
+  const firstKey = Object.keys(posInputs)[0];
+  const firstVal = posInputs[firstKey];
+
+  const negInputs: Record<string, string | number | boolean> = {
+    ...posInputs,
+    [firstKey]: typeof firstVal === 'number' ? -1 : '',
+  };
+
+  const bvaInputs: Record<string, string | number | boolean> = {
+    ...posInputs,
+    [firstKey]: typeof firstVal === 'number' ? 0 : 'X'.repeat(256),
+  };
+
+  return [
+    {
+      rowId: fmtRowId(1),
+      datasetType: 'POSITIVE',
+      targetTcId: tcId,
+      inputs: posInputs,
+      expectedStatus: 200,
+      executionStatus: 'NOT_RUN',
+      provenance: 'NOT_RUN',
+    },
+    {
+      rowId: fmtRowId(2),
+      datasetType: 'NEGATIVE',
+      targetTcId: tcId,
+      inputs: negInputs,
+      expectedStatus: matchedEp?.authRequired ? 401 : 422,
+      executionStatus: 'NOT_RUN',
+      provenance: 'NOT_RUN',
+    },
+    {
+      rowId: fmtRowId(3),
+      datasetType: 'BOUNDARY',
+      targetTcId: tcId,
+      inputs: bvaInputs,
+      expectedStatus: 400,
+      executionStatus: 'NOT_RUN',
+      provenance: 'NOT_RUN',
+    },
+  ];
 }

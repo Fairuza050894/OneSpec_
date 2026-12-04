@@ -330,7 +330,7 @@ export function buildFeatureModuleBlueprintSvgDataUrl(
         `<text x="${canvasX + canvasWidth / 2}" y="${canvasY + canvasHeight / 2 - 10}" text-anchor="middle" fill="#8A8F98" font-family="ui-sans-serif, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700">${escapeXml(
           pageHeading
         )}</text>`,
-        `<text x="${canvasX + canvasWidth / 2}" y="${canvasY + canvasHeight / 2 + 14}" text-anchor="middle" fill="#5C6270" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">LIVE WORKSPACE SURFACE & INTERACTIVE CONTROLS READY</text>`
+        `<text x="${canvasX + canvasWidth / 2}" y="${canvasY + canvasHeight / 2 + 14}" text-anchor="middle" fill="#5C6270" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">LIVE WORKSPACE SURFACE &amp; INTERACTIVE CONTROLS READY</text>`
       );
       const apiLines = (mod.triggeredApis || []).slice(0, 4);
       apiLines.forEach((api, idx) => {
@@ -361,14 +361,39 @@ export function buildFeatureModuleBlueprintSvgDataUrl(
   return `data:image/svg+xml;base64,${base64}`;
 }
 
+export function buildFeatureModuleWireframeEncodedSvgDataUrl(
+  mod: BlueprintModuleInput,
+  buttons: BlueprintButtonEntry[] = [],
+  filters: BlueprintFilterEntry[] = []
+): string {
+  const b64Url = buildFeatureModuleBlueprintSvgDataUrl(mod, buttons, filters);
+  try {
+    const b64 = b64Url.replace(/^data:image\/svg\+xml;base64,/, '');
+    const decodedSvg =
+      typeof window !== 'undefined'
+        ? decodeURIComponent(escape(atob(b64)))
+        : typeof globalThis.Buffer !== 'undefined'
+        ? globalThis.Buffer.from(b64, 'base64').toString('utf8')
+        : '';
+    if (decodedSvg) {
+      return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(decodedSvg)}`;
+    }
+  } catch {
+    // fallback below
+  }
+  return b64Url;
+}
+
 /**
  * True when a screenshot data URL is missing, invalid, un-base64-encoded SVG,
  * or a suspiciously tiny JPEG/PNG that compresses to near-uniform white.
  */
 export function isBlankOrMissingScreenshot(dataUrl: string | undefined | null): boolean {
   if (!dataUrl || typeof dataUrl !== 'string') return true;
+  if (dataUrl.startsWith('/api/manual-assets/')) return false;
   if (!dataUrl.startsWith('data:image/')) return true;
   if (dataUrl.startsWith('data:image/svg+xml;utf8')) return true;
+  if (dataUrl.startsWith('data:image/svg+xml;charset=utf-8,')) return false;
   if (dataUrl.startsWith('data:image/svg+xml;base64,')) return false;
   return dataUrl.length < 1500;
 }

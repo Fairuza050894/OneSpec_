@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { NextRequest } from 'next/server';
 import {
   curationStoreService,
@@ -10,6 +12,8 @@ import {
   resolveSafeCurationPath,
 } from '@/services/docs/curationStoreService';
 import {
+  buildAutoSeededPinsForModule,
+  buildLocalizedModuleDraftCopy,
   computeModuleSourceFingerprint,
   mergeHumanCurationsIntoState,
 } from '@/lib/curationMerge';
@@ -17,6 +21,9 @@ import { prepareCleanDocumentModel } from '@/services/docs/documentQualityGate';
 import { modernDocumentExporter } from '@/services/modernDocumentExporter';
 import { extractZipEntries } from '@/lib/xlsxReader';
 import { GET as getCurationsRoute, POST as postCurationsRoute } from '@/app/api/workspace/curations/route';
+import { buildFeatureModuleBlueprintSvgDataUrl, buildFeatureModuleWireframeEncodedSvgDataUrl } from '@/lib/featureModuleBlueprint';
+import { TechnicalWriterCuratorStudio } from '@/components/docs/TechnicalWriterCuratorStudio';
+import { ModuleScreenshot } from '@/components/shared/ModuleScreenshot';
 import type { CompiledSdlcState } from '@/services/sdlcCompiler';
 import type { FeatureModuleSurface } from '@/types/sdlc';
 
@@ -309,4 +316,87 @@ test('P2-01 (2): Path traversal rejection on curations store/API and Corporate M
   assert.ok(docXml.includes('HUMAN_VERIFIED'), 'DOCX Book 1 must mark curated module as HUMAN_VERIFIED');
   assert.ok(docXml.includes('Human verified DOCX prose for Commercial Catalog.'), 'DOCX must render curated prose');
   assert.ok(hdrXml.includes('DOC-PSL-STD-009'), 'DOCX Word header must render Corporate Document Code');
+});
+
+test('P2-POLISH (Step 03): Wireframe SVG fallback escaping, auto-seeded Pin Studio (+Add/Delete), prefilled EN/ID drafts & zero ID leak in EN', () => {
+  const emptySurfaceState = createBaseState();
+  const baseMod = emptySurfaceState.discoveredFeatureModules![0];
+
+  // 1. XML safety of blueprint SVG when table/cards are absent (no raw & breaking <img>)
+  const modWithoutCardsOrTable: FeatureModuleSurface = {
+    ...baseMod,
+    tableColumns: [],
+    sampleRows: [],
+    cardItems: [],
+    customCalloutPins: [],
+  };
+  const b64SvgUrl = buildFeatureModuleBlueprintSvgDataUrl(modWithoutCardsOrTable);
+  assert.ok(b64SvgUrl.startsWith('data:image/svg+xml;base64,'));
+  const decodedXml = Buffer.from(b64SvgUrl.replace('data:image/svg+xml;base64,', ''), 'base64').toString('utf8');
+  assert.ok(!/LIVE WORKSPACE SURFACE & INTERACTIVE/.test(decodedXml), 'Blueprint SVG must XML-escape & as &amp;');
+  assert.ok(decodedXml.includes('LIVE WORKSPACE SURFACE &amp; INTERACTIVE CONTROLS READY'));
+
+  const encodedSvgUrl = buildFeatureModuleWireframeEncodedSvgDataUrl(modWithoutCardsOrTable);
+  assert.ok(encodedSvgUrl.startsWith('data:image/svg+xml;charset=utf-8,'));
+
+  // 2. ModuleScreenshot falls back to valid blueprint SVG without empty src
+  const msHtml = renderToStaticMarkup(
+    React.createElement(ModuleScreenshot, {
+      src: '',
+      blueprintDataUrl: encodedSvgUrl,
+      alt: 'Commercial Catalog',
+      showSourceBadge: true,
+    })
+  );
+  assert.ok(msHtml.includes('data:image/svg+xml;charset=utf-8,'));
+  assert.ok(!msHtml.includes('src=""'));
+
+  // 3. Auto-seed pins when module has screenControlsCatalog but zero customCalloutPins
+  const autoPins = buildAutoSeededPinsForModule(modWithoutCardsOrTable, undefined, 'en');
+  assert.ok(autoPins.length >= 1, 'Pin Studio must auto-seed pins from harvested controls');
+  assert.equal(autoPins[0].label, 'Add Tariff');
+
+  // 4. EN prefill regenerates clean English copy even if underlying Indonesian draft text exists
+  const enDraft = buildLocalizedModuleDraftCopy({
+    mod: {
+      ...modWithoutCardsOrTable,
+      curationPrerequisites: 'Gunakan menu ini saat menyusun penawaran harga baru ke klien.',
+    },
+    manual: {
+      moduleId: 'MOD-01',
+      moduleName: 'Commercial Catalog',
+      routePath: '/catalog',
+      locale: 'id',
+      section1_OverviewAndPurpose: {
+        heading: '1. Tujuan',
+        purposeSummary: 'Halaman "Commercial Catalog" berfungsi sebagai pusat tarif.',
+        targetUsers: 'Tim Sales',
+        displayedBusinessData: 'Tabel data',
+        whenToUse: 'Gunakan setiap kali membuat penawaran.',
+      },
+    } as unknown as Parameters<typeof buildLocalizedModuleDraftCopy>[0]['manual'],
+    brdRows: emptySurfaceState.brdMatrixRows,
+    locale: 'en',
+  });
+  assert.ok(enDraft.narrative.length > 20);
+  assert.ok(enDraft.prerequisites.length > 20);
+  assert.ok(enDraft.buttonDescription.length > 20);
+  assert.ok(!/\b(Halaman|Gunakan|berfungsi|Pengguna)\b/.test(enDraft.narrative), `Narrative leaked ID: ${enDraft.narrative}`);
+  assert.ok(!/\b(Gunakan|Pengguna|saat menyusun)\b/.test(enDraft.prerequisites), `Prerequisites leaked ID: ${enDraft.prerequisites}`);
+
+  // 5. Render Curator Studio markup and assert proportional canvas + Add Pin + Business Rule rows=3
+  const studioHtml = renderToStaticMarkup(
+    React.createElement(TechnicalWriterCuratorStudio, {
+      isOpen: true,
+      onClose: () => {},
+      projectId: 'freight-portal',
+      compiledState: emptySurfaceState,
+      onStateCurated: () => {},
+    })
+  );
+  assert.ok(studioHtml.includes('data-testid="curator-add-pin-btn"'));
+  assert.ok(studioHtml.includes('data-testid="curator-pin-list"'));
+  assert.ok(studioHtml.includes('aspect-[16/10] max-h-[280px]'));
+  assert.ok(studioHtml.includes('rows="3"'));
+  assert.ok(!studioHtml.includes('Tutup Studio'), 'EN studio must not leak Indonesian copy');
 });

@@ -6,10 +6,13 @@ import {
   Eye,
   EyeOff,
   FileSignature,
+  Info,
   Lock,
   Move,
+  Plus,
   RotateCcw,
   Save,
+  Trash2,
   X,
   AlertTriangle,
 } from 'lucide-react';
@@ -21,10 +24,18 @@ import type {
   ProjectCurationBundle,
 } from '@/types/curation';
 import { useStudioLocale } from '@/lib/i18n';
-import { computeModuleSourceFingerprint, mergeHumanCurationsIntoState } from '@/lib/curationMerge';
+import {
+  buildAutoSeededPinsForModule,
+  buildLocalizedModuleDraftCopy,
+  computeModuleSourceFingerprint,
+  mergeHumanCurationsIntoState,
+} from '@/lib/curationMerge';
 import { EvidenceChip } from '@/components/ui/EvidenceChip';
 import { ModuleScreenshot } from '@/components/shared/ModuleScreenshot';
-import { buildFeatureModuleBlueprintSvgDataUrl } from '@/lib/featureModuleBlueprint';
+import {
+  buildFeatureModuleWireframeEncodedSvgDataUrl,
+  isBlankOrMissingScreenshot,
+} from '@/lib/featureModuleBlueprint';
 
 export interface TechnicalWriterCuratorStudioProps {
   isOpen: boolean;
@@ -41,7 +52,7 @@ export function TechnicalWriterCuratorStudio({
   compiledState,
   onStateCurated,
 }: TechnicalWriterCuratorStudioProps) {
-  const { copy } = useStudioLocale();
+  const { locale, copy } = useStudioLocale();
   const c = copy.curatorStudio;
   const modules = compiledState?.discoveredFeatureModules || [];
   const manuals = compiledState?.userManuals || [];
@@ -50,6 +61,7 @@ export function TechnicalWriterCuratorStudio({
   const [verifierName, setVerifierName] = useState<string>('Technical Writer Lead');
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState<boolean>(false);
+  const [shotLoadError, setShotLoadError] = useState<boolean>(false);
 
   const [corpMeta, setCorpMeta] = useState<CorporateDocMetadata>({
     companyName: compiledState?.corporateDocMetadata?.companyName || '',
@@ -80,6 +92,7 @@ export function TechnicalWriterCuratorStudio({
   const [pinsDraft, setPinsDraft] = useState<CuratedPinAdjustment[]>([]);
   const [draggingPin, setDraggingPin] = useState<number | null>(null);
   const imageStageRef = useRef<HTMLDivElement | null>(null);
+  const ruleTextareaRef = useRef<HTMLTextAreaElement | null>(null);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -95,46 +108,37 @@ export function TechnicalWriterCuratorStudio({
   }, [compiledState?.corporateDocMetadata]);
 
   useEffect(() => {
+    setShotLoadError(false);
     if (!activeMod) return;
-    setTitleDraft(activeManual?.moduleName || activeMod.moduleName || '');
-    setNarrativeDraft(
-      activeManual?.section1_OverviewAndPurpose?.purposeSummary ||
-        (activeMod as { humanPlainSummary?: string }).humanPlainSummary ||
-        ''
-    );
-    setPrereqDraft(
-      activeMod.curationPrerequisites ||
-        activeManual?.section1_OverviewAndPurpose?.whenToUse ||
-        ''
-    );
-    const firstRule =
-      activeManual?.section7_BusinessLogicAndStateRules?.coreBusinessRules?.[0]?.plainHumanCondition ||
-      compiledState?.brdMatrixRows?.find((r) => r.moduleName === activeMod.moduleName)?.statement ||
-      '';
-    setRuleDraft(firstRule);
+    const prefilled = buildLocalizedModuleDraftCopy({
+      mod: activeMod,
+      manual: activeManual,
+      brdRows: compiledState?.brdMatrixRows,
+      validationRules: compiledState?.validationRules,
+      locale,
+    });
+    setTitleDraft(prefilled.title);
+    setNarrativeDraft(prefilled.narrative);
+    setPrereqDraft(prefilled.prerequisites);
+    setRuleDraft(prefilled.businessRule);
+    setButtonTargetName(prefilled.buttonTargetName);
+    setButtonDraft(prefilled.buttonDescription);
 
-    const firstBtn = activeManual?.section3_ButtonsAndIconsDictionary?.buttons?.[0];
-    setButtonTargetName(
-      firstBtn?.buttonName ||
-        activeMod.toolbarButtons?.[0] ||
-        activeMod.screenControlsCatalog?.[0]?.controlName ||
-        ''
+    setPinsDraft(
+      buildAutoSeededPinsForModule(activeMod, activeManual?.visualCalloutPins, locale)
     );
-    setButtonDraft(firstBtn?.primaryPurpose || '');
 
-    const rawPins =
-      activeMod.allCuratedPins ||
-      (activeMod.customCalloutPins || activeManual?.visualCalloutPins || []).map((p) => ({
-        calloutNumber: p.calloutNumber,
-        label: p.label,
-        kind: p.kind,
-        xPercent: p.xPercent,
-        yPercent: p.yPercent,
-        summary: p.summary,
-        hidden: false,
-      }));
-    setPinsDraft(rawPins);
-  }, [activeMod, activeManual, compiledState?.brdMatrixRows]);
+    if (ruleTextareaRef.current) {
+      ruleTextareaRef.current.scrollTop = 0;
+    }
+  }, [
+    activeMod,
+    activeManual,
+    compiledState?.brdMatrixRows,
+    compiledState?.validationRules,
+    locale,
+    isOpen,
+  ]);
 
   if (!isOpen) return null;
 
@@ -268,13 +272,32 @@ export function TechnicalWriterCuratorStudio({
     );
   };
 
+  const handleAddPin = () => {
+    const nextNum =
+      pinsDraft.reduce((max, p) => Math.max(max, p.calloutNumber || 0), 0) + 1;
+    setPinsDraft((prev) => [
+      ...prev,
+      {
+        calloutNumber: nextNum,
+        label: locale === 'id' ? `Pin Baru #${nextNum}` : `New Callout #${nextNum}`,
+        kind: 'BUTTON',
+        xPercent: Math.min(88, 22 + ((nextNum - 1) % 4) * 18),
+        yPercent: Math.min(86, 26 + Math.floor((nextNum - 1) / 4) * 18),
+        summary: locale === 'id' ? 'Kontrol UI beranotasi' : 'Annotated UI control',
+        hidden: false,
+      },
+    ]);
+  };
+
+  const handleDeletePin = (calloutNumber: number) => {
+    setPinsDraft((prev) => prev.filter((p) => p.calloutNumber !== calloutNumber));
+  };
+
   const blueprintUrl = activeMod
-    ? buildFeatureModuleBlueprintSvgDataUrl({
-        moduleName: activeMod.moduleName,
-        routePath: activeMod.routePath,
-        pageHeading: activeMod.pageHeading,
-      })
+    ? buildFeatureModuleWireframeEncodedSvgDataUrl(activeMod)
     : '';
+  const liveScreenshotMissing =
+    !activeMod || shotLoadError || isBlankOrMissingScreenshot(activeMod.screenshotDataUrl);
 
   return (
     <div
@@ -427,10 +450,12 @@ export function TechnicalWriterCuratorStudio({
               <label className="block space-y-1">
                 <span className="text-xs font-semibold text-[#CBD5E1]">{c.businessRuleLabel}</span>
                 <textarea
-                  rows={2}
+                  ref={ruleTextareaRef}
+                  rows={3}
+                  data-testid="curator-input-business-rule"
                   value={ruleDraft}
                   onChange={(e) => setRuleDraft(e.target.value)}
-                  className="w-full px-2.5 py-1.5 bg-[#0B0C0E] border border-[#2A303C] rounded text-xs text-[#EDEDED]"
+                  className="w-full px-2.5 py-1.5 bg-[#0B0C0E] border border-[#2A303C] rounded text-xs text-[#EDEDED] leading-relaxed"
                 />
               </label>
 
@@ -472,7 +497,7 @@ export function TechnicalWriterCuratorStudio({
             </div>
 
             {/* Right: Interactive Callout Pin Studio */}
-            <div className="lg:col-span-7 p-3 bg-[#111317] border border-[#22262E] rounded space-y-3">
+            <div className="lg:col-span-7 p-3 bg-[#111317] border border-[#22262E] rounded space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <span className="text-xs font-bold text-[#EDEDED] uppercase tracking-wider block">
@@ -480,140 +505,190 @@ export function TechnicalWriterCuratorStudio({
                   </span>
                   <span className="text-xs text-[#94A3B8]">{c.pinEditorHint}</span>
                 </div>
-                <button
-                  type="button"
-                  data-testid="save-pin-layout-btn"
-                  disabled={isSaving || !activeMod}
-                  onClick={handleSavePinLayout}
-                  className="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white text-xs font-semibold rounded flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Move className="h-3.5 w-3.5" />
-                  <span>{c.savePinsBtn}</span>
-                </button>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    data-testid="curator-add-pin-btn"
+                    disabled={!activeMod}
+                    onClick={handleAddPin}
+                    className="px-2.5 py-1.5 bg-[#1A1D24] hover:bg-[#232833] disabled:opacity-50 border border-[#2E3440] text-xs font-semibold text-[#EDEDED] rounded flex items-center gap-1 cursor-pointer"
+                  >
+                    <Plus className="h-3.5 w-3.5 text-emerald-400" />
+                    <span>{c.addPinBtn.replace(/^\+\s*/, '')}</span>
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="save-pin-layout-btn"
+                    disabled={isSaving || !activeMod}
+                    onClick={handleSavePinLayout}
+                    className="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white text-xs font-semibold rounded flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Move className="h-3.5 w-3.5" />
+                    <span>{c.savePinsBtn}</span>
+                  </button>
+                </div>
               </div>
 
-              {activeMod && (
-                <div
-                  ref={imageStageRef}
-                  onPointerMove={handleStagePointerMove}
-                  onPointerUp={() => setDraggingPin(null)}
-                  onPointerLeave={() => setDraggingPin(null)}
-                  className="relative rounded border border-[#22262E] overflow-hidden bg-slate-950 select-none"
-                >
-                  <ModuleScreenshot
-                    src={activeMod.screenshotDataUrl}
-                    blueprintDataUrl={blueprintUrl}
-                    alt={activeMod.moduleName}
-                    showSourceBadge={true}
-                  />
-                  {pinsDraft.map((pin) => (
-                    <button
-                      key={`stage-pin-${pin.calloutNumber}`}
-                      type="button"
-                      onPointerDown={(e) => {
-                        e.stopPropagation();
-                        setDraggingPin(pin.calloutNumber);
-                      }}
-                      style={{
-                        left: `${pin.xPercent}%`,
-                        top: `${pin.yPercent}%`,
-                      }}
-                      className={`absolute -translate-x-1/2 -translate-y-1/2 w-6 h-6 rounded-full border-2 border-white text-xs font-bold flex items-center justify-center cursor-move shadow-lg ${
-                        pin.hidden
-                          ? 'bg-zinc-700/80 text-zinc-300 opacity-50'
-                          : pin.kind === 'FILTER'
-                          ? 'bg-amber-600 text-white'
-                          : pin.kind === 'SUB_TAB'
-                          ? 'bg-emerald-600 text-white'
-                          : 'bg-blue-600 text-white'
-                      }`}
-                      title={`#${pin.calloutNumber}: ${pin.label} (${pin.xPercent}%, ${pin.yPercent}%)`}
-                    >
-                      {pin.calloutNumber}
-                    </button>
-                  ))}
+              {!activeMod ? (
+                <div className="aspect-[16/10] max-h-[280px] w-full rounded border border-dashed border-[#2A303C] bg-[#0B0C0E] flex flex-col items-center justify-center p-4 text-center text-xs text-[#94A3B8]">
+                  <Info className="h-5 w-5 text-sky-400 mb-2" />
+                  <p className="max-w-md">{c.noModulesNotice}</p>
                 </div>
+              ) : (
+                <>
+                  {liveScreenshotMissing && (
+                    <div
+                      data-testid="curator-wireframe-notice"
+                      className="px-2.5 py-1.5 bg-sky-950/40 border border-sky-800/50 rounded text-xs text-sky-200 flex items-center gap-2"
+                    >
+                      <Info className="h-3.5 w-3.5 text-sky-400 shrink-0" />
+                      <span>{c.liveShotMissingNotice}</span>
+                    </div>
+                  )}
+                  <div
+                    ref={imageStageRef}
+                    onPointerMove={handleStagePointerMove}
+                    onPointerUp={() => setDraggingPin(null)}
+                    onPointerLeave={() => setDraggingPin(null)}
+                    className="relative w-full aspect-[16/10] max-h-[280px] rounded border border-[#22262E] overflow-hidden bg-slate-950 select-none flex items-center justify-center"
+                  >
+                    <ModuleScreenshot
+                      src={activeMod.screenshotDataUrl}
+                      blueprintDataUrl={blueprintUrl}
+                      alt={activeMod.moduleName}
+                      containerClassName="relative w-full h-full bg-slate-950 flex items-center justify-center"
+                      className="w-full h-full bg-slate-950 object-contain block"
+                      showSourceBadge={true}
+                      onError={() => setShotLoadError(true)}
+                    />
+                    {pinsDraft.map((pin) => (
+                      <button
+                        key={`stage-pin-${pin.calloutNumber}`}
+                        type="button"
+                        onPointerDown={(e) => {
+                          e.stopPropagation();
+                          setDraggingPin(pin.calloutNumber);
+                        }}
+                        style={{
+                          left: `${pin.xPercent}%`,
+                          top: `${pin.yPercent}%`,
+                        }}
+                        className={`absolute -translate-x-1/2 -translate-y-1/2 w-6 h-6 rounded-full border-2 border-white text-xs font-bold flex items-center justify-center cursor-move shadow-lg ${
+                          pin.hidden
+                            ? 'bg-zinc-700/80 text-zinc-300 opacity-50'
+                            : pin.kind === 'FILTER'
+                            ? 'bg-amber-600 text-white'
+                            : pin.kind === 'SUB_TAB'
+                            ? 'bg-emerald-600 text-white'
+                            : 'bg-blue-600 text-white'
+                        }`}
+                        title={`#${pin.calloutNumber}: ${pin.label} (${pin.xPercent}%, ${pin.yPercent}%)`}
+                      >
+                        {pin.calloutNumber}
+                      </button>
+                    ))}
+                  </div>
+                </>
               )}
 
-              {/* Numeric Coordinate & Label Table for Exact Pin Editing */}
-              <div className="max-h-48 overflow-y-auto space-y-1.5">
-                {pinsDraft.map((pin) => (
-                  <div
-                    key={`row-pin-${pin.calloutNumber}`}
-                    className="flex flex-wrap items-center gap-2 p-2 bg-[#0B0C0E] border border-[#22262E] rounded text-xs"
-                  >
-                    <span className="font-mono font-bold text-blue-400 w-7">#{pin.calloutNumber}</span>
-                    <input
-                      type="text"
-                      value={pin.label}
-                      aria-label={c.pinLabelCol}
-                      onChange={(e) =>
-                        setPinsDraft((prev) =>
-                          prev.map((p) =>
-                            p.calloutNumber === pin.calloutNumber ? { ...p, label: e.target.value } : p
-                          )
-                        )
-                      }
-                      className="flex-1 min-w-[140px] px-2 py-1 bg-[#111317] border border-[#2A303C] rounded text-xs text-[#EDEDED]"
-                    />
-                    <label className="flex items-center gap-1 text-xs text-[#94A3B8]">
-                      <span>{'X (%)'}</span>
-                      <input
-                        type="number"
-                        min={0}
-                        max={100}
-                        value={pin.xPercent}
-                        onChange={(e) =>
-                          setPinsDraft((prev) =>
-                            prev.map((p) =>
-                              p.calloutNumber === pin.calloutNumber
-                                ? { ...p, xPercent: Number(e.target.value) }
-                                : p
-                            )
-                          )
-                        }
-                        className="w-14 px-1.5 py-1 bg-[#111317] border border-[#2A303C] rounded text-xs text-[#EDEDED]"
-                      />
-                    </label>
-                    <label className="flex items-center gap-1 text-xs text-[#94A3B8]">
-                      <span>{'Y (%)'}</span>
-                      <input
-                        type="number"
-                        min={0}
-                        max={100}
-                        value={pin.yPercent}
-                        onChange={(e) =>
-                          setPinsDraft((prev) =>
-                            prev.map((p) =>
-                              p.calloutNumber === pin.calloutNumber
-                                ? { ...p, yPercent: Number(e.target.value) }
-                                : p
-                            )
-                          )
-                        }
-                        className="w-14 px-1.5 py-1 bg-[#111317] border border-[#2A303C] rounded text-xs text-[#EDEDED]"
-                      />
-                    </label>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setPinsDraft((prev) =>
-                          prev.map((p) =>
-                            p.calloutNumber === pin.calloutNumber ? { ...p, hidden: !p.hidden } : p
-                          )
-                        )
-                      }
-                      className={`px-2 py-1 rounded border text-xs font-medium flex items-center gap-1 cursor-pointer ${
-                        pin.hidden
-                          ? 'bg-zinc-900 border-zinc-700 text-zinc-400'
-                          : 'bg-teal-950/60 border-teal-700/60 text-teal-300'
-                      }`}
+              {/* Numeric Coordinate, Label, Visibility & Delete Table directly below proportional canvas */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-xs text-[#94A3B8] font-semibold">
+                  <span>{c.pinsListTitle} ({pinsDraft.length})</span>
+                </div>
+                <div
+                  data-testid="curator-pin-list"
+                  className="max-h-52 overflow-y-auto space-y-1.5 pr-1"
+                >
+                  {pinsDraft.map((pin) => (
+                    <div
+                      key={`row-pin-${pin.calloutNumber}`}
+                      className="flex flex-wrap items-center gap-2 p-2 bg-[#0B0C0E] border border-[#22262E] rounded text-xs"
                     >
-                      {pin.hidden ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-                      <span>{pin.hidden ? c.pinHiddenLabel : c.pinVisibleLabel}</span>
-                    </button>
-                  </div>
-                ))}
+                      <span className="font-mono font-bold text-blue-400 w-7">#{pin.calloutNumber}</span>
+                      <input
+                        type="text"
+                        value={pin.label}
+                        aria-label={c.pinLabelCol}
+                        onChange={(e) =>
+                          setPinsDraft((prev) =>
+                            prev.map((p) =>
+                              p.calloutNumber === pin.calloutNumber ? { ...p, label: e.target.value } : p
+                            )
+                          )
+                        }
+                        className="flex-1 min-w-[130px] px-2 py-1 bg-[#111317] border border-[#2A303C] rounded text-xs text-[#EDEDED]"
+                      />
+                      <label className="flex items-center gap-1 text-xs text-[#94A3B8]">
+                        <span>{'X (%)'}</span>
+                        <input
+                          type="number"
+                          min={0}
+                          max={100}
+                          value={pin.xPercent}
+                          onChange={(e) =>
+                            setPinsDraft((prev) =>
+                              prev.map((p) =>
+                                p.calloutNumber === pin.calloutNumber
+                                  ? { ...p, xPercent: Number(e.target.value) }
+                                  : p
+                              )
+                            )
+                          }
+                          className="w-14 px-1.5 py-1 bg-[#111317] border border-[#2A303C] rounded text-xs text-[#EDEDED]"
+                        />
+                      </label>
+                      <label className="flex items-center gap-1 text-xs text-[#94A3B8]">
+                        <span>{'Y (%)'}</span>
+                        <input
+                          type="number"
+                          min={0}
+                          max={100}
+                          value={pin.yPercent}
+                          onChange={(e) =>
+                            setPinsDraft((prev) =>
+                              prev.map((p) =>
+                                p.calloutNumber === pin.calloutNumber
+                                  ? { ...p, yPercent: Number(e.target.value) }
+                                  : p
+                              )
+                            )
+                          }
+                          className="w-14 px-1.5 py-1 bg-[#111317] border border-[#2A303C] rounded text-xs text-[#EDEDED]"
+                        />
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setPinsDraft((prev) =>
+                            prev.map((p) =>
+                              p.calloutNumber === pin.calloutNumber ? { ...p, hidden: !p.hidden } : p
+                            )
+                          )
+                        }
+                        className={`px-2 py-1 rounded border text-xs font-medium flex items-center gap-1 cursor-pointer ${
+                          pin.hidden
+                            ? 'bg-zinc-900 border-zinc-700 text-zinc-400'
+                            : 'bg-teal-950/60 border-teal-700/60 text-teal-300'
+                        }`}
+                      >
+                        {pin.hidden ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                        <span>{pin.hidden ? c.pinHiddenLabel : c.pinVisibleLabel}</span>
+                      </button>
+                      <button
+                        type="button"
+                        data-testid={`curator-delete-pin-${pin.calloutNumber}`}
+                        onClick={() => handleDeletePin(pin.calloutNumber)}
+                        title={c.deletePinBtn}
+                        aria-label={`${c.deletePinBtn} #${pin.calloutNumber}`}
+                        className="px-2 py-1 rounded border border-rose-800/50 bg-rose-950/30 hover:bg-rose-950/60 text-rose-300 text-xs flex items-center gap-1 cursor-pointer"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        <span>{c.deletePinBtn}</span>
+                      </button>
+                    </div>
+                  ))}
+                </div>
               </div>
             </div>
           </div>

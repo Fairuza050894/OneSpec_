@@ -4,6 +4,7 @@ export const maxDuration = 120;
 import { NextRequest, NextResponse } from 'next/server';
 import { validateUrlForSsrf, verifyInternalOriginOrToken } from '@/lib/serverSecurity';
 import {
+  exportDataDrivenExecutionWorkbookXlsx,
   exportDataDrivenTemplateXlsx,
   parseDataDrivenCsv,
   serializeDataDrivenCsv,
@@ -21,7 +22,8 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = (await req.json()) as {
-      action: 'parse-upload' | 'export-template' | 'execute';
+      action: 'parse-upload' | 'export-template' | 'export-execution-xlsx' | 'execute';
+      locale?: 'id' | 'en';
       fileName?: string;
       csvText?: string;
       contentBase64?: string;
@@ -72,6 +74,17 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({
         success: true,
         csv,
+        xlsxBase64: Buffer.from(xlsxBytes).toString('base64'),
+      });
+    }
+
+    if (body.action === 'export-execution-xlsx') {
+      if (!body.dataset) {
+        return NextResponse.json({ success: false, error: 'dataset is required' }, { status: 400 });
+      }
+      const xlsxBytes = exportDataDrivenExecutionWorkbookXlsx([body.dataset], body.locale || 'en');
+      return NextResponse.json({
+        success: true,
         xlsxBase64: Buffer.from(xlsxBytes).toString('base64'),
       });
     }

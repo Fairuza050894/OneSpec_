@@ -126,4 +126,22 @@ test('P2-03 (2): JUnit XML Schemathesis parser & end-to-end execution adapter em
   assert.ok(tabHtml.includes('data-testid="schemathesis-fuzzer-card"'));
   assert.ok(tabHtml.includes('Schemathesis OpenAPI Fuzzer'));
   assert.ok(tabHtml.includes('pipx install schemathesis'));
+  assert.ok(tabHtml.includes('data-testid="schemathesis-copy-cli-btn"'));
+  assert.ok(tabHtml.includes('17 Automation Tools &amp; CI/CD Ecosystem'));
+  assert.ok(tabHtml.includes('Run All 17 Tool Probes'));
+  assert.ok(tabHtml.includes('>5 Tools<'));
+
+  // P2-POLISH: Playwright NOT_RUN probe uses "synthesized test cases", never "verified test cases"
+  const { toolProbeService } = await import('@/services/toolProbeService');
+  const synthState = {
+    rtmRows: Array.from({ length: 42 }, (_, idx) => ({
+      testId: `TC-${String(idx + 1).padStart(3, '0')}`,
+      executionVerdict: 'NOT_RUN',
+    })),
+    executionTraces: [{ traceId: 'TR-1' }, { traceId: 'TR-2' }],
+  } as unknown as Parameters<typeof toolProbeService.executeToolProbe>[1];
+  const pwProbe = toolProbeService.executeToolProbe('playwright', synthState, 'en');
+  assert.equal(pwProbe.status, 'NOT_RUN');
+  assert.equal(pwProbe.liveEvidence, '42 synthesized test cases · 2 recorded traces');
+  assert.ok(!pwProbe.liveEvidence.toLowerCase().includes('verified'));
 });

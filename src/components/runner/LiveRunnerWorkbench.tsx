@@ -422,17 +422,20 @@ export function LiveRunnerWorkbench({
   const [isStreamExpanded, setIsStreamExpanded] = useState<boolean>(false);
   const [streamFilter, setStreamFilter] = useState<'ALL' | 'AI_PILLAR' | 'TOOL_RUNNER' | 'E2E_K6'>('ALL');
 
-  // Live Empirical Statuses for 16 Tools (T-07: Real status only; file exports cleanly localized)
+  const traceCount = effectiveCompiledState?.executionTraces?.length || 0;
+  const ecosystemToolCount = getRunner16ToolKeys(locale).length;
+
+  // Live Empirical Statuses for Automation Ecosystem Tools (T-07: Real status only; file exports cleanly localized)
   const [toolStatuses, setToolStatuses] = useState<Record<string, { status: 'IDLE' | 'RUNNING' | 'VERIFIED' | 'NOT_RUN' | 'FILE_EXPORT'; latencyMs: number; liveEvidence: string }>>(() =>
-    getDefaultToolStatuses(functionalResults.length, passedCount, totalCases, epCount, k6Metrics, isK6Probe, selectedVus, executedCount, locale)
+    getDefaultToolStatuses(functionalResults.length, passedCount, totalCases, epCount, k6Metrics, isK6Probe, selectedVus, executedCount, locale, traceCount)
   );
 
   useEffect(() => {
     if (isRunningAll || hasCompletedRun) return;
     setToolStatuses(
-      getDefaultToolStatuses(functionalResults.length, passedCount, totalCases, epCount, k6Metrics, isK6Probe, selectedVus, executedCount, locale)
+      getDefaultToolStatuses(functionalResults.length, passedCount, totalCases, epCount, k6Metrics, isK6Probe, selectedVus, executedCount, locale, traceCount)
     );
-  }, [locale, functionalResults.length, passedCount, totalCases, epCount, k6Metrics, isK6Probe, selectedVus, executedCount, isRunningAll, hasCompletedRun]);
+  }, [locale, functionalResults.length, passedCount, totalCases, epCount, k6Metrics, isK6Probe, selectedVus, executedCount, traceCount, isRunningAll, hasCompletedRun]);
 
   // Live Statuses & Traces for 8 AI QA Pillars
   const [pillarStatuses, setPillarStatuses] = useState<Record<string, { status: 'IDLE' | 'RUNNING' | 'VERIFIED' | 'NOT_RUN'; latencyMs: number; liveTrace: string }>>(
@@ -463,8 +466,12 @@ export function LiveRunnerWorkbench({
       if (toolKey === 'playwright') {
         return executedCount > 0
           ? isId
-            ? `${passedCount}/${executedCount} asersi tereksekusi lulus (total ${totalCases})`
-            : `${passedCount}/${executedCount} executed assertions passed (${totalCases} total)`
+            ? `${passedCount}/${executedCount} kasus uji terverifikasi (${totalCases} total) · ${traceCount} trace terekam`
+            : `${passedCount}/${executedCount} verified test cases (${totalCases} total) · ${traceCount} recorded traces`
+          : totalCases > 0 || traceCount > 0
+          ? isId
+            ? `${totalCases} kasus uji tersintesis · ${traceCount} trace terekam`
+            : `${totalCases} synthesized test cases · ${traceCount} recorded traces`
           : probeSummary.liveEvidence;
       }
       if (toolKey === 'k6') {
@@ -586,18 +593,17 @@ export function LiveRunnerWorkbench({
     [appendStreamLog, effectiveCompiledState, activeVaultProjectId, locale, copy.step07.notRunLabel]
   );
 
-  // Run All 16 Tools Live Sequence
+  // Run All Ecosystem Tools Live Sequence
   const handleRunAll16Tools = useCallback(async () => {
+    const toolKeys = getRunner16ToolKeys(locale);
     setIsRunningAll(true);
     appendStreamLog({
-      engineOrTool: '16-TOOL-RUNNER',
+      engineOrTool: `${toolKeys.length}-TOOL-RUNNER`,
       category: 'TOOL_RUNNER',
-      message: 'Initiating sequential live probe across all 16 ecosystem tools...',
+      message: `Initiating sequential live probe across all ${toolKeys.length} ecosystem tools...`,
       latencyMs: 0,
       status: 'RUNNING',
     });
-
-    const toolKeys = getRunner16ToolKeys(locale);
 
     for (const [key, name] of toolKeys) {
       setToolStatuses((prev) => ({
@@ -632,9 +638,9 @@ export function LiveRunnerWorkbench({
     setActiveRunningItem(null);
     setIsRunningAll(false);
     appendStreamLog({
-      engineOrTool: '16-TOOL-RUNNER',
+      engineOrTool: `${toolKeys.length}-TOOL-RUNNER`,
       category: 'TOOL_RUNNER',
-      message: 'SUCCESS: 16 Enterprise Tool integrations and export bundles verified.',
+      message: `SUCCESS: ${toolKeys.length} Enterprise Tool integrations and export bundles inspected.`,
       latencyMs: 140,
       status: 'PASS',
     });
@@ -1558,7 +1564,7 @@ export function LiveRunnerWorkbench({
           },
           {
             id: 'TAB_4_ECOSYSTEM',
-            label: copy.step07.tabEcosystemHub,
+            label: copy.step07.tabEcosystemHub.replace(/\(\d+\)/, `(${ecosystemToolCount})`),
             icon: <Layers className="w-3.5 h-3.5 shrink-0" />,
           },
         ].map((tab) => (

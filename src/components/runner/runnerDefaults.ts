@@ -11,11 +11,13 @@ export function getDefaultToolStatuses(
   isK6Probe: boolean,
   selectedVus: number,
   executedCount: number = 0,
-  locale: 'id' | 'en' = 'en'
+  locale: 'id' | 'en' = 'en',
+  tracesCount: number = 0
 ): Record<string, { status: 'IDLE' | 'RUNNING' | 'VERIFIED' | 'NOT_RUN' | 'FILE_EXPORT'; latencyMs: number; liveEvidence: string }> {
   const isId = locale === 'id';
   const hasExecutedPlaywright = executedCount > 0 && functionalResultsCount > 0;
   const exportLabel = isId ? 'Ekspor berkas (tidak terhubung)' : 'File export (disconnected)';
+  const hasSynthesizedOrTraces = totalCases > 0 || tracesCount > 0;
   return {
     playwright: {
       status: hasExecutedPlaywright ? 'VERIFIED' : 'NOT_RUN',
@@ -24,6 +26,10 @@ export function getDefaultToolStatuses(
         ? isId
           ? `${passedCount}/${executedCount} asersi tereksekusi lulus (total ${totalCases})`
           : `${passedCount}/${executedCount} executed assertions passed (${totalCases} total)`
+        : hasSynthesizedOrTraces
+        ? isId
+          ? `${totalCases} kasus uji tersintesis · ${tracesCount} trace terekam`
+          : `${totalCases} synthesized test cases · ${tracesCount} recorded traces`
         : isId
         ? 'Belum dijalankan (tidak ada trace Playwright)'
         : 'Not executed (no Playwright trace recorded)',
@@ -90,6 +96,13 @@ export function getDefaultToolStatuses(
         : isId
         ? 'Templat Belum Divalidasi (binary k6 belum dieksekusi)'
         : 'Unvalidated Template (k6 binary not executed)',
+    },
+    schemathesis: {
+      status: 'NOT_RUN',
+      latencyMs: 0,
+      liveEvidence: isId
+        ? 'Belum dijalankan (gunakan tombol Run Fuzz pada kartu Schemathesis)'
+        : 'Not executed (use Run Fuzz on the Schemathesis card)',
     },
     jira: { status: 'FILE_EXPORT', latencyMs: 0, liveEvidence: exportLabel },
     zephyr: { status: 'FILE_EXPORT', latencyMs: 0, liveEvidence: exportLabel },
@@ -164,7 +177,7 @@ export const getDefaultPillarStatuses = (
   };
 };
 
-export const getRunner16ToolKeys = (locale: 'id' | 'en' = 'en'): Array<[string, string]> => [
+export const getRunnerToolCatalog = (locale: 'id' | 'en' = 'en'): Array<[string, string]> => [
   ['playwright', 'Playwright'],
   ['cypress', 'Cypress'],
   ['appium', 'Appium Mobile'],
@@ -173,6 +186,7 @@ export const getRunner16ToolKeys = (locale: 'id' | 'en' = 'en'): Array<[string, 
   ['rest-assured', 'REST-assured'],
   ['owasp-zap', 'OWASP ZAP DAST'],
   ['k6', 'k6 Load Testing'],
+  ['schemathesis', 'Schemathesis OpenAPI Fuzzer'],
   ['jira', 'Jira Xray'],
   ['zephyr', 'Zephyr Scale'],
   ['testrail', 'TestRail Cases'],
@@ -183,7 +197,9 @@ export const getRunner16ToolKeys = (locale: 'id' | 'en' = 'en'): Array<[string, 
   ['git-patch', locale === 'id' ? 'Contoh Patch (ilustratif)' : 'Sample Patch (illustrative)'],
 ];
 
-export const RUNNER_16_TOOL_KEYS: Array<[string, string]> = getRunner16ToolKeys('en');
+export const getRunner16ToolKeys = getRunnerToolCatalog;
+export const RUNNER_TOOL_CATALOG: Array<[string, string]> = getRunnerToolCatalog('en');
+export const RUNNER_16_TOOL_KEYS: Array<[string, string]> = RUNNER_TOOL_CATALOG;
 
 export const RUNNER_8_PILLAR_SPECS = (
   totalCases: number,
