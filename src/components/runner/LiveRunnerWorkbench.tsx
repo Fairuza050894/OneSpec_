@@ -1675,6 +1675,7 @@ export function LiveRunnerWorkbench({
           rtmRows={rtmRows}
           k6ScriptCode={k6ScriptCode}
           k6Metrics={k6Metrics}
+          apiEndpoints={effectiveCompiledState?.discoveryResult?.apiEndpoints || []}
           isK6Probe={isK6Probe}
           toolStatuses={toolStatuses}
           isRunningAll={isRunningAll}

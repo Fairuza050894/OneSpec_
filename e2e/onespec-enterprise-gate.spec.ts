@@ -358,4 +358,52 @@ test.describe('OneSpec SDLC Studio — E2E Enterprise Quality & Accessibility Ga
     expect(blockingViolations, `WCAG violations on Step 07: ${JSON.stringify(blockingViolations)}`).toEqual([]);
     expect(consoleErrors, `Console errors detected in Test 7: ${consoleErrors.join('\n')}`).toEqual([]);
   });
+
+  test('Test 8 — Batch 2: Step 03 Technical Writer Curator Studio, Step 04 Data-Driven Panel & Step 07 Schemathesis card', async ({ page }) => {
+    const consoleErrors: string[] = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') {
+        const text = msg.text();
+        if (!text.includes('favicon.ico') && !text.includes('chrome-extension://')) {
+          consoleErrors.push(text);
+        }
+      }
+    });
+
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('[data-testid="stage-step-btn-3"]')).toBeVisible({ timeout: 15000 });
+
+    // 1. Open Step 03 Technical Writer Curator Studio
+    await page.locator('[data-testid="stage-step-btn-3"]').click();
+    const openCuratorBtn = page.locator('[data-testid="step03-open-curator-btn"]');
+    await expect(openCuratorBtn).toBeVisible({ timeout: 10000 });
+    await openCuratorBtn.click();
+
+    const curatorStudio = page.locator('[data-testid="technical-writer-curator-studio"]');
+    await expect(curatorStudio).toBeVisible({ timeout: 10000 });
+    await expect(page.locator('[data-testid="save-corporate-metadata-btn"]')).toBeVisible();
+    await page.keyboard.press('Escape').catch(() => {});
+    const closeBtn = curatorStudio.locator('button', { hasText: /Close|Tutup/i }).first();
+    if (await closeBtn.isVisible()) await closeBtn.click();
+
+    // 2. Open Step 04 Data-Driven Matrix Panel and add a row
+    await page.locator('[data-testid="stage-step-btn-4"]').click();
+    const ddtToggle = page.locator('[data-testid="step04-data-driven-toggle"]');
+    await expect(ddtToggle).toBeVisible({ timeout: 10000 });
+    await ddtToggle.click();
+
+    const ddtPanel = page.locator('[data-testid="data-driven-matrix-panel"]');
+    await expect(ddtPanel).toBeVisible({ timeout: 10000 });
+    await page.locator('[data-testid="ddt-add-row-btn"]').click();
+    await expect(ddtPanel.locator('text=ROW-001')).toBeVisible({ timeout: 5000 });
+    await ddtToggle.click();
+
+    // 3. Check Step 07 Integrations tab renders honest Schemathesis card
+    await page.locator('[data-testid="stage-step-btn-7"]').click();
+    await page.locator('[data-testid="runner-tab-tab_4_ecosystem"]').click();
+    await expect(page.locator('[data-testid="schemathesis-fuzzer-card"]')).toBeVisible({ timeout: 10000 });
+    await expect(page.locator('[data-testid="schemathesis-run-btn"]')).toBeVisible();
+
+    expect(consoleErrors, `Console errors detected in Test 8: ${consoleErrors.join('\n')}`).toEqual([]);
+  });
 });

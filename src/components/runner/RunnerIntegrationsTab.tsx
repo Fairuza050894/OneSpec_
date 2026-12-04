@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Layers,
   RotateCw,
@@ -17,7 +17,9 @@ import {
   Sparkles,
 } from 'lucide-react';
 import type { SynthesizedRtmRow } from '@/services/rtmSynthesizer';
-import type { K6MetricSummary } from '@/types/sdlc';
+import type { DiscoveredApiEndpoint, K6MetricSummary } from '@/types/sdlc';
+import type { SchemathesisAvailability, SchemathesisRunResult } from '@/types/testing';
+import { detectEnvironment } from '@/lib/environmentDetector';
 import { automationSynthesizerService } from '@/services/automationSynthesizer';
 import { EvidenceChip } from '@/components/ui/EvidenceChip';
 import { useStudioLocale } from '@/lib/i18n';
@@ -38,6 +40,7 @@ export interface RunnerIntegrationsTabProps {
   handleRunSingleTool: (toolKey: string, toolName: string) => void;
   getToolLiveEvidence: (toolKey: string, fallbackEvidence?: string) => string;
   downloadFile: (filename: string, content: string, mimeType: string) => void;
+  apiEndpoints?: DiscoveredApiEndpoint[];
 }
 
 export function RunnerIntegrationsTab({
@@ -56,9 +59,51 @@ export function RunnerIntegrationsTab({
   handleRunSingleTool,
   getToolLiveEvidence,
   downloadFile,
+  apiEndpoints = [],
 }: RunnerIntegrationsTabProps) {
   const { locale, copy } = useStudioLocale();
   const effectiveLocale: 'id' | 'en' = isId ? 'id' : locale;
+  const [schemathesisAvail, setSchemathesisAvail] = useState<SchemathesisAvailability | null>(null);
+  const [schemathesisResult, setSchemathesisResult] = useState<SchemathesisRunResult | null>(null);
+  const [isRunningSchemathesis, setIsRunningSchemathesis] = useState<boolean>(false);
+
+  const envCheck = detectEnvironment(effectiveTargetUrl || 'http://127.0.0.1:3000');
+
+  useEffect(() => {
+    let active = true;
+    fetch(`/api/runner/schemathesis?targetUrl=${encodeURIComponent(effectiveTargetUrl || 'http://127.0.0.1:3000')}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json: { availability?: SchemathesisAvailability } | null) => {
+        if (active && json?.availability) {
+          setSchemathesisAvail(json.availability);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [effectiveTargetUrl]);
+
+  const handleRunSchemathesis = async () => {
+    setIsRunningSchemathesis(true);
+    try {
+      const res = await fetch('/api/runner/schemathesis', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          targetUrl: effectiveTargetUrl,
+          apiEndpoints,
+        }),
+      });
+      const json = (await res.json()) as { result?: SchemathesisRunResult };
+      if (json?.result) {
+        setSchemathesisResult(json.result);
+      }
+    } catch {
+    } finally {
+      setIsRunningSchemathesis(false);
+    }
+  };
   return (
     <div className="flex-1 flex flex-col space-y-3 overflow-y-auto p-1 min-h-0">
       {/* Top Live 16-Tool Execution Console Bar */}
@@ -231,7 +276,7 @@ export function RunnerIntegrationsTab({
               <span>2. API Contract &amp; Security</span>
             </span>
             <span className="text-xs px-2 py-0.2 rounded bg-amber-950/80 text-amber-300 font-bold border border-amber-800/50">
-              4 Tools
+              {5}
             </span>
           </div>
 
@@ -390,6 +435,63 @@ export function RunnerIntegrationsTab({
                 </div>
               );
             })}
+
+            {/* Tool 5 in Category 2: Schemathesis OpenAPI Property-Based Fuzzer (P2-03) */}
+            <div
+              data-testid="schemathesis-fuzzer-card"
+              className="p-2.5 bg-[#121620] border border-[#22293C] rounded-[3px] flex flex-col gap-2"
+            >
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Zap className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
+                  <span className="font-bold text-xs text-[#EDEDED] truncate">
+                    {copy.schemathesis.cardTitle}
+                  </span>
+                </div>
+                <span
+                  className={`text-xs px-1.5 py-0.2 rounded font-bold shrink-0 ${
+                    !envCheck.isStagingOrLocal
+                      ? 'bg-rose-950/70 text-rose-300 border border-rose-700/60'
+                      : schemathesisAvail?.installed
+                      ? 'bg-emerald-950/70 text-emerald-300 border border-emerald-700/60'
+                      : 'bg-zinc-900 text-zinc-400 border border-zinc-700'
+                  }`}
+                >
+                  {!envCheck.isStagingOrLocal
+                    ? copy.schemathesis.badgeProdBlocked
+                    : schemathesisAvail?.installed
+                    ? `${copy.schemathesis.badgeReady}${schemathesisAvail.version ? ` (${schemathesisAvail.version})` : ''}`
+                    : copy.schemathesis.badgeNotInstalled}
+                </span>
+              </div>
+
+              <div className="text-xs text-[#94A3B8] font-mono bg-[#0B0C0E] p-1.5 rounded border border-[#1E232E] break-all flex items-center justify-between gap-2">
+                <span className="truncate">
+                  {schemathesisResult
+                    ? `${schemathesisResult.summary.passed}/${schemathesisResult.summary.totalChecks} ${copy.schemathesis.findingsLabel} · ${schemathesisResult.summary.durationMs}ms`
+                    : schemathesisAvail?.installed
+                    ? copy.schemathesis.notRunNotice
+                    : `${copy.schemathesis.installHintLabel} ${schemathesisAvail?.installHint || 'pipx install schemathesis'}`}
+                </span>
+                <EvidenceChip
+                  provenance={schemathesisResult?.provenance || 'NOT_RUN'}
+                  locale={effectiveLocale}
+                />
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  data-testid="schemathesis-run-btn"
+                  onClick={handleRunSchemathesis}
+                  disabled={!schemathesisAvail?.installed || !envCheck.isStagingOrLocal || isRunningSchemathesis}
+                  className="h-6 px-2.5 rounded bg-emerald-600/30 hover:bg-emerald-600 disabled:bg-zinc-900 disabled:text-zinc-500 disabled:border-zinc-700 disabled:cursor-not-allowed text-emerald-300 hover:text-white border border-emerald-500/50 text-xs font-bold flex items-center gap-1 cursor-pointer transition-colors"
+                >
+                  <Play className="h-2.5 w-2.5 fill-current" />
+                  <span>{isRunningSchemathesis ? copy.schemathesis.runningLabel : copy.schemathesis.runFuzzBtn}</span>
+                </button>
+              </div>
+            </div>
           </div>
         </div>
 
