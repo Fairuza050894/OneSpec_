@@ -1,9 +1,11 @@
 'use client';
 
-import React from 'react';
-import { Camera } from 'lucide-react';
+import React, { useState } from 'react';
+import { Camera, FileSpreadsheet } from 'lucide-react';
 import { RtmSpreadsheetGrid } from '@/components/rtm/RtmSpreadsheetGrid';
+import { DataDrivenMatrixPanel } from '@/components/rtm/DataDrivenMatrixPanel';
 import type { BugReportTicket, TestSuiteProfile, UatFeatureFlow } from '@/types/sdlc';
+import type { DataDrivenDataset } from '@/types/testing';
 import type { SynthesizedRtmRow } from '@/services/rtmSynthesizer';
 import type { CompiledSdlcState } from '@/services/sdlcCompiler';
 import type { ChangeImpactAnalysisReport } from '@/services/changeImpactService';
@@ -36,6 +38,8 @@ interface Step04RtmWorkbenchProps {
   handleMergeChangeRequest?: (report: ChangeImpactAnalysisReport) => void;
   onRunSanityForModule?: (moduleId: string) => void;
   onUpdateTestSuiteType?: (testId: string, suiteType: TestSuiteProfile) => void;
+  projectId?: string;
+  onUpdateCompiledState?: (nextState: CompiledSdlcState) => void;
 }
 
 export const Step04RtmWorkbench: React.FC<Step04RtmWorkbenchProps> = ({
@@ -61,7 +65,12 @@ export const Step04RtmWorkbench: React.FC<Step04RtmWorkbenchProps> = ({
   handleMergeChangeRequest,
   onRunSanityForModule,
   onUpdateTestSuiteType,
+  projectId,
+  onUpdateCompiledState,
 }) => {
+  const [showDataDrivenPanel, setShowDataDrivenPanel] = useState<boolean>(false);
+  const [standaloneDataDriven, setStandaloneDataDriven] = useState<DataDrivenDataset[]>([]);
+
   return (
     <div className="h-full flex flex-col space-y-4">
       {/* Canvas Header */}
@@ -75,6 +84,19 @@ export const Step04RtmWorkbench: React.FC<Step04RtmWorkbenchProps> = ({
           </p>
         </div>
         <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            data-testid="step04-data-driven-toggle"
+            onClick={() => setShowDataDrivenPanel((v) => !v)}
+            className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-sans font-medium rounded border transition-colors shadow-sm cursor-pointer whitespace-nowrap ${
+              showDataDrivenPanel
+                ? 'bg-emerald-950/60 border-emerald-600 text-emerald-200'
+                : 'bg-[#171A21] hover:bg-[#1E232B] border-[#2E3440] hover:border-emerald-500 text-[#EDEDED]'
+            }`}
+          >
+            <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-400" />
+            <span>{copy.dataDriven.toggleBtn}</span>
+          </button>
           <button
             type="button"
             onClick={handleRecaptureScreenshots}
@@ -102,40 +124,59 @@ export const Step04RtmWorkbench: React.FC<Step04RtmWorkbenchProps> = ({
         </div>
       </div>
 
-      {/* 100% Full-Width Spreadsheet Grid */}
+      {/* 100% Full-Width Spreadsheet Grid or Modular Data-Driven Matrix */}
       <div className="flex-1 bg-[#111317] border border-[#22262E] rounded-[4px] overflow-hidden">
-        <RtmSpreadsheetGrid
-          displayMode={displayMode}
-          data={
-            rtmScenarioFilter === 'ALL'
-              ? rtmRows
-              : rtmRows.filter((r) => r.scenarioType === rtmScenarioFilter)
-          }
-          testScenarios={qaWorkbook.testScenarios}
-          bugReports={qaWorkbook.bugReports}
-          uatFlows={qaWorkbook.uatFlows}
-          featureModules={qaWorkbook.featureModules}
-          dataDictionary={
-            compiledSdlcState?.knowledgeGraphSummary?.azDocumentationLibrary?.book2BusinessAnalyst
-              ?.masterDataDictionary || []
-          }
-          appName={effectiveTargetAppName}
-          targetUrl={currentTargetUrl}
-          selectedRowId={selectedRtmRow?.testId}
-          onRowSelect={(row) => {
-            setSelectedRtmRow(row);
-            openInspectorForEntity(row.testId);
-            appendTerminalLog(`[RTM] Selected Test Case ${row.testId} [${row.scenarioType}]`);
-          }}
-          onUpdateBugStatus={handleUpdateBugStatus}
-          onUpdateUat={handleUpdateUat}
-          onSaveOverridesToVault={handleSaveQaOverridesToVault}
-          hasUnsavedOverrides={hasUnsavedQaOverrides}
-          compiledState={compiledSdlcState}
-          onMergeChangeRequest={handleMergeChangeRequest}
-          onRunSanityForModule={onRunSanityForModule}
-          onUpdateTestSuiteType={onUpdateTestSuiteType}
-        />
+        {showDataDrivenPanel ? (
+          <DataDrivenMatrixPanel
+            projectId={projectId || effectiveTargetAppName || 'active-project'}
+            targetUrl={currentTargetUrl}
+            datasets={compiledSdlcState?.dataDrivenDatasets ?? standaloneDataDriven}
+            defaultTcId={selectedRtmRow?.testId || 'TC-001'}
+            onDatasetsChange={(nextDatasets) => {
+              setStandaloneDataDriven(nextDatasets);
+              if (compiledSdlcState && onUpdateCompiledState) {
+                onUpdateCompiledState({
+                  ...compiledSdlcState,
+                  dataDrivenDatasets: nextDatasets,
+                });
+              }
+              appendTerminalLog(`[P2-02 DATA-DRIVEN] Updated ${nextDatasets[0]?.rows?.length || 0} dataset row(s).`);
+            }}
+          />
+        ) : (
+          <RtmSpreadsheetGrid
+            displayMode={displayMode}
+            data={
+              rtmScenarioFilter === 'ALL'
+                ? rtmRows
+                : rtmRows.filter((r) => r.scenarioType === rtmScenarioFilter)
+            }
+            testScenarios={qaWorkbook.testScenarios}
+            bugReports={qaWorkbook.bugReports}
+            uatFlows={qaWorkbook.uatFlows}
+            featureModules={qaWorkbook.featureModules}
+            dataDictionary={
+              compiledSdlcState?.knowledgeGraphSummary?.azDocumentationLibrary?.book2BusinessAnalyst
+                ?.masterDataDictionary || []
+            }
+            appName={effectiveTargetAppName}
+            targetUrl={currentTargetUrl}
+            selectedRowId={selectedRtmRow?.testId}
+            onRowSelect={(row) => {
+              setSelectedRtmRow(row);
+              openInspectorForEntity(row.testId);
+              appendTerminalLog(`[RTM] Selected Test Case ${row.testId} [${row.scenarioType}]`);
+            }}
+            onUpdateBugStatus={handleUpdateBugStatus}
+            onUpdateUat={handleUpdateUat}
+            onSaveOverridesToVault={handleSaveQaOverridesToVault}
+            hasUnsavedOverrides={hasUnsavedQaOverrides}
+            compiledState={compiledSdlcState}
+            onMergeChangeRequest={handleMergeChangeRequest}
+            onRunSanityForModule={onRunSanityForModule}
+            onUpdateTestSuiteType={onUpdateTestSuiteType}
+          />
+        )}
       </div>
     </div>
   );

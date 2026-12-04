@@ -2269,6 +2269,7 @@ Attendees: Head of Product, Lead QA Architect, Senior Backend Engineer, Security
             onRecaptureScreenshots={handleRecaptureScreenshots}
             isRecapturingScreenshots={isRecapturingScreenshots}
             onSwitchVaultProject={handleSwitchVaultProject}
+            onCuratedStateUpdate={(nextState) => applyCompiledSdlcState(nextState, { skipVaultWrite: true })}
           />
         ) : (
           <>
@@ -2449,6 +2450,8 @@ Attendees: Head of Product, Lead QA Architect, Senior Backend Engineer, Security
               appendTerminalLog={appendTerminalLog}
               enabledDomainPacks={enabledDomainPacks}
               onToggleDomainPacks={handleToggleDomainPacks}
+              activeVaultProjectId={activeVaultProjectId}
+              onCompiledStateCurated={(nextState) => applyCompiledSdlcState(nextState, { skipVaultWrite: true })}
             />
           )}
 
@@ -2479,6 +2482,8 @@ Attendees: Head of Product, Lead QA Architect, Senior Backend Engineer, Security
               handleMergeChangeRequest={handleMergeChangeRequest}
               onRunSanityForModule={handleRunSanityForModule}
               onUpdateTestSuiteType={handleUpdateTestSuiteType}
+              projectId={activeVaultProjectId}
+              onUpdateCompiledState={(nextState) => applyCompiledSdlcState(nextState)}
             />
           )}
 

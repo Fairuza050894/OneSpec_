@@ -23,6 +23,8 @@ import { prepareCleanDocumentModel } from './docs/documentQualityGate';
 import type { RegressionDiffSummary } from './workspaceVaultService';
 import { productKnowledgeAndMonitoringService } from './productKnowledgeAndMonitoringService';
 import { buildXlsxWorkbook, type XlsxSheet } from '@/lib/xlsxWriter';
+import { buildDataDrivenExecutionSheet } from './testing/dataDrivenMatrixService';
+import type { DataDrivenDataset } from '@/types/testing';
 
 function resolveAssetUrlToBase64(url?: string): string | undefined {
   if (!url) return undefined;
@@ -737,6 +739,7 @@ ${executionTrace.stages
     };
     compiledState?: CompiledSdlcState | null;
     regressionDiff?: RegressionDiffSummary | null;
+    dataDrivenDatasets?: DataDrivenDataset[];
     locale?: 'en' | 'id';
   }): Uint8Array {
     const isId = params.locale === 'id';
@@ -761,11 +764,17 @@ ${executionTrace.stages
       ? `Profile: ${latestRun.profile} | Run: ${latestRun.runId} | Executed: ${latestRun.summary.passed + latestRun.summary.failed}/${latestRun.summary.total}`
       : 'Not executed yet';
 
+    const corpMeta = (cleanState || params.compiledState)?.corporateDocMetadata;
+    const humanVerifiedModsCount = manuals.filter((m) => m.curationProvenance === 'HUMAN_VERIFIED').length;
+
     sheets.push({
       name: isId ? 'Ringkasan' : 'Summary',
       rows: [
         [isId ? 'Metrik / Metadata Kendali' : 'Metric / Control Metadata', isId ? 'Nilai Resmi' : 'Official Value', isId ? 'Keterangan Standar' : 'Standard Description'],
         [isId ? 'Aplikasi' : 'Application', params.appName, 'Target Application Identity'],
+        ...(corpMeta?.companyName ? [[isId ? 'Perusahaan / Organisasi' : 'Company / Organization', corpMeta.companyName, corpMeta.department || 'Corporate Profile']] : []),
+        ...(corpMeta?.documentCode ? [[isId ? 'Kode Dokumen Resmi' : 'Corporate Document Code', corpMeta.documentCode, `${corpMeta.author || '-'} / ${corpMeta.approver || '-'}`]] : []),
+        [isId ? 'Status Kurasi Manusia' : 'Human Verification Lock', `${humanVerifiedModsCount} Module(s) HUMAN_VERIFIED`, 'Locked against re-crawl overwrite'],
         [isId ? 'Versi SemVer' : 'SemVer Version', (cleanState as any)?.schemaVersion || '1.0.0', 'Document Schema Version'],
         [isId ? 'Target Sistem' : 'Target System', params.targetUrl, 'Audited Environment URL'],
         [isId ? 'Dibuat (Timestamp)' : 'Generated At', new Date().toISOString(), 'ISO 8601 Timestamp'],
@@ -1208,6 +1217,15 @@ ${executionTrace.stages
       });
     }
 
+    const effectiveDataDriven =
+      params.dataDrivenDatasets ||
+      cleanState?.dataDrivenDatasets ||
+      params.compiledState?.dataDrivenDatasets ||
+      [];
+    if (effectiveDataDriven.length > 0) {
+      sheets.push(buildDataDrivenExecutionSheet(effectiveDataDriven, isId ? 'id' : 'en'));
+    }
+
     return buildXlsxWorkbook(sheets);
   }
 
@@ -1227,6 +1245,7 @@ ${executionTrace.stages
     architecture?: { adrCatalog: Array<{ adrId: string; title: string; status: string; decision: string; consequences: string }>; fitnessFunctions: Array<{ functionId: string; name: string; metric: string; measuredValue?: string; threshold: string; status: string }> };
     compiledState?: CompiledSdlcState | null;
     regressionDiff?: RegressionDiffSummary | null;
+    dataDrivenDatasets?: DataDrivenDataset[];
     locale?: 'en' | 'id';
   }): string {
     const esc = (s: unknown) =>
@@ -1495,6 +1514,17 @@ ${executionTrace.stages
       <thead><tr><th>Step</th><th>Action</th><th>Input (Masked)</th><th>Expected UI/API</th><th>Actual</th><th>Screenshot Ref</th><th>Timestamp</th><th>Verdict</th></tr></thead>
       <tbody>
         ${recRows.map((r) => `<tr><td>${esc(r.step)}</td><td>${esc(r.action)}</td><td><code>${esc(r.inputMasked)}</code></td><td>${esc(r.expectedUiOrApi)}</td><td>${esc(r.actual)}</td><td><code>${esc(r.screenshotRef)}</code></td><td>${esc(r.timestamp)}</td><td><b>${esc(r.verdict)}</b></td></tr>`).join('')}
+      </tbody>
+    </table>`;
+  })() : ''}
+  ${((params.dataDrivenDatasets || params.compiledState?.dataDrivenDatasets)?.length ?? 0) > 0 ? (() => {
+    const datasets = params.dataDrivenDatasets || params.compiledState?.dataDrivenDatasets || [];
+    const allRows = datasets.flatMap((ds) => ds.rows.map((r) => ({ ds, r })));
+    return `<h2>18. ${isId ? 'Matriks Pengujian Data-Driven (P2-02)' : 'Data-Driven Test Matrix Execution (P2-02)'} (${allRows.length})</h2>
+    <table>
+      <thead><tr><th>Dataset</th><th>Row ID</th><th>Type</th><th>Target TC</th><th>Inputs</th><th>Expected</th><th>Actual</th><th>Verdict</th><th>Duration</th><th>Provenance</th></tr></thead>
+      <tbody>
+        ${allRows.map(({ ds, r }) => `<tr><td>${esc(ds.datasetId)}</td><td><b>${esc(r.rowId)}</b></td><td>${esc(r.datasetType)}</td><td><code>${esc(r.targetTcId)}</code></td><td><code>${esc(JSON.stringify(r.inputs))}</code></td><td>${esc(r.expectedStatus ?? '-')} ${esc(r.expectedUiText ?? '')}</td><td>${esc(r.actualStatus ?? '-')} ${esc(r.actualResult ?? '')}</td><td><b>${esc(r.executionStatus || 'NOT_RUN')}</b></td><td>${typeof r.durationMs === 'number' ? `${r.durationMs}ms` : '-'}</td><td>${esc(r.provenance || 'NOT_RUN')}</td></tr>`).join('')}
       </tbody>
     </table>`;
   })() : ''}

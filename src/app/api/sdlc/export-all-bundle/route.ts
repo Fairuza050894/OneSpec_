@@ -9,6 +9,7 @@ import { rbacDifferentialMatrixService } from '@/services/rbacDifferentialMatrix
 import { triModalDiscoveryService } from '@/services/triModalDiscoveryService';
 import { selfHealingPatchService } from '@/services/selfHealingPatchService';
 import { owaspDastService } from '@/services/owaspDastService';
+import { automationSynthesizerService } from '@/services/automationSynthesizer';
 import { createZip } from '@/lib/xlsxWriter';
 import { sanitizeFeatureModuleScreenshots } from '@/lib/featureModuleScreenshotSanitizer';
 import { isBlankRasterDataUrl } from '@/services/screenshotIntegrityService';
@@ -214,6 +215,7 @@ async function handleExportBundle(req: NextRequest) {
 
     const remediationPatch = selfHealingPatchService.generateUnifiedGitPatch(exportState);
     const remediationRunbook = selfHealingPatchService.generateRemediationRunbook(exportState);
+    const dataDrivenMatrixJson = automationSynthesizerService.generateDataDrivenMatrixJson(exportState);
 
     // Build Master ZIP Archive
     const zipFiles: Array<{ name: string; content: string | Uint8Array }> = [
@@ -225,6 +227,7 @@ async function handleExportBundle(req: NextRequest) {
       { name: `06_OneSpec_OpenAPI_3.1_${slug}.json`, content: JSON.stringify(openApiSpec, null, 2) },
       { name: `07_OneSpec_Contoh_Patch_Ilustratif_${slug}.patch`, content: remediationPatch },
       { name: `08_OneSpec_Remediation_Runbook_${slug}.md`, content: remediationRunbook },
+      { name: `test-data/${slug}-matrix.json`, content: dataDrivenMatrixJson },
       { name: `00_ISO_Audit_Handover_Manifest_${slug}.json`, content: JSON.stringify(manifest, null, 2) },
       { name: 'ISO_CONFORMANCE_STATEMENT.md', content: isoConformanceStatement },
       { name: 'DAST_REPORT.md', content: dastReportMarkdown },

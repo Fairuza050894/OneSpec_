@@ -38,6 +38,7 @@ export interface AutomationSynthesisState {
   functionalResults?: FunctionalTestCaseResult[];
   k6Summary?: K6MetricSummary;
   executionTrace?: TestSuiteExecutionTrace;
+  dataDrivenDatasets?: import('@/types/testing').DataDrivenDataset[];
 }
 
 export class AutomationSynthesizerService {
@@ -277,7 +278,82 @@ ${moduleNavMethods ? `\n${moduleNavMethods}` : ''}
 }
 
 ${testBlocks}
+${(() => {
+  const datasets = (state?.dataDrivenDatasets || []).filter((d) => d.rows && d.rows.length > 0);
+  if (datasets.length === 0) return '';
+  const ds = datasets[0];
+  const slug = appName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'onespec';
+  const rowsJson = JSON.stringify(
+    ds.rows.map((r) => ({
+      rowId: r.rowId,
+      datasetType: r.datasetType,
+      targetTcId: r.targetTcId,
+      expectedStatus: r.expectedStatus ?? 200,
+      expectedUiText: r.expectedUiText ?? '',
+      inputs: r.inputs,
+    })),
+    null,
+    2
+  );
+  return `
+// ============================================================================
+// DATA-DRIVEN MATRIX RUNNER (Companion File: test-data/${slug}-matrix.json)
+// ============================================================================
+const dataDrivenRows = ${rowsJson};
+
+test.describe('Data-Driven Matrix Suite (@data-driven)', () => {
+  for (const row of dataDrivenRows) {
+    test(\`\${row.rowId} [\${row.datasetType}] -> \${row.targetTcId}\`, { tag: ['@data-driven', '@regression'] }, async ({ page, request }) => {
+      const targetEndpoint = String((row.inputs as Record<string, unknown>)._endpoint || '${ds.targetEndpoint || '/'}');
+      const method = String((row.inputs as Record<string, unknown>)._method || '${ds.httpMethod || 'GET'}').toUpperCase();
+      const apiRes = await request.fetch(\`${targetUrl.replace(/\/$/, '')}\${targetEndpoint.startsWith('/') ? targetEndpoint : '/' + targetEndpoint}\`, {
+        method,
+        ...(method !== 'GET' && method !== 'HEAD' ? { data: row.inputs } : {}),
+      });
+      if (row.expectedStatus) {
+        expect(apiRes.status()).toBe(row.expectedStatus);
+      } else {
+        expect(apiRes.status()).toBeLessThan(500);
+      }
+      if (row.expectedUiText) {
+        const bodyText = await apiRes.text();
+        expect(bodyText.toLowerCase()).toContain(row.expectedUiText.toLowerCase());
+      }
+      void page;
+    });
+  }
+});
 `;
+})()}
+`;
+  }
+
+  /**
+   * Generates standalone Data-Driven Matrix JSON for test-data/<projectSlug>-matrix.json
+   */
+  public generateDataDrivenMatrixJson(state?: AutomationSynthesisState): string {
+    const datasets = state?.dataDrivenDatasets || [];
+    const sensitiveRe = /password|pass|sandi|token|secret|api[-_]?key|auth/i;
+    const sanitized = datasets.map((ds) => ({
+      datasetId: ds.datasetId,
+      name: ds.name,
+      targetEndpoint: ds.targetEndpoint,
+      httpMethod: ds.httpMethod,
+      rows: ds.rows.map((r) => ({
+        rowId: r.rowId,
+        datasetType: r.datasetType,
+        targetTcId: r.targetTcId,
+        expectedStatus: r.expectedStatus,
+        expectedUiText: r.expectedUiText,
+        inputs: Object.fromEntries(
+          Object.entries(r.inputs || {}).map(([k, v]) => [
+            k,
+            sensitiveRe.test(k) ? '••••••' : v,
+          ])
+        ),
+      })),
+    }));
+    return JSON.stringify(sanitized, null, 2);
   }
 
   /**

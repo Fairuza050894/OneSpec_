@@ -43,6 +43,8 @@ import {
   type StatefulCrudChainResult,
   type ApiVectorExecutionResult,
 } from '@/services/testing/apiChainRunner';
+import { executeDataDrivenDataset } from '@/services/testing/dataDrivenRunner';
+import type { DataDrivenDataset } from '@/types/testing';
 
 interface RunnerExecuteRequestBody {
   projectId?: string;
@@ -60,6 +62,8 @@ interface RunnerExecuteRequestBody {
   domBindings?: DomTraceabilityBinding[];
   vus?: number;
   durationSeconds?: number;
+  dataDrivenDataset?: DataDrivenDataset;
+  dataDrivenMode?: 'API' | 'UI';
   authProfile?: {
     loginPath?: string;
     username?: string;
@@ -1310,9 +1314,24 @@ export async function POST(req: NextRequest) {
         liveHeaders: capturedResponseHeaders,
       });
 
+  let dataDrivenResult: DataDrivenDataset | null = null;
+  if (body.dataDrivenDataset && body.dataDrivenDataset.rows?.length > 0 && targetReachable) {
+    try {
+      dataDrivenResult = await executeDataDrivenDataset({
+        dataset: body.dataDrivenDataset,
+        targetUrl: probeBaseUrl,
+        mode: body.dataDrivenMode || 'API',
+        authHeaders: authCookieHeader ? { Cookie: authCookieHeader } : {},
+      });
+    } catch {
+      dataDrivenResult = null;
+    }
+  }
+
   return NextResponse.json({
     success: true,
     runId,
+    dataDrivenResult,
     profile: activeProfile,
     failFast: profileFilter.failFast,
     targetModuleIds: profileFilter.targetModuleIds,

@@ -5,6 +5,7 @@ import { workspaceVaultService } from '@/services/workspaceVaultService';
 import { automationBundleExportService } from '@/services/automationBundleExportService';
 import { rbacDifferentialMatrixService } from '@/services/rbacDifferentialMatrixService';
 import { selfHealingPatchService } from '@/services/selfHealingPatchService';
+import { automationSynthesizerService } from '@/services/automationSynthesizer';
 
 export async function GET(request: Request) {
   try {
@@ -179,6 +180,17 @@ export async function GET(request: Request) {
         headers: {
           'Content-Type': 'text/markdown; charset=utf-8',
           'Content-Disposition': `attachment; filename="ISO_CONFORMANCE_STATEMENT.md"`,
+        },
+      });
+    }
+
+    if (format === 'data-matrix' || format === 'matrix-json') {
+      const matrixJson = automationSynthesizerService.generateDataDrivenMatrixJson(state);
+      return new NextResponse(matrixJson, {
+        status: 200,
+        headers: {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Content-Disposition': `attachment; filename="test-data/${slug}-matrix.json"`,
         },
       });
     }
