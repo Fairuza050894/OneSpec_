@@ -7,7 +7,10 @@ import {
   AlertCircle,
   Search,
   RotateCw,
+  FileSignature,
 } from 'lucide-react';
+import { TechnicalWriterCuratorStudio } from '@/components/docs/TechnicalWriterCuratorStudio';
+import { useStudioLocale } from '@/lib/i18n';
 import type {
   BrdMatrixRow,
   ValidationRuleContract,
@@ -55,6 +58,8 @@ export interface Step03NormativeSpecsWorkbenchProps {
   appendTerminalLog: (msg: string) => void;
   enabledDomainPacks?: string[];
   onToggleDomainPacks?: (nextPacks: string[]) => void;
+  activeVaultProjectId?: string;
+  onCompiledStateCurated?: (nextState: CompiledSdlcState) => void;
 }
 
 export function Step03NormativeSpecsWorkbench({
@@ -78,7 +83,11 @@ export function Step03NormativeSpecsWorkbench({
   appendTerminalLog,
   enabledDomainPacks = [],
   onToggleDomainPacks,
+  activeVaultProjectId,
+  onCompiledStateCurated,
 }: Step03NormativeSpecsWorkbenchProps) {
+  const { copy: localeCopy } = useStudioLocale();
+  const [isCuratorOpen, setIsCuratorOpen] = useState<boolean>(false);
   const [step3SubTab, setStep3SubTab] = useState<
     'BRD_MATRIX' | 'PRD_CONTRACT' | 'TSD_TRD' | 'RAW_MARKDOWN'
   >('BRD_MATRIX');
@@ -282,6 +291,15 @@ ${brdMatrixRows
             className="px-3 py-1 rounded-[3px] text-[#3B82F6] hover:bg-[#16191F] transition-colors cursor-pointer flex items-center gap-1 font-bold whitespace-nowrap"
           >
             <span>➔ {copy.step03.backToOrchestrator}</span>
+          </button>
+          <button
+            type="button"
+            data-testid="step03-open-curator-btn"
+            onClick={() => setIsCuratorOpen(true)}
+            className="px-3 py-1 rounded-[3px] bg-teal-600/20 hover:bg-teal-600/30 text-teal-300 border border-teal-600/50 transition-colors cursor-pointer flex items-center gap-1.5 font-semibold whitespace-nowrap"
+          >
+            <FileSignature className="h-3.5 w-3.5" />
+            <span>{localeCopy.curatorStudio.openBtn}</span>
           </button>
         </div>
       </div>
@@ -663,6 +681,17 @@ ${brdMatrixRows
           </div>
         </div>
       )}
+
+      <TechnicalWriterCuratorStudio
+        isOpen={isCuratorOpen}
+        onClose={() => setIsCuratorOpen(false)}
+        projectId={activeVaultProjectId || activeWorkspace?.id || compiledSdlcState?.appName || 'active-project'}
+        compiledState={compiledSdlcState}
+        onStateCurated={(nextState) => {
+          onCompiledStateCurated?.(nextState);
+          appendTerminalLog('[P2-01 CURATOR] Applied HUMAN_VERIFIED documentation overrides & pin layout.');
+        }}
+      />
     </div>
   );
 }

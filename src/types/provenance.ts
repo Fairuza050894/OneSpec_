@@ -6,10 +6,13 @@
 export type Provenance =
   | 'MEASURED_K6'          // k6 nyata dijalankan, summary-export dibaca
   | 'MEASURED_PLAYWRIGHT'  // Playwright nyata dijalankan
+  | 'EMPIRICAL_PLAYWRIGHT' // eksekusi widget/browser Playwright empiris
   | 'MEASURED_PIXEL_DIFF'  // perbandingan piksel screenshot nyata terhadap baseline proyek aktif
   | 'MEASURED_HTTP_PROBE'  // probe HTTP ringan (BUKAN beban k6)
   | 'EMPIRICAL_JOURNEY_RECORDING' // rekaman alur interaksi pengguna nyata di browser terpandu
   | 'EMPIRICAL_API'        // kontrak API / chaining nyata dieksekusi & diukur
+  | 'EMPIRICAL_SCHEMATHESIS' // OpenAPI property-based fuzzing nyata via Schemathesis
+  | 'HUMAN_VERIFIED'       // diverifikasi dan dikunci secara eksplisit oleh Technical Writer / Reviewer
   | 'STATIC_ANALYSIS'      // dari kode/AST/skema yang benar-benar dibaca
   | 'OBSERVED_TRAFFIC'     // dari HAR/crawl
   | 'REPLAY'               // eksekusi terhadap offline replay atau local mirror
@@ -38,6 +41,7 @@ export const isEmpiricalProvenance = (p?: Provenance | string | null): boolean =
   p === 'MEASURED_HTTP_PROBE' ||
   p === 'EMPIRICAL_JOURNEY_RECORDING' ||
   p === 'EMPIRICAL_API' ||
+  p === 'EMPIRICAL_SCHEMATHESIS' ||
   p === 'REPLAY' ||
   p === 'RECORDED_REPLAY_FIXTURE' ||
   p === 'OFFLINE_SANDBOX_MIRROR';
@@ -45,10 +49,12 @@ export const isEmpiricalProvenance = (p?: Provenance | string | null): boolean =
 export const isMeasured = (p: Provenance): boolean =>
   p === 'MEASURED_K6' ||
   p === 'MEASURED_PLAYWRIGHT' ||
+  p === 'EMPIRICAL_PLAYWRIGHT' ||
   p === 'MEASURED_PIXEL_DIFF' ||
   p === 'MEASURED_HTTP_PROBE' ||
   p === 'EMPIRICAL_JOURNEY_RECORDING' ||
-  p === 'EMPIRICAL_API';
+  p === 'EMPIRICAL_API' ||
+  p === 'EMPIRICAL_SCHEMATHESIS';
 
 /**
  * Migration helper from legacy provenance string literals
@@ -66,6 +72,8 @@ export function migrateLegacyProvenance(
   if (legacyValue === 'EMPIRICAL_API' || legacyValue === 'EMPIRICAL_API_EXECUTION') {
     return 'EMPIRICAL_API';
   }
+  if (legacyValue === 'EMPIRICAL_SCHEMATHESIS') return 'EMPIRICAL_SCHEMATHESIS';
+  if (legacyValue === 'HUMAN_VERIFIED') return 'HUMAN_VERIFIED';
   if (legacyValue === 'EMPIRICAL_K6' || legacyValue === 'MEASURED_K6') return 'MEASURED_K6';
   if (legacyValue === 'MEASURED_PIXEL_DIFF') return 'MEASURED_PIXEL_DIFF';
   if (legacyValue === 'EMPIRICAL_JOURNEY_RECORDING') return 'EMPIRICAL_JOURNEY_RECORDING';

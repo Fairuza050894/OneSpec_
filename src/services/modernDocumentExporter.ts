@@ -238,10 +238,13 @@ export class ModernDocumentExporterService {
       executionTraces: cleanState.executionTraces,
       deconstructedArchitecture: cleanState.deconstructedArchitecture,
       regressionDiffSummary: regressionDiff,
+      userManuals: cleanState.userManuals,
+      corporateDocMetadata: cleanState.corporateDocMetadata,
       locale,
     });
 
     const docControl = enterpriseLibraryPortalService.buildIsoDocumentControlSheet(cleanState);
+    const corpMeta = cleanState.corporateDocMetadata;
     const digest = summary.laypersonExecutiveDigest;
     const lib = summary.azDocumentationLibrary;
     const children: Array<Paragraph | Table> = [];
@@ -327,15 +330,18 @@ export class ModernDocumentExporterService {
       makeStyledTable(
         isId ? ['Atribut Kendali Dokumen', 'Nilai / Informasi Resmi'] : ['Document Control Attribute', 'Official Value'],
         [
-          ['Document Control ID', docControl.documentControlId],
+          ['Document Control ID', corpMeta?.documentCode || docControl.documentControlId],
+          ...(corpMeta?.companyName ? [[isId ? 'Perusahaan / Organisasi' : 'Company / Organization', corpMeta.companyName]] : []),
+          ...(corpMeta?.department ? [[isId ? 'Departemen / Divisi' : 'Department / Division', corpMeta.department]] : []),
           [isId ? 'Nomor Versi SemVer' : 'SemVer Version', `${docControl.versionNumber} (${(cleanState as any).schemaVersion || '1.0.0'})`],
           [isId ? 'Status Gerbang Kesiapan' : 'Release Gate Status', `${qm.releaseGateStatus}`],
           [isId ? 'Tingkat Kelulusan Kualitas (Pass Rate)' : 'Quality Pass Rate', `${qm.passRatePercent}% (${qm.passedCases}/${qm.totalCases} Passed, ${qm.failedCases} Failed)`],
           [isId ? 'Ringkasan Provenance Bukti' : 'Evidence Provenance Summary', `Assertions: ${qm.assertions.provenance} | Concurrency: ${qm.p95Latency.provenance} | Overall: ${qm.provenance}`],
+          [isId ? 'Status Verifikasi Manusia (TW)' : 'Human Verification Status', `${(cleanState.userManuals || []).filter((u) => u.curationProvenance === 'HUMAN_VERIFIED').length || (cleanState.discoveredFeatureModules || []).filter((m) => m.curationProvenance === 'HUMAN_VERIFIED').length} Module(s) HUMAN_VERIFIED`],
           [isId ? 'Snapshot SHA-256 Hash' : 'State SHA-256 Seal', (cleanState as any).stateHash || '-'],
-          [isId ? 'Klasifikasi Dokumen' : 'Classification', docControl.classification],
+          [isId ? 'Klasifikasi Dokumen' : 'Classification', corpMeta?.classification || docControl.classification],
           [isId ? 'Tanggal Efektif / Tinjauan Berikutnya' : 'Effective Date / Next Review', `${docControl.effectiveDate} -> ${docControl.nextReviewDate}`],
-          [isId ? 'Disiapkan / Disetujui Oleh' : 'Prepared / Approved By', `${docControl.preparedBy} / ${docControl.approvedBy}`],
+          [isId ? 'Penulis / Peninjau / Disetujui Oleh' : 'Author / Reviewer / Approver', `${corpMeta?.author || docControl.preparedBy} / ${corpMeta?.reviewer || '-'} / ${corpMeta?.approver || docControl.approvedBy}`],
         ],
         [32, 68]
       )
@@ -504,7 +510,11 @@ export class ModernDocumentExporterService {
 
     for (const guide of lib.book1NonTechnical.featureManuals) {
       const m = guide.iso26514Manual;
-      addHeading2(`${guide.moduleName} (${guide.routePath}) — [${guide.featureHealthStatus}]`);
+      const verificationBadge =
+        m?.curationProvenance === 'HUMAN_VERIFIED'
+          ? `HUMAN_VERIFIED${m.verifiedBy ? ` (${m.verifiedBy})` : ''}`
+          : 'AUTO-DISCOVERED';
+      addHeading2(`${guide.moduleName} (${guide.routePath}) — [${guide.featureHealthStatus}] · [${verificationBadge}]`);
 
       // A pixel-uniform capture carries no information; swap it for the ISO 26514
       // blueprint so the exported manual never shows a white page.
@@ -1129,7 +1139,7 @@ export class ModernDocumentExporterService {
                   alignment: AlignmentType.RIGHT,
                   children: [
                     new TextRun({
-                      text: `${docControl.documentControlId} (${docControl.versionNumber}) · ${compiledState.appName} · ISO 9001 / 29148 / 29119 / 26514`,
+                      text: `${corpMeta?.companyName ? `${corpMeta.companyName} · ` : ''}${corpMeta?.documentCode || docControl.documentControlId} (${docControl.versionNumber}) · ${compiledState.appName} · ISO 9001 / 29148 / 29119 / 26514`,
                       size: 16,
                       color: '64748B',
                       font: 'Calibri',

@@ -1,0 +1,624 @@
+'use client';
+
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  FileSignature,
+  Lock,
+  Move,
+  RotateCcw,
+  Save,
+  X,
+  AlertTriangle,
+} from 'lucide-react';
+import type { CompiledSdlcState } from '@/services/sdlcCompiler';
+import type {
+  CorporateDocMetadata,
+  CuratedPinAdjustment,
+  HumanCuratedOverride,
+  ProjectCurationBundle,
+} from '@/types/curation';
+import { useStudioLocale } from '@/lib/i18n';
+import { computeModuleSourceFingerprint, mergeHumanCurationsIntoState } from '@/lib/curationMerge';
+import { EvidenceChip } from '@/components/ui/EvidenceChip';
+import { ModuleScreenshot } from '@/components/shared/ModuleScreenshot';
+import { buildFeatureModuleBlueprintSvgDataUrl } from '@/lib/featureModuleBlueprint';
+
+export interface TechnicalWriterCuratorStudioProps {
+  isOpen: boolean;
+  onClose: () => void;
+  projectId: string;
+  compiledState: CompiledSdlcState | null;
+  onStateCurated: (nextState: CompiledSdlcState, bundle: ProjectCurationBundle) => void;
+}
+
+export function TechnicalWriterCuratorStudio({
+  isOpen,
+  onClose,
+  projectId,
+  compiledState,
+  onStateCurated,
+}: TechnicalWriterCuratorStudioProps) {
+  const { copy } = useStudioLocale();
+  const c = copy.curatorStudio;
+  const modules = compiledState?.discoveredFeatureModules || [];
+  const manuals = compiledState?.userManuals || [];
+
+  const [selectedModId, setSelectedModId] = useState<string>(modules[0]?.moduleId || 'MOD-01');
+  const [verifierName, setVerifierName] = useState<string>('Technical Writer Lead');
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [isSaving, setIsSaving] = useState<boolean>(false);
+
+  const [corpMeta, setCorpMeta] = useState<CorporateDocMetadata>({
+    companyName: compiledState?.corporateDocMetadata?.companyName || '',
+    documentCode: compiledState?.corporateDocMetadata?.documentCode || 'DOC-ONESPEC-2026',
+    department: compiledState?.corporateDocMetadata?.department || 'Product & QA Engineering',
+    author: compiledState?.corporateDocMetadata?.author || 'Technical Writer',
+    reviewer: compiledState?.corporateDocMetadata?.reviewer || 'Lead QA Engineer',
+    approver: compiledState?.corporateDocMetadata?.approver || 'VP of Engineering',
+  });
+
+  const activeMod = useMemo(
+    () => modules.find((m) => m.moduleId === selectedModId) || modules[0] || null,
+    [modules, selectedModId]
+  );
+  const activeManual = useMemo(
+    () =>
+      manuals.find((u) => u.moduleId === activeMod?.moduleId || u.routePath === activeMod?.routePath) ||
+      null,
+    [manuals, activeMod]
+  );
+
+  const [titleDraft, setTitleDraft] = useState<string>('');
+  const [narrativeDraft, setNarrativeDraft] = useState<string>('');
+  const [prereqDraft, setPrereqDraft] = useState<string>('');
+  const [ruleDraft, setRuleDraft] = useState<string>('');
+  const [buttonDraft, setButtonDraft] = useState<string>('');
+  const [buttonTargetName, setButtonTargetName] = useState<string>('');
+  const [pinsDraft, setPinsDraft] = useState<CuratedPinAdjustment[]>([]);
+  const [draggingPin, setDraggingPin] = useState<number | null>(null);
+  const imageStageRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    if (modules.length > 0 && !modules.some((m) => m.moduleId === selectedModId)) {
+      setSelectedModId(modules[0].moduleId);
+    }
+  }, [isOpen, modules, selectedModId]);
+
+  useEffect(() => {
+    if (compiledState?.corporateDocMetadata) {
+      setCorpMeta((prev) => ({ ...prev, ...compiledState.corporateDocMetadata }));
+    }
+  }, [compiledState?.corporateDocMetadata]);
+
+  useEffect(() => {
+    if (!activeMod) return;
+    setTitleDraft(activeManual?.moduleName || activeMod.moduleName || '');
+    setNarrativeDraft(
+      activeManual?.section1_OverviewAndPurpose?.purposeSummary ||
+        (activeMod as { humanPlainSummary?: string }).humanPlainSummary ||
+        ''
+    );
+    setPrereqDraft(
+      activeMod.curationPrerequisites ||
+        activeManual?.section1_OverviewAndPurpose?.whenToUse ||
+        ''
+    );
+    const firstRule =
+      activeManual?.section7_BusinessLogicAndStateRules?.coreBusinessRules?.[0]?.plainHumanCondition ||
+      compiledState?.brdMatrixRows?.find((r) => r.moduleName === activeMod.moduleName)?.statement ||
+      '';
+    setRuleDraft(firstRule);
+
+    const firstBtn = activeManual?.section3_ButtonsAndIconsDictionary?.buttons?.[0];
+    setButtonTargetName(
+      firstBtn?.buttonName ||
+        activeMod.toolbarButtons?.[0] ||
+        activeMod.screenControlsCatalog?.[0]?.controlName ||
+        ''
+    );
+    setButtonDraft(firstBtn?.primaryPurpose || '');
+
+    const rawPins =
+      activeMod.allCuratedPins ||
+      (activeMod.customCalloutPins || activeManual?.visualCalloutPins || []).map((p) => ({
+        calloutNumber: p.calloutNumber,
+        label: p.label,
+        kind: p.kind,
+        xPercent: p.xPercent,
+        yPercent: p.yPercent,
+        summary: p.summary,
+        hidden: false,
+      }));
+    setPinsDraft(rawPins);
+  }, [activeMod, activeManual, compiledState?.brdMatrixRows]);
+
+  if (!isOpen) return null;
+
+  const safeProjectId = projectId || compiledState?.appName || 'active-project';
+
+  const applyAndNotify = (bundle: ProjectCurationBundle, notice?: string) => {
+    if (compiledState) {
+      const next = mergeHumanCurationsIntoState(compiledState, bundle);
+      onStateCurated(next, bundle);
+    }
+    if (notice) setStatusMessage(notice);
+  };
+
+  const handleSaveCorporateProfile = async () => {
+    setIsSaving(true);
+    setStatusMessage(null);
+    try {
+      const res = await fetch('/api/workspace/curations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          projectId: safeProjectId,
+          action: 'SAVE_CORPORATE_METADATA',
+          corporateMetadata: { ...corpMeta, verifiedBy: verifierName },
+        }),
+      });
+      const json = (await res.json()) as { success?: boolean; bundle?: ProjectCurationBundle };
+      if (json.success && json.bundle) {
+        applyAndNotify(json.bundle, c.savedNotice);
+      }
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleSaveModuleOverrides = async () => {
+    if (!activeMod) return;
+    setIsSaving(true);
+    setStatusMessage(null);
+    try {
+      const fp = computeModuleSourceFingerprint(activeMod);
+      const overrides: Array<Omit<HumanCuratedOverride, 'projectId' | 'verifiedAt' | 'provenance'>> = [
+        { moduleId: activeMod.moduleId, entityKey: activeMod.moduleId, field: 'title', value: titleDraft, verifiedBy: verifierName, sourceFingerprint: fp },
+        { moduleId: activeMod.moduleId, entityKey: activeMod.moduleId, field: 'narrative', value: narrativeDraft, verifiedBy: verifierName, sourceFingerprint: fp },
+        { moduleId: activeMod.moduleId, entityKey: activeMod.moduleId, field: 'prerequisites', value: prereqDraft, verifiedBy: verifierName, sourceFingerprint: fp },
+        { moduleId: activeMod.moduleId, entityKey: activeMod.moduleId, field: 'businessRule', value: ruleDraft, verifiedBy: verifierName, sourceFingerprint: fp },
+        ...(buttonTargetName
+          ? [{ moduleId: activeMod.moduleId, entityKey: `BTN:${buttonTargetName}`, field: 'buttonDescription' as const, value: buttonDraft, verifiedBy: verifierName, sourceFingerprint: fp }]
+          : []),
+      ];
+
+      const res = await fetch('/api/workspace/curations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          projectId: safeProjectId,
+          action: 'SAVE_BATCH',
+          overrides,
+        }),
+      });
+      const json = (await res.json()) as { success?: boolean; bundle?: ProjectCurationBundle };
+      if (json.success && json.bundle) {
+        applyAndNotify(json.bundle, c.savedNotice);
+      }
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleSavePinLayout = async () => {
+    if (!activeMod) return;
+    setIsSaving(true);
+    setStatusMessage(null);
+    try {
+      const fp = computeModuleSourceFingerprint(activeMod);
+      const res = await fetch('/api/workspace/curations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          projectId: safeProjectId,
+          action: 'UPSERT_OVERRIDE',
+          override: {
+            moduleId: activeMod.moduleId,
+            entityKey: `PIN-${activeMod.moduleId}`,
+            field: 'calloutPins',
+            value: pinsDraft,
+            verifiedBy: verifierName,
+            sourceFingerprint: fp,
+          },
+        }),
+      });
+      const json = (await res.json()) as { success?: boolean; bundle?: ProjectCurationBundle };
+      if (json.success && json.bundle) {
+        applyAndNotify(json.bundle, c.savedNotice);
+      }
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleRevertModule = async () => {
+    if (!activeMod) return;
+    setIsSaving(true);
+    setStatusMessage(null);
+    try {
+      const res = await fetch('/api/workspace/curations', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          projectId: safeProjectId,
+          moduleId: activeMod.moduleId,
+        }),
+      });
+      const json = (await res.json()) as { success?: boolean; bundle?: ProjectCurationBundle };
+      if (json.success && json.bundle) {
+        applyAndNotify(json.bundle, c.revertAutoBtn);
+      }
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleStagePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (draggingPin === null || !imageStageRef.current) return;
+    const rect = imageStageRef.current.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+    const xPct = Math.round(Math.max(2, Math.min(98, ((e.clientX - rect.left) / rect.width) * 100)) * 10) / 10;
+    const yPct = Math.round(Math.max(2, Math.min(98, ((e.clientY - rect.top) / rect.height) * 100)) * 10) / 10;
+    setPinsDraft((prev) =>
+      prev.map((p) => (p.calloutNumber === draggingPin ? { ...p, xPercent: xPct, yPercent: yPct } : p))
+    );
+  };
+
+  const blueprintUrl = activeMod
+    ? buildFeatureModuleBlueprintSvgDataUrl({
+        moduleName: activeMod.moduleName,
+        routePath: activeMod.routePath,
+        pageHeading: activeMod.pageHeading,
+      })
+    : '';
+
+  return (
+    <div
+      data-testid="technical-writer-curator-studio"
+      className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4"
+    >
+      <div className="w-full max-w-6xl max-h-[92vh] bg-[#0B0C0E] border border-[#2A303C] rounded-md flex flex-col overflow-hidden shadow-2xl">
+        {/* Top Modal Header */}
+        <div className="px-4 py-3 bg-[#111317] border-b border-[#22262E] flex items-center justify-between gap-3 shrink-0">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <FileSignature className="h-4 w-4 text-teal-400 shrink-0" />
+            <div className="min-w-0">
+              <h2 className="text-sm font-bold text-[#EDEDED] truncate">{c.title}</h2>
+              <p className="text-xs text-[#94A3B8] truncate">{c.subtitle}</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            {activeMod?.curationProvenance === 'HUMAN_VERIFIED' && (
+              <EvidenceChip provenance="HUMAN_VERIFIED" />
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-2.5 py-1 rounded bg-[#1A1D24] hover:bg-[#232833] border border-[#2E3440] text-xs font-medium text-[#EDEDED] flex items-center gap-1 cursor-pointer"
+            >
+              <X className="h-3.5 w-3.5" />
+              <span>{c.closeBtn}</span>
+            </button>
+          </div>
+        </div>
+
+        <div className="flex-1 overflow-y-auto p-4 space-y-4">
+          {statusMessage && (
+            <div className="px-3 py-2 bg-teal-950/50 border border-teal-700/60 rounded text-xs text-teal-200 flex items-center gap-2">
+              <CheckCircle2 className="h-3.5 w-3.5 text-teal-400 shrink-0" />
+              <span>{statusMessage}</span>
+            </div>
+          )}
+
+          {activeMod?.sourceDriftDetected && (
+            <div className="px-3 py-2 bg-amber-950/50 border border-amber-700/60 rounded text-xs text-amber-200 flex items-center gap-2">
+              <AlertTriangle className="h-3.5 w-3.5 text-amber-400 shrink-0" />
+              <span>{c.driftWarning}</span>
+            </div>
+          )}
+
+          {/* Section 1: Corporate Metadata Profile */}
+          <div className="p-3 bg-[#111317] border border-[#22262E] rounded space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-bold text-[#EDEDED] uppercase tracking-wider">
+                {c.corpSectionTitle}
+              </span>
+              <button
+                type="button"
+                data-testid="save-corporate-metadata-btn"
+                disabled={isSaving}
+                onClick={handleSaveCorporateProfile}
+                className="px-3 py-1 bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-50 text-white text-xs font-semibold rounded flex items-center gap-1.5 cursor-pointer"
+              >
+                <Save className="h-3.5 w-3.5" />
+                <span>{c.saveCorpBtn}</span>
+              </button>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-2 text-xs">
+              {(
+                [
+                  ['companyName', c.companyNameLabel],
+                  ['documentCode', c.docCodeLabel],
+                  ['department', c.departmentLabel],
+                  ['author', c.authorLabel],
+                  ['reviewer', c.reviewerLabel],
+                  ['approver', c.approverLabel],
+                ] as const
+              ).map(([fieldKey, labelText]) => (
+                <label key={fieldKey} className="space-y-1">
+                  <span className="text-xs text-[#94A3B8] block">{labelText}</span>
+                  <input
+                    type="text"
+                    value={corpMeta[fieldKey] || ''}
+                    onChange={(e) => setCorpMeta((prev) => ({ ...prev, [fieldKey]: e.target.value }))}
+                    className="w-full px-2 py-1 bg-[#0B0C0E] border border-[#2A303C] rounded text-xs text-[#EDEDED] focus:border-blue-500 outline-none"
+                  />
+                </label>
+              ))}
+            </div>
+          </div>
+
+          {/* Section 2: Split Inline Editor + Interactive Pin Canvas */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            {/* Left: Inline Text & Human Lock Controls */}
+            <div className="lg:col-span-5 p-3 bg-[#111317] border border-[#22262E] rounded space-y-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                <label className="space-y-1">
+                  <span className="text-xs text-[#94A3B8] block">{c.moduleSelectLabel}</span>
+                  <select
+                    value={activeMod?.moduleId || ''}
+                    onChange={(e) => setSelectedModId(e.target.value)}
+                    className="w-full px-2 py-1.5 bg-[#0B0C0E] border border-[#2A303C] rounded text-xs text-[#EDEDED]"
+                  >
+                    {modules.map((m) => (
+                      <option key={m.moduleId} value={m.moduleId}>
+                        {m.moduleId} · {m.moduleName}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="space-y-1">
+                  <span className="text-xs text-[#94A3B8] block">{c.verifierNameLabel}</span>
+                  <input
+                    type="text"
+                    value={verifierName}
+                    onChange={(e) => setVerifierName(e.target.value)}
+                    className="w-full px-2 py-1.5 bg-[#0B0C0E] border border-[#2A303C] rounded text-xs text-[#EDEDED]"
+                  />
+                </label>
+              </div>
+
+              <label className="block space-y-1">
+                <span className="text-xs font-semibold text-[#CBD5E1]">{c.moduleTitleLabel}</span>
+                <input
+                  type="text"
+                  data-testid="curator-input-title"
+                  value={titleDraft}
+                  onChange={(e) => setTitleDraft(e.target.value)}
+                  className="w-full px-2.5 py-1.5 bg-[#0B0C0E] border border-[#2A303C] rounded text-xs text-[#EDEDED]"
+                />
+              </label>
+
+              <label className="block space-y-1">
+                <span className="text-xs font-semibold text-[#CBD5E1]">{c.narrativeLabel}</span>
+                <textarea
+                  rows={3}
+                  data-testid="curator-input-narrative"
+                  value={narrativeDraft}
+                  onChange={(e) => setNarrativeDraft(e.target.value)}
+                  className="w-full px-2.5 py-1.5 bg-[#0B0C0E] border border-[#2A303C] rounded text-xs text-[#EDEDED]"
+                />
+              </label>
+
+              <label className="block space-y-1">
+                <span className="text-xs font-semibold text-[#CBD5E1]">{c.prerequisitesLabel}</span>
+                <textarea
+                  rows={2}
+                  value={prereqDraft}
+                  onChange={(e) => setPrereqDraft(e.target.value)}
+                  className="w-full px-2.5 py-1.5 bg-[#0B0C0E] border border-[#2A303C] rounded text-xs text-[#EDEDED]"
+                />
+              </label>
+
+              <label className="block space-y-1">
+                <span className="text-xs font-semibold text-[#CBD5E1]">{c.businessRuleLabel}</span>
+                <textarea
+                  rows={2}
+                  value={ruleDraft}
+                  onChange={(e) => setRuleDraft(e.target.value)}
+                  className="w-full px-2.5 py-1.5 bg-[#0B0C0E] border border-[#2A303C] rounded text-xs text-[#EDEDED]"
+                />
+              </label>
+
+              {buttonTargetName && (
+                <label className="block space-y-1">
+                  <span className="text-xs font-semibold text-[#CBD5E1]">
+                    {c.buttonDescLabel} ({buttonTargetName})
+                  </span>
+                  <input
+                    type="text"
+                    value={buttonDraft}
+                    onChange={(e) => setButtonDraft(e.target.value)}
+                    className="w-full px-2.5 py-1.5 bg-[#0B0C0E] border border-[#2A303C] rounded text-xs text-[#EDEDED]"
+                  />
+                </label>
+              )}
+
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <button
+                  type="button"
+                  data-testid="save-human-verified-btn"
+                  disabled={isSaving || !activeMod}
+                  onClick={handleSaveModuleOverrides}
+                  className="px-3 py-1.5 bg-teal-600 hover:bg-teal-500 disabled:opacity-50 text-white text-xs font-semibold rounded flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Lock className="h-3.5 w-3.5" />
+                  <span>{c.saveVerifiedBtn}</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={isSaving || !activeMod}
+                  onClick={handleRevertModule}
+                  className="px-2.5 py-1.5 bg-[#1A1D24] hover:bg-[#232833] border border-[#2E3440] text-[#CBD5E1] text-xs font-medium rounded flex items-center gap-1.5 cursor-pointer"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  <span>{c.revertAutoBtn}</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Right: Interactive Callout Pin Studio */}
+            <div className="lg:col-span-7 p-3 bg-[#111317] border border-[#22262E] rounded space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <span className="text-xs font-bold text-[#EDEDED] uppercase tracking-wider block">
+                    {c.pinEditorTitle}
+                  </span>
+                  <span className="text-xs text-[#94A3B8]">{c.pinEditorHint}</span>
+                </div>
+                <button
+                  type="button"
+                  data-testid="save-pin-layout-btn"
+                  disabled={isSaving || !activeMod}
+                  onClick={handleSavePinLayout}
+                  className="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white text-xs font-semibold rounded flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Move className="h-3.5 w-3.5" />
+                  <span>{c.savePinsBtn}</span>
+                </button>
+              </div>
+
+              {activeMod && (
+                <div
+                  ref={imageStageRef}
+                  onPointerMove={handleStagePointerMove}
+                  onPointerUp={() => setDraggingPin(null)}
+                  onPointerLeave={() => setDraggingPin(null)}
+                  className="relative rounded border border-[#22262E] overflow-hidden bg-slate-950 select-none"
+                >
+                  <ModuleScreenshot
+                    src={activeMod.screenshotDataUrl}
+                    blueprintDataUrl={blueprintUrl}
+                    alt={activeMod.moduleName}
+                    showSourceBadge={true}
+                  />
+                  {pinsDraft.map((pin) => (
+                    <button
+                      key={`stage-pin-${pin.calloutNumber}`}
+                      type="button"
+                      onPointerDown={(e) => {
+                        e.stopPropagation();
+                        setDraggingPin(pin.calloutNumber);
+                      }}
+                      style={{
+                        left: `${pin.xPercent}%`,
+                        top: `${pin.yPercent}%`,
+                      }}
+                      className={`absolute -translate-x-1/2 -translate-y-1/2 w-6 h-6 rounded-full border-2 border-white text-xs font-bold flex items-center justify-center cursor-move shadow-lg ${
+                        pin.hidden
+                          ? 'bg-zinc-700/80 text-zinc-300 opacity-50'
+                          : pin.kind === 'FILTER'
+                          ? 'bg-amber-600 text-white'
+                          : pin.kind === 'SUB_TAB'
+                          ? 'bg-emerald-600 text-white'
+                          : 'bg-blue-600 text-white'
+                      }`}
+                      title={`#${pin.calloutNumber}: ${pin.label} (${pin.xPercent}%, ${pin.yPercent}%)`}
+                    >
+                      {pin.calloutNumber}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {/* Numeric Coordinate & Label Table for Exact Pin Editing */}
+              <div className="max-h-48 overflow-y-auto space-y-1.5">
+                {pinsDraft.map((pin) => (
+                  <div
+                    key={`row-pin-${pin.calloutNumber}`}
+                    className="flex flex-wrap items-center gap-2 p-2 bg-[#0B0C0E] border border-[#22262E] rounded text-xs"
+                  >
+                    <span className="font-mono font-bold text-blue-400 w-7">#{pin.calloutNumber}</span>
+                    <input
+                      type="text"
+                      value={pin.label}
+                      aria-label={c.pinLabelCol}
+                      onChange={(e) =>
+                        setPinsDraft((prev) =>
+                          prev.map((p) =>
+                            p.calloutNumber === pin.calloutNumber ? { ...p, label: e.target.value } : p
+                          )
+                        )
+                      }
+                      className="flex-1 min-w-[140px] px-2 py-1 bg-[#111317] border border-[#2A303C] rounded text-xs text-[#EDEDED]"
+                    />
+                    <label className="flex items-center gap-1 text-xs text-[#94A3B8]">
+                      <span>{'X (%)'}</span>
+                      <input
+                        type="number"
+                        min={0}
+                        max={100}
+                        value={pin.xPercent}
+                        onChange={(e) =>
+                          setPinsDraft((prev) =>
+                            prev.map((p) =>
+                              p.calloutNumber === pin.calloutNumber
+                                ? { ...p, xPercent: Number(e.target.value) }
+                                : p
+                            )
+                          )
+                        }
+                        className="w-14 px-1.5 py-1 bg-[#111317] border border-[#2A303C] rounded text-xs text-[#EDEDED]"
+                      />
+                    </label>
+                    <label className="flex items-center gap-1 text-xs text-[#94A3B8]">
+                      <span>{'Y (%)'}</span>
+                      <input
+                        type="number"
+                        min={0}
+                        max={100}
+                        value={pin.yPercent}
+                        onChange={(e) =>
+                          setPinsDraft((prev) =>
+                            prev.map((p) =>
+                              p.calloutNumber === pin.calloutNumber
+                                ? { ...p, yPercent: Number(e.target.value) }
+                                : p
+                            )
+                          )
+                        }
+                        className="w-14 px-1.5 py-1 bg-[#111317] border border-[#2A303C] rounded text-xs text-[#EDEDED]"
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setPinsDraft((prev) =>
+                          prev.map((p) =>
+                            p.calloutNumber === pin.calloutNumber ? { ...p, hidden: !p.hidden } : p
+                          )
+                        )
+                      }
+                      className={`px-2 py-1 rounded border text-xs font-medium flex items-center gap-1 cursor-pointer ${
+                        pin.hidden
+                          ? 'bg-zinc-900 border-zinc-700 text-zinc-400'
+                          : 'bg-teal-950/60 border-teal-700/60 text-teal-300'
+                      }`}
+                    >
+                      {pin.hidden ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                      <span>{pin.hidden ? c.pinHiddenLabel : c.pinVisibleLabel}</span>
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

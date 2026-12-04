@@ -52,6 +52,9 @@ import {
 } from '@/lib/featureModuleBlueprint';
 import { ModuleScreenshot } from '@/components/shared/ModuleScreenshot';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { TechnicalWriterCuratorStudio } from '@/components/docs/TechnicalWriterCuratorStudio';
+import { EvidenceChip } from '@/components/ui/EvidenceChip';
+import { useStudioLocale } from '@/lib/i18n';
 
 function normalizeManualImgSrc(raw?: string | null, fallback = ''): string {
   if (!raw) return fallback;
@@ -208,6 +211,7 @@ export interface SingleProductDeepReaderProps {
   onSyncProject?: (record: SavedProjectRecord) => void;
   onRecaptureScreenshots?: () => Promise<void> | void;
   isRecapturingScreenshots?: boolean;
+  onCuratedStateUpdate?: (nextState: import('@/services/sdlcCompiler').CompiledSdlcState) => void;
 }
 
 type ReaderSectionId =
@@ -247,8 +251,11 @@ export function SingleProductDeepReader({
   onSyncProject,
   onRecaptureScreenshots,
   isRecapturingScreenshots = false,
+  onCuratedStateUpdate,
 }: SingleProductDeepReaderProps) {
   const isId = locale === 'id';
+  const { copy: localeCopy } = useStudioLocale();
+  const [isCuratorOpen, setIsCuratorOpen] = useState<boolean>(false);
 
   // Section Navigation: Default to SEC1_DOC_CONTROL (instead of ALL) to avoid overwhelming scroll-down fatigue
   const [activeSection, setActiveSection] = useState<ReaderSectionId>('SEC1_DOC_CONTROL');
@@ -964,19 +971,29 @@ export function SingleProductDeepReader({
                     {featureManuals.length} MOD
                   </span>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setViewAllModules(!viewAllModules)}
-                  className={`px-2 py-1 rounded-[2px] text-xs font-bold cursor-pointer transition-colors border flex items-center gap-1.5 ${
-                    viewAllModules
-                      ? 'bg-[#059669]/20 text-[#10B981] border-[#059669]'
-                      : 'bg-[#16191F] text-[#EDEDED] border-[#22262E] hover:border-[#10B981] hover:text-[#10B981]'
-                  }`}
-                >
-                  {viewAllModules
-                    ? `📖 ${isId ? 'Tampilkan Satu Modul' : 'Show Single Module'}`
-                    : `📚 ${isId ? 'Tampilkan Semua Modul Sekaligus (All-in-One Manual View)' : 'Show All Modules (All-in-One Manual View)'}`}
-                </button>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setViewAllModules(!viewAllModules)}
+                    className={`px-2 py-1 rounded-[2px] text-xs font-bold cursor-pointer transition-colors border flex items-center gap-1.5 ${
+                      viewAllModules
+                        ? 'bg-[#059669]/20 text-[#10B981] border-[#059669]'
+                        : 'bg-[#16191F] text-[#EDEDED] border-[#22262E] hover:border-[#10B981] hover:text-[#10B981]'
+                    }`}
+                  >
+                    {viewAllModules
+                      ? `📖 ${isId ? 'Tampilkan Satu Modul' : 'Show Single Module'}`
+                      : `📚 ${isId ? 'Tampilkan Semua Modul Sekaligus (All-in-One Manual View)' : 'Show All Modules (All-in-One Manual View)'}`}
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="library-open-curator-btn"
+                    onClick={() => setIsCuratorOpen(true)}
+                    className="px-2.5 py-1 rounded-[2px] text-xs font-semibold cursor-pointer transition-colors border bg-teal-950/60 text-teal-200 border-teal-700/60 hover:bg-teal-900/70 flex items-center gap-1.5"
+                  >
+                    <span>{localeCopy.curatorStudio.openBtn}</span>
+                  </button>
+                </div>
               </div>
               <div className="flex flex-wrap items-stretch gap-1">
                 {featureManuals.map((g, idx) => {
@@ -1066,9 +1083,14 @@ export function SingleProductDeepReader({
                   {/* Module Header Bar */}
                   <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[#22262E]">
                     <div>
-                      <h3 className="text-[15px] font-bold text-[#EDEDED] font-sans">
-                        {m.moduleName}
-                      </h3>
+                      <div className="flex items-center gap-2">
+                        <h3 className="text-[15px] font-bold text-[#EDEDED] font-sans">
+                          {m.moduleName}
+                        </h3>
+                        {m.curationProvenance === 'HUMAN_VERIFIED' && (
+                          <EvidenceChip provenance="HUMAN_VERIFIED" locale={locale} />
+                        )}
+                      </div>
                       <span className="text-[11px] font-mono text-[#3B82F6]">{m.routePath}</span>
                     </div>
                     <span className="px-2 py-0.5 bg-[#059669]/20 text-[#10B981] font-mono text-xs font-bold rounded-[2px]">
@@ -2565,6 +2587,17 @@ export function SingleProductDeepReader({
           />
         </div>
       )}
+
+      <TechnicalWriterCuratorStudio
+        isOpen={isCuratorOpen}
+        onClose={() => setIsCuratorOpen(false)}
+        projectId={record.projectId}
+        compiledState={record.latestState}
+        onStateCurated={(nextState) => {
+          onCuratedStateUpdate?.(nextState);
+          onAppendLog?.('[P2-01 CURATOR] Locked HUMAN_VERIFIED copy & pin layout in Vault.');
+        }}
+      />
     </div>
   );
 }

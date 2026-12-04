@@ -549,6 +549,70 @@ export interface StudioCopy {
     expandLayers: string;
     collapseLayers: string;
   };
+  curatorStudio: {
+    openBtn: string;
+    title: string;
+    subtitle: string;
+    closeBtn: string;
+    corpSectionTitle: string;
+    companyNameLabel: string;
+    docCodeLabel: string;
+    departmentLabel: string;
+    authorLabel: string;
+    reviewerLabel: string;
+    approverLabel: string;
+    saveCorpBtn: string;
+    moduleSelectLabel: string;
+    verifierNameLabel: string;
+    moduleTitleLabel: string;
+    narrativeLabel: string;
+    prerequisitesLabel: string;
+    businessRuleLabel: string;
+    buttonDescLabel: string;
+    saveVerifiedBtn: string;
+    revertAutoBtn: string;
+    pinEditorTitle: string;
+    pinEditorHint: string;
+    pinLabelCol: string;
+    pinVisibleLabel: string;
+    pinHiddenLabel: string;
+    savePinsBtn: string;
+    driftWarning: string;
+    savedNotice: string;
+  };
+  dataDriven: {
+    toggleBtn: string;
+    title: string;
+    subtitle: string;
+    uploadBtn: string;
+    exportCsvBtn: string;
+    exportXlsxBtn: string;
+    addRowBtn: string;
+    runMatrixBtn: string;
+    runningLabel: string;
+    modeApi: string;
+    modeUi: string;
+    endpointLabel: string;
+    colRowId: string;
+    colType: string;
+    colTargetTc: string;
+    colInputs: string;
+    colExpected: string;
+    colActual: string;
+    colVerdict: string;
+    emptyNotice: string;
+  };
+  schemathesis: {
+    cardTitle: string;
+    badgeReady: string;
+    badgeNotInstalled: string;
+    badgeProdBlocked: string;
+    runFuzzBtn: string;
+    runningLabel: string;
+    installHintLabel: string;
+    findingsLabel: string;
+    notRunNotice: string;
+  };
 }
 
 export const EN_COPY: StudioCopy = {
@@ -1109,6 +1173,70 @@ export const EN_COPY: StudioCopy = {
     expandLayers: 'Show 10-Layer Breakdown',
     collapseLayers: 'Hide 10-Layer Breakdown',
   },
+  curatorStudio: {
+    openBtn: 'Technical Writer Studio',
+    title: 'Technical Writer Inline Editor & Pin Studio (HUMAN_VERIFIED Lock)',
+    subtitle: 'Curate corporate metadata, plain-language narratives, business notes, and interactive callout pins without re-crawl overwrite.',
+    closeBtn: 'Close Studio',
+    corpSectionTitle: 'Corporate DOCX Header & Sign-Off Metadata',
+    companyNameLabel: 'Company Name',
+    docCodeLabel: 'Document Code',
+    departmentLabel: 'Department',
+    authorLabel: 'Author',
+    reviewerLabel: 'Reviewer',
+    approverLabel: 'Approver',
+    saveCorpBtn: 'Save Corporate Profile',
+    moduleSelectLabel: 'Target Module / Screen:',
+    verifierNameLabel: 'Verified By:',
+    moduleTitleLabel: 'Module Display Title',
+    narrativeLabel: 'Operational Narrative / Purpose Summary',
+    prerequisitesLabel: 'Prerequisites & When to Use',
+    businessRuleLabel: 'Primary Business Rule Note',
+    buttonDescLabel: 'Primary UI Control / Button Note',
+    saveVerifiedBtn: 'Save as HUMAN_VERIFIED',
+    revertAutoBtn: 'Revert to Auto-Discovered',
+    pinEditorTitle: 'Interactive Screenshot Callout Pin Studio',
+    pinEditorHint: 'Drag pins directly on the screenshot or adjust X%/Y% coordinates, rename labels, or toggle visibility before DOCX/HTML export.',
+    pinLabelCol: 'Pin Label',
+    pinVisibleLabel: 'Visible',
+    pinHiddenLabel: 'Hidden',
+    savePinsBtn: 'Lock Pin Layout (HUMAN_VERIFIED)',
+    driftWarning: 'Source Drift Detected: Underlying UI controls changed during last crawl — please review locked copy.',
+    savedNotice: 'Locked in Vault (.onespec-vault/curations/) as HUMAN_VERIFIED.',
+  },
+  dataDriven: {
+    toggleBtn: 'Data-Driven Matrix',
+    title: 'Data-Driven Test Matrix (CSV / XLSX ↔ Runner)',
+    subtitle: 'Import or author test datasets per row, execute empirically against endpoints or UI forms, and write results into Excel QA Workbook.',
+    uploadBtn: 'Import CSV / XLSX',
+    exportCsvBtn: 'CSV Template',
+    exportXlsxBtn: 'XLSX Template',
+    addRowBtn: 'Add Data Row',
+    runMatrixBtn: 'Run Matrix Suite',
+    runningLabel: 'Executing...',
+    modeApi: 'API Payload Mode',
+    modeUi: 'UI Form Mode',
+    endpointLabel: 'Target Endpoint / Route',
+    colRowId: 'Row ID',
+    colType: 'Dataset Type',
+    colTargetTc: 'Target TC',
+    colInputs: 'Test Inputs (JSON / Key=Val)',
+    colExpected: 'Expected Outcome',
+    colActual: 'Empirical Result',
+    colVerdict: 'Verdict',
+    emptyNotice: 'Import a CSV/XLSX matrix or add rows to run data-driven cases.',
+  },
+  schemathesis: {
+    cardTitle: 'Schemathesis OpenAPI Fuzzer',
+    badgeReady: 'CLI Ready',
+    badgeNotInstalled: 'Not Installed',
+    badgeProdBlocked: 'Production Blocked',
+    runFuzzBtn: 'Run Fuzz',
+    runningLabel: 'Fuzzing...',
+    installHintLabel: 'Install CLI:',
+    findingsLabel: 'Checks',
+    notRunNotice: 'Awaiting local CLI / Docker installation or staging target trigger.',
+  },
 };
 
 export const ID_COPY: StudioCopy = {
@@ -1668,6 +1796,70 @@ export const ID_COPY: StudioCopy = {
     basisTitle: 'Fakta Dasar Pengukuran',
     expandLayers: 'Lihat Rincian 10 Lapisan',
     collapseLayers: 'Tutup Rincian Lapisan',
+  },
+  curatorStudio: {
+    openBtn: 'Studio Technical Writer',
+    title: 'Editor Inline Technical Writer & Pin Studio (Kunci HUMAN_VERIFIED)',
+    subtitle: 'Kurasi metadata korporat, narasi operasional, prasyarat, aturan bisnis, dan koordinat pin visual tanpa tertimpa hasil crawl ulang.',
+    closeBtn: 'Tutup Studio',
+    corpSectionTitle: 'Profil Header & Tata Naskah Dokumen Korporat (DOCX/HTML)',
+    companyNameLabel: 'Nama Perusahaan',
+    docCodeLabel: 'Kode Dokumen',
+    departmentLabel: 'Departemen / Divisi',
+    authorLabel: 'Penulis',
+    reviewerLabel: 'Peninjau',
+    approverLabel: 'Penyetuju',
+    saveCorpBtn: 'Simpan Profil Korporat',
+    moduleSelectLabel: 'Modul / Layar Target:',
+    verifierNameLabel: 'Diverifikasi Oleh:',
+    moduleTitleLabel: 'Judul Tampilan Modul',
+    narrativeLabel: 'Narasi Operasional & Tujuan Layar',
+    prerequisitesLabel: 'Prasyarat & Kapan Digunakan',
+    businessRuleLabel: 'Catatan Aturan Bisnis Utama',
+    buttonDescLabel: 'Deskripsi Tombol / Kontrol Utama',
+    saveVerifiedBtn: 'Simpan sebagai HUMAN_VERIFIED',
+    revertAutoBtn: 'Kembalikan ke Hasil Auto-Discovered',
+    pinEditorTitle: 'Studio Pin Callout Interaktif pada Screenshot',
+    pinEditorHint: 'Geser pin langsung di atas gambar atau ubah koordinat X%/Y%, sunting label, atau sembunyikan pin sebelum ekspor DOCX/HTML.',
+    pinLabelCol: 'Label Pin',
+    pinVisibleLabel: 'Tampil',
+    pinHiddenLabel: 'Disembunyikan',
+    savePinsBtn: 'Kunci Tata Letak Pin (HUMAN_VERIFIED)',
+    driftWarning: 'Perubahan Sumber Terdeteksi: Kontrol UI pada crawl terbaru berubah — harap tinjau ulang naskah terkunci.',
+    savedNotice: 'Terkunci aman di Vault (.onespec-vault/curations/) dengan status HUMAN_VERIFIED.',
+  },
+  dataDriven: {
+    toggleBtn: 'Matriks Data-Driven',
+    title: 'Matriks Pengujian Data-Driven (CSV / XLSX ↔ Runner)',
+    subtitle: 'Impor atau sunting data uji per baris, eksekusi nyata terhadap API atau form UI, dan tulis hasil kembali ke Workbook Excel QA.',
+    uploadBtn: 'Impor CSV / XLSX',
+    exportCsvBtn: 'Templat CSV',
+    exportXlsxBtn: 'Templat XLSX',
+    addRowBtn: 'Tambah Baris Data',
+    runMatrixBtn: 'Jalankan Matriks',
+    runningLabel: 'Menjalankan...',
+    modeApi: 'Mode Payload API',
+    modeUi: 'Mode Form UI',
+    endpointLabel: 'Endpoint / Rute Target',
+    colRowId: 'ID Baris',
+    colType: 'Tipe Dataset',
+    colTargetTc: 'Target TC',
+    colInputs: 'Input Data (JSON)',
+    colExpected: 'Hasil Harapan',
+    colActual: 'Hasil Aktual Empiris',
+    colVerdict: 'Vonis',
+    emptyNotice: 'Unggah berkas CSV/XLSX atau tambahkan baris data untuk menjalankan pengujian data-driven.',
+  },
+  schemathesis: {
+    cardTitle: 'Schemathesis OpenAPI Fuzzer',
+    badgeReady: 'CLI Siap',
+    badgeNotInstalled: 'Belum Terpasang',
+    badgeProdBlocked: 'Diblokir (Produksi)',
+    runFuzzBtn: 'Jalankan Fuzz',
+    runningLabel: 'Menguji...',
+    installHintLabel: 'Perintah Instalasi:',
+    findingsLabel: 'Pemeriksaan',
+    notRunNotice: 'Menunggu instalasi binary CLI / Docker lokal serta target non-produksi.',
   },
 };
 

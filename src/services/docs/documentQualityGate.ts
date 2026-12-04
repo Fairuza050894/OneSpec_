@@ -74,6 +74,7 @@ export interface CrossReferenceLintReport {
     endpointsCount: number;
     testCasesCount: number;
   };
+  humanVerifiedCount?: number;
 }
 
 export interface CleanDocumentModelResult {
@@ -84,6 +85,7 @@ export interface CleanDocumentModelResult {
   languageWarnings: LanguageWarning[];
   blankScreenshotsPurged: number;
   calloutPinsNudged: number;
+  humanVerifiedCount: number;
 }
 
 // -----------------------------------------------------------------------------
@@ -641,6 +643,11 @@ export function prepareCleanDocumentModel(
       ? '100% cross-reference (0 temuan: 0 TC tanpa requirement, 0 requirement tanpa TC, 0 modul yatim).'
       : `Ditemukan ${totalFindingsCount} gap traceability: ${testCasesWithoutRequirementCount} TC tanpa requirement, ${requirementsWithoutTcCount} requirement tanpa TC, ${orphanModulesCount} modul yatim (${traceFindings.length} trace findings).`;
 
+  const humanVerifiedCount =
+    state.discoveredFeatureModules.filter((m) => m.curationProvenance === 'HUMAN_VERIFIED').length +
+    state.brdMatrixRows.filter((b) => b.curationProvenance === 'HUMAN_VERIFIED').length +
+    (state.userManuals || []).filter((u) => u.curationProvenance === 'HUMAN_VERIFIED').length;
+
   const lintReport: CrossReferenceLintReport = {
     valid: isZeroFindings,
     totalEntities,
@@ -660,6 +667,7 @@ export function prepareCleanDocumentModel(
       endpointsCount: endpoints.length,
       testCasesCount: state.rtmRows.length,
     },
+    humanVerifiedCount,
   };
 
   return {
@@ -670,5 +678,6 @@ export function prepareCleanDocumentModel(
     languageWarnings,
     blankScreenshotsPurged,
     calloutPinsNudged,
+    humanVerifiedCount,
   };
 }

@@ -24,6 +24,7 @@ import {
   sanitizeProjectSlug,
 } from './assetStoreService';
 import { canonicalizeAndReindexEndpoints } from '@/lib/endpointCanonicalizer';
+import { curationStoreService } from './docs/curationStoreService';
 
 export interface ReleaseSignOffPrerequisites {
   gateVerdict: 'GO' | 'CONDITIONAL_GO' | 'NO_GO';
@@ -928,6 +929,9 @@ export class WorkspaceVaultService {
             };
           });
         }
+        try {
+          record.latestState = curationStoreService.applySavedCurationsToState(safeId, record.latestState);
+        } catch {}
       }
       return record;
     } catch {
@@ -1086,6 +1090,12 @@ export class WorkspaceVaultService {
           moduleId: `MOD-${String(idx + 1).padStart(2, '0')}`,
         }));
     }
+
+    // Re-apply Technical Writer HUMAN_VERIFIED curations (anti-overwrite lock on re-crawl)
+    try {
+      const merged = curationStoreService.applySavedCurationsToState(projectId, compiledState);
+      Object.assign(compiledState, merged);
+    } catch {}
 
     const existingSnapshots = existingRecord?.snapshots || [];
 

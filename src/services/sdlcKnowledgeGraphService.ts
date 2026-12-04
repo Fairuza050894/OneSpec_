@@ -239,6 +239,8 @@ export interface BuildGraphParams {
   deconstructedArchitecture?: DeconstructedArchitecture;
   regressionDiffSummary?: RegressionDiffSummary | null;
   recordedJourney?: RecordedJourney | null;
+  userManuals?: Iso26514ModuleManual[];
+  corporateDocMetadata?: import('@/types/curation').CorporateDocMetadata;
 }
 export class SdlcKnowledgeGraphService {
   private static instance: SdlcKnowledgeGraphService;
@@ -1218,7 +1220,7 @@ RETURN b.ruleId, inv.verdict, t.tableName, c.framework`,
           (mod.observedAnomalies || []).some((a) => a.type === 'HTTP_ERROR' || a.type === 'CONSOLE_ERROR' || a.type === 'EMPTY_TABLE_ERROR') ||
           bugReports.some((b) => b.moduleName === mod.moduleName && (b.severity === 'CRITICAL' || b.severity === 'MAJOR'));
 
-        const iso26514Manual = iso26514UserManualService.generateModuleManual(
+        const generatedManual = iso26514UserManualService.generateModuleManual(
           mod,
           appName,
           locale,
@@ -1228,11 +1230,35 @@ RETURN b.ruleId, inv.verdict, t.tableName, c.framework`,
           undefined,
           params.recordedJourney
         );
+        const preMergedManual = params.userManuals?.find(
+          (um) => um.moduleId === mod.moduleId || um.routePath === mod.routePath
+        );
+        const iso26514Manual: Iso26514ModuleManual =
+          preMergedManual?.curationProvenance === 'HUMAN_VERIFIED'
+            ? {
+                ...generatedManual,
+                ...preMergedManual,
+                section1_OverviewAndPurpose:
+                  preMergedManual.section1_OverviewAndPurpose || generatedManual.section1_OverviewAndPurpose,
+                section3_ButtonsAndIconsDictionary:
+                  preMergedManual.section3_ButtonsAndIconsDictionary || generatedManual.section3_ButtonsAndIconsDictionary,
+                section7_BusinessLogicAndStateRules:
+                  preMergedManual.section7_BusinessLogicAndStateRules || generatedManual.section7_BusinessLogicAndStateRules,
+                visualCalloutPins:
+                  preMergedManual.visualCalloutPins ?? generatedManual.visualCalloutPins,
+              }
+            : generatedManual;
+
+        const effectiveSummaryText =
+          (mod as { humanPlainSummary?: string }).humanPlainSummary ||
+          (iso26514Manual.curationProvenance === 'HUMAN_VERIFIED'
+            ? iso26514Manual.section1_OverviewAndPurpose.purposeSummary
+            : whatIsThisFeature);
 
         featureUserGuides.push({
-          moduleName: mod.moduleName,
+          moduleName: iso26514Manual.moduleName || mod.moduleName,
           routePath: mod.routePath,
-          whatIsThisFeature,
+          whatIsThisFeature: effectiveSummaryText,
           availableControlsPlain,
           howToUseSteps,
           featureHealthStatus: isId
@@ -2108,6 +2134,8 @@ ${uatFlows.map((u) => `- **${u.uatId} (${u.moduleName}):** ${u.businessScenarioT
       executionTraces: compiledState.executionTraces,
       deconstructedArchitecture: compiledState.deconstructedArchitecture,
       regressionDiffSummary: regressionDiff || null,
+      userManuals: compiledState.userManuals,
+      corporateDocMetadata: compiledState.corporateDocMetadata,
     });
 
     const isId = locale === 'id';
@@ -2182,12 +2210,17 @@ ${uatFlows.map((u) => `- **${u.uatId} (${u.moduleName}):** ${u.businessScenarioT
       <p style="color:#475569;font-size:12.5px;">Target: <code>${esc(compiledState.targetUrl)}</code> · ${isId ? 'Tanggal Kompilasi' : 'Compiled'}: ${esc(new Date(graph.generatedAt).toLocaleString(isId ? 'id-ID' : 'en-US'))}</p>
       ${(() => {
         const dc = enterpriseLibraryPortalService.buildIsoDocumentControlSheet(compiledState);
+        const corp = compiledState.corporateDocMetadata;
+        const corpLine = corp
+          ? `<p style="font-size:11.5px;color:#0f172a;margin:0 0 6px;"><strong>${esc(corp.companyName)}</strong> · ${esc(corp.documentCode || dc.documentControlId)} · ${esc(corp.department)} · Author: ${esc(corp.author || dc.preparedBy)} · Reviewer: ${esc(corp.reviewer || '—')} · Approver: ${esc(corp.approver || dc.approvedBy)}</p>`
+          : '';
         return `<div class="card" style="margin-bottom:14px;border-left:4px solid #2563eb;">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
             <strong>${isId ? 'LEMBAR KENDALI DOKUMEN RESMI (ISO 9001:2015 KLAUSUL 7.5)' : 'OFFICIAL DOCUMENT CONTROL SHEET (ISO 9001:2015 CLAUSE 7.5)'}</strong>
-            <span class="badge badge-blue">${esc(dc.documentControlId)} · ${esc(dc.versionNumber)} (${esc(dc.lifecycleStatus)})</span>
+            <span class="badge badge-blue">${esc(corp?.documentCode || dc.documentControlId)} · ${esc(dc.versionNumber)} (${esc(dc.lifecycleStatus)})</span>
           </div>
-          <p style="font-size:11.5px;color:#475569;margin:0 0 8px;">${esc(dc.classification)} · Effective: ${esc(dc.effectiveDate)} · Approved By: ${esc(dc.approvedBy)}</p>
+          ${corpLine}
+          <p style="font-size:11.5px;color:#475569;margin:0 0 8px;">${esc(corp?.classification || dc.classification)} · Effective: ${esc(dc.effectiveDate)} · Approved By: ${esc(corp?.approver || dc.approvedBy)}</p>
           <table>
             <thead><tr><th>${isId ? 'Versi' : 'Version'}</th><th>${isId ? 'Tanggal' : 'Date'}</th><th>Author</th><th>${isId ? 'Cakupan' : 'Scope'}</th><th>Pass Rate</th><th>${isId ? 'Catatan Revisi' : 'Change Summary'}</th></tr></thead>
             <tbody>${dc.revisionHistoryLedger.map((r) => `<tr><td><code>${esc(r.version)}</code></td><td>${esc(r.date)}</td><td>${esc(r.author)}</td><td>${esc(r.modulesAndApisCount)}</td><td>${esc(r.qaPassRate)}</td><td>${esc(r.changeSummary)}</td></tr>`).join('')}</tbody>
@@ -2225,7 +2258,10 @@ ${uatFlows.map((u) => `- **${u.uatId} (${u.moduleName}):** ${u.businessScenarioT
           return `<div class="card" style="margin-bottom:16px;">
             <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #cbd5e1;padding-bottom:6px;margin-bottom:8px;">
               <div><strong style="font-size:15px;">${esc(m.moduleName)}</strong> <code style="margin-left:6px;">${esc(m.routePath)}</code></div>
-              <span class="badge ${g.isHealthy ? 'badge-ok' : 'badge-err'}">${esc(g.featureHealthStatus)}</span>
+              <div style="display:flex;gap:6px;align-items:center;">
+                ${m.curationProvenance === 'HUMAN_VERIFIED' ? `<span class="badge badge-ok" title="${esc(m.verifiedBy || '')}">HUMAN_VERIFIED</span>` : `<span class="badge badge-warn">AUTO-DISCOVERED</span>`}
+                <span class="badge ${g.isHealthy ? 'badge-ok' : 'badge-err'}">${esc(g.featureHealthStatus)}</span>
+              </div>
             </div>
             ${g.screenshotDataUrl ? `<div style="margin:10px 0;">
               <div style="position:relative;display:inline-block;max-width:680px;width:100%;border:1px solid #cbd5e1;border-radius:4px;overflow:hidden;">

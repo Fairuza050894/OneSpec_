@@ -1,9 +1,10 @@
 export const maxDuration = 300;
 export const dynamic = 'force-dynamic';
 import { NextRequest, NextResponse } from 'next/server';
-import { chromium } from 'playwright';
+import { launchResilientChromium, sanitizeRuntimeErrorMessage } from '@/services/crawler';
 import { modernDocumentExporter } from '@/services/modernDocumentExporter';
 import { sdlcKnowledgeGraphService } from '@/services/sdlcKnowledgeGraphService';
+import { resolveAssetToBase64 } from '@/services/assetStoreService';
 import type { CompiledSdlcState } from '@/services/sdlcCompiler';
 import type { RegressionDiffSummary } from '@/services/workspaceVaultService';
 import { sanitizeFeatureModuleScreenshots } from '@/lib/featureModuleScreenshotSanitizer';
@@ -38,6 +39,22 @@ export async function POST(req: NextRequest) {
       ),
     };
 
+    // Embed all externalized disk assets as base64 for standalone document formats
+    if (exportState.discoveredFeatureModules) {
+      for (const m of exportState.discoveredFeatureModules) {
+        if (m.screenshotDataUrl) {
+          m.screenshotDataUrl = resolveAssetToBase64(m.screenshotDataUrl) || m.screenshotDataUrl;
+        }
+      }
+    }
+    if ((exportState as any).userManuals) {
+      for (const um of (exportState as any).userManuals) {
+        if (um.screenshotDataUrl) {
+          um.screenshotDataUrl = resolveAssetToBase64(um.screenshotDataUrl) || um.screenshotDataUrl;
+        }
+      }
+    }
+
     if (format === 'docx') {
       const docxBuffer = await modernDocumentExporter.generateNativeDocxBuffer(
         exportState,
@@ -61,7 +78,7 @@ export async function POST(req: NextRequest) {
       locale
     );
 
-    const browser = await chromium.launch({ headless: true });
+    const browser = await launchResilientChromium({ headless: true });
     try {
       const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
       await page.setContent(html, { waitUntil: 'load' });
@@ -87,7 +104,7 @@ export async function POST(req: NextRequest) {
       await browser.close().catch(() => {});
     }
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : String(err);
+    const message = sanitizeRuntimeErrorMessage(err) || 'Export failed';
     return NextResponse.json({ success: false, error: message }, { status: 500 });
   }
 }

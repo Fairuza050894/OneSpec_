@@ -43,6 +43,7 @@ export interface IsoLibraryPortalProps {
   onRecaptureScreenshots?: () => Promise<void> | void;
   isRecapturingScreenshots?: boolean;
   onSwitchVaultProject?: (projectId: string) => Promise<void> | void;
+  onCuratedStateUpdate?: (nextState: CompiledSdlcState) => void;
 }
 
 export function IsoLibraryPortal({
@@ -58,6 +59,7 @@ export function IsoLibraryPortal({
   onRecaptureScreenshots,
   isRecapturingScreenshots = false,
   onSwitchVaultProject,
+  onCuratedStateUpdate,
 }: IsoLibraryPortalProps) {
   const { locale: contextLocale } = useStudioLocale();
   const locale = propLocale || contextLocale || 'en';
@@ -840,6 +842,18 @@ ${tables || '- Primary entity table'}
               onSyncProject={effectiveSyncProject}
               onRecaptureScreenshots={onRecaptureScreenshots}
               isRecapturingScreenshots={isRecapturingScreenshots}
+              onCuratedStateUpdate={(nextState) => {
+                setVaultRecords((prev) =>
+                  prev.map((rec) =>
+                    rec.projectId === selectedRecord.projectId
+                      ? { ...rec, latestState: nextState }
+                      : rec
+                  )
+                );
+                if (selectedRecord.projectId === activeVaultProjectId) {
+                  onCuratedStateUpdate?.(nextState);
+                }
+              }}
             />
           </div>
         )}

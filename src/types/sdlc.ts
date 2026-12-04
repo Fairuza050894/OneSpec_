@@ -174,6 +174,10 @@ export interface BrdMatrixRow {
   priority: BusinessRulePriority;
   complianceReference?: string;
   moduleName?: string;
+  curationProvenance?: 'HUMAN_VERIFIED';
+  verifiedBy?: string;
+  verifiedAt?: string;
+  sourceDriftDetected?: boolean;
   provenance?: RequirementProvenance;
   origin?: RequirementOrigin;
   evidenceRef?: RuleEvidenceRef;
@@ -659,6 +663,12 @@ export interface FeatureModuleSurface {
   capturedAt?: string;
   customCalloutPins?: VisualCalloutPinItem[];
   recordedSteps?: import('./journey').JourneyStep[];
+  curationProvenance?: 'HUMAN_VERIFIED';
+  curationPrerequisites?: string;
+  curationVerifiedBy?: string;
+  curationVerifiedAt?: string;
+  sourceDriftDetected?: boolean;
+  allCuratedPins?: import('./curation').CuratedPinAdjustment[];
 }
 
 export type TestSuiteProfile = 'SMOKE' | 'SANITY' | 'REGRESSION';

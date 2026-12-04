@@ -35,6 +35,13 @@ const PROVENANCE_MAP: Record<Provenance, ProvenanceConfig> = {
     ariaLabel: 'Alat ukur nyata: Playwright pengujian fungsional E2E',
     ariaLabelEn: 'Measured: Playwright E2E empirical runner',
   },
+  EMPIRICAL_PLAYWRIGHT: {
+    label: 'E2E',
+    labelEn: 'Playwright Empirical',
+    colorClass: 'text-emerald-400 bg-emerald-950/60 border-emerald-800/60',
+    ariaLabel: 'Alat ukur nyata: Playwright pengujian fungsional E2E',
+    ariaLabelEn: 'Measured: Playwright E2E empirical runner',
+  },
   MEASURED_PIXEL_DIFF: {
     label: 'Pixel Diff',
     labelEn: 'Pixel Diff',
@@ -62,6 +69,20 @@ const PROVENANCE_MAP: Record<Provenance, ProvenanceConfig> = {
     colorClass: 'text-emerald-400 bg-emerald-950/60 border-emerald-800/60',
     ariaLabel: 'Eksekusi kontrak dan rangkaian API nyata',
     ariaLabelEn: 'Measured empirical API contract & chain execution',
+  },
+  EMPIRICAL_SCHEMATHESIS: {
+    label: 'Fuzz Schemathesis',
+    labelEn: 'Schemathesis Fuzz',
+    colorClass: 'text-emerald-300 bg-emerald-950/60 border-emerald-700/60',
+    ariaLabel: 'Uji properti OpenAPI nyata dengan Schemathesis',
+    ariaLabelEn: 'Empirical OpenAPI property-based fuzzing with Schemathesis',
+  },
+  HUMAN_VERIFIED: {
+    label: 'Terverifikasi Manusia',
+    labelEn: 'Human Verified',
+    colorClass: 'text-teal-200 bg-teal-950/70 border-teal-600/70',
+    ariaLabel: 'Dikurasi & dikunci secara eksplisit oleh Technical Writer',
+    ariaLabelEn: 'Explicitly curated & locked by Technical Writer',
   },
   STATIC_ANALYSIS: {
     label: 'Statik',

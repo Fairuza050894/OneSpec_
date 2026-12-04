@@ -163,6 +163,11 @@ export interface CompiledSdlcState {
   executionRunHistory?: import('@/types/sdlc').ExecutionRunRecord[];
   activeRegressionBaselineRunId?: string | null;
   latestRegressionDiff?: import('@/types/sdlc').RegressionDiffReport | null;
+  humanCurations?: import('@/types/curation').HumanCuratedOverride[];
+  corporateDocMetadata?: import('@/types/curation').CorporateDocMetadata;
+  userManuals?: import('./iso26514UserManualService').Iso26514ModuleManual[];
+  dataDrivenDatasets?: import('@/types/testing').DataDrivenDataset[];
+  schemathesisReport?: import('@/types/testing').SchemathesisRunResult | null;
 }
 
 /**

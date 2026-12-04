@@ -98,6 +98,11 @@ export interface Iso26514ModuleManual {
   routePath: string;
   locale: 'en' | 'id';
   screenshotDataUrl?: string;
+  screenshotProvenance?: import('@/types/provenance').Provenance;
+  curationProvenance?: 'HUMAN_VERIFIED';
+  verifiedBy?: string;
+  verifiedAt?: string;
+  sourceDriftDetected?: boolean;
   capturedAt?: string;
   visualCalloutPins?: Array<{
     calloutNumber: number;
@@ -619,10 +624,13 @@ export class Iso26514UserManualService {
     );
     const isFinance = domain === 'FINANCE_INVOICING_BILLING';
     const isWms = domain === 'WAREHOUSE_INVENTORY_WMS';
+    const customPlainSummary = (mod as { humanPlainSummary?: string }).humanPlainSummary;
     // Section 1: Overview & Purpose
     const section1 = {
       heading: isId ? '1. Tujuan Halaman & Kegunaan Bisnis' : '1. Screen Purpose & Business Overview',
-      purposeSummary: isId
+      purposeSummary: customPlainSummary
+        ? customPlainSummary
+        : isId
         ? isAuthGate
           ? `Halaman "${mod.moduleName}" (${mod.routePath}) adalah gerbang autentikasi resmi aplikasi ${appName} untuk memverifikasi identitas operator, menerbitkan token sesi aman, dan mengarahkan pengguna ke modul kerja sesuai hak akses.`
           : isLogistics
@@ -667,7 +675,9 @@ export class Iso26514UserManualService {
         : isAuthGate
         ? `Displays sign-in credential inputs (${mod.formsAndModals[0]?.inputs.map((i) => i.labelText || i.placeholder || i.name).join(', ') || 'Username / Password'}${loginDropdownLabels.length ? ` along with authorization dropdown(s) [${loginDropdownLabels.join(', ')}]` : ''}) and submit controls.`
         : `Displays primary controls and status content for "${mod.moduleName}".`,
-      whenToUse: isId
+      whenToUse: mod.curationPrerequisites
+        ? mod.curationPrerequisites
+        : isId
         ? isAuthGate
           ? 'Gunakan setiap kali memulai sesi kerja baru di aplikasi atau setelah sesi login berakhir.'
           : isLogistics
@@ -884,10 +894,14 @@ export class Iso26514UserManualService {
       });
     });
 
-    if (mod.customCalloutPins && mod.customCalloutPins.length > 0) {
-      visualCalloutPins.splice(0, visualCalloutPins.length, ...mod.customCalloutPins);
+    if (
+      (mod.curationProvenance === 'HUMAN_VERIFIED' && Array.isArray(mod.customCalloutPins)) ||
+      (mod.customCalloutPins && mod.customCalloutPins.length > 0)
+    ) {
+      const customPins = mod.customCalloutPins || [];
+      visualCalloutPins.splice(0, visualCalloutPins.length, ...customPins);
       for (const b of buttonsList) {
-        const hit = mod.customCalloutPins.find((p) => p.label.toLowerCase() === b.buttonName.toLowerCase());
+        const hit = customPins.find((p) => p.label.toLowerCase() === b.buttonName.toLowerCase());
         if (hit) {
           b.calloutNumber = hit.calloutNumber;
           b.xPercent = hit.xPercent;
@@ -895,7 +909,7 @@ export class Iso26514UserManualService {
         }
       }
       for (const f of filtersList) {
-        const hit = mod.customCalloutPins.find((p) => p.label.toLowerCase() === f.filterName.toLowerCase());
+        const hit = customPins.find((p) => p.label.toLowerCase() === f.filterName.toLowerCase());
         if (hit) {
           f.calloutNumber = hit.calloutNumber;
           f.xPercent = hit.xPercent;
@@ -2118,6 +2132,11 @@ export class Iso26514UserManualService {
       routePath: mod.routePath,
       locale,
       screenshotDataUrl: resolvedScreenshotDataUrl,
+      screenshotProvenance: mod.screenshotProvenance,
+      curationProvenance: mod.curationProvenance,
+      verifiedBy: mod.curationVerifiedBy,
+      verifiedAt: mod.curationVerifiedAt,
+      sourceDriftDetected: mod.sourceDriftDetected,
       capturedAt: mod.capturedAt,
       visualCalloutPins,
       section1_OverviewAndPurpose: section1,
