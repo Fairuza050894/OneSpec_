@@ -1,6 +1,6 @@
 /**
  * OneSpec SDLC Studio — Data-Driven Test Matrix Parser, Sanitizer & Excel Write-Back Service (P2-02)
- * Supports CSV + XLSX import/export with CSV formula injection defense, secret masking,
+ * Supports CSV + XLSX import/export with CSV/XLSX formula injection defense, boundary-safe secret masking,
  * and Data-Driven Execution workbook sheets for Unified Report Generator.
  */
 
@@ -10,22 +10,47 @@ import type {
   DataDrivenRow,
 } from '@/types/testing';
 import type { DiscoveredApiEndpoint, FeatureModuleSurface } from '@/types/sdlc';
-import type { Provenance } from '@/types/provenance';
 import { buildXlsxWorkbook, type XlsxSheet } from '@/lib/xlsxWriter';
 
 const FORMULA_INJECTION_RE = /^[=+\-@\t\r]/;
-const SENSITIVE_KEY_RE = /password|pass|sandi|token|secret|api[-_]?key|auth|pin|cvv/i;
+const SENSITIVE_TOKEN_RE =
+  /(?:^|[-_.\s])(password|passwd|pwd|pass|sandi|token|secret|api[-_]?key|apikey|auth|authorization|pin|cvv|otp|bearer|private[-_]?key)(?:$|[-_.\s])|password|passwd|sandi|secret|apikey|api[-_]?key/i;
+
+function isFormulaInjectionRisk(str: string): boolean {
+  const trimmedStart = str.trimStart();
+  if (!trimmedStart || trimmedStart === '-') return false;
+  if (/^-\d+(\.\d+)?$/.test(trimmedStart.trim())) return false;
+  return FORMULA_INJECTION_RE.test(trimmedStart);
+}
+
+function stripFormulaGuard(raw: string): string {
+  return /^'[=+\-@\t\r]/.test(raw) ? raw.slice(1) : raw;
+}
+
+function isSensitiveKey(key: string): boolean {
+  const normalized = key.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase();
+  return SENSITIVE_TOKEN_RE.test(normalized);
+}
+
+function generateDatasetId(): string {
+  return `DDT-${globalThis.crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+}
 
 export function sanitizeCsvCell(value: unknown): string {
   if (value === null || value === undefined) return '';
   const str = String(value);
-  const needsFormulaGuard =
-    FORMULA_INJECTION_RE.test(str) && !/^-\d+(\.\d+)?$/.test(str.trim());
-  const guarded = needsFormulaGuard ? `'${str}` : str;
+  const guarded = isFormulaInjectionRisk(str) ? `'${str}` : str;
   if (/[",\n\r]/.test(guarded)) {
     return `"${guarded.replace(/"/g, '""')}"`;
   }
   return guarded;
+}
+
+function sanitizeSpreadsheetCell<T extends string | number | boolean>(value: T): T | string {
+  if (typeof value === 'string' && isFormulaInjectionRisk(value)) {
+    return `'${value}`;
+  }
+  return value;
 }
 
 export function maskSensitiveInputs(
@@ -33,7 +58,7 @@ export function maskSensitiveInputs(
 ): Record<string, string | number | boolean> {
   const out: Record<string, string | number | boolean> = {};
   for (const [k, v] of Object.entries(inputs || {})) {
-    out[k] = SENSITIVE_KEY_RE.test(k) && String(v).length > 0 ? '••••••' : v;
+    out[k] = isSensitiveKey(k) && String(v).length > 0 ? '••••••' : v;
   }
   return out;
 }
@@ -61,7 +86,7 @@ function parseCsvLines(csvText: string): string[][] {
       continue;
     }
 
-    if (ch === '"') {
+    if (ch === '"' && cell.length === 0) {
       inQuotes = true;
     } else if (ch === ',') {
       row.push(cell);
@@ -99,11 +124,21 @@ function normalizeDatasetType(raw?: string): DataDrivenDatasetType {
 }
 
 function coercePrimitive(raw: string): string | number | boolean {
-  const trimmed = raw.trim();
+  const unguarded = stripFormulaGuard(raw);
+  const trimmed = unguarded.trim();
   if (trimmed === 'true') return true;
   if (trimmed === 'false') return false;
-  if (/^-?\d+(\.\d+)?$/.test(trimmed)) return Number(trimmed);
-  return raw;
+  if (/^-?(0|[1-9]\d*)(\.\d+)?$/.test(trimmed)) {
+    const num = Number(trimmed);
+    if (Number.isFinite(num) && (trimmed.includes('.') || Number.isSafeInteger(num))) {
+      return Object.is(num, -0) ? 0 : num;
+    }
+  }
+  return unguarded;
+}
+
+function normalizeHeaderKey(header: string): string {
+  return header.toLowerCase().replace(/[^a-z0-9]/g, '');
 }
 
 export function normalizeMatrixRows(
@@ -112,8 +147,7 @@ export function normalizeMatrixRows(
 ): DataDrivenDataset {
   const now = new Date().toISOString();
   const projectId = meta?.projectId || 'default-project';
-  const datasetId =
-    meta?.datasetId || `DDT-${globalThis.crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+  const datasetId = meta?.datasetId || generateDatasetId();
 
   if (rawTable.length < 2) {
     return {
@@ -129,34 +163,51 @@ export function normalizeMatrixRows(
   }
 
   const headers = rawTable[0].map((h) => h.trim());
-  const lowerHeaders = headers.map((h) => h.toLowerCase());
+  const normalizedHeaders = headers.map(normalizeHeaderKey);
 
-  const findCol = (candidates: string[]) =>
-    lowerHeaders.findIndex((h) => candidates.includes(h));
+  // Respect candidate priority order so generic input columns like "id" or "status"
+  // never hijack explicit columns like "rowId" or "expectedStatus".
+  const findCol = (candidates: string[], excludeIndices?: Set<number>): number => {
+    for (const candidate of candidates) {
+      const idx = normalizedHeaders.findIndex(
+        (h, i) => h === candidate && (!excludeIndices || !excludeIndices.has(i))
+      );
+      if (idx >= 0) return idx;
+    }
+    return -1;
+  };
 
-  const rowIdIdx = findCol(['rowid', 'row_id', 'id', 'scenarioid', 'scenario_id']);
-  const typeIdx = findCol(['datasettype', 'dataset_type', 'casetype', 'case_type', 'type']);
-  const tcIdx = findCol(['targettcid', 'target_tc_id', 'tcid', 'tc_id', 'scenarioid']);
-  const expStatusIdx = findCol(['expectedstatus', 'expected_status', 'status']);
-  const expUiIdx = findCol(['expecteduitext', 'expected_ui_text', 'expectedtext', 'expected_text', 'expected']);
-  const inputsJsonIdx = findCol(['inputsjson', 'inputs_json', 'payloadjson', 'payload_json', 'inputs']);
+  const claimed = new Set<number>();
+  const claim = (idx: number): number => {
+    if (idx >= 0) claimed.add(idx);
+    return idx;
+  };
 
-  const reservedIndices = new Set(
-    [rowIdIdx, typeIdx, tcIdx, expStatusIdx, expUiIdx, inputsJsonIdx].filter((idx) => idx >= 0)
+  const rowIdIdx = claim(findCol(['rowid', 'idbaris', 'id', 'scenarioid'], claimed));
+  const typeIdx = claim(findCol(['datasettype', 'casetype', 'tipedata', 'type'], claimed));
+  const tcIdx = claim(findCol(['targettcid', 'targettc', 'tcid', 'scenarioid'], claimed));
+  const expStatusIdx = claim(findCol(['expectedstatus', 'statusharapan', 'status'], claimed));
+  const expUiIdx = claim(
+    findCol(['expecteduitext', 'expectedtext', 'teksuiharapan', 'expected'], claimed)
   );
-  // Ignore read-only write-back status columns if re-importing exported spreadsheet
+  const inputsJsonIdx = claim(
+    findCol(['inputsjson', 'payloadjson', 'inputsmasked', 'inputtermasking', 'inputs'], claimed)
+  );
+
+  // Ignore read-only write-back status columns if re-importing exported EN/ID spreadsheets
   const ignoredExportCols = new Set([
+    'datasetid',
+    'iddataset',
     'actualstatus',
-    'actual_status',
+    'statusaktual',
     'actualresult',
-    'actual_result',
+    'hasilaktual',
     'executionstatus',
-    'execution_status',
     'verdict',
     'durationms',
-    'duration_ms',
+    'durasims',
     'screenshoturl',
-    'screenshot_url',
+    'screenshotref',
     'provenance',
   ]);
 
@@ -166,8 +217,9 @@ export function normalizeMatrixRows(
     const inputs: Record<string, string | number | boolean> = {};
 
     if (inputsJsonIdx >= 0 && line[inputsJsonIdx]?.trim()) {
+      const rawJson = stripFormulaGuard(line[inputsJsonIdx]);
       try {
-        const parsed = JSON.parse(line[inputsJsonIdx]);
+        const parsed = JSON.parse(rawJson);
         if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
           for (const [k, v] of Object.entries(parsed)) {
             if (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') {
@@ -178,32 +230,48 @@ export function normalizeMatrixRows(
           }
         }
       } catch {
-        inputs.rawPayload = line[inputsJsonIdx];
+        inputs.rawPayload = rawJson;
       }
     }
 
     for (let cIdx = 0; cIdx < headers.length; cIdx += 1) {
-      if (reservedIndices.has(cIdx)) continue;
+      if (claimed.has(cIdx)) continue;
       const header = headers[cIdx];
-      if (!header || ignoredExportCols.has(header.toLowerCase())) continue;
+      if (!header || ignoredExportCols.has(normalizedHeaders[cIdx])) continue;
       const cleanKey = header.startsWith('input.') ? header.slice(6) : header;
       const val = line[cIdx];
-      if (val !== undefined && val !== '') {
-        inputs[cleanKey] = coercePrimitive(val);
+      if (val === undefined) continue;
+      if (val === '') {
+        // Preserve empty-string inputs for NEGATIVE cases when no inputsJson column exists
+        if (inputsJsonIdx < 0) {
+          inputs[cleanKey] = '';
+        }
+        continue;
       }
+      // Do not overwrite an unmasked inputsJson value with a masked placeholder
+      if (val === '••••••' && cleanKey in inputs && inputs[cleanKey] !== '••••••') {
+        continue;
+      }
+      inputs[cleanKey] = coercePrimitive(val);
     }
 
-    const expectedRaw = expStatusIdx >= 0 ? line[expStatusIdx]?.trim() : '';
+    const expectedRaw = expStatusIdx >= 0 ? stripFormulaGuard(line[expStatusIdx] || '').trim() : '';
     const expectedStatus =
       expectedRaw && /^\d{3}$/.test(expectedRaw) ? Number(expectedRaw) : undefined;
 
+    const rawUiText = expUiIdx >= 0 && line[expUiIdx] !== undefined ? stripFormulaGuard(line[expUiIdx]) : undefined;
+    const expectedUiText = rawUiText && rawUiText !== '-' ? rawUiText : undefined;
+
     rows.push({
-      rowId: (rowIdIdx >= 0 ? line[rowIdIdx]?.trim() : '') || `ROW-${String(rIdx).padStart(3, '0')}`,
+      rowId:
+        (rowIdIdx >= 0 ? stripFormulaGuard(line[rowIdIdx] || '').trim() : '') ||
+        `ROW-${String(rIdx).padStart(3, '0')}`,
       datasetType: normalizeDatasetType(typeIdx >= 0 ? line[typeIdx] : undefined),
-      targetTcId: (tcIdx >= 0 ? line[tcIdx]?.trim() : '') || 'TC-001',
+      targetTcId:
+        (tcIdx >= 0 ? stripFormulaGuard(line[tcIdx] || '').trim() : '') || 'TC-001',
       inputs,
       expectedStatus,
-      expectedUiText: expUiIdx >= 0 && line[expUiIdx] !== undefined ? line[expUiIdx] : undefined,
+      expectedUiText,
       executionStatus: 'NOT_RUN',
       provenance: 'NOT_RUN',
     });
@@ -226,6 +294,47 @@ export function parseDataDrivenCsv(
   meta?: Partial<Omit<DataDrivenDataset, 'rows'>>
 ): DataDrivenDataset {
   return normalizeMatrixRows(parseCsvLines(csvText), meta);
+}
+
+export function parseDataDrivenJson(
+  jsonText: string,
+  meta?: Partial<Omit<DataDrivenDataset, 'rows'>>
+): DataDrivenDataset {
+  const parsed: unknown = JSON.parse(jsonText);
+  if (!Array.isArray(parsed)) throw new Error('DDT JSON must be an array of row objects');
+  const rows = parsed.map((value, index) => {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) {
+      throw new Error(`DDT JSON row ${index + 1} must be an object`);
+    }
+    const row = value as Record<string, unknown>;
+    const payload = row.payloadJson ?? row.inputs ?? {};
+    const inputs = typeof payload === 'string' ? JSON.parse(payload) : payload;
+    if (!inputs || typeof inputs !== 'object' || Array.isArray(inputs)) {
+      throw new Error(`DDT JSON row ${index + 1} payloadJson must be an object`);
+    }
+    const caseType = String(row.caseType ?? 'POSITIVE').toUpperCase();
+    if (!['POSITIVE', 'NEGATIVE', 'BOUNDARY'].includes(caseType)) throw new Error(`DDT JSON row ${index + 1} has invalid caseType`);
+    return {
+      rowId: String(row.scenarioId ?? `ROW-${String(index + 1).padStart(3, '0')}`),
+      datasetType: caseType as DataDrivenRow['datasetType'],
+      targetTcId: String(row.scenarioId ?? `TC-${String(index + 1).padStart(3, '0')}`),
+      inputs: inputs as DataDrivenRow['inputs'],
+      ...(Number.isFinite(Number(row.expectedStatus)) ? { expectedStatus: Number(row.expectedStatus) } : {}),
+      ...(row.expectedText != null ? { expectedUiText: String(row.expectedText) } : {}),
+      executionStatus: 'NOT_RUN' as const,
+      provenance: 'NOT_RUN' as const,
+    };
+  });
+  return {
+    datasetId: meta?.datasetId || generateDatasetId(),
+    projectId: meta?.projectId || 'default-project',
+    name: meta?.name || 'Data-Driven Matrix',
+    targetEndpoint: meta?.targetEndpoint,
+    httpMethod: meta?.httpMethod,
+    targetRoutePath: meta?.targetRoutePath,
+    updatedAt: new Date().toISOString(),
+    rows,
+  };
 }
 
 function collectInputKeys(rows: DataDrivenRow[]): string[] {
@@ -270,7 +379,11 @@ export function serializeDataDrivenCsv(
   return lines.join('\n');
 }
 
-export function exportDataDrivenTemplateXlsx(dataset: DataDrivenDataset): Uint8Array {
+export function exportDataDrivenTemplateXlsx(
+  dataset: DataDrivenDataset,
+  options?: { maskSecrets?: boolean }
+): Uint8Array {
+  const shouldMask = options?.maskSecrets ?? true;
   const inputKeys = collectInputKeys(dataset.rows);
   const sheet: XlsxSheet = {
     name: 'Data-Driven Template',
@@ -284,15 +397,18 @@ export function exportDataDrivenTemplateXlsx(dataset: DataDrivenDataset): Uint8A
         'inputsJson',
         ...inputKeys.map((k) => `input.${k}`),
       ],
-      ...dataset.rows.map((row) => [
-        row.rowId,
-        row.datasetType,
-        row.targetTcId,
-        row.expectedStatus ?? '',
-        row.expectedUiText ?? '',
-        JSON.stringify(maskSensitiveInputs(row.inputs)),
-        ...inputKeys.map((k) => maskSensitiveInputs(row.inputs)[k] ?? ''),
-      ]),
+      ...dataset.rows.map((row) => {
+        const safeInputs = shouldMask ? maskSensitiveInputs(row.inputs) : row.inputs;
+        return [
+          sanitizeSpreadsheetCell(row.rowId),
+          sanitizeSpreadsheetCell(row.datasetType),
+          sanitizeSpreadsheetCell(row.targetTcId),
+          row.expectedStatus ?? '',
+          sanitizeSpreadsheetCell(row.expectedUiText ?? ''),
+          sanitizeSpreadsheetCell(JSON.stringify(safeInputs)),
+          ...inputKeys.map((k) => sanitizeSpreadsheetCell(safeInputs[k] ?? '')),
+        ];
+      }),
     ],
     columnWidths: [14, 16, 16, 16, 28, 38, ...inputKeys.map(() => 20)],
   };
@@ -325,19 +441,19 @@ export function buildDataDrivenExecutionSheet(
   for (const ds of datasets) {
     for (const r of ds.rows) {
       rows.push([
-        ds.datasetId,
-        r.rowId,
-        r.datasetType,
-        r.targetTcId,
-        JSON.stringify(maskSensitiveInputs(r.inputs)),
+        sanitizeSpreadsheetCell(ds.datasetId),
+        sanitizeSpreadsheetCell(r.rowId),
+        sanitizeSpreadsheetCell(r.datasetType),
+        sanitizeSpreadsheetCell(r.targetTcId),
+        sanitizeSpreadsheetCell(JSON.stringify(maskSensitiveInputs(r.inputs))),
         r.expectedStatus ?? '-',
-        r.expectedUiText ?? '-',
-        r.actualStatus ?? '-',
-        r.actualResult ?? (isId ? 'Belum dijalankan' : 'Not executed'),
-        r.executionStatus || 'NOT_RUN',
+        sanitizeSpreadsheetCell(r.expectedUiText ?? '-'),
+        sanitizeSpreadsheetCell(r.actualStatus ?? '-'),
+        sanitizeSpreadsheetCell(r.actualResult ?? (isId ? 'Belum dijalankan' : 'Not executed')),
+        sanitizeSpreadsheetCell(r.executionStatus || 'NOT_RUN'),
         typeof r.durationMs === 'number' ? r.durationMs : '-',
-        r.provenance || 'NOT_RUN',
-        r.screenshotUrl || '-',
+        sanitizeSpreadsheetCell(r.provenance || 'NOT_RUN'),
+        sanitizeSpreadsheetCell(r.screenshotUrl || '-'),
       ]);
     }
   }
@@ -562,7 +678,7 @@ export function buildAutoSeedRowsForTarget(params: {
       datasetType: 'NEGATIVE',
       targetTcId: tcId,
       inputs: negInputs,
-      expectedStatus: matchedEp?.authRequired ? 401 : 422,
+      expectedStatus: isMutating ? 422 : 400,
       executionStatus: 'NOT_RUN',
       provenance: 'NOT_RUN',
     },

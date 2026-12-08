@@ -13,6 +13,9 @@ export interface ScrapedInput {
   maxLength?: number;
   pattern?: string;
   selector: string;
+  stableSelector?: string;
+  isMainContent?: boolean;
+  testId?: string;
   pagePath?: string;
   moduleName?: string;
 }
@@ -27,6 +30,9 @@ export interface ScrapedTableHeader {
 export interface ScrapedButton {
   text: string;
   selector: string;
+  stableSelector?: string;
+  isMainContent?: boolean;
+  testId?: string;
   type: string;
   moduleName?: string;
   pagePath?: string;
@@ -35,6 +41,9 @@ export interface ScrapedButton {
 export interface ScrapedTab {
   text: string;
   selector: string;
+  stableSelector?: string;
+  isMainContent?: boolean;
+  testId?: string;
   moduleName?: string;
   pagePath?: string;
 }
@@ -165,6 +174,14 @@ export async function scrapeDomElements(
         return r.width > 0 && r.height > 0;
       };
 
+      const isMainContentEl = (el: Element): boolean => {
+        return !el.closest('nav, aside, header, .sidebar, .navbar, .topbar, .app-header, [role="navigation"]');
+      };
+
+      const getTestId = (el: Element): string => {
+        return el.getAttribute('data-testid') || el.getAttribute('data-test') || el.getAttribute('data-cy') || '';
+      };
+
       document.querySelectorAll('form').forEach((form, idx) => {
         if (!isVisibleDom(form)) return;
         const action = form.getAttribute('action') || '/api/submit';
@@ -179,7 +196,10 @@ export async function scrapeDomElements(
           const type = inp.getAttribute('type') || (inp.tagName.toLowerCase() === 'select' ? 'select' : 'text');
           const placeholder = inp.getAttribute('placeholder') || '';
           const required = inp.hasAttribute('required');
-          const selector = name
+          const testId = getTestId(inp);
+          const selector = testId
+            ? `[data-testid="${testId}"]`
+            : name
             ? `form ${inp.tagName.toLowerCase()}[name="${name}"]`
             : id
             ? `#${id}`
@@ -222,6 +242,8 @@ export async function scrapeDomElements(
         const minLength = el.getAttribute('minlength') ? parseInt(el.getAttribute('minlength')!, 10) : undefined;
         const maxLength = el.getAttribute('maxlength') ? parseInt(el.getAttribute('maxlength')!, 10) : undefined;
         const pattern = el.getAttribute('pattern') || undefined;
+        const testId = getTestId(el);
+        const isMainContent = isMainContentEl(el);
 
         let labelText: string | undefined;
         if (id) {
@@ -231,6 +253,18 @@ export async function scrapeDomElements(
         if (!labelText && el.parentElement?.tagName.toLowerCase() === 'label') {
           labelText = el.parentElement.textContent?.trim();
         }
+
+        const stableSelector = testId
+          ? `[data-testid="${testId}"]`
+          : labelText
+          ? `internal:role=textbox[name="${labelText}"]`
+          : name
+          ? `${el.tagName.toLowerCase()}[name="${name}"]`
+          : id
+          ? `#${id}`
+          : placeholder
+          ? `${el.tagName.toLowerCase()}[placeholder="${placeholder}"]`
+          : `${el.tagName.toLowerCase()}[type="${type}"]`;
 
         const selector = name
           ? `${el.tagName.toLowerCase()}[name="${name}"]`
@@ -251,6 +285,9 @@ export async function scrapeDomElements(
           maxLength,
           pattern,
           selector,
+          stableSelector,
+          isMainContent,
+          testId: testId || undefined,
         });
       });
 
@@ -261,9 +298,22 @@ export async function scrapeDomElements(
         const txt = (b.innerText || b.textContent || b.getAttribute('value') || '').trim();
         if (txt && txt.length < 50) {
           const id = b.getAttribute('id');
+          const testId = getTestId(b);
+          const isMainContent = isMainContentEl(b);
+          const stableSelector = testId
+            ? `[data-testid="${testId}"]`
+            : txt
+            ? `button:has-text("${txt}")`
+            : id
+            ? `#${id}`
+            : 'button';
+
           buttonsData.push({
             text: txt,
             selector: id ? `#${id}` : `button:has-text("${txt}")`,
+            stableSelector,
+            isMainContent,
+            testId: testId || undefined,
             type: b.getAttribute('type') || 'button',
           });
         }
@@ -275,9 +325,15 @@ export async function scrapeDomElements(
         if (!isVisibleDom(t)) return;
         const txt = (t.innerText || t.textContent || '').trim();
         if (txt && txt.length < 40) {
+          const testId = getTestId(t);
+          const isMainContent = isMainContentEl(t);
+          const stableSelector = testId ? `[data-testid="${testId}"]` : `[role="tab"]:has-text("${txt}")`;
           tabsData.push({
             text: txt,
             selector: `[role="tab"]:has-text("${txt}")`,
+            stableSelector,
+            isMainContent,
+            testId: testId || undefined,
           });
         }
       });
@@ -422,4 +478,30 @@ export async function scrapeDomElements(
         }
       }
   } catch {}
+}
+
+export async function verifyUniqueLocator(
+  page: Page,
+  selector: string,
+  fallback?: string
+): Promise<{ selector: string; isUnique: boolean; count: number }> {
+  if (page.isClosed()) {
+    return { selector, isUnique: false, count: 0 };
+  }
+  try {
+    const count = await page.locator(selector).count();
+    if (count === 1) {
+      return { selector, isUnique: true, count: 1 };
+    }
+    if (fallback) {
+      const fallbackCount = await page.locator(fallback).count();
+      if (fallbackCount === 1) {
+        return { selector: fallback, isUnique: true, count: 1 };
+      }
+      return { selector, isUnique: false, count };
+    }
+    return { selector, isUnique: false, count };
+  } catch {
+    return { selector, isUnique: false, count: 0 };
+  }
 }

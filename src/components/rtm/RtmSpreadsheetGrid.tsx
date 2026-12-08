@@ -53,6 +53,7 @@ export type RtmWorkbookTabId =
   | 'SCENARIO_MATRIX'
   | 'DETAILED_CASES'
   | 'BUG_REPORTS'
+  | 'SPEC_GAPS'
   | 'UAT_SIGNOFF'
   | 'DATA_DRIVEN';
 
@@ -66,6 +67,7 @@ interface RtmSpreadsheetGridProps {
   data: SynthesizedRtmRow[];
   testScenarios?: TestScenarioItem[];
   bugReports?: BugReportTicket[];
+  specificationGaps?: import('@/types/sdlc').AuditDiscrepancyItem[];
   uatFlows?: UatFeatureFlow[];
   featureModules?: FeatureModuleSurface[];
   dataDictionary?: DataDictionaryEntry[];
@@ -131,6 +133,7 @@ export function RtmSpreadsheetGrid({
   data,
   testScenarios = [],
   bugReports = [],
+  specificationGaps = [],
   uatFlows = [],
   featureModules = [],
   dataDictionary = [],
@@ -232,11 +235,11 @@ export function RtmSpreadsheetGrid({
         {
           criterion: `${modName} satisfies ${items.length} synthesized contract checks`,
           expected: items[0]?.expectedOutcome || 'HTTP 200 OK',
-          actual: items[0]?.actualObservedResult || 'Verified in specification baseline',
-          passed: items.every((i) => i.executionVerdict !== 'FAILED'),
+          actual: items[0]?.actualObservedResult || 'Not executed',
+          passed: items.some((i) => i.executionVerdict === 'FAILED') ? false : items.every((i) => i.executionVerdict === 'PASSED') ? true : null,
         },
       ],
-      uatStatus: items.some((i) => i.executionVerdict === 'FAILED') ? 'REJECTED' : 'ACCEPTED',
+      uatStatus: 'NOT_RUN',
       testerNotes: `${items.length} test cases mapped to ${modName}.`,
     }));
   }, [uatFlows, data]);
@@ -582,6 +585,16 @@ export function RtmSpreadsheetGrid({
 
           <button
             type="button"
+            data-testid="rtm-tab-SPEC_GAPS"
+            onClick={() => selectWorkbookTab('SPEC_GAPS')}
+            className={`h-full px-2.5 flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 text-xs border-b-2 -mb-px ${effectiveWorkbookTab === 'SPEC_GAPS' ? 'border-violet-500 text-white font-semibold' : 'border-transparent text-[#B4BAC8] hover:text-white font-medium'}`}
+          >
+            <span>{isId ? 'Gap Spesifikasi' : 'Spec Gaps'}</span>
+            <span className="font-mono text-xs text-[#8D94A5]">({specificationGaps.length})</span>
+          </button>
+
+          <button
+            type="button"
             data-testid="rtm-tab-UAT_SIGNOFF"
             onClick={() => selectWorkbookTab('UAT_SIGNOFF')}
             className={`h-full px-2.5 flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 text-xs border-b-2 -mb-px ${
@@ -627,7 +640,15 @@ export function RtmSpreadsheetGrid({
       </div>
 
       {/* ROW 2 (Compact Filter & CR Toolbar): Suite | Module | Level | Search | CR Impact */}
-      {effectiveWorkbookTab !== 'DATA_DRIVEN' && (
+      {effectiveWorkbookTab === 'SPEC_GAPS' && (
+        <div className="flex-1 overflow-auto bg-[#0E1015] p-3">
+          {specificationGaps.filter((gap) => gap.verdict !== 'COMPLIANT').length === 0 ? (
+            <p className="p-4 text-xs text-[#A1A1A1]">{isId ? 'Tidak ada gap spesifikasi yang dilaporkan.' : 'No specification gaps reported.'}</p>
+          ) : <table className="w-full text-left text-xs border-collapse"><thead><tr>{(isId ? ['Gap ID', 'Referensi', 'Target', 'Temuan', 'Ekspektasi', 'Bukti', 'Severity', 'Tindak lanjut'] : ['Gap ID', 'Reference', 'Target', 'Finding', 'Expected', 'Evidence', 'Severity', 'Action']).map((h) => <th key={h} className="p-2 border-b border-[#333]">{h}</th>)}</tr></thead><tbody>{specificationGaps.filter((gap) => gap.verdict !== 'COMPLIANT').map((gap) => <tr key={gap.id} className="border-b border-[#22262E] align-top"><td className="p-2">{gap.id}</td><td className="p-2">{gap.ruleRef}</td><td className="p-2">{gap.targetEntity}</td><td className="p-2">{gap.discrepancyTitle}: {gap.discrepancyDescription}</td><td className="p-2">{gap.expectedSpec}</td><td className="p-2">{gap.verdict} · {gap.actualImplementation}</td><td className="p-2">{gap.severity}</td><td className="p-2">{gap.remediationAction}</td></tr>)}</tbody></table>}
+        </div>
+      )}
+
+      {effectiveWorkbookTab !== 'DATA_DRIVEN' && effectiveWorkbookTab !== 'SPEC_GAPS' && (
       <>
       <div
         data-testid="rtm-filter-toolbar-row"
@@ -1364,9 +1385,12 @@ export function RtmSpreadsheetGrid({
                       ? 'bg-[#059669]/20 text-[#10B981] border-[#059669]'
                       : uat.uatStatus === 'ACCEPTED_WITH_NOTES'
                       ? 'bg-[#D97706]/20 text-[#F59E0B] border-[#D97706]'
+                      : uat.uatStatus === 'NOT_RUN'
+                      ? 'bg-[#475569]/20 text-[#CBD5E1] border-[#475569]'
                       : 'bg-[#DC2626]/20 text-[#EF4444] border-[#DC2626]'
                   }`}
                 >
+                  <option value="NOT_RUN">NOT_RUN</option>
                   <option value="ACCEPTED">ACCEPTED</option>
                   <option value="ACCEPTED_WITH_NOTES">ACCEPTED_WITH_NOTES</option>
                   <option value="REJECTED">REJECTED</option>
@@ -1391,15 +1415,15 @@ export function RtmSpreadsheetGrid({
                       <div className="min-w-0">
                         <div className="text-[#EDEDED] font-medium">{ac.criterion}</div>
                         <div className="text-xs text-[#A1A1A1]">
-                          Exp: {ac.expected} · <span className={ac.passed ? 'text-[#10B981]' : 'text-[#EF4444]'}>Actual: {ac.actual}</span>
+                          Exp: {ac.expected} · <span className={ac.passed === null ? 'text-[#94A3B8]' : ac.passed ? 'text-[#10B981]' : 'text-[#EF4444]'}>Actual: {ac.actual}</span>
                         </div>
                       </div>
                       <span
                         className={`px-1.5 py-0.2 rounded-[2px] text-xs font-sans font-bold shrink-0 ${
-                          ac.passed ? 'bg-[#059669]/20 text-[#10B981]' : 'bg-[#DC2626]/20 text-[#EF4444]'
+                          ac.passed === null ? 'bg-[#475569]/20 text-[#CBD5E1]' : ac.passed ? 'bg-[#059669]/20 text-[#10B981]' : 'bg-[#DC2626]/20 text-[#EF4444]'
                         }`}
                       >
-                        {ac.passed ? 'PASS' : 'FAIL'}
+                        {ac.passed === null ? 'NOT_RUN' : ac.passed ? 'PASS' : 'FAIL'}
                       </span>
                     </div>
                   ))}

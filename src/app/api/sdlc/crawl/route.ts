@@ -3,6 +3,7 @@ import { blindCrawlerService } from '@/services/blindCrawlerService';
 import { synthesizeFullSdlcFromCrawl } from '@/services/sdlcCompiler';
 import { workspaceVaultService } from '@/services/workspaceVaultService';
 import { owaspDastService } from '@/services/owaspDastService';
+import { sanitizeRuntimeErrorMessage, recordReplayBundle } from '@/services/crawler';
 import type { BlindCrawlConfig } from '@/types/sdlc';
 
 export const maxDuration = 300;
@@ -85,13 +86,32 @@ export async function POST(req: NextRequest) {
       console.warn('[SDLC CRAWL ROUTE] Notice: Vault persistence exception:', vaultErr);
     }
 
+    // 4. Record sanitized Replay Fixture Bundle for legal offline remote testing
+    try {
+      const slug = compiledState.appName.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'onespec-project';
+      const replayItems = (compiledState.discoveryResult?.apiEndpoints || crawlResult.extractedApis || []).map((ep) => ({
+        method: ep.method,
+        path: ep.path,
+        responseJson: ep.responseSchema || { status: 'success', endpoint: ep.path, data: [] },
+        contentType: 'application/json; charset=utf-8',
+        latencyMs: 32,
+      }));
+      recordReplayBundle({
+        projectSlug: slug,
+        targetUrl,
+        items: replayItems,
+      });
+    } catch (replayErr) {
+      console.warn('[SDLC CRAWL ROUTE] Replay fixture recording notice:', replayErr);
+    }
+
     return NextResponse.json({
       success: true,
       data: crawlResult,
       compiledState,
     });
   } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : 'SDLC Crawl and synthesis failed';
+    const msg = sanitizeRuntimeErrorMessage(err) || 'SDLC Crawl and synthesis failed';
     return NextResponse.json({ success: false, error: msg }, { status: 500 });
   }
 }

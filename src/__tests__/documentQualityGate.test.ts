@@ -6,6 +6,11 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { once } from 'node:events';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import {
   prepareCleanDocumentModel,
   relaxCalloutPins,
@@ -20,6 +25,7 @@ import {
 } from '../services/testing/playwrightRealRunner';
 import { ModernDocumentExporterService } from '../services/modernDocumentExporter';
 import { UnifiedReportGenerator } from '../services/unifiedReportGenerator';
+import { readXlsxSheetRows } from '../lib/xlsxReader';
 import type { CompiledSdlcState } from '../services/sdlcCompiler';
 import type { SystemIR } from '../types/systemIr';
 import type { Iso26514ModuleManual } from '../services/iso26514UserManualService';
@@ -460,6 +466,11 @@ test('Sprint 5 & V3-01: Real Playwright E2E Executor & Honest Document Quality G
     assert.strictEqual(xlsxBytes[1], 0x4b, 'Byte 1 must be 0x4B (K)');
     assert.strictEqual(xlsxBytes[2], 0x03, 'Byte 2 must be 0x03');
     assert.strictEqual(xlsxBytes[3], 0x04, 'Byte 3 must be 0x04');
+    const testCaseRows = readXlsxSheetRows(xlsxBytes, 'Test Case');
+    assert.ok(testCaseRows[0].includes('Manual Steps'));
+    assert.ok(testCaseRows[0].includes('Preconditions'));
+    assert.ok(testCaseRows[0].includes('Gherkin'));
+    assert.equal(testCaseRows[1].length, testCaseRows[0].length);
   });
 
   await t.test('6. Playwright Real Runner: Verified Spec Synthesis & Dry-Run Mode', async () => {
@@ -540,10 +551,12 @@ test('Sprint 5 & V3-01: Real Playwright E2E Executor & Honest Document Quality G
     });
 
     assert.strictEqual(report.status, 'DRY_RUN');
-    assert.strictEqual(report.totalTests, 1);
-    assert.strictEqual(report.passedTests, 1);
-    assert.strictEqual(report.rtmResults[0]?.provenance, 'EMPIRICAL_PLAYWRIGHT');
-    assert.strictEqual(report.rtmResults[0]?.moduleId, 'MOD-01');
+    assert.strictEqual(report.totalTests, 0);
+    assert.strictEqual(report.passedTests, 0);
+    assert.deepStrictEqual(report.rtmResults, []);
+    const emptySpec = synthesizeVerifiedPlaywrightSpec(undefined, 'https://empty.invalid');
+    assert.equal(emptySpec.includes('Primary Application Gateway'), false);
+    assert.equal(emptySpec.includes("test.describe('Module ["), false);
   });
 
   await t.test('7. Playwright JSON Reporter Output Parser with Real Attachments', () => {
@@ -608,5 +621,54 @@ test('Sprint 5 & V3-01: Real Playwright E2E Executor & Honest Document Quality G
     assert.ok(parsed[1]?.errorStack?.includes('Timed out 5000ms'));
     assert.strictEqual(parsed[1]?.traceZipPath, '/test-results/trace.zip');
     assert.strictEqual(parsed[1]?.failureScreenshotPath, '/test-results/failure.png');
+
+    const retried = parsePlaywrightJsonOutput({
+      suites: [{ specs: [{ title: '[MOD-01-TC-03] Retry result', tests: [{ results: [
+        { status: 'failed', retry: 0, duration: 25 },
+        { status: 'passed', retry: 1, duration: 30 },
+      ] }] }] }],
+    });
+    assert.equal(retried.length, 1, 'Retries represent one logical test result');
+    assert.equal(retried[0]?.verdict, 'PASSED');
+    assert.equal(retried[0]?.retry, 1);
   });
+});
+
+test('Real Playwright integration: local fixture yields browser-observed PASS/FAIL and retained failure artifacts', async () => {
+  const server = createServer((_req, res) => {
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+    res.end('<!doctype html><html><body><main><button data-testid="present">Open</button></main></body></html>');
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const address = server.address();
+  assert.ok(address && typeof address !== 'string');
+  const targetUrl = `http://127.0.0.1:${address.port}`;
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'onespec-pw-fixture-'));
+
+  try {
+    const systemIr: SystemIR = {
+      version: '1.0.0', appName: 'Local Fixture', targetUrl, capturedAt: new Date().toISOString(),
+      stats: { totalModules: 1, totalEndpoints: 0, totalPhysicalTables: 0, totalApiPayloadModels: 0, totalValidationRules: 0, totalPrimaryControls: 2 },
+      modules: [{
+        moduleId: 'MOD-FIXTURE', name: 'Fixture Home', routePath: '/', rawRoutePaths: [targetUrl], summary: 'Local test fixture',
+        primaryControls: [
+          { controlId: 'CTRL-PRESENT', selector: '[data-testid="present"]', stableSelector: '[data-testid="present"]', category: 'BUTTON', semanticIntent: 'NAVIGATION', label: 'Present button', isMainContent: true, provenance: 'PLAYWRIGHT_DOM_CRAWL' },
+          { controlId: 'CTRL-MISSING', selector: '[data-testid="missing"]', stableSelector: '[data-testid="missing"]', category: 'BUTTON', semanticIntent: 'NAVIGATION', label: 'Missing button', isMainContent: true, provenance: 'PLAYWRIGHT_DOM_CRAWL' },
+        ], subStates: [], endpoints: [], entities: [], provenance: 'PLAYWRIGHT_DOM_CRAWL',
+      }], endpoints: [], entities: [], validationRules: [],
+    };
+
+    const report = await playwrightRealRunner.executePlaywrightSuite({ systemIr, targetUrl, tempDir, timeoutMs: 20000 });
+    assert.equal(report.status, 'FAILED', 'One observed locator failure must fail the suite');
+    assert.equal(report.totalTests, 3);
+    assert.equal(report.passedTests, 2);
+    assert.equal(report.failedTests, 1);
+    assert.deepEqual(report.rtmResults.map((row) => row.verdict), ['PASSED', 'PASSED', 'FAILED']);
+    assert.ok(report.artifactDir && fs.existsSync(report.artifactDir), 'Playwright run artifacts must be retained');
+    assert.ok(report.rtmResults[2]?.errorStack?.length, 'Failed assertion must retain its runtime error');
+  } finally {
+    server.close();
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  }
 });

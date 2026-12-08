@@ -175,6 +175,7 @@ export const Step04RtmWorkbench: React.FC<Step04RtmWorkbenchProps> = ({
           }
             testScenarios={qaWorkbook.testScenarios}
             bugReports={qaWorkbook.bugReports}
+            specificationGaps={compiledSdlcState?.specificationGaps || []}
             uatFlows={qaWorkbook.uatFlows}
             featureModules={qaWorkbook.featureModules}
             dataDictionary={

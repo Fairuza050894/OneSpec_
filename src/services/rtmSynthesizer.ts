@@ -17,7 +17,6 @@ import type {
   TestSuiteProfile,
   BugReportTicket,
   UatFeatureFlow,
-  AuditDiscrepancyItem,
   AssertionLevel,
 } from '@/types/sdlc';
 import type { Provenance } from '@/types/provenance';
@@ -95,7 +94,7 @@ export interface SynthesizeTestCasesContext {
   featureModules?: FeatureModuleSurface[];
   databaseTables?: DatabaseErdTable[];
   businessRules?: BrdMatrixRow[];
-  gapAuditItems?: AuditDiscrepancyItem[];
+  gapAuditItems?: import('@/types/sdlc').AuditDiscrepancyItem[];
   locale?: 'id' | 'en';
 }
 
@@ -186,6 +185,7 @@ export interface SynthesizedQaWorkbook {
   rtmRows: SynthesizedRtmRow[];
   bugReports: BugReportTicket[];
   uatFlows: UatFeatureFlow[];
+  specificationGaps: import('@/types/sdlc').AuditDiscrepancyItem[];
 }
 /**
  * Synthesizes comprehensive, production-grade test cases across UAT-E2E module journeys
@@ -240,7 +240,6 @@ export function synthesizeFourQaDeliverables(
   const discoveredModules = crawlContext?.discoveredModules || [];
   const databaseTables = crawlContext?.databaseTables || [];
   const businessRules = crawlContext?.businessRules || [];
-  const gapAuditItems = crawlContext?.gapAuditItems || [];
   const primaryEndpoint = apis[0]?.path || '/api';
   const primaryMethod = apis[0]?.method || 'POST';
 
@@ -305,36 +304,7 @@ export function synthesizeFourQaDeliverables(
           })),
           observedAnomalies: [],
         }))
-      : [
-          {
-            moduleId: 'MOD-01',
-            moduleName: appName,
-            routePath: '/',
-            fullUrl: targetUrl,
-            pageHeading: appName,
-            hasDataTable: databaseTables.length > 0,
-            tableColumns: databaseTables[0]?.columns.map((c) => c.name) || [],
-            sampleRowData: [],
-            hasSearchOrFilter: false,
-            searchFilterSelectors: [],
-            formsAndModals: [
-              {
-                formTitle: `${appName} Input Form`,
-                inputs: effectiveRules.map((vr, idx) => ({
-                  name: vr.fieldName,
-                  id: `field_${idx + 1}`,
-                  type: vr.dataType === 'number' ? 'number' : 'text',
-                  placeholder: vr.fieldName,
-                  required: true,
-                  selector: `input[name="${vr.fieldName}"]`,
-                })),
-                submitButtonText: 'Submit',
-              },
-            ],
-            triggeredApis: apis.map((a) => ({ method: a.method, path: a.path, status: 200, latencyMs: 42 })),
-            observedAnomalies: [],
-          },
-        ];
+      : [];
 
   const testScenarios: TestScenarioItem[] = [];
   const rows: SynthesizedRtmRow[] = [];
@@ -350,13 +320,8 @@ export function synthesizeFourQaDeliverables(
       businessRules.find((b) => b.moduleName === mod.moduleName)?.ruleId ||
       `BR-${String(Math.min(modIdx + 1, Math.max(businessRules.length, 1))).padStart(2, '0')}`;
     const modPrefix = mod.moduleId.replace(/[^A-Z0-9]/g, '');
-    const primaryModApi = mod.triggeredApis[0] || {
-      method: primaryMethod,
-      path: mod.routePath || primaryEndpoint,
-      status: 200,
-      latencyMs: 45,
-    };
-    const apiLabel = `${primaryModApi.method} ${primaryModApi.path}`;
+    const primaryModApi = mod.triggeredApis[0];
+    const apiLabel = primaryModApi ? `${primaryModApi.method} ${primaryModApi.path}` : 'NOT_OBSERVED';
     const modInputs = mod.formsAndModals.flatMap((fm) => fm.inputs);
     const firstForm = mod.formsAndModals[0];
     const httpErrAnomaly = mod.observedAnomalies.find((a) => a.type === 'HTTP_ERROR' || a.type === 'EMPTY_TABLE_ERROR');
@@ -376,7 +341,7 @@ export function synthesizeFourQaDeliverables(
       testData: Record<string, unknown>;
       expectedOutcome: string;
       actualObservedResult: string;
-      executionVerdict: 'PASSED' | 'FAILED' | 'WARNING';
+      executionVerdict: 'PASSED' | 'FAILED' | 'WARNING' | 'NOT_RUN';
       manualSteps: ManualTestStep[];
       domSelector?: string;
       httpStatus?: number;
@@ -431,25 +396,22 @@ export function synthesizeFourQaDeliverables(
             : `Operator login aktif dan berada di ${mod.fullUrl} (${mod.moduleName}).`,
         testDataInput: JSON.stringify(cfg.testData, null, 2),
         expectedOutcome: cfg.expectedOutcome,
-        actualObservedResult:
-          targetLocale === 'en' ? 'Not executed yet (NOT_RUN)' : 'Belum dieksekusi (NOT_RUN)',
+        actualObservedResult: targetLocale === 'en' ? 'Not executed (NOT_RUN).' : 'Belum dieksekusi (NOT_RUN).',
         executionVerdict: 'NOT_RUN',
         assertionLevel: 'NONE',
         provenance: 'NOT_RUN',
         durationMs: null,
         verificationLayers: {
-          uiResult: cfg.actualObservedResult,
-          apiResponse: `API ${apiLabel} -> HTTP ${primaryModApi.status} (${primaryModApi.latencyMs}ms)`,
-          databaseOutcome: mod.tableColumns.length > 0
-            ? `Tabel menampilkan kolom [${mod.tableColumns.join(', ')}] konsisten dengan database.`
-            : `Integritas state modul "${mod.moduleName}" terjaga.`,
+          uiResult: 'NOT_RUN — live UI interaction has not been executed.',
+          apiResponse: 'NOT_RUN — no test request was sent for this case.',
+          databaseOutcome: 'NOT_RUN — no database assertion was executed.',
         },
         manualSteps: cfg.manualSteps,
         automationParityStatus: 'LINKED_TO_DOM_API',
         gherkinSnippet: `Scenario: ${cfg.testTitle} (${tcId})\n  Given operator mengakses "${mod.fullUrl}"\n  When operator menjalankan "${cfg.scenarioTitle}"\n  Then sistem harus memenuhi "${cfg.expectedOutcome}"`,
         domSelector: cfg.domSelector || modInputs[0]?.selector || 'main',
         apiEndpoint: apiLabel,
-        httpStatus: cfg.httpStatus || primaryModApi.status || 200,
+        httpStatus: primaryModApi?.status,
         ...(() => {
           const scenarioType = cfg.scenarioType;
           const ruleIndex = modIdx;
@@ -464,7 +426,7 @@ export function synthesizeFourQaDeliverables(
                 : scenarioType === 'POSITIVE' || scenarioType === 'NEGATIVE_INPUT' || scenarioType === 'STATE_TRANSITION'
                   ? 'P1_CORE_REGRESSION'
                   : 'P2_EDGE_AND_BVA';
-          const mutationWeight = primaryModApi.method === 'POST' ? 20 : primaryModApi.method === 'PUT' || primaryModApi.method === 'PATCH' ? 18 : primaryModApi.method === 'DELETE' ? 22 : 5;
+          const mutationWeight = primaryModApi?.method === 'POST' ? 20 : primaryModApi?.method === 'PUT' || primaryModApi?.method === 'PATCH' ? 18 : primaryModApi?.method === 'DELETE' ? 22 : 5;
           const anomalyWeight = mod.observedAnomalies.some((a) => a.severity === 'CRITICAL') ? 25 : mod.observedAnomalies.length ? 15 : 0;
           const boundaryWeight = scenarioType === 'BOUNDARY_3PT' || scenarioType === 'API_CONTRACT_FUZZ' ? 20 : 0;
           const riskScore = Math.min(100, mutationWeight + (sensitive ? 25 : 0) + anomalyWeight + boundaryWeight + (tier === 'P0_CRITICAL_SMOKE' ? 15 : tier === 'P1_CORE_REGRESSION' ? 8 : 0));
@@ -524,9 +486,9 @@ export function synthesizeFourQaDeliverables(
         actualObservedResult: valAnomaly
           ? `WARNING: ${valAnomaly.actualBehavior}`
           : `Length and format contracts verified across ${modInputs.length} field(s) in "${mod.moduleName}".`,
-        executionVerdict: valAnomaly ? 'WARNING' : 'PASSED',
+        executionVerdict: 'NOT_RUN',
         domSelector: modInputs[0]?.selector,
-        httpStatus: 422,
+        httpStatus: undefined,
         manualSteps: [
           { stepNumber: 1, action: `Enter boundary/invalid value into ${modInputs[0]?.labelText || modInputs[0]?.name || 'input'}.`, expectedResult: 'Boundary value entered.' },
           { stepNumber: 2, action: `Trigger validation and inspect feedback.`, expectedResult: 'Boundary limits enforced.' },
@@ -573,38 +535,20 @@ export function synthesizeFourQaDeliverables(
       userRole: mod.moduleId === 'MOD-01' && domainReport.domainPattern === 'AUTHENTICATION_RBAC_GATE' ? 'Guest / Unauthenticated User' : 'Authenticated Operator / Domain Admin',
       businessScenarioTitle: `E2E ${domainReport.domainLabel}: ${mod.moduleName} (${mod.routePath})`,
       endToEndJourneySteps: domainReport.enterpriseUatSteps,
-      acceptanceCriteria: domainReport.businessAcceptanceCriteria,
-      uatStatus: hasBlockingBug ? 'REJECTED' : hasMinorNote ? 'ACCEPTED_WITH_NOTES' : 'ACCEPTED',
-      testerNotes: hasBlockingBug
-        ? `Detected ${mod.observedAnomalies.filter((a) => a.severity !== 'MINOR').length} blocker/major defect(s). Resolve prior to release.`
-        : hasMinorNote
-        ? `Core workflows passed with ${mod.observedAnomalies.length} minor advisory note(s) on validation or latency.`
-        : `All ${domainReport.enterpriseUatSteps.length} E2E steps & ${domainReport.businessAcceptanceCriteria.length} acceptance criteria verified cleanly (${allModApiPaths}).`,
+      acceptanceCriteria: domainReport.businessAcceptanceCriteria.map((criterion) => ({
+        ...criterion,
+        actual: targetLocale === 'en' ? 'Not executed (NOT_RUN).' : 'Belum dieksekusi (NOT_RUN).',
+        passed: null,
+      })),
+      uatStatus: 'NOT_RUN',
+      testerNotes: `NOT_RUN: ${domainReport.enterpriseUatSteps.length} proposed E2E steps and ${domainReport.businessAcceptanceCriteria.length} acceptance criteria require execution and human sign-off (${allModApiPaths}).${hasBlockingBug ? ` ${mod.observedAnomalies.filter((a) => a.severity !== 'MINOR').length} observed blocker/major issue(s) are separately listed in Defect Register.` : ''}${hasMinorNote ? ` ${mod.observedAnomalies.length} observed advisory item(s) require review.` : ''}`,
     });
   });
 
-  // Include Spec-to-Code Gap Audit non-compliant items in bugReports
-  for (const gap of gapAuditItems) {
-    if (gap.verdict !== 'COMPLIANT') {
-      bugReports.push({
-        bugId: `BUG-${String(bugReports.length + 1).padStart(3, '0')}`,
-        moduleId: 'GAP-AUDIT',
-        moduleName: gap.targetEntity,
-        featureUrl: targetUrl,
-        title: `[Spec-to-Code Gap] ${gap.discrepancyTitle}`,
-        severity: gap.severity === 'CRITICAL' ? 'CRITICAL' : gap.severity === 'MAJOR' ? 'MAJOR' : 'MINOR',
-        priority: gap.severity === 'CRITICAL' ? 'P1' : gap.severity === 'MAJOR' ? 'P2' : 'P3',
-        status: 'OPEN',
-        stepsToReproduce: [`Compare SyRS contract (${gap.ruleRef}) against ${gap.targetEntity} implementation.`],
-        expectedResult: gap.defectTicket?.expectedBehavior || gap.expectedSpec,
-        actualResult: gap.defectTicket?.actualBehavior || gap.discrepancyDescription,
-        technicalEvidence: `${gap.verdict} on ${gap.targetEntity} (${gap.ruleRef})`,
-        recommendedFix: gap.remediationAction,
-      });
-    }
-  }
+  const gapAuditItems = crawlContext?.gapAuditItems || [];
+  const specificationGaps = gapAuditItems.filter((gap) => gap.verdict !== 'COMPLIANT');
 
-  return { testScenarios, rtmRows: rows, bugReports, uatFlows };
+  return { testScenarios, rtmRows: rows, bugReports, uatFlows, specificationGaps };
 }
 
 /**

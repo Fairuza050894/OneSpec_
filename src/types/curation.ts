@@ -7,10 +7,33 @@
 export type CuratableField =
   | 'title'
   | 'narrative'
+  | 'sopSteps'
   | 'prerequisites'
   | 'businessRule'
   | 'buttonDescription'
   | 'calloutPins';
+
+export interface ManualPinOverride {
+  pinId: string;
+  xPercent: number;
+  yPercent: number;
+  hidden?: boolean;
+  customLabel?: string;
+}
+
+export interface ManualModuleOverride {
+  moduleId: string;
+  sopSteps?: string[];
+  controlDescriptions?: Record<string, string>;
+  prerequisites?: string[];
+  businessNotes?: string;
+  pinOverrides?: ManualPinOverride[];
+  metadata: {
+    provenance: 'HUMAN_VERIFIED';
+    verifiedBy: string;
+    verifiedAt: string;
+  };
+}
 
 export interface CuratedPinAdjustment {
   calloutNumber: number;

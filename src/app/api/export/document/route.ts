@@ -9,22 +9,31 @@ import type { CompiledSdlcState } from '@/services/sdlcCompiler';
 import type { RegressionDiffSummary } from '@/services/workspaceVaultService';
 import { sanitizeFeatureModuleScreenshots } from '@/lib/featureModuleScreenshotSanitizer';
 import { isBlankRasterDataUrl } from '@/services/screenshotIntegrityService';
+import { exportSchemaSpyMetadata, exportStructurizrDsl } from '@/services/architecture/structurizrExporter';
 
 export async function POST(req: NextRequest) {
   try {
     const body = (await req.json()) as {
-      format?: 'docx' | 'pdf';
+      format?: 'docx' | 'pdf' | 'structurizr' | 'schema-metadata';
       compiledState?: CompiledSdlcState;
       regressionDiffSummary?: RegressionDiffSummary | null;
       locale?: 'en' | 'id';
     };
 
-    const format = body.format === 'pdf' ? 'pdf' : 'docx';
+    const format = body.format === 'pdf' || body.format === 'structurizr' || body.format === 'schema-metadata' ? body.format : 'docx';
     const locale = body.locale === 'en' ? 'en' : 'id';
     const compiledState = body.compiledState;
 
     if (!compiledState || !compiledState.appName) {
       return NextResponse.json({ success: false, error: 'compiledState is required' }, { status: 400 });
+    }
+
+    if (formatIsArchitecture(format)) {
+      const systemIr = compiledState.discoveryResult?.systemIr;
+      if (!systemIr) return NextResponse.json({ success: false, error: 'SystemIR is required for architecture export' }, { status: 422 });
+      const isDsl = body.format === 'structurizr';
+      const content = isDsl ? exportStructurizrDsl(systemIr) : exportSchemaSpyMetadata(systemIr);
+      return new NextResponse(content, { headers: { 'Content-Type': isDsl ? 'text/plain; charset=utf-8' : 'application/json; charset=utf-8', 'Content-Disposition': `attachment; filename="${compiledState.appName.replace(/[^a-z0-9_-]/gi, '_')}${isDsl ? '.dsl' : '-schema.json'}"` } });
     }
 
     const slug = compiledState.appName.toLowerCase().replace(/[^a-z0-9]/g, '_') || 'onespec_project';
@@ -107,4 +116,8 @@ export async function POST(req: NextRequest) {
     const message = sanitizeRuntimeErrorMessage(err) || 'Export failed';
     return NextResponse.json({ success: false, error: message }, { status: 500 });
   }
+}
+
+function formatIsArchitecture(format?: string): format is 'structurizr' | 'schema-metadata' {
+  return format === 'structurizr' || format === 'schema-metadata';
 }

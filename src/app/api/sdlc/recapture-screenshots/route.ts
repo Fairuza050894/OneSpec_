@@ -8,6 +8,7 @@ import {
   normalizeRoutePath,
 } from '@/services/deepSpaHarvester';
 import { sdlcKnowledgeGraphService } from '@/services/sdlcKnowledgeGraphService';
+import { launchResilientChromium, sanitizeRuntimeErrorMessage } from '@/services/crawler';
 
 export const maxDuration = 300;
 
@@ -47,8 +48,7 @@ export async function POST(req: NextRequest) {
       parsedOrigin = new URL(targetUrl).origin;
     } catch {}
 
-    const pw = await import('playwright');
-    browser = await pw.chromium.launch({
+    browser = await launchResilientChromium({
       headless: true,
       args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage'],
     });
@@ -146,7 +146,7 @@ export async function POST(req: NextRequest) {
         await browser.close();
       } catch {}
     }
-    const msg = err instanceof Error ? err.message : 'Re-capture failed';
+    const msg = sanitizeRuntimeErrorMessage(err) || 'Re-capture failed';
     return NextResponse.json({ success: false, error: msg }, { status: 500 });
   }
 }

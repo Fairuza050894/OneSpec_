@@ -124,7 +124,54 @@ export class ArchitectureMapEngineService {
    * Compile a DeconstructedArchitecture into a deterministic, layout-validated VerifiedArchitectureMapIR
    */
   public buildVerifiedArchitectureIR(arch: DeconstructedArchitecture): VerifiedArchitectureMapIR {
-    const { hla, lla, integrationHandoffKit } = arch;
+    const hla = arch?.hla || {
+      systemName: (arch?.hla as any)?.systemName || 'Enterprise System',
+      architecturePattern: (arch?.hla as any)?.architecturePattern || 'Modular Architecture',
+      targetEnvironment: 'Staging / Pre-Production',
+      ingressHost: 'api.service.internal',
+      tiers: [],
+      c4ContextMermaid: '',
+      c4ContainerMermaid: '',
+      techStackSummary: {
+        clientRuntime: 'Web Browser DOM',
+        gatewayFramework: 'REST Gateway',
+        serviceLanguage: 'TypeScript',
+        databaseEngine: 'Relational DB',
+        protocols: ['HTTPS / JSON'],
+      },
+    };
+    const lla = arch?.lla || {
+      traces: [],
+      componentTraces: [],
+      sequenceDiagramMermaid: '',
+      dataModelMermaid: '',
+      securityTopology: {
+        authProtocol: 'Bearer JWT / Session',
+        tokenLifecycle: 'Short-lived',
+        concurrencyIsolation: 'Read Committed',
+        rateLimitingPolicy: 'Standard',
+      },
+      dataPipeline: {
+        writePath: 'Direct',
+        readPath: 'Direct',
+        consistencyGuarantee: 'ACID Strong',
+        transactionBoundary: 'Per-Request',
+      },
+      storageArchitecture: {
+        totalEntities: 0,
+        entitySchemas: [],
+      },
+      observabilityManifest: {
+        metricsExportFormat: 'OpenTelemetry',
+        tracingHeader: 'traceparent',
+        logFormat: 'Structured JSON',
+      },
+    };
+    const integrationHandoffKit = arch?.integrationHandoffKit || {
+      contracts: [],
+      sharedTypes: '',
+      consumerCheatSheet: '',
+    };
     const width = 1120;
     const height = 620;
 
@@ -266,13 +313,13 @@ export class ArchitectureMapEngineService {
     }
 
     // Persistence Database Node (bottom right inside Data Perimeter)
-    const dbTables = lla.storageArchitecture.entitySchemas.slice(0, 4).map((t) => t.tableName);
+    const dbTables = (lla.storageArchitecture?.entitySchemas || []).slice(0, 4).map((t) => t.tableName);
     nodes.push({
       id: 'persistence-db',
       role: 'DATABASE',
       label: 'Relational Database',
-      sublabel: hla.techStackSummary.databaseEngine,
-      tag: `${lla.storageArchitecture.totalEntities} TABLES`,
+      sublabel: hla.techStackSummary?.databaseEngine || 'Relational DB',
+      tag: `${lla.storageArchitecture?.totalEntities || 0} TABLES`,
       evidenceRef: dbTables[0] ? `Table: ${dbTables[0]}` : 'Schema Store',
       details: dbTables.length > 0 ? dbTables.map((t) => `Entity: ${t}`) : ['ACID Transactional Persistence'],
       pos: [812, dbY],
@@ -348,7 +395,7 @@ export class ArchitectureMapEngineService {
       {
         id: 'bound-runtime',
         kind: 'RUNTIME_CLUSTER',
-        label: `APPLICATION RUNTIME BOUNDARY · ${hla.systemName.toUpperCase()}`,
+        label: `APPLICATION RUNTIME BOUNDARY · ${(hla.systemName || 'APPLICATION').toUpperCase()}`,
         accentColor: '#3B82F6',
         bounds: { x: 256, y: 42, w: 836, h: 320 + extraSvcHeight },
         wrappedNodeIds: ['client-surface', 'api-gateway', ...nodes.filter((n) => n.role === 'SERVICE').map((n) => n.id)],
@@ -393,8 +440,8 @@ export class ArchitectureMapEngineService {
     const ir: VerifiedArchitectureMapIR = {
       schemaVersion: 2,
       viewBox: { width, height: dynamicHeight },
-      systemName: hla.systemName,
-      architecturePattern: hla.architecturePattern,
+      systemName: hla.systemName || 'Enterprise System',
+      architecturePattern: hla.architecturePattern || 'Modular Architecture',
       nodes,
       boundaries,
       edges,

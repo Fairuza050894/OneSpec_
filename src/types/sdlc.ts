@@ -726,11 +726,13 @@ export interface BugReportTicket {
   recommendedFix: string;
 }
 
+export interface SpecificationGapRecord extends AuditDiscrepancyItem {}
+
 export interface UatAcceptanceCriterion {
   criterion: string;
   expected: string;
   actual: string;
-  passed: boolean;
+  passed: boolean | null;
 }
 
 export interface UatFeatureFlow {
@@ -742,7 +744,7 @@ export interface UatFeatureFlow {
   businessScenarioTitle: string;
   endToEndJourneySteps: string[];
   acceptanceCriteria: UatAcceptanceCriterion[];
-  uatStatus: 'ACCEPTED' | 'ACCEPTED_WITH_NOTES' | 'REJECTED';
+  uatStatus: 'NOT_RUN' | 'ACCEPTED' | 'ACCEPTED_WITH_NOTES' | 'REJECTED';
   testerNotes: string;
 }
 
@@ -943,6 +945,7 @@ export interface TriModalDiscoveryResult {
   framework: string;
   apiEndpoints: DiscoveredApiEndpoint[];
   openApiSpec: Record<string, unknown>;
+  systemIr?: import('./systemIr').SystemIR;
   databaseTables: DatabaseErdTable[];
   dbProvenance?: DbSchemaProvenance;
   domTraceability: DomTraceabilityBinding[];

@@ -17,7 +17,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
-import type { SystemIR, EvidenceProvenance } from '@/types/systemIr';
+import type { SystemIR } from '@/types/systemIr';
 import { sanitizeRuntimeErrorMessage } from '../crawler/browserLauncher';
 import { widgetBehaviorRunner, type WidgetBehaviorSuiteReport } from './widgetBehaviorRunner';
 
@@ -30,6 +30,9 @@ export interface PlaywrightParsedRtmResult {
   errorStack?: string;
   traceZipPath?: string;
   failureScreenshotPath?: string;
+  retry?: number;
+  flaky?: boolean;
+  workerIndex?: number;
   moduleId?: string;
   targetPath?: string;
 }
@@ -37,6 +40,7 @@ export interface PlaywrightParsedRtmResult {
 export interface PlaywrightExecutionReport {
   status: 'EXECUTED' | 'DRY_RUN' | 'FAILED';
   specFilePath?: string;
+  artifactDir?: string;
   specCode: string;
   totalTests: number;
   passedTests: number;
@@ -69,7 +73,7 @@ export interface PlaywrightRunnerOptions {
  * 1. Synthesize Verified Playwright Test Suite (.spec.ts) from SystemIR
  */
 export function synthesizeVerifiedPlaywrightSpec(systemIr?: SystemIR, baseUrl?: string): string {
-  const cleanBase = (baseUrl || 'http://localhost:3000').replace(/\/$/, '');
+  const cleanBase = (baseUrl || 'http://localhost:3000').replace(/\/$/, '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
   const lines: string[] = [
     `/**`,
     ` * OneSpec SDLC Studio — Generated Playwright Empirical E2E Suite`,
@@ -81,51 +85,17 @@ export function synthesizeVerifiedPlaywrightSpec(systemIr?: SystemIR, baseUrl?: 
     ``,
   ];
 
-  const modules = systemIr?.modules && systemIr.modules.length > 0
-    ? systemIr.modules
-    : [
-        {
-          moduleId: 'MOD-01',
-          name: 'Primary Application Gateway',
-          routePath: '/',
-          rawRoutePaths: [`${cleanBase}/`],
-          summary: 'Primary Gateway Surface',
-          primaryControls: [
-            {
-              controlId: 'CTRL-01',
-              selector: 'main, body',
-              stableSelector: 'main',
-              category: 'BUTTON' as const,
-              semanticIntent: 'NAVIGATION' as const,
-              label: 'Main Content Area',
-              isMainContent: true,
-              provenance: 'PLAYWRIGHT_DOM_CRAWL' as EvidenceProvenance,
-            },
-            {
-              controlId: 'CTRL-02',
-              selector: 'button[type="submit"], button:visible',
-              stableSelector: 'button[type="submit"]',
-              category: 'SUBMIT' as const,
-              semanticIntent: 'DATA_MUTATION' as const,
-              label: 'Primary Action Button',
-              isMainContent: true,
-              provenance: 'PLAYWRIGHT_DOM_CRAWL' as EvidenceProvenance,
-            },
-          ],
-          subStates: [],
-          provenance: 'PLAYWRIGHT_DOM_CRAWL' as EvidenceProvenance,
-        },
-      ];
+  const modules = systemIr?.modules || [];
 
   for (const mod of modules) {
-    const safeTitle = (mod.name || mod.moduleId).replace(/'/g, "\\'");
+    const safeTitle = (mod.name || mod.moduleId).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
     lines.push(`test.describe('Module [${mod.moduleId}]: ${safeTitle}', () => {`);
 
     // 1. Navigation & Render
     lines.push(`  test('[${mod.moduleId}-TC-01] Render module canvas & verify zero uncaught exceptions', async ({ page }) => {`);
     lines.push(`    const uncaughtErrors: string[] = [];`);
     lines.push(`    page.on('pageerror', (err) => uncaughtErrors.push(err.message));`);
-    lines.push(`    const response = await page.goto(BASE_URL + '${mod.routePath}', { waitUntil: 'domcontentloaded' });`);
+    lines.push(`    const response = await page.goto(BASE_URL + '${mod.routePath.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}', { waitUntil: 'domcontentloaded' });`);
     lines.push(`    expect(response, 'Navigation response must be received').not.toBeNull();`);
     lines.push(`    expect(response!.status()).toBeGreaterThanOrEqual(200);`);
     lines.push(`    expect(response!.status()).toBeLessThan(400);`);
@@ -137,11 +107,11 @@ export function synthesizeVerifiedPlaywrightSpec(systemIr?: SystemIR, baseUrl?: 
     // 2. Primary Controls with Verified Locators (strict — no silent catch)
     if (mod.primaryControls && mod.primaryControls.length > 0) {
       mod.primaryControls.slice(0, 5).forEach((ctrl, idx) => {
-        const safeSel = (ctrl.stableSelector || ctrl.selector).replace(/'/g, "\\'");
-        const safeLabel = (ctrl.label || ctrl.controlId).replace(/'/g, "\\'");
+        const safeSel = (ctrl.stableSelector || ctrl.selector).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+        const safeLabel = (ctrl.label || ctrl.controlId).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
         const tcId = `${mod.moduleId}-TC-${String(idx + 2).padStart(2, '0')}`;
         lines.push(`  test('[${tcId}] Verify primary control locator: ${safeLabel}', async ({ page }) => {`);
-        lines.push(`    await page.goto(BASE_URL + '${mod.routePath}', { waitUntil: 'domcontentloaded' });`);
+        lines.push(`    await page.goto(BASE_URL + '${mod.routePath.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}', { waitUntil: 'domcontentloaded' });`);
         lines.push(`    const targetLocator = page.locator('${safeSel}').first();`);
         lines.push(`    await expect(targetLocator).toBeAttached({ timeout: 5000 });`);
         lines.push(`  });`);
@@ -152,13 +122,13 @@ export function synthesizeVerifiedPlaywrightSpec(systemIr?: SystemIR, baseUrl?: 
     // 3. SubStates (Tabs, Drawers, Modals — strict trigger + state assertion)
     if (mod.subStates && mod.subStates.length > 0) {
       mod.subStates.slice(0, 3).forEach((sub, sIdx) => {
-        const safeSubSel = sub.triggerSelector.replace(/'/g, "\\'");
+        const safeSubSel = sub.triggerSelector.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
         const tcId = `${mod.moduleId}-SUB-${String(sIdx + 1).padStart(2, '0')}`;
         const associatedCtrl = sub.associatedControls?.[0]
           ? mod.primaryControls?.find((c) => c.controlId === sub.associatedControls[0])
           : undefined;
         const postClickSelector = associatedCtrl
-          ? (associatedCtrl.stableSelector || associatedCtrl.selector).replace(/'/g, "\\'")
+          ? (associatedCtrl.stableSelector || associatedCtrl.selector).replace(/\\/g, '\\\\').replace(/'/g, "\\'")
           : sub.type === 'MODAL'
           ? '[role="dialog"], [aria-modal="true"], .modal'
           : sub.type === 'DRAWER'
@@ -167,7 +137,7 @@ export function synthesizeVerifiedPlaywrightSpec(systemIr?: SystemIR, baseUrl?: 
         lines.push(`  test('[${tcId}] Verify sub-state surface: ${sub.type}', async ({ page }) => {`);
         lines.push(`    const uncaughtErrors: string[] = [];`);
         lines.push(`    page.on('pageerror', (err) => uncaughtErrors.push(err.message));`);
-        lines.push(`    await page.goto(BASE_URL + '${mod.routePath}', { waitUntil: 'domcontentloaded' });`);
+        lines.push(`    await page.goto(BASE_URL + '${mod.routePath.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}', { waitUntil: 'domcontentloaded' });`);
         lines.push(`    const trigger = page.locator('${safeSubSel}').first();`);
         lines.push(`    await expect(trigger).toBeVisible({ timeout: 5000 });`);
         lines.push(`    await trigger.click();`);
@@ -181,8 +151,9 @@ export function synthesizeVerifiedPlaywrightSpec(systemIr?: SystemIR, baseUrl?: 
     // 4. Associated Endpoints (strict — throws on request failure, asserts contract status, content-type, schema)
     const endpoints = systemIr?.endpoints?.filter((ep) => ep.path.startsWith(mod.routePath) || ep.triggerControlId) || [];
     if (endpoints.length > 0) {
-      endpoints.slice(0, 3).forEach((ep, epIdx) => {
+      endpoints.filter((ep) => ['GET', 'HEAD', 'OPTIONS'].includes(ep.method)).slice(0, 3).forEach((ep, epIdx) => {
         const method = ep.method.toLowerCase();
+        const safePath = ep.path.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
         const tcId = `${mod.moduleId}-API-${String(epIdx + 1).padStart(2, '0')}`;
         const observedCodes = Array.isArray(ep.statusCodes) ? ep.statusCodes.filter((c) => Number.isFinite(c)) : [];
         const expectedCodes = ep.authRequired
@@ -198,7 +169,7 @@ export function synthesizeVerifiedPlaywrightSpec(systemIr?: SystemIR, baseUrl?: 
             : [];
 
         lines.push(`  test('[${tcId}] Verify triggered API contract (${ep.method} ${ep.path})', async ({ request }) => {`);
-        lines.push(`    const res = await request.${method}(BASE_URL + '${ep.path}');`);
+        lines.push(`    const res = await request.${method}(BASE_URL + '${safePath}');`);
         if (expectedCodes.length > 0) {
           lines.push(`    expect(${JSON.stringify(expectedCodes)}).toContain(res.status());`);
         } else {
@@ -247,6 +218,8 @@ export function parsePlaywrightJsonOutput(rawJson: unknown): PlaywrightParsedRtm
         tests?: Array<{
           results?: Array<{
             status?: string;
+            retry?: number;
+            workerIndex?: number;
             duration?: number;
             errors?: Array<{ stack?: string; message?: string }>;
             error?: { stack?: string; message?: string };
@@ -263,7 +236,7 @@ export function parsePlaywrightJsonOutput(rawJson: unknown): PlaywrightParsedRtm
 
   function traverseSuites(suites: Array<any>) {
     for (const suite of suites) {
-      if (Array.isArray(suite.suites) && suite.suites.length > 0) {
+        if (Array.isArray(suite.suites) && suite.suites.length > 0) {
         traverseSuites(suite.suites);
       }
 
@@ -292,7 +265,7 @@ export function parsePlaywrightJsonOutput(rawJson: unknown): PlaywrightParsedRtm
 
         for (const test of spec.tests) {
           const testResults = Array.isArray(test.results) && test.results.length > 0
-            ? test.results
+            ? [[...test.results].sort((a, b) => (a.retry ?? -1) - (b.retry ?? -1)).at(-1)!]
             : [{ status: 'skipped', duration: 0 }];
 
           for (const res of testResults) {
@@ -330,6 +303,9 @@ export function parsePlaywrightJsonOutput(rawJson: unknown): PlaywrightParsedRtm
               traceZipPath,
               failureScreenshotPath,
               moduleId,
+              retry: res.retry,
+              flaky: verdict === 'PASSED' && (res.retry ?? 0) > 0,
+              workerIndex: res.workerIndex,
             });
           }
         }
@@ -390,37 +366,15 @@ export class PlaywrightRealRunner {
     // DRY RUN / OFFLINE SCRIPT-ONLY MODE
     // -------------------------------------------------------------------------
     if (options.dryRun) {
-      const simulatedRtmResults: PlaywrightParsedRtmResult[] = (options.systemIr?.modules || []).map((mod, idx) => ({
-        testId: `${mod.moduleId}-TC-01`,
-        testTitle: `[${mod.moduleId}-TC-01] Render ${mod.name} & verify locators`,
-        verdict: 'PASSED',
-        durationMs: 12 + idx * 3,
-        provenance: 'EMPIRICAL_PLAYWRIGHT',
-        moduleId: mod.moduleId,
-        targetPath: mod.routePath,
-      }));
-
-      if (simulatedRtmResults.length === 0) {
-        simulatedRtmResults.push({
-          testId: 'MOD-01-TC-01',
-          testTitle: '[MOD-01-TC-01] Primary Gateway render & locator verification',
-          verdict: 'PASSED',
-          durationMs: 15,
-          provenance: 'EMPIRICAL_PLAYWRIGHT',
-          moduleId: 'MOD-01',
-          targetPath: '/',
-        });
-      }
-
       return {
         status: 'DRY_RUN',
         specCode,
-        totalTests: simulatedRtmResults.length,
-        passedTests: simulatedRtmResults.filter((r) => r.verdict === 'PASSED').length,
+        totalTests: 0,
+        passedTests: 0,
         failedTests: 0,
         skippedTests: 0,
-        totalDurationMs: simulatedRtmResults.reduce((acc, r) => acc + r.durationMs, 0),
-        rtmResults: simulatedRtmResults,
+        totalDurationMs: 0,
+        rtmResults: [],
         executedAt,
       };
     }
@@ -436,6 +390,7 @@ export class PlaywrightRealRunner {
     const tempSpecName = `onespec-e2e-${Date.now()}.spec.ts`;
     const tempSpecPath = path.join(tempDirectory, tempSpecName);
     const tempConfigPath = path.join(tempDirectory, `playwright.temp.${Date.now()}.config.mjs`);
+    const artifactDir = path.join(tempDirectory, `results-${path.basename(tempSpecName, '.spec.ts')}`);
     const execFn = options.execCommandFn || defaultExecCommand;
     const localPlaywrightBin = path.join(process.cwd(), 'node_modules', '.bin', 'playwright');
     const useLocalBin = !options.execCommandFn && fs.existsSync(localPlaywrightBin);
@@ -449,8 +404,13 @@ export class PlaywrightRealRunner {
           `export default {`,
           `  testDir: ${JSON.stringify(tempDirectory)},`,
           `  testMatch: [${JSON.stringify(tempSpecName)}],`,
-          `  timeout: ${timeoutMs},`,
-          `  use: { launchOptions: { args: ['--no-sandbox', '--disable-setuid-sandbox'] } },`,
+            `  timeout: ${timeoutMs},`,
+            `  retries: 0,`,
+            `  workers: 1,`,
+            `  reporter: 'json',`,
+            `  outputDir: ${JSON.stringify(artifactDir)},`,
+            `  preserveOutput: 'always',`,
+            `  use: { headless: true, trace: 'retain-on-failure', screenshot: 'only-on-failure', video: 'retain-on-failure', launchOptions: { args: ['--no-sandbox', '--disable-setuid-sandbox'] } },`,
           `};`,
         ].join('\n'),
         'utf8'
@@ -460,16 +420,12 @@ export class PlaywrightRealRunner {
         ? [
             'test',
             `--config=${tempConfigPath}`,
-            '--reporter=json',
-            '--trace=retain-on-failure',
           ]
         : [
             'playwright',
             'test',
             tempSpecPath,
             `--config=${tempConfigPath}`,
-            '--reporter=json',
-            '--trace=retain-on-failure',
           ];
 
       const { stdout, stderr, exitCode } = await execFn(useLocalBin ? localPlaywrightBin : 'npx', args, {
@@ -500,11 +456,10 @@ export class PlaywrightRealRunner {
             timeoutMs,
           });
           for (const chk of widgetBehaviorReport.checks) {
-            if (chk.verdict === 'NOT_RUN') continue;
             rtmResults.push({
               testId: chk.checkId,
               testTitle: chk.title,
-              verdict: chk.verdict,
+              verdict: chk.verdict === 'NOT_RUN' ? 'SKIPPED' : chk.verdict,
               durationMs: chk.durationMs,
               provenance: 'EMPIRICAL_PLAYWRIGHT',
               errorStack: chk.errorReason,
@@ -517,9 +472,14 @@ export class PlaywrightRealRunner {
         const skippedTests = rtmResults.filter((r) => r.verdict === 'SKIPPED').length;
         const totalDurationMs = rtmResults.reduce((acc, r) => acc + r.durationMs, 0);
 
+        fs.mkdirSync(artifactDir, { recursive: true });
+        fs.writeFileSync(path.join(artifactDir, 'generated.spec.ts'), specCode, 'utf8');
+        fs.writeFileSync(path.join(artifactDir, 'playwright-report.json'), JSON.stringify(parsedJson, null, 2), 'utf8');
+        fs.writeFileSync(path.join(artifactDir, 'process.log'), [stdout, stderr].filter(Boolean).join('\n'), 'utf8');
         return {
-          status: exitCode === 0 || passedTests > 0 ? 'EXECUTED' : 'FAILED',
+          status: rtmResults.length > 0 && failedTests === 0 && skippedTests === 0 && exitCode === 0 ? 'EXECUTED' : 'FAILED',
           specFilePath: tempSpecPath,
+          artifactDir,
           specCode,
           totalTests: rtmResults.length,
           passedTests,
@@ -529,37 +489,62 @@ export class PlaywrightRealRunner {
           rtmResults,
           widgetBehaviorReport,
           rawJsonOutput: parsedJson,
-          errorMessage: exitCode !== 0 && failedTests > 0 ? `Playwright reported ${failedTests} failed test(s).` : undefined,
+          errorMessage: rtmResults.length === 0
+            ? 'Playwright completed without discovering tests; no execution evidence was produced.'
+            : failedTests > 0 ? `Playwright reported ${failedTests} failed test(s).`
+            : skippedTests > 0 ? `Playwright skipped ${skippedTests} test(s); run is not a clean pass.`
+            : exitCode !== 0 ? `Playwright exited with code ${exitCode}.`
+            : undefined,
           executedAt,
         };
       }
 
       // If JSON output was not captured (e.g. process failure)
+      fs.mkdirSync(artifactDir, { recursive: true });
+      fs.writeFileSync(path.join(artifactDir, 'generated.spec.ts'), specCode, 'utf8');
+      fs.writeFileSync(path.join(artifactDir, 'process.log'), [stdout, stderr].filter(Boolean).join('\n'), 'utf8');
       return {
         status: 'FAILED',
         specFilePath: tempSpecPath,
+        artifactDir,
         specCode,
         totalTests: 0,
         passedTests: 0,
-        failedTests: 1,
+        failedTests: 0,
         skippedTests: 0,
         totalDurationMs: 0,
-        rtmResults: [
-          {
-            testId: 'TC-PW-ERR',
-            testTitle: 'Playwright Subprocess Launch / Execution Failure',
-            verdict: 'FAILED',
-            durationMs: 0,
-            provenance: 'EMPIRICAL_PLAYWRIGHT',
-            errorStack: sanitizeRuntimeErrorMessage(stderr || stdout || 'Unknown Playwright execution failure'),
-          },
-        ],
+        rtmResults: [],
         errorMessage: sanitizeRuntimeErrorMessage(stderr || stdout || 'Failed to capture Playwright JSON reporter output'),
+        executedAt,
+      };
+    } catch (error) {
+      fs.mkdirSync(artifactDir, { recursive: true });
+      fs.writeFileSync(path.join(artifactDir, 'generated.spec.ts'), specCode, 'utf8');
+      fs.writeFileSync(
+        path.join(artifactDir, 'process.log'),
+        sanitizeRuntimeErrorMessage(error instanceof Error ? error.stack || error.message : String(error)),
+        'utf8'
+      );
+      return {
+        status: 'FAILED',
+        specFilePath: tempSpecPath,
+        artifactDir,
+        specCode,
+        totalTests: 0,
+        passedTests: 0,
+        failedTests: 0,
+        skippedTests: 0,
+        totalDurationMs: 0,
+        rtmResults: [],
+        errorMessage: sanitizeRuntimeErrorMessage(error instanceof Error ? error.message : String(error)),
         executedAt,
       };
     } finally {
       // Clean up temporary spec & config files
       try {
+        if (fs.existsSync(artifactDir)) {
+          fs.writeFileSync(path.join(artifactDir, 'generated.spec.ts'), specCode, 'utf8');
+        }
         if (fs.existsSync(tempSpecPath)) {
           fs.unlinkSync(tempSpecPath);
         }

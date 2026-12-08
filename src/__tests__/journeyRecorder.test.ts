@@ -327,6 +327,10 @@ describe('P1-01: Interactive Journey Recorder (1x Record -> SOP + UAT + POM)', (
     assert.equal(recordedSop?.provenance, 'EMPIRICAL_JOURNEY_RECORDING');
     assert.ok((recordedSop?.stepScreenshots?.length ?? 0) >= 3);
     assert.ok(recordedSop?.steps.some((st) => st.includes('••••••')));
+    assert.equal(manual.contentBasis, 'EMPIRICAL_JOURNEY_RECORDING');
+    assert.deepEqual(manual.section7_BusinessLogicAndStateRules.stateTransitionLifecycle, []);
+    assert.ok(manual.section8_UiToApiAndErrorRecoveryMatrix.interactions.every((item) => item.triggeredEndpoint === 'POST /api/orders'));
+    assert.ok(!JSON.stringify(manual).includes('/api/v1/auth/login'));
 
     const mockCrawl: BlindCrawlResult = {
       targetUrl: 'http://127.0.0.1:3000/orders',

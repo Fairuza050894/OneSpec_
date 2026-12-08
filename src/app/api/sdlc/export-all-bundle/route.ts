@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { exportSchemaSpyMetadata, exportStructurizrDsl } from '@/services/architecture/structurizrExporter';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { workspaceVaultService } from '@/services/workspaceVaultService';
@@ -216,6 +217,7 @@ async function handleExportBundle(req: NextRequest) {
     const remediationPatch = selfHealingPatchService.generateUnifiedGitPatch(exportState);
     const remediationRunbook = selfHealingPatchService.generateRemediationRunbook(exportState);
     const dataDrivenMatrixJson = automationSynthesizerService.generateDataDrivenMatrixJson(exportState);
+    const systemIr = exportState.discoveryResult?.systemIr;
 
     // Build Master ZIP Archive
     const zipFiles: Array<{ name: string; content: string | Uint8Array }> = [
@@ -225,6 +227,7 @@ async function handleExportBundle(req: NextRequest) {
       { name: `04_OneSpec_Postman_${slug}.postman_collection.json`, content: postmanJson },
       { name: `05_OneSpec_RBAC_Matrix_${slug}.json`, content: JSON.stringify(rbacMatrix, null, 2) },
       { name: `06_OneSpec_OpenAPI_3.1_${slug}.json`, content: JSON.stringify(openApiSpec, null, 2) },
+      ...(systemIr ? [{ name: `07_OneSpec_Structurizr_${slug}.dsl`, content: exportStructurizrDsl(systemIr) }, { name: `08_OneSpec_Schema_Metadata_${slug}.json`, content: exportSchemaSpyMetadata(systemIr) }] : []),
       { name: `07_OneSpec_Contoh_Patch_Ilustratif_${slug}.patch`, content: remediationPatch },
       { name: `08_OneSpec_Remediation_Runbook_${slug}.md`, content: remediationRunbook },
       { name: `test-data/${slug}-matrix.json`, content: dataDrivenMatrixJson },

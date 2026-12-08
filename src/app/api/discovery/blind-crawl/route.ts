@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { blindCrawlerService } from '@/services/blindCrawlerService';
+import { sanitizeRuntimeErrorMessage } from '@/services/crawler';
 import type { LoginSurfaceProbeResult } from '@/types/sdlc';
 
 export const maxDuration = 300;
@@ -44,7 +45,7 @@ export async function POST(req: NextRequest) {
       const probe = await blindCrawlerService.probeUrlLoginSurface(targetUrl);
       return NextResponse.json({ success: true, data: probe });
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Gagal memindai form login URL target';
+      const msg = sanitizeRuntimeErrorMessage(err) || 'Gagal memindai form login URL target';
       return NextResponse.json({ success: false, error: msg }, { status: 500 });
     }
   }
@@ -75,7 +76,7 @@ export async function POST(req: NextRequest) {
       });
       return NextResponse.json({ success: true, data: crawlResult });
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Gagal menjalankan robot otomatis';
+      const msg = sanitizeRuntimeErrorMessage(err) || 'Gagal menjalankan robot otomatis';
       return NextResponse.json({ success: false, error: msg }, { status: 500 });
     }
   }
@@ -123,7 +124,7 @@ export async function POST(req: NextRequest) {
       data: crawlResult,
     });
   } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : 'Blind URL crawling and back-generation failed';
+    const msg = sanitizeRuntimeErrorMessage(err) || 'Blind URL crawling and back-generation failed';
     return NextResponse.json(
       {
         success: false,

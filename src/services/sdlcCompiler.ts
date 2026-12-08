@@ -116,6 +116,7 @@ export interface CompiledSdlcState {
   discoveredFeatureModules?: FeatureModuleSurface[];
   testScenarios?: TestScenarioItem[];
   bugReports?: BugReportTicket[];
+  specificationGaps?: AuditDiscrepancyItem[];
   uatFlows?: UatFeatureFlow[];
   uatAcceptanceScenarios?: UatAcceptanceScenario[];
   extractedEntities: Array<{
@@ -1208,7 +1209,7 @@ export function synthesizeFullSdlcFromCrawl(
     businessRules: brdMatrixRows,
     gapAuditItems: auditResult.items,
   });
-  const { testScenarios, rtmRows: rawRtmRows, bugReports, uatFlows } = qaWorkbook;
+  const { testScenarios, rtmRows: rawRtmRows, bugReports, uatFlows, specificationGaps } = qaWorkbook;
   const resolvedSystemIr =
     crawlResult.systemIr || convertToSystemIr(crawlResult, { appName, targetUrl });
   const uatAcceptanceScenarios = hasSourceRequirements
@@ -1456,6 +1457,7 @@ ${tsdMarkdown}
     testScenarios,
     bugReports,
     uatFlows,
+    specificationGaps,
     uatAcceptanceScenarios,
     discoveryResult,
     databaseTables: discoveryResult.databaseTables,

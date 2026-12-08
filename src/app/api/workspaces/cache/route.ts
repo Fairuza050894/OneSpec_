@@ -6,6 +6,7 @@ import {
   validateWorkspaceCache,
   isWorkspaceEnvelope,
 } from '@/lib/workspaceCache';
+import { externalizeStateScreenshots } from '@/services/assetStoreService';
 
 const CACHE_FILE_PATH = path.resolve(process.cwd(), '.onespec-workspace-cache.json');
 
@@ -31,7 +32,12 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const envelope = isWorkspaceEnvelope(body) ? body : wrapWorkspaceEnvelope(body);
+    const payload = isWorkspaceEnvelope(body) ? body.data : body;
+    const projectSlug = (payload as any)?.appName || (payload as any)?.targetUrl || 'default-workspace';
+    const externalizedData = externalizeStateScreenshots(payload, projectSlug);
+    const envelope = isWorkspaceEnvelope(body)
+      ? { ...body, data: externalizedData }
+      : wrapWorkspaceEnvelope(externalizedData);
     fs.writeFileSync(CACHE_FILE_PATH, JSON.stringify(envelope, null, 2), 'utf8');
     return NextResponse.json({
       success: true,

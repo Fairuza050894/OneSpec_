@@ -29,7 +29,7 @@ export interface WidgetBehaviorCheckResult {
   routePath: string;
   verdict: 'PASSED' | 'FAILED' | 'NOT_RUN';
   assertionLevel: 'FUNCTIONAL';
-  provenance: 'EMPIRICAL_PLAYWRIGHT';
+  provenance: 'EMPIRICAL_PLAYWRIGHT' | 'NOT_RUN';
   durationMs: number;
   httpStatus: number | null;
   expectedOutcome: string;
@@ -135,7 +135,7 @@ function toFunctionalResult(
     executionPriorityTier: 'P1_CORE_REGRESSION',
     verdict: check.verdict,
     assertionLevel: 'FUNCTIONAL',
-    provenance: 'EMPIRICAL_PLAYWRIGHT',
+    provenance: check.verdict === 'NOT_RUN' ? 'NOT_RUN' : 'EMPIRICAL_PLAYWRIGHT',
     durationMs: check.durationMs,
     httpStatus: check.httpStatus,
     expectedHttpStatus: check.category === 'EMPTY_FORM_VALIDATION' ? 422 : 200,
@@ -232,7 +232,20 @@ export class WidgetBehaviorRunner {
     const nextId = (tag: string) =>
       `WIDGET-${tag}-${String(seq++).padStart(2, '0')}`;
 
-    await page.goto(options.fullUrl, { waitUntil: 'domcontentloaded', timeout: timeoutMs });
+    const routeResponse = await page.goto(options.fullUrl, { waitUntil: 'domcontentloaded', timeout: timeoutMs });
+    const routeStatus = routeResponse?.status() ?? null;
+    if (routeStatus === null || routeStatus >= 400) {
+      const actualOutcome = routeStatus === null ? 'Navigation produced no HTTP response.' : `Navigation returned HTTP ${routeStatus}.`;
+      for (const category of ['TABLE_SORT', 'TABLE_SEARCH_RESET', 'PAGINATION', 'EMPTY_FORM_VALIDATION'] as const) {
+        recordCheck({
+          checkId: nextId(category), category, title: `${category} not executed (${options.routePath})`,
+          routePath: options.routePath, verdict: 'NOT_RUN', assertionLevel: 'FUNCTIONAL', provenance: 'NOT_RUN',
+          durationMs: 0, httpStatus: routeStatus, expectedOutcome: 'Route must load before widget interaction checks.',
+          actualOutcome,
+        });
+      }
+      return { checks, functionalResults, bugs };
+    }
     await page.waitForTimeout(150);
 
     // -----------------------------------------------------------------------
@@ -267,7 +280,7 @@ export class WidgetBehaviorRunner {
         assertionLevel: 'FUNCTIONAL',
         provenance: 'EMPIRICAL_PLAYWRIGHT',
         durationMs: Math.max(1, Math.round(performance.now() - sortT0)),
-        httpStatus: 200,
+        httpStatus: routeStatus,
         expectedOutcome: 'Clicking column sort header re-orders visible table rows cleanly without JS errors.',
         actualOutcome:
           sortErrors.length > 0
@@ -341,7 +354,7 @@ export class WidgetBehaviorRunner {
         assertionLevel: 'FUNCTIONAL',
         provenance: 'EMPIRICAL_PLAYWRIGHT',
         durationMs: Math.max(1, Math.round(performance.now() - searchT0)),
-        httpStatus: 200,
+        httpStatus: routeStatus,
         expectedOutcome: `Filter narrows rows (0 < count <= ${initialCount}) and Reset restores exact count ${initialCount}.`,
         actualOutcome:
           searchErrors.length > 0
@@ -404,7 +417,7 @@ export class WidgetBehaviorRunner {
         assertionLevel: 'FUNCTIONAL',
         provenance: 'EMPIRICAL_PLAYWRIGHT',
         durationMs: Math.max(1, Math.round(performance.now() - pageT0)),
-        httpStatus: 200,
+        httpStatus: routeStatus,
         expectedOutcome: 'Clicking enabled Next Page updates table rows with zero console/page errors.',
         actualOutcome:
           pageErrors.length > 0 || consoleErrors.length > 0
@@ -439,7 +452,7 @@ export class WidgetBehaviorRunner {
           routePath: options.routePath,
           verdict: 'NOT_RUN',
           assertionLevel: 'FUNCTIONAL',
-          provenance: 'EMPIRICAL_PLAYWRIGHT',
+          provenance: 'NOT_RUN',
           durationMs: 0,
           httpStatus: null,
           expectedOutcome: 'Skipped form submit mutation against PRODUCTION_READ_ONLY target.',

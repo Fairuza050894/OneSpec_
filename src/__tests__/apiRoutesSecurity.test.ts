@@ -164,7 +164,7 @@ test('Security API Suite 3: runner execute route returns honest fallback metrics
   assert.equal(data.k6Metrics.throughputRps, Math.round(10 / 5));
 
   // V3-02: Unexecuted TCs (no pwCheck on unreachable target) MUST be NOT_RUN with durationMs === null & httpStatus === null
-  assert.ok(data.functionalResults.length > 0);
+  assert.equal(data.functionalResults.length, 0, 'No supplied test cases means no fabricated execution rows');
   for (const r of data.functionalResults) {
     assert.equal(r.verdict, 'NOT_RUN');
     assert.equal(r.assertionLevel, 'NONE');
@@ -172,6 +172,6 @@ test('Security API Suite 3: runner execute route returns honest fallback metrics
     assert.equal(r.httpStatus, null);
   }
   assert.equal(data.e2eSummary.executed, 0);
-  assert.equal(data.e2eSummary.notRun, data.functionalResults.length);
+  assert.equal(data.e2eSummary.notRun, 0);
   assert.equal(data.e2eSummary.releaseGateStatus, 'NOT_EXECUTED');
 });

@@ -25,7 +25,7 @@ export async function expandSidebarMenus(page: Page): Promise<void> {
 /**
  * Normalize & filter SPA route paths so dynamic wildcards, static assets, and auth exit paths are excluded
  */
-export function normalizeDiscoveredRoutePath(rawPath: string, currentOrigin: string): string | null {
+export function normalizeDiscoveredRoutePath(rawPath: string, currentOrigin?: string): string | null {
   if (!rawPath || typeof rawPath !== 'string') return null;
   let clean = rawPath.trim();
   if (!clean || clean === '#' || clean.startsWith('javascript:') || clean.startsWith('mailto:')) return null;
@@ -33,13 +33,13 @@ export function normalizeDiscoveredRoutePath(rawPath: string, currentOrigin: str
   if (clean.startsWith('http://') || clean.startsWith('https://')) {
     try {
       const parsed = new URL(clean);
-      if (parsed.origin !== currentOrigin) return null;
+      if (currentOrigin && parsed.origin !== currentOrigin) return null;
       clean = parsed.pathname;
     } catch {
       return null;
     }
   } else if (!clean.startsWith('/')) {
-    return null;
+    clean = `/${clean}`;
   }
   clean = clean.split('?')[0].split('#')[0];
   if (clean.length > 1 && clean.endsWith('/')) clean = clean.slice(0, -1);
@@ -435,4 +435,102 @@ export async function harvestCommandPaletteRoutes(
     }
   } catch {}
   return Array.from(harvested.entries()).map(([p, title]) => ({ path: p, title }));
+}
+
+/**
+ * Parameterizes route paths to prevent explosive duplication of detail pages.
+ * Converts numeric IDs (/12345), UUIDs, and Mongo ObjectIds (24 hex) into :id.
+ * Correctly preserves SPA hash routes (e.g. #/orders/123 -> #/orders/:id).
+ * Preserves semantic non-ID words (e.g. /orders/create, /users/new, /admin/settings).
+ */
+export function parameterizeRoutePath(rawPath: string): string {
+  if (!rawPath || typeof rawPath !== 'string') return '/';
+  let str = rawPath.trim();
+  if (!str) return '/';
+
+  // Extract hash part if present
+  let prefix = '';
+  let pathPart = str;
+
+  // Strip query string from pathPart
+  const queryIndex = pathPart.indexOf('?');
+  if (queryIndex !== -1) {
+    pathPart = pathPart.slice(0, queryIndex);
+  }
+
+  // Handle SPA Hash routes e.g. /#/orders/123 or #/orders/123 or /app/#/orders/123
+  const hashIdx = pathPart.indexOf('#');
+  if (hashIdx !== -1) {
+    prefix = pathPart.slice(0, hashIdx + 1); // e.g. '#' or '/#' or '/app/#'
+    pathPart = pathPart.slice(hashIdx + 1);
+    if (!pathPart.startsWith('/')) {
+      prefix += '/';
+      pathPart = '/' + pathPart;
+    }
+  }
+
+  // Normalize leading slash for parameterization
+  const hadLeadingSlash = pathPart.startsWith('/');
+  const segments = pathPart.split('/').filter(Boolean);
+
+  const parameterizedSegments = segments.map((seg) => {
+    // If already parameterized like :id, :code, keep it
+    if (seg.startsWith(':')) return seg;
+
+    // 1. Pure numeric segment of any length e.g. 12345, 1, 999
+    if (/^\d+$/.test(seg)) {
+      return ':id';
+    }
+
+    // 2. Standard UUID format (8-4-4-4-12 hex)
+    if (/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(seg)) {
+      return ':id';
+    }
+
+    // 3. Mongo ObjectId (24 hex characters)
+    if (/^[0-9a-fA-F]{24}$/.test(seg)) {
+      return ':id';
+    }
+
+    // 4. NanoID / CUID / Alphanumeric hash IDs (>= 16 characters containing both numbers and letters)
+    if (seg.length >= 16 && /^[a-zA-Z0-9_-]+$/.test(seg) && /[0-9]/.test(seg) && /[a-zA-Z]/.test(seg)) {
+      return ':id';
+    }
+
+    // 5. Business prefixed alphanumeric IDs e.g. ORD-001, INV-2024, USR-1234
+    if (/^[a-zA-Z]{2,8}-\d+$/i.test(seg)) {
+      return ':id';
+    }
+
+    // 6. OpenAPI / Laravel / FastAPI path params e.g. {id}, {order_id}
+    if (/^\{[a-zA-Z0-9_]+\}$/.test(seg)) {
+      return ':id';
+    }
+
+    // 6. Next.js App / Pages router dynamic segments e.g. [id], [...slug]
+    if (/^\[\.{0,3}[a-zA-Z0-9_]+\]$/.test(seg)) {
+      return ':id';
+    }
+
+    return seg;
+  });
+
+  let joined = parameterizedSegments.join('/');
+  if (hadLeadingSlash || !prefix) {
+    joined = '/' + joined;
+  }
+
+  if (prefix) {
+    if (prefix.endsWith('/') && joined.startsWith('/')) {
+      return prefix + joined.slice(1);
+    }
+    return prefix + joined;
+  }
+
+  // Trailing slash cleanup: keep single '/' as '/', otherwise no trailing slash
+  if (joined.length > 1 && joined.endsWith('/')) {
+    joined = joined.slice(0, -1);
+  }
+
+  return joined;
 }

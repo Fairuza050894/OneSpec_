@@ -169,6 +169,11 @@ describe('P1-02: Functional UI Widget Behavior Verifier (widgetBehaviorRunner)',
 
   it('1. Passes all 4 functional widget checks on healthy page and fails all 4 on broken page', async () => {
     server = http.createServer((req, res) => {
+      if (req.url === '/missing') {
+        res.writeHead(404, { 'Content-Type': 'text/plain' });
+        res.end('Not found');
+        return;
+      }
       if (req.url === '/api/broken-submit' && req.method === 'POST') {
         res.writeHead(500, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ error: 'Internal Server Error' }));
@@ -222,6 +227,15 @@ describe('P1-02: Functional UI Widget Behavior Verifier (widgetBehaviorRunner)',
     } finally {
       await browser.close().catch(() => {});
     }
+  });
+
+  it('records route-load failure as NOT_RUN rather than fabricated widget failures', async () => {
+    assert.ok(server && baseUrl);
+    const report = await widgetBehaviorRunner.runWidgetBehaviorSuite({ targetUrl: baseUrl, routes: ['/missing'] });
+    assert.equal(report.checks.length, 4);
+    assert.ok(report.checks.every((check) => check.verdict === 'NOT_RUN'));
+    assert.ok(report.checks.every((check) => check.httpStatus === 404 && check.provenance === 'NOT_RUN'));
+    assert.equal(report.newlyDiscoveredBugs.length, 0);
   });
 
   it('2. Executes widget checks inside POST /api/runner/execute and emits FUNCTIONAL + EMPIRICAL_PLAYWRIGHT entries', async () => {

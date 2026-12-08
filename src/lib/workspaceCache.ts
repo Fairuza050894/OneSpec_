@@ -134,13 +134,20 @@ export function validateWorkspaceCache<T = unknown>(
  */
 export function wrapWorkspaceEnvelope<T>(
   data: T,
-  options?: { schemaVersion?: number; engineBuildId?: string; compiledAt?: string }
+  options?: { schemaVersion?: number; engineBuildId?: string; compiledAt?: string; projectSlug?: string }
 ): WorkspaceEnvelope<T> {
+  let processedData = data;
+  if (typeof window === 'undefined' && options?.projectSlug) {
+    try {
+      const { externalizeStateScreenshots } = require('@/services/assetStoreService');
+      processedData = externalizeStateScreenshots(data, options.projectSlug);
+    } catch {}
+  }
   return {
     schemaVersion: options?.schemaVersion ?? CURRENT_SCHEMA_VERSION,
     engineBuildId: options?.engineBuildId ?? CURRENT_ENGINE_BUILD_ID,
     compiledAt: options?.compiledAt ?? new Date().toISOString(),
-    data,
+    data: processedData,
   };
 }
 

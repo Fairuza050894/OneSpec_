@@ -16,6 +16,7 @@
     "test:types": "tsc --noEmit",
     "lint": "tsc --noEmit",
     "test": "pnpm run test:unit",
+    "test:batch23": "tsx --test src/__tests__/batch23Adapters.test.ts",
     "test:workbook-sections": "tsx scripts/check-workbook-sections.ts",
     "test:vault-diff": "tsx scripts/check-vault-snapshot-diff.ts",
     "test:docx-delta": "tsx scripts/check-docx-delta.ts",

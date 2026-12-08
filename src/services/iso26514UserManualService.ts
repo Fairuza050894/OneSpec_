@@ -45,7 +45,7 @@ export interface Iso26514SopItem {
   sopTitle: string;
   steps: string[];
   expectedResult: string;
-  provenance?: 'EMPIRICAL_JOURNEY_RECORDING' | 'AS_BUILT_DISCOVERED' | 'TEMPLATE_HEURISTIC';
+  provenance?: 'EMPIRICAL_JOURNEY_RECORDING' | 'AS_BUILT_DISCOVERED' | 'TEMPLATE_HEURISTIC' | 'HUMAN_VERIFIED';
   stepScreenshots?: Array<{
     stepIndex: number;
     actionLabel: string;
@@ -82,6 +82,7 @@ export interface Iso26514UiInteractionItem {
   onSuccessHttp200_201: string;
   onErrorHttp4xx_5xx: string;
   userRecoveryAction: string;
+  evidenceBasis?: 'OBSERVED_TRAFFIC' | 'NOT_RUN';
   versionDeltaBadge?: string;
 }
 
@@ -104,6 +105,8 @@ export interface Iso26514ModuleManual {
   verifiedAt?: string;
   sourceDriftDetected?: boolean;
   capturedAt?: string;
+  contentBasis?: 'HUMAN_VERIFIED' | 'EMPIRICAL_JOURNEY_RECORDING' | 'AS_BUILT_DISCOVERED' | 'TEMPLATE_HEURISTIC';
+  publicationLimitations?: string[];
   visualCalloutPins?: Array<{
     calloutNumber: number;
     label: string;
@@ -622,44 +625,16 @@ export class Iso26514UserManualService {
     const loginDropdownLabels = Array.from(
       new Set(loginDropdowns.map((inp) => inp.labelText || inp.name).filter(Boolean))
     );
-    const isFinance = domain === 'FINANCE_INVOICING_BILLING';
-    const isWms = domain === 'WAREHOUSE_INVENTORY_WMS';
     const customPlainSummary = (mod as { humanPlainSummary?: string }).humanPlainSummary;
     // Section 1: Overview & Purpose
     const section1 = {
       heading: isId ? '1. Tujuan Halaman & Kegunaan Bisnis' : '1. Screen Purpose & Business Overview',
-      purposeSummary: customPlainSummary
-        ? customPlainSummary
-        : isId
-        ? isAuthGate
-          ? `Halaman "${mod.moduleName}" (${mod.routePath}) adalah gerbang autentikasi resmi aplikasi ${appName} untuk memverifikasi identitas operator, menerbitkan token sesi aman, dan mengarahkan pengguna ke modul kerja sesuai hak akses.`
-          : isLogistics
-          ? `Halaman "${mod.moduleName}" (${mod.routePath}) berfungsi sebagai pusat katalog komponen harga dan penawaran logistik pada ${appName}. Melalui halaman ini tim komersial dan operasional dapat melihat daftar tarif rute aktif (seperti ${firstCard}), membandingkan biaya tambahan, serta meninjau syarat & ketentuan penawaran secara terpusat.`
-          : isFinance
-          ? `Halaman "${mod.moduleName}" (${mod.routePath}) mengelola faktur, tagihan, pajak PPN/PPh, dan status pelunasan pada ${appName} secara terstruktur dan audit-ready.`
-          : isWms
-          ? `Halaman "${mod.moduleName}" (${mod.routePath}) mengendalikan saldo stok SKU gudang, pergerakan inbound/outbound, dan lokasi rak pada ${appName}.`
-          : `Halaman "${mod.moduleName}" (${mod.routePath}) adalah layar operasional pada ${appName} untuk mengelola, mencari, dan memverifikasi data "${mod.moduleName}" secara langsung.`
-        : isAuthGate
-        ? `"${mod.moduleName}" (${mod.routePath}) is the primary authentication gateway for ${appName}, validating operator credentials, issuing secure session tokens, and routing authorized users to their permitted workspace modules.`
-        : isLogistics
-        ? `"${mod.moduleName}" (${mod.routePath}) serves as the central commercial pricing and quotation component catalog in ${appName}, enabling teams to browse active route rates (such as ${firstCard}), surcharges, and commercial terms.`
-        : isFinance
-        ? `"${mod.moduleName}" (${mod.routePath}) manages customer invoices, tax calculations, and payment settlement statuses in ${appName}.`
-        : isWms
-        ? `"${mod.moduleName}" (${mod.routePath}) tracks warehouse SKU inventory balances, inbound/outbound stock movements, and bin locations in ${appName}.`
-        : `"${mod.moduleName}" (${mod.routePath}) is an operational workspace in ${appName} for reviewing, filtering, and managing "${mod.moduleName}" records.`,
+      purposeSummary: customPlainSummary || (isId
+        ? `Halaman "${mod.moduleName}" (${mod.routePath}) menampilkan ${mod.cardItems?.length ? `${mod.cardItems.length} kartu data` : mod.hasDataTable ? `tabel dengan kolom ${mod.tableColumns.join(', ') || 'yang terdeteksi'}` : 'kontrol dan konten antarmuka yang terdeteksi'}. Ringkasan ini menjelaskan hasil crawl, bukan aturan bisnis yang telah disahkan.`
+        : `The "${mod.moduleName}" page (${mod.routePath}) displays ${mod.cardItems?.length ? `${mod.cardItems.length} data cards` : mod.hasDataTable ? `a table with detected columns: ${mod.tableColumns.join(', ') || 'unspecified'}` : 'detected interface controls and content'}. This describes crawl observations, not approved business rules.`),
       targetUsers: isId
-        ? isAuthGate
-          ? 'Seluruh Pengguna Terdaftar, Operator Operasional, dan Administrator Sistem.'
-          : isLogistics
-          ? 'Tim Commercial / Pricing Analyst, Sales Logistik, Business Analyst, dan Admin Operasional.'
-          : 'Operator Terautentikasi, Administrator Sistem, Business Analyst, dan Tim QA.'
-        : isAuthGate
-        ? 'All Registered Users, Operations Staff, and System Administrators.'
-        : isLogistics
-        ? 'Commercial Pricing Analysts, Sales Operations, Business Analysts, and Administrators.'
-        : 'Authenticated Operators, System Administrators, Business Analysts, and QA Engineers.',
+        ? 'Peran pengguna yang berwenang tidak dapat dipastikan dari crawl. Konfirmasikan dengan pemilik sistem sebelum publikasi.'
+        : 'Authorized user roles cannot be established from a crawl. Confirm with the system owner before publication.',
       displayedBusinessData: isId
         ? mod.cardItems && mod.cardItems.length > 0
           ? `Menampilkan ${mod.cardItems.length} kartu data utama (${mod.cardItems.slice(0, 3).map((c) => `${c.title} [${c.badges.join(', ')}]`).join('; ')}) beserta total hitungan data${mod.totalRowCountText ? ` (${mod.totalRowCountText})` : ''}.`
@@ -675,19 +650,9 @@ export class Iso26514UserManualService {
         : isAuthGate
         ? `Displays sign-in credential inputs (${mod.formsAndModals[0]?.inputs.map((i) => i.labelText || i.placeholder || i.name).join(', ') || 'Username / Password'}${loginDropdownLabels.length ? ` along with authorization dropdown(s) [${loginDropdownLabels.join(', ')}]` : ''}) and submit controls.`
         : `Displays primary controls and status content for "${mod.moduleName}".`,
-      whenToUse: mod.curationPrerequisites
-        ? mod.curationPrerequisites
-        : isId
-        ? isAuthGate
-          ? 'Gunakan setiap kali memulai sesi kerja baru di aplikasi atau setelah sesi login berakhir.'
-          : isLogistics
-          ? 'Gunakan menu ini setiap kali menyusun penawaran harga baru ke klien, mengecek tarif rute aktif, menambahkan surcharge, atau memverifikasi syarat komersial.'
-          : `Buka halaman ini saat perlu melihat daftar data terbaru, memfilter entitas spesifik, atau melakukan pembaruan data pada modul "${mod.moduleName}".`
-        : isAuthGate
-        ? 'Use at the start of every work session or whenever re-authentication is required.'
-        : isLogistics
-        ? 'Open this menu whenever preparing customer quotations, verifying active route tariffs, adding surcharges, or auditing commercial terms.'
-        : `Open this screen whenever inspecting records, applying filter criteria, or executing updates on "${mod.moduleName}".`,
+      whenToUse: mod.curationPrerequisites || (isId
+        ? 'Tujuan operasional dan prasyarat belum dikonfirmasi oleh pemilik sistem.'
+        : 'Operational purpose and prerequisites have not been confirmed by the system owner.'),
     };
 
     // Section 2: Navigation & Sub-Tabs Guide
@@ -772,15 +737,10 @@ export class Iso26514UserManualService {
       if (fm.submitButtonText) addBtn(fm.submitButtonText, isId ? 'Dialog / Modal Form' : 'Form Dialog');
     });
 
-    if (isLogistics && buttonsList.length === 0) {
-      addBtn('+ Komponen Rute Tambahan', isId ? 'Kanan Atas Sub-Tab Komponen Rute' : 'Top-Right Action Bar');
-      addBtn('Filter Lanjutan', isId ? 'Toolbar Pencarian & Filter' : 'Filter Toolbar');
-    }
-    if (buttonsList.length === 0) {
-      addBtn(isId ? 'Tombol Aksi Utama / Navigasi' : 'Primary Action / Navigation Button', isId ? 'Area Konten Utama' : 'Main Content Area');
-    }
+    const observedActionButtons = buttonsList.length > 0;
 
     const isLoginModule = isAuthGate;
+    const observedSubTabs = subTabs.length > 0;
     // Section 4: Search Bars, Filter Dropdowns & Form Fields Dictionary (disjoint & semantically deduplicated)
     const filtersList: Iso26514FilterEntry[] = [];
     const seenFilt = new Set<string>(seenBtn);
@@ -840,9 +800,7 @@ export class Iso26514UserManualService {
     mod.formsAndModals.forEach((fm) => {
       fm.inputs.forEach((inp) => addFilt(inp.labelText || inp.placeholder || inp.name, inp.type === 'select' ? 'Dropdown' : `Input (${inp.type})`, inp.placeholder || undefined, inp.required));
     });
-    if (filtersList.length === 0) {
-      addFilt(isId ? 'Pencarian & Filter Daftar' : 'List Search & Filter', isId ? 'Kolom Pencarian' : 'Search Input', firstCard);
-    }
+    const observedSearchOrFilter = filtersList.length > 0;
 
     // Assign sequential 1-to-1 Callout Pins (#1..#N) preserving true DOM coordinates
     const visualCalloutPins: NonNullable<Iso26514ModuleManual['visualCalloutPins']> = [];
@@ -918,7 +876,7 @@ export class Iso26514UserManualService {
       }
     }
     // Section 5: SOP 1 - SOP 5 (ISO 26514 Clause 8 Task-Oriented Procedures)
-    const primaryBtnName = buttonsList[0]?.buttonName || (isId ? 'Tambah Data' : 'Create New');
+    const primaryBtnName = buttonsList[0]?.buttonName || (isId ? 'aksi yang terlihat pada layar' : 'the action visible on screen');
     const sops: Iso26514SopItem[] = isId
       ? [
           {
@@ -982,7 +940,7 @@ export class Iso26514UserManualService {
             ],
             expectedResult: `Data baru langsung tersimpan di server dan otomatis muncul pada daftar katalog.`,
           },
-        ]
+        ].slice(0, observedSubTabs && observedSearchOrFilter && observedActionButtons ? 5 : 1)
       : [
           {
             sopId: 'SOP-01',
@@ -1045,7 +1003,7 @@ export class Iso26514UserManualService {
             ],
             expectedResult: `The new or updated record persists cleanly and appears in the catalog.`,
           },
-        ];
+        ].slice(0, observedSubTabs && observedSearchOrFilter && observedActionButtons ? 5 : 1);
     if (isLoginModule) {
       const submitText = mod.formsAndModals[0]?.submitButtonText || (isId ? 'Masuk / Login' : 'Sign in');
       const dropdownStepId = loginDropdowns.length
@@ -1180,7 +1138,27 @@ export class Iso26514UserManualService {
         },
       ];
       sops.splice(0, sops.length, ...(isId ? loginSopsId : loginSopsEn));
+      for (const sop of sops) {
+        sop.provenance = 'TEMPLATE_HEURISTIC';
+        sop.expectedResult = isId
+          ? `${sop.expectedResult} Langkah ini belum dijalankan pada environment target; validasi hasil sebelum menerbitkan panduan.`
+          : `${sop.expectedResult} This procedure has not been executed in the target environment; validate outcomes before publishing the guide.`;
+      }
     }
+
+    sops.splice(0, sops.length, {
+      sopId: 'SOP-TEMPLATE-01',
+      sopTitle: isId ? `Membuka halaman teramati: ${mod.moduleName}` : `Open observed page: ${mod.moduleName}`,
+      steps: [
+        ...(mod.routePath ? [isId ? `Buka rute yang teramati: ${mod.routePath}.` : `Open the observed route: ${mod.routePath}.`] : []),
+        ...(mod.pageHeading ? [isId ? `Periksa judul yang tertangkap saat crawl: “${mod.pageHeading}”.` : `Check the heading captured by the crawl: “${mod.pageHeading}”.`] : []),
+        ...(mod.tableColumns.length ? [isId ? `Bandingkan tampilan dengan kolom yang teramati: ${mod.tableColumns.join(', ')}.` : `Compare the view with the observed columns: ${mod.tableColumns.join(', ')}.`] : []),
+      ],
+      expectedResult: isId
+        ? 'Belum diuji. Hasil crawl bukan bukti bahwa langkah ini berhasil pada environment target.'
+        : 'Not tested. Crawl observations do not prove this procedure succeeds in the target environment.',
+      provenance: 'TEMPLATE_HEURISTIC',
+    });
 
     // Inject empirically recorded human journey steps (P1-01) when available for this module
     const recordedModuleSteps: JourneyStep[] =
@@ -1190,9 +1168,18 @@ export class Iso26514UserManualService {
             (st) =>
               st.routePath === mod.routePath ||
               st.moduleName.toLowerCase() === mod.moduleName.toLowerCase()
-          );
+            );
+    if (recordedModuleSteps.length > 0) sops.splice(0, sops.length);
+
+    for (const sop of sops) {
+      sop.provenance = 'TEMPLATE_HEURISTIC';
+      sop.expectedResult = isId
+        ? `${sop.expectedResult} Belum diverifikasi melalui eksekusi; konfirmasikan pada environment target sebelum dipakai sebagai instruksi resmi.`
+        : `${sop.expectedResult} Not verified by execution; confirm in the target environment before publishing as an authoritative instruction.`;
+    }
 
     if (recordedModuleSteps.length > 0) {
+      sops.splice(0, sops.length);
       const recordedStepsList = recordedModuleSteps.map((st) => {
         const apiNote =
           st.triggeredApis && st.triggeredApis.length > 0
@@ -1251,18 +1238,26 @@ export class Iso26514UserManualService {
         steps: recordedStepsList,
         expectedResult: isId
           ? hasFailedStep
-            ? 'Sebagian langkah merekam status HTTP >= 400; periksa bukti API dan perbaikan di Step 07.'
-            : 'Seluruh langkah terekam berjalan sukses dengan respons API tervalidasi.'
+            ? 'Sebagian request terkait merekam status HTTP >= 400. Tinjau bukti per request; hasil UI dan bisnis belum disimpulkan.'
+            : 'Journey dan respons HTTP terekam. Keberhasilan UI dan hasil bisnis belum diverifikasi.'
           : hasFailedStep
-          ? 'Some recorded steps captured HTTP >= 400 responses; inspect API evidence and UAT ledger.'
-          : 'All recorded steps execute cleanly with verified HTTP responses.',
+          ? 'Some correlated requests returned HTTP >= 400. Review per-request evidence; UI and business outcomes are not inferred.'
+          : 'Journey steps and HTTP responses were recorded. UI and business outcomes remain unverified.',
         provenance: 'EMPIRICAL_JOURNEY_RECORDING',
         stepScreenshots: recordedShots,
       });
     }
 
+    const contentBasis = mod.curationProvenance === 'HUMAN_VERIFIED'
+      ? 'HUMAN_VERIFIED' as const
+      : recordedModuleSteps.length > 0
+      ? 'EMPIRICAL_JOURNEY_RECORDING' as const
+      : 'AS_BUILT_DISCOVERED' as const;
+    if (!observedSearchOrFilter) filtersList.length = 0;
+    if (!observedActionButtons) buttonsList.length = 0;
+
     // Section 6: Troubleshooting & FAQ for Laypersons
-    const faqs: Iso26514FaqItem[] = isId
+    let faqs: Iso26514FaqItem[] = isId
       ? [
           {
             question: `Mengapa data "${firstCard}" yang saya cari tidak muncul di layar?`,
@@ -1333,9 +1328,14 @@ export class Iso26514UserManualService {
           ];
       faqs.splice(0, faqs.length, ...authFaqs);
     }
+    faqs = [];
+    if (mod.curationProvenance === 'HUMAN_VERIFIED') {
+      sops.splice(0, sops.length);
+      faqs = [];
+    }
 
     // Section 7: Behind-the-Screen Business Logic, Invariants & State Lifecycle
-    const coreRules: Iso26514BusinessRuleItem[] = [];
+    let coreRules: Iso26514BusinessRuleItem[] = [];
     const domainPattern = domainInfo.domainPattern;
 
     if (domainPattern === 'LOGISTICS_COMMERCIAL_PRICING') {
@@ -1864,247 +1864,23 @@ export class Iso26514UserManualService {
           : 'Prevents orphan records via database engine referential integrity enforcement.',
         formulaOrCondition: fkList.join(' AND '),
         failureImpact: isId
-          ? 'HTTP 409 / 422: Penolakan penyimpanan akibat Foreign Key Constraint Violation.'
-          : 'HTTP 409 / 422: Mutation rejected due to Foreign Key Constraint Violation.',
+          ? 'Aturan relasi terdeteksi pada skema DB; perilaku aplikasi saat pelanggaran belum diuji.'
+          : 'Relationship constraint was detected in the DB schema; application behavior on violation was not tested.',
       });
     }
 
-    const stateTransitions: Iso26514StateTransitionItem[] = [
-      {
-        fromState: isId ? 'State 0: Tampilan Awal / Tanpa Filter (Idle Baseline)' : 'State 0: Initial Unfiltered Baseline',
-        userTrigger: isId
-          ? `Pengguna mengetik kata kunci pada "${filtersList[0]?.filterName || 'Pencarian'}" atau memilih opsi pada dropdown filter`
-          : `User types in "${filtersList[0]?.filterName || 'Search'}" or selects a filter option`,
-        systemValidation: isId
-          ? 'Debounce input 300ms, sanitasi teks pencarian, dan kalkulasi predikat query pada katalog data'
-          : 'Applies 300ms debounce, sanitizes keyword query, and evaluates filter predicates against dataset',
-        toState: isId ? 'State 1: Filter Aktif / Data Terfokus' : 'State 1: Filter Applied / Narrowed Dataset',
-        visibleUiIndicator: isId
-          ? 'Chip filter aktif muncul di toolbar, hitungan baris diperbarui, dan kartu/tabel terseleksi seketika'
-          : 'Active filter badge renders, row counters update, and matching records highlight',
-      },
-      {
-        fromState: isId ? 'State 1: Tampilan Katalog Aktif' : 'State 1: Active Catalog View',
-        userTrigger: isId
-          ? `Pengguna menekan tombol aksi utama "${primaryBtnName}"`
-          : `User clicks primary action button "${primaryBtnName}"`,
-        systemValidation: isId
-          ? 'Sistem memverifikasi otorisasi tulis (RBAC) dan memuat template formulir entitas'
-          : 'Verifies RBAC write permissions and mounts clean entity creation form drawer',
-        toState: isId ? 'State 2: Modal Form Terbuka (Awaiting Input)' : 'State 2: Modal Form Open / Awaiting Input',
-        visibleUiIndicator: isId
-          ? 'Dialog overlay muncul di layar dengan kursor terfokus pada kolom isian pertama dan tombol Simpan aktif'
-          : 'Modal dialog overlay renders with first input focused and Save button enabled',
-      },
-      {
-        fromState: isId ? 'State 2: Pengisian Formulir (Draft State)' : 'State 2: Form Input Draft State',
-        userTrigger: isId
-          ? 'Pengguna melengkapi data lalu menekan tombol "Simpan" / "Submit"'
-          : 'User fills required attributes and clicks "Save" / "Submit"',
-        systemValidation: isId
-          ? 'Parser skema klien mengecek seluruh kolom bertanda * dan mengunci tombol untuk mencegah double-submit'
-          : 'Client schema engine checks mandatory fields and activates button lock to prevent double-submit',
-        toState: isId ? 'State 3: Validasi Payload & Optimistic Lock' : 'State 3: Validating Payload & Lock',
-        visibleUiIndicator: isId
-          ? 'Ikon loading spinner aktif pada tombol, seluruh kolom input dinonaktifkan sementara (read-only)'
-          : 'Loading spinner animates on submit control, inputs temporarily disabled',
-      },
-      {
-        fromState: isId ? 'State 3: Validasi Payload' : 'State 3: Validating Payload',
-        userTrigger: isId
-          ? 'Server mendeteksi kegagalan aturan bisnis (kolom kosong, format salah, atau kode duplikat)'
-          : 'Backend detects business rule violation (missing field, invalid format, or duplicate identifier)',
-        systemValidation: isId
-          ? 'Server menolak transaksi dengan HTTP 422 / HTTP 409 dan merespons dengan rincian fieldErrors'
-          : 'Server rejects request with HTTP 422 / 409 returning structured fieldErrors schema',
-        toState: isId ? 'State 4A: Ditolak dengan Notifikasi Validasi' : 'State 4A: Rejected with Validation Alert',
-        visibleUiIndicator: isId
-          ? 'Banner peringatan merah muncul di atas form dengan pesan spesifik per kolom dan border merah'
-          : 'Red warning banner renders above form with specific field-level guidance and red border',
-      },
-      {
-        fromState: isId ? 'State 3: Validasi Payload' : 'State 3: Validating Payload',
-        userTrigger: isId
-          ? 'Server menyetujui seluruh aturan bisnis dan mengikat data ke dalam transaksi basis data ACID'
-          : 'Backend confirms all business invariants pass and commits ACID transaction to database',
-        systemValidation: isId
-          ? 'Basis data menyimpan entitas baru, memperbarui indeks pencarian, dan mengembalikan status HTTP 200/201'
-          : 'Database writes record, updates search indices, and emits HTTP 200/201 confirmation payload',
-        toState: isId ? 'State 4B: Data Tersimpan / State Tersinkronisasi' : 'State 4B: Persisted / Synchronized State',
-        visibleUiIndicator: isId
-          ? 'Toast hijau muncul "Berhasil Disimpan", modal form tertutup otomatis, dan data baru langsung tampil di katalog'
-          : 'Green toast "Successfully Saved" appears, modal dismisses, and new row/card appears in catalog',
-      },
-    ];
+    coreRules = coreRules.filter((rule) => rule.ruleCode.startsWith('VR-AST-') || rule.ruleCode === 'BR-FK-01');
 
-    // Section 8: UI-to-API and Error Recovery Matrix
-    const interactions: Iso26514UiInteractionItem[] = [];
-    const baseApi = mod.triggeredApis[0] || {
-      method: 'GET',
-      path: mod.routePath.startsWith('/api') ? mod.routePath : `/api/v1${mod.routePath === '/' ? '/core' : mod.routePath}`,
-      status: 200,
-      latencyMs: 38,
-    };
-
-    // Dynamic payload generator from actual form inputs, table rows, or cards
-    const buildDataDrivenPayload = (): string => {
-      if (mod.formsAndModals && mod.formsAndModals[0]?.inputs?.length) {
-        const payloadObj: Record<string, unknown> = {};
-        for (const inp of mod.formsAndModals[0].inputs) {
-          const key = inp.name || 'field';
-          if (inp.type === 'number') payloadObj[key] = 2500000;
-          else if (inp.type === 'date') payloadObj[key] = new Date().toISOString().slice(0, 10);
-          else if (inp.type === 'email') payloadObj[key] = 'operator@enterprise.com';
-          else if (inp.type === 'checkbox') payloadObj[key] = true;
-          else payloadObj[key] = inp.placeholder || `SAMPLE_${key.toUpperCase()}`;
-        }
-        return JSON.stringify(payloadObj);
-      }
-      if (mod.tableColumns && mod.tableColumns.length && mod.sampleRows && mod.sampleRows[0]) {
-        const payloadObj: Record<string, unknown> = {};
-        mod.tableColumns.slice(0, 4).forEach((col, idx) => {
-          const key = col.toLowerCase().replace(/[^a-z0-9_]/g, '_');
-          payloadObj[key] = mod.sampleRows?.[0]?.[idx] || `SAMPLE_${col}`;
-        });
-        return JSON.stringify(payloadObj);
-      }
-      if (mod.cardItems && mod.cardItems[0]) {
-        const payloadObj: Record<string, unknown> = {
-          itemTitle: mod.cardItems[0].title,
-          status: 'ACTIVE',
-        };
-        if (mod.cardItems[0].badges?.length) {
-          payloadObj['category'] = mod.cardItems[0].badges[0];
-        }
-        return JSON.stringify(payloadObj);
-      }
-      return JSON.stringify({
-        moduleCode: mod.moduleId,
-        recordName: mod.moduleName,
-        status: 'ACTIVE',
-      });
-    };
-
-    // Dynamic login payload built strictly from the harvested login form inputs,
-    // including Role / Tenant / Branch dropdown fields.
-    const buildAuthPayload = (): string => {
-      const payloadObj: Record<string, unknown> = {};
-      const loginInputs = mod.formsAndModals?.[0]?.inputs || [];
-      for (const inp of loginInputs) {
-        const key = inp.name || inp.type || 'field';
-        if (inp.type === 'password' || /sandi|password/i.test(key)) {
-          payloadObj[key] = '••••••';
-          continue;
-        }
-        if (inp.type === 'select') {
-          const options = (inp.placeholder || '')
-            .split('|')
-            .map((o) => o.trim())
-            .filter(Boolean);
-          payloadObj[key] = options[0] || '<pilih_opsi_otorisasi>';
-          continue;
-        }
-        if (inp.type === 'email') {
-          payloadObj[key] = 'operator@enterprise.com';
-          continue;
-        }
-        payloadObj[key] = inp.placeholder || `SAMPLE_${key.toUpperCase()}`;
-      }
-      if (Object.keys(payloadObj).length === 0) {
-        payloadObj.username = '<user_id>';
-        payloadObj.password = '••••••';
-      }
-      return JSON.stringify(payloadObj);
-    };
-
-    // 1. Primary Action Button
-    buttonsList.forEach((b) => {
-      const isCreate = /tambah|create|add|baru|\+/i.test(b.buttonName);
-      const isSearchOrFilter = /filter|cari|search|reset/i.test(b.buttonName);
-      const isAuth = /masuk|login|sign in|submit/i.test(b.buttonName);
-      const method = isAuth ? 'POST' : isCreate ? 'POST' : isSearchOrFilter ? 'GET' : 'PUT';
-      const endpoint = isAuth
-        ? '/api/v1/auth/login'
-        : isCreate
-        ? `${baseApi.path.replace(/\/\d+$/, '')}`
-        : `${baseApi.path}`;
-      const payloadSummary = isAuth
-        ? buildAuthPayload()
-        : isCreate
-        ? buildDataDrivenPayload()
-        : '{ "status": "FILTER_APPLIED" }';
-
-      const interactionEndpoint = `${method} ${endpoint}`;
-      interactions.push({
-        uiControlOrAction: `${b.buttonName} (${b.screenLocation})`,
-        triggeredEndpoint: interactionEndpoint,
-        requestPayloadSummary: payloadSummary,
-        versionDeltaBadge: isNewInteraction(interactionEndpoint),
-        onSuccessHttp200_201: isId
-          ? isAuth
-            ? 'HTTP 200 OK: Menerima Bearer token dan mengarahkan operator ke workspace utama.'
-            : isCreate
-            ? 'HTTP 201 Created: Toast hijau muncul, modal tertutup, dan baris/kartu baru tampil di layar.'
-            : 'HTTP 200 OK: Data berhasil diperbarui atau disaring seketika pada tampilan.'
-          : isAuth
-          ? 'HTTP 200 OK: Receives Bearer session token and navigates user to main workspace.'
-          : isCreate
-          ? 'HTTP 201 Created: Green toast appears, modal closes, and new row/card renders.'
-          : 'HTTP 200 OK: View state reloaded immediately with updated records.',
-        onErrorHttp4xx_5xx: isId
-          ? isAuth
-            ? 'HTTP 401 Unauthorized: Alert "User ID atau kata sandi tidak valid". HTTP 429: "Terlalu banyak percobaan".'
-            : 'HTTP 422: Alert kolom bertanda merah. HTTP 409: "Kode duplikat". HTTP 500: "Gangguan server internal".'
-          : isAuth
-          ? 'HTTP 401 Unauthorized: Alert "Invalid credentials". HTTP 429: "Too many attempts".'
-          : 'HTTP 422: Red inline alerts. HTTP 409: "Duplicate key". HTTP 500: "Internal server error".',
-        userRecoveryAction: isId
-          ? isAuth
-            ? 'Periksa kembali huruf besar/kecil kata sandi. Jika terkunci, tunggu 15 menit atau hubungi administrator.'
-            : 'Periksa kolom isian bertanda bintang (*), pastikan tidak ada kode yang duplikat, lalu klik Simpan kembali.'
-          : isAuth
-          ? 'Verify caps lock and password spelling. If locked out, wait 15 minutes or contact system administrator.'
-          : 'Review fields outlined in red, fix duplicate or negative values, and click Save again.',
-      });
-    });
-
-    // 2. Search & Filter Controls
-    filtersList.forEach((f) => {
-      const interactionEndpoint = `GET ${baseApi.path}?q={keyword}&filter={value}`;
-      interactions.push({
-        uiControlOrAction: `${f.filterName} (${f.controlType})`,
-        triggeredEndpoint: interactionEndpoint,
-        versionDeltaBadge: f.versionDeltaBadge,
-        requestPayloadSummary: `{ "${f.filterName.toLowerCase().replace(/[^a-z0-9]/g, '_')}": "${f.sampleValues.slice(0, 24)}" }`,
-        onSuccessHttp200_201: isId
-          ? 'HTTP 200 OK: Daftar baris/kartu tersaring seketika dengan total hitungan yang cocok.'
-          : 'HTTP 200 OK: Dataset filters dynamically with updated result tally.',
-        onErrorHttp4xx_5xx: isId
-          ? 'HTTP 400 Bad Request: Alert "Karakter pencarian tidak valid". HTTP 500: "Gagal memuat kueri data".'
-          : 'HTTP 400 Bad Request: "Invalid filter token". HTTP 500: "Failed to execute query".',
-        userRecoveryAction: isId
-          ? 'Hapus karakter khusus dari kolom pencarian atau klik tombol "Reset Filter" untuk memulihkan seluruh data.'
-          : 'Remove special characters or click "Reset Filter" to restore full baseline records.',
-      });
-    });
-
-    // 3. Sub-Tabs
-    subTabs.forEach((tab) => {
-      interactions.push({
-        uiControlOrAction: `Sub-Tab "${tab.tabName}"`,
-        triggeredEndpoint: `GET ${baseApi.path}/subtabs/${tab.tabName.toLowerCase().replace(/[^a-z0-9]/g, '_')}`,
-        requestPayloadSummary: 'Headers: { "Accept": "application/json", "Authorization": "Bearer <TOKEN>" }',
-        onSuccessHttp200_201: isId
-          ? `HTTP 200 OK: Konten tab "${tab.tabName}" dimuat lengkap tanpa memuat ulang seluruh halaman.`
-          : `HTTP 200 OK: Tab "${tab.tabName}" data renders asynchronously without full page reload.`,
-        onErrorHttp4xx_5xx: isId
-          ? 'HTTP 401: Sesi kedaluwarsa. HTTP 404: Sub-tab tidak ditemukan.'
-          : 'HTTP 401: Session expired. HTTP 404: Sub-tab resource not found.',
-        userRecoveryAction: isId
-          ? 'Segarkan halaman (F5) atau periksa koneksi internet apabila tab gagal dimuat.'
-          : 'Refresh page (F5) or verify network connectivity if tab contents fail to load.',
-      });
-    });
+    // Section 8: API observations. A captured status is evidence of one request, not a general outcome.
+    const interactions: Iso26514UiInteractionItem[] = mod.triggeredApis.map((api) => ({
+      uiControlOrAction: api.triggerAction || (isId ? 'Aksi pemicu tidak tercatat' : 'Trigger action not recorded'),
+      triggeredEndpoint: `${api.method} ${api.path}`,
+      requestPayloadSummary: api.requestSample || (isId ? 'Payload tidak tertangkap.' : 'Payload not captured.'),
+      onSuccessHttp200_201: `${isId ? 'Hasil observasi' : 'Observed result'}: HTTP ${api.status}; ${api.latencyMs} ms. ${isId ? 'Tidak membuktikan hasil UI atau keberhasilan bisnis.' : 'Does not establish UI or business success.'}`,
+      onErrorHttp4xx_5xx: isId ? 'Respons error tidak tercatat pada request ini.' : 'No error response recorded for this request.',
+      userRecoveryAction: isId ? 'Belum ditetapkan; gunakan prosedur dukungan resmi sistem.' : 'Not established; use the system’s approved support procedure.',
+      evidenceBasis: 'OBSERVED_TRAFFIC',
+    }));
 
     // Anti-blank-screen guard: a missing, malformed, or unencoded SVG screenshot cannot guide a reader.
     // Replace it with a crisp Base64 data-driven UI blueprint built from the harvested surface.
@@ -2138,6 +1914,10 @@ export class Iso26514UserManualService {
       verifiedAt: mod.curationVerifiedAt,
       sourceDriftDetected: mod.sourceDriftDetected,
       capturedAt: mod.capturedAt,
+      contentBasis,
+      publicationLimitations: isId
+        ? ['Peran, tujuan bisnis, dan aturan operasional perlu konfirmasi pemilik sistem bila tidak tersedia dalam hasil crawl.', 'SOP template bukan bukti eksekusi; verifikasi langkah, hasil, dan pesan error pada environment target.', 'Jangan gunakan contoh data atau endpoint yang belum diverifikasi sebagai data produksi.']
+        : ['User roles, business purpose, and operating rules require system-owner confirmation when absent from crawl evidence.', 'Template SOPs are not execution evidence; verify steps, outcomes, and error messages in the target environment.', 'Do not use unverified sample data or endpoints as production instructions.'],
       visualCalloutPins,
       section1_OverviewAndPurpose: section1,
       section2_NavigationAndSubTabsGuide: section2,
@@ -2167,7 +1947,7 @@ export class Iso26514UserManualService {
           summary: isId ? domainInfo.domainSummaryId : domainInfo.domainSummaryEn,
         },
         coreBusinessRules: coreRules,
-        stateTransitionLifecycle: stateTransitions,
+      stateTransitionLifecycle: [],
       },
       section8_UiToApiAndErrorRecoveryMatrix: {
         heading: isId
@@ -2255,6 +2035,9 @@ export class Iso26514UserManualService {
     const isId = manual.locale === 'id';
     return `## ${manual.moduleName} (\`${manual.routePath}\`) — ISO/IEC/IEEE 26514:2022 User Manual
 
+> ${isId ? 'Dasar konten' : 'Content basis'}: **${manual.contentBasis}**${manual.verifiedBy ? ` · ${isId ? 'Diverifikasi oleh' : 'Verified by'}: ${manual.verifiedBy}` : ''}${manual.verifiedAt ? ` · ${manual.verifiedAt}` : ''}${manual.sourceDriftDetected ? ` · ${isId ? 'SUMBER BERUBAH — verifikasi ulang diperlukan' : 'SOURCE DRIFT — reverification required'}` : ''}
+${(manual.publicationLimitations || []).map((limitation) => `> ${limitation}`).join('\n')}
+
 ### ${manual.section1_OverviewAndPurpose.heading}
 - **${isId ? 'Ringkasan Fungsi' : 'Purpose'}:** ${manual.section1_OverviewAndPurpose.purposeSummary}
 - **${isId ? 'Pengguna Utama' : 'Target Users'}:** ${manual.section1_OverviewAndPurpose.targetUsers}
@@ -2283,8 +2066,9 @@ ${manual.section4_SearchAndFiltersDictionary.filters
 
 ### ${manual.section5_TaskOrientedSops.heading}
 ${manual.section5_TaskOrientedSops.sops
-  .map(
+    .map(
     (s) => `#### ${s.sopId}: ${s.sopTitle}
+> ${isId ? 'Dasar' : 'Basis'}: ${s.provenance || 'TEMPLATE_HEURISTIC'}
 ${s.steps.map((st, idx) => `${idx + 1}. ${st}`).join('\n')}
 - **${isId ? 'Hasil yang Diharapkan' : 'Expected Result'}:** ${s.expectedResult}`
   )

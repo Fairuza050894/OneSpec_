@@ -7,6 +7,7 @@ import {
   exportDataDrivenExecutionWorkbookXlsx,
   exportDataDrivenTemplateXlsx,
   parseDataDrivenCsv,
+  parseDataDrivenJson,
   serializeDataDrivenCsv,
 } from '@/services/testing/dataDrivenMatrixService';
 import { parseDataDrivenXlsx } from '@/services/testing/dataDrivenXlsxParser';
@@ -50,7 +51,10 @@ export async function POST(req: NextRequest) {
         targetRoutePath: body.targetRoutePath,
       };
       let dataset: DataDrivenDataset;
-      if (fileName.endsWith('.xlsx') && body.contentBase64) {
+      if (fileName.endsWith('.json')) {
+        const jsonText = body.csvText || (body.contentBase64 ? Buffer.from(body.contentBase64.replace(/^data:[^;]+;base64,/, ''), 'base64').toString('utf8') : '');
+        dataset = parseDataDrivenJson(jsonText, meta);
+      } else if (fileName.endsWith('.xlsx') && body.contentBase64) {
         const cleanB64 = body.contentBase64.replace(/^data:[^;]+;base64,/, '');
         const bytes = Buffer.from(cleanB64, 'base64');
         dataset = parseDataDrivenXlsx(bytes, meta);

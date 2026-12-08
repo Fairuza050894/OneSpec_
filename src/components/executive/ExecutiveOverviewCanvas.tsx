@@ -172,7 +172,7 @@ export function ExecutiveOverviewCanvas({
             <h1 className="text-xl font-bold text-white tracking-tight">
               {copy.executiveView.title}
             </h1>
-            <span className="px-2 py-0.5 rounded bg-blue-500/15 border border-blue-500/30 text-blue-400 text-xs font-mono font-semibold">
+            <span className="px-2 py-0.5 rounded bg-blue-500/15 border border-blue-500/30 text-blue-400 text-xs font-sans font-semibold">
               EXECUTIVE MODE
             </span>
           </div>
@@ -215,11 +215,11 @@ export function ExecutiveOverviewCanvas({
         >
           <div className="flex items-start justify-between gap-2">
             <div>
-              <div className="text-xs font-mono text-zinc-400 uppercase font-semibold">
+              <div className="text-xs font-sans text-zinc-400 uppercase font-semibold">
                 {copy.executiveView.coverageTitle}
               </div>
               <div className="flex items-center gap-2 mt-2">
-                <span className="text-2xl font-bold font-mono text-white">
+                <span className="text-2xl font-bold font-mono tabular-nums text-white">
                   {reqCoverage.percent}%
                 </span>
                 <span className="text-xs text-zinc-400">
@@ -246,7 +246,10 @@ export function ExecutiveOverviewCanvas({
             </div>
             <div className="flex items-center justify-between text-xs text-[#8D94A5]">
               <span>{isId ? 'Standar Penyelarasan:' : 'Standard Alignment:'} {reqCoverage.standard}</span>
-              <span className="font-mono text-zinc-400">{reqCoverage.covered} Passed / {reqCoverage.total - reqCoverage.covered} Gap</span>
+              <span className="font-sans text-zinc-400">
+                <span className="font-mono tabular-nums">{reqCoverage.covered}</span> {isId ? 'Sesuai' : 'Passed'} /{' '}
+                <span className="font-mono tabular-nums">{reqCoverage.total - reqCoverage.covered}</span> {isId ? 'Celah' : 'Gap'}
+              </span>
             </div>
           </div>
         </div>
@@ -273,8 +276,8 @@ export function ExecutiveOverviewCanvas({
               {copy.executiveView.risksTitle}
             </h2>
           </div>
-          <span className="text-xs text-[#B4BAC8] font-mono">
-            {topRisks.length} {isId ? 'risiko teridentifikasi' : 'risks identified'}
+          <span className="text-xs text-[#B4BAC8] font-sans">
+            <span className="font-mono tabular-nums">{topRisks.length}</span> {isId ? 'risiko teridentifikasi' : 'risks identified'}
           </span>
         </div>
 
@@ -312,7 +315,7 @@ export function ExecutiveOverviewCanvas({
 
               <div className="flex items-center gap-2 shrink-0">
                 <span
-                  className={`px-1.5 py-0.5 rounded text-xs font-mono font-medium ${
+                  className={`px-1.5 py-0.5 rounded text-xs font-sans font-medium ${
                     risk.status === 'MITIGATED'
                       ? 'bg-emerald-500/10 text-emerald-400'
                       : 'bg-rose-500/10 text-rose-400'
@@ -347,7 +350,7 @@ export function ExecutiveOverviewCanvas({
               {copy.executiveView.decisionsTitle}
             </h2>
           </div>
-          <span className="text-xs text-[#B4BAC8] font-mono">ISO/IEC/IEEE 29119-3 Quality Gate</span>
+          <span className="text-xs text-[#B4BAC8] font-sans">ISO/IEC/IEEE 29119-3 Quality Gate</span>
         </div>
 
         {isGateBlocked ? (

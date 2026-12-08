@@ -474,7 +474,7 @@ export function buildManagementBriefingReport(
       ? openIssues
           .map(
             (bug) =>
-              `• ${bug.bugId} [${bug.severity}/${bug.priority}] ${bug.moduleName}: ${bug.title}\n  Lokasi: ${bug.featureUrl}\n  Reproduksi: ${bug.stepsToReproduce.join(' -> ')}\n  Tindak lanjut developer: ${bug.recommendedFix}`
+              `• ${bug.bugId} [${bug.severity}/${bug.priority}] ${bug.moduleName}: ${bug.title}\n  Lokasi: ${bug.featureUrl}\n  Reproduksi: ${(bug.stepsToReproduce || []).join(' -> ') || '-'}\n  Tindak lanjut developer: ${bug.recommendedFix}`
           )
           .join('\n')
       : 'Tidak ada tiket defect OPEN pada pemindaian terakhir.';
@@ -483,7 +483,7 @@ export function buildManagementBriefingReport(
       ? openIssues
           .map(
             (bug) =>
-              `• ${bug.bugId} [${bug.severity}/${bug.priority}] ${bug.moduleName}: ${bug.title}\n  Location: ${bug.featureUrl}\n  Reproduction: ${bug.stepsToReproduce.join(' -> ')}\n  Engineering follow-up: ${bug.recommendedFix}`
+              `• ${bug.bugId} [${bug.severity}/${bug.priority}] ${bug.moduleName}: ${bug.title}\n  Location: ${bug.featureUrl}\n  Reproduction: ${(bug.stepsToReproduce || []).join(' -> ') || '-'}\n  Engineering follow-up: ${bug.recommendedFix}`
           )
           .join('\n')
       : 'No OPEN defect tickets in the latest scan.';

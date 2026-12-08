@@ -312,7 +312,7 @@ export function DataDrivenMatrixPanel({
             <input
               ref={fileInputRef}
               type="file"
-              accept=".csv,.xlsx"
+              accept=".csv,.json,.xlsx"
               onChange={handleFileUpload}
               className="hidden"
             />

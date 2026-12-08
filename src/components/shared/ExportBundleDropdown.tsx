@@ -14,6 +14,8 @@ import {
 } from 'lucide-react';
 import type { CompiledSdlcState } from '@/services/sdlcCompiler';
 import { unifiedReportGenerator } from '@/services/unifiedReportGenerator';
+import { exportSchemaSpyMetadata, exportStructurizrDsl } from '@/services/architecture/structurizrExporter';
+import { isSystemIr } from '@/types/systemIr';
 
 export interface ExportBundleDropdownProps {
   compiledState: CompiledSdlcState | null;
@@ -48,6 +50,10 @@ export function ExportBundleDropdown({
   const appName = compiledState?.appName || 'OneSpec_Project';
   const slug = appName.toLowerCase().replace(/[^a-z0-9]+/g, '_') || 'onespec';
   const targetUrl = compiledState?.targetUrl || 'http://localhost:3000/';
+  const downloadText = (content: string, fileName: string, type: string) => {
+    const url = URL.createObjectURL(new Blob([content], { type }));
+    const link = document.createElement('a'); link.href = url; link.download = fileName; link.click(); URL.revokeObjectURL(url);
+  };
 
   // 1. Download Excel QA Workbook (.xlsx)
   const handleDownloadXlsx = async () => {
@@ -230,6 +236,10 @@ export function ExportBundleDropdown({
           <div className="px-2 py-1 text-xs font-sans font-semibold text-zinc-400 uppercase tracking-wider">
             {locale === 'id' ? 'Otomasi & Kode' : 'Automation & Code'}
           </div>
+          {compiledState?.discoveryResult?.systemIr && isSystemIr(compiledState.discoveryResult.systemIr) && <>
+            <a href="#" onClick={async (event) => { event.preventDefault(); const res = await fetch('/api/export/document', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ format: 'structurizr', compiledState, locale }) }); if (res.ok) downloadText(await res.text(), `${slug}.dsl`, 'text/plain'); setIsOpen(false); }} className="px-2.5 py-1.5 text-zinc-200 hover:bg-white/[0.06] rounded-[4px]">{locale === 'id' ? 'Arsitektur Structurizr (.dsl)' : 'Structurizr Architecture (.dsl)'}</a>
+            <button type="button" onClick={() => { downloadText(exportSchemaSpyMetadata(compiledState.discoveryResult.systemIr!), `${slug}-schema.json`, 'application/json'); setIsOpen(false); }} className="px-2.5 py-1.5 text-left text-zinc-200 hover:bg-white/[0.06] rounded-[4px]">{locale === 'id' ? 'Metadata ERD (.json)' : 'ERD Metadata (.json)'}</button>
+          </>}
           <a
             href={`/api/sdlc/automation-bundle?format=playwright${projectParam}`}
             download={`${slug}.spec.ts`}

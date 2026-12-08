@@ -38,6 +38,7 @@ export async function detectBlankRasterDataUrl(
 ): Promise<RasterVerdict> {
   if (!dataUrl) return 'BLANK';
   if (dataUrl.startsWith('data:image/svg+xml')) return 'CONTENT';
+  if (dataUrl.startsWith('/api/manual-assets/')) return 'CONTENT';
   if (!isRasterDataUrl(dataUrl)) return 'UNKNOWN';
   if (typeof document === 'undefined' || typeof Image === 'undefined') return 'UNKNOWN';
 

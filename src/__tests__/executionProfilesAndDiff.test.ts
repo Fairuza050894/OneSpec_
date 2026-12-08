@@ -275,13 +275,22 @@ test('P1-05 (5): Zero Inferred PASS enforcement in RTM synthesis & Unified Quali
     targetUrl: 'https://zero-inferred.test',
     locale: 'en',
   });
-  assert.ok(synth.rtmRows.length > 0);
+  assert.equal(synth.rtmRows.length, 0, 'Empty crawl must not invent a target module or test cases');
   for (const row of synth.rtmRows) {
     assert.equal(row.executionVerdict, 'NOT_RUN', `${row.testId} must initialize as NOT_RUN`);
     assert.equal(row.assertionLevel, 'NONE', `${row.testId} must initialize assertionLevel=NONE`);
     assert.equal(row.provenance, 'NOT_RUN', `${row.testId} must initialize provenance=NOT_RUN`);
     assert.equal(row.durationMs, null, `${row.testId} must not fabricate duration before execution`);
   }
+  assert.equal(synth.uatFlows.length, 0, 'Empty crawl must not synthesize UAT for an invented module');
+
+  const emptyModuleSynthesis = synthesizeFourQaDeliverables([], { appName: 'Target', targetUrl: 'https://zero-inferred.test', locale: 'en', featureModules: [{
+    moduleId: 'MOD-01', moduleName: 'Orders', routePath: '/orders', fullUrl: 'https://zero-inferred.test/orders',
+    pageHeading: 'Orders', hasDataTable: true, tableColumns: ['Order'], sampleRowData: [], searchFilterSelectors: [],
+    formsAndModals: [], triggeredApis: [], observedAnomalies: [],
+  }] });
+  assert.ok(emptyModuleSynthesis.rtmRows.every((row) => row.executionVerdict === 'NOT_RUN' && row.httpStatus === undefined && row.apiEndpoint === 'NOT_OBSERVED'));
+  assert.equal(emptyModuleSynthesis.bugReports.length, 0, 'Specification gaps must not appear as observed defects');
 
   // Even if callers feed static/inferred rows labeled PASSED, computeUnifiedQualityMetrics refuses to count them
   const quality = computeUnifiedQualityMetrics({

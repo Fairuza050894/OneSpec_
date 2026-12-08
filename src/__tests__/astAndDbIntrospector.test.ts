@@ -347,6 +347,15 @@ model Order {
   });
 
   describe('V3-12: Honest RegexRouteAnalyzer — Spring Boot, Django/Flask & Coverage Matrix', () => {
+    it('extracts ASP.NET Core controller attributes and Minimal API mappings', async () => {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'onespec-csharp-'));
+      try {
+        fs.writeFileSync(path.join(dir, 'Orders.cs'), '[Route("api/orders")] public class OrdersController { [HttpGet("{id}")] public Task Get(int id) => Task.CompletedTask; [HttpPost] public Task Create() => Task.CompletedTask; } app.MapPut("/api/items/{id}", handler); app.MapDelete("/api/items/{id}", handler);');
+        const report = await regexRouteAnalyzer.analyzeDirectory(dir);
+        assert.ok(report.routes.some((route) => route.framework === 'ASP.NET Core' && route.method === 'GET' && route.rawPath.includes('api/orders')));
+        assert.ok(report.routes.some((route) => route.framework === 'ASP.NET Core' && route.method === 'PUT'));
+      } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+    });
     it('extracts Spring Boot @RestController, Django urlpatterns, Flask Blueprints with fileLine, confidence, and skippedFiles', async () => {
       const polyDir = fs.mkdtempSync(path.join(os.tmpdir(), 'onespec-v3-12-poly-'));
       try {

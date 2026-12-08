@@ -168,6 +168,13 @@ export function mergeHumanCurationsIntoState(
         nextManual.section1_OverviewAndPurpose.purposeSummary = ov.value;
       } else if (ov.field === 'prerequisites' && typeof ov.value === 'string') {
         nextManual.section1_OverviewAndPurpose.whenToUse = ov.value;
+      } else if (ov.field === 'sopSteps' && Array.isArray(ov.value)) {
+        const steps = (ov.value as unknown[]).filter((step): step is string => typeof step === 'string');
+        nextManual.section5_TaskOrientedSops.sops = nextManual.section5_TaskOrientedSops.sops.map((sop, index) => index === 0 ? { ...sop, steps } : sop);
+      } else if (ov.field === 'prerequisites' && Array.isArray(ov.value)) {
+        nextManual.section1_OverviewAndPurpose.whenToUse = ov.value.join('\n');
+      } else if (ov.field === 'narrative' && typeof ov.value === 'string' && ov.entityKey === `${um.moduleId}:businessNotes`) {
+        nextManual.section1_OverviewAndPurpose.purposeSummary = ov.value;
       } else if (ov.field === 'buttonDescription') {
         if (typeof ov.value === 'object' && !Array.isArray(ov.value)) {
           const btnMap = ov.value as Record<string, string>;

@@ -729,6 +729,7 @@ ${executionTrace.stages
     testScenarios: TestScenarioItem[];
     rtmRows: SynthesizedRtmRow[];
     bugReports: BugReportTicket[];
+    specificationGaps?: import('@/types/sdlc').AuditDiscrepancyItem[];
     uatFlows: UatFeatureFlow[];
     dataDictionary?: DataDictionaryEntry[];
     userManuals?: Iso26514ModuleManual[];
@@ -787,6 +788,7 @@ ${executionTrace.stages
         [isId ? 'Snapshot SHA-256 Hash' : 'State SHA-256 Seal', (cleanState as any)?.stateHash || (params.compiledState as any)?.stateHash || '-', 'Cryptographic Verification'],
         [isId ? 'Total Skenario Uji' : 'Total Scenarios', params.testScenarios.length, 'ISO 29119 Scenario Catalog'],
         [isId ? 'Total Laporan Cacat' : 'Total Defects', params.bugReports.length, 'Defect Tracking Register'],
+        [isId ? 'Gap Spesifikasi' : 'Specification Gaps', params.specificationGaps?.filter((gap) => gap.verdict !== 'COMPLIANT').length ?? 0, 'Separate from observed defects'],
         [isId ? 'Total Alur UAT' : 'Total UAT Flows', params.uatFlows.length, 'User Acceptance Test Journeys'],
         [isId ? 'Status Operasional' : 'Operational Status', board?.overallOperationalStatus ?? '-', 'SRE Operational Health'],
         [isId ? 'Jumlah Modul Fitur' : 'Feature Modules', board?.moduleHealthMonitor.length ?? params.compiledState?.discoveredFeatureModules?.length ?? 0, 'Discovered UI Surface Modules'],
@@ -815,13 +817,18 @@ ${executionTrace.stages
 
     sheets.push({
       name: isId ? 'Test Case' : 'Test Cases',
-      rows: [
-        ['Test ID', 'Module', 'Scenario', 'Title', 'BRD / VR', 'Priority', 'Risk Score', 'Locator Stability', 'Self-Healing Locator Chain', 'Expected', 'Actual', 'Verdict'],
+       rows: [
+        ['Test ID', 'Module', 'Scenario', 'Title', 'Objective', 'Preconditions', 'Test Data', 'Manual Steps', 'Gherkin', 'BRD / VR', 'Priority', 'Risk Score', 'Locator Stability', 'Self-Healing Locator Chain', 'Expected', 'Actual', 'Verdict', 'Provenance'],
         ...params.rtmRows.map((r) => [
           r.testId,
           r.moduleName || '',
           r.scenarioId || '',
           r.testTitle,
+          r.testObjective || r.objective || '',
+          r.preconditions,
+          r.testDataInput,
+          r.manualSteps.map((step) => `${step.stepNumber}. ${step.action}${step.testData ? ` [${step.testData}]` : ''} => ${step.expectedResult}`).join('\n'),
+          r.gherkinSnippet,
           `${r.brdRef} / ${r.validationRef}`,
           r.executionPriorityTier || 'P1_CORE_REGRESSION',
           r.mlRiskPriorityScore ?? 70,
@@ -830,9 +837,10 @@ ${executionTrace.stages
           r.expectedOutcome,
           r.actualObservedResult || '',
           r.executionVerdict || '',
+          r.provenance || 'NOT_RUN',
         ]),
       ],
-      columnWidths: [16, 22, 18, 34, 18, 22, 12, 16, 42, 44, 44, 14],
+      columnWidths: [16, 22, 18, 34, 36, 38, 42, 60, 52, 18, 22, 12, 16, 42, 44, 44, 14, 22],
     });
 
     sheets.push({
@@ -854,6 +862,19 @@ ${executionTrace.stages
       columnWidths: [14, 22, 14, 12, 12, 40, 38, 38, 44],
     });
 
+    const specificationGaps = cleanState?.specificationGaps || params.compiledState?.specificationGaps || [];
+    sheets.push({
+      name: isId ? 'Gap Spesifikasi' : 'Spec Gaps',
+      rows: [
+        ['Gap ID', 'Requirement Ref', 'Target Entity', 'Finding', 'Expected Specification', 'Evidence / Basis', 'Severity', 'Recommended Action'],
+        ...specificationGaps.filter((gap) => gap.verdict !== 'COMPLIANT').map((gap, index) => [
+          `GAP-${String(index + 1).padStart(3, '0')}`, gap.ruleRef, gap.targetEntity, gap.discrepancyTitle,
+          gap.expectedSpec, `${gap.verdict}: ${gap.discrepancyDescription}`, gap.severity, gap.remediationAction,
+        ]),
+      ],
+      columnWidths: [14, 20, 24, 36, 40, 48, 14, 42],
+    });
+
     sheets.push({
       name: 'UAT',
       rows: [
@@ -864,7 +885,7 @@ ${executionTrace.stages
           u.userRole,
           u.businessScenarioTitle,
           u.endToEndJourneySteps.join(' → '),
-          u.acceptanceCriteria.map((c) => `${c.criterion} (${c.passed ? 'PASS' : 'FAIL'})`).join('; '),
+          u.acceptanceCriteria.map((c) => `${c.criterion} (${c.passed === null ? 'NOT_RUN' : c.passed ? 'PASS' : 'FAIL'}; expected=${c.expected}; actual=${c.actual})`).join('; '),
           u.uatStatus,
           u.testerNotes,
         ]),
@@ -1301,9 +1322,9 @@ ${executionTrace.stages
     ${params.rtmRows.map((r) => `<tr><td>${esc(r.executionPriorityTier)}</td><td>${esc(String(r.mlRiskPriorityScore))}</td><td>${esc(String(r.locatorStabilityScore))}%</td><td><code>${esc((r.selfHealingLocatorChain || []).join(' → '))}</code></td></tr>`).join('')}
   </tbody></table>
   <table>
-    <thead><tr><th>Test ID</th><th>Module</th><th>Scenario</th><th>Title</th><th>BRD / VR Ref</th><th>Expected Outcome</th><th>Actual Observed Result</th><th>Verdict</th></tr></thead>
+    <thead><tr><th>Test ID</th><th>Module</th><th>Scenario</th><th>Title</th><th>Objective</th><th>Preconditions</th><th>Test Data</th><th>Manual Steps</th><th>Gherkin</th><th>BRD / VR Ref</th><th>Expected Outcome</th><th>Actual Observed Result</th><th>Verdict</th><th>Provenance</th></tr></thead>
     <tbody>
-      ${params.rtmRows.map((r) => `<tr><td>${esc(r.testId)}</td><td>${esc(r.moduleName || 'Core')}</td><td>${esc(r.scenarioType)}</td><td>${esc(r.testTitle)}</td><td>${esc(r.brdRef)} / ${esc(r.validationRef)}</td><td>${esc(r.expectedOutcome)}</td><td>${esc(r.actualObservedResult || '—')}</td><td>${esc(r.executionVerdict || 'NOT_RUN')}</td></tr>`).join('')}
+      ${params.rtmRows.map((r) => `<tr><td>${esc(r.testId)}</td><td>${esc(r.moduleName || 'Core')}</td><td>${esc(r.scenarioId || r.scenarioType)}</td><td>${esc(r.testTitle)}</td><td>${esc(r.testObjective || r.objective || '')}</td><td>${esc(r.preconditions)}</td><td><pre>${esc(r.testDataInput)}</pre></td><td><ol>${r.manualSteps.map((step) => `<li>${esc(step.action)}${step.testData ? ` — ${esc(step.testData)}` : ''}<br><strong>${isId ? 'Hasil harapan' : 'Expected'}:</strong> ${esc(step.expectedResult)}</li>`).join('')}</ol></td><td><pre>${esc(r.gherkinSnippet)}</pre></td><td>${esc(r.brdRef)} / ${esc(r.validationRef)}</td><td>${esc(r.expectedOutcome)}</td><td>${esc(r.actualObservedResult || (isId ? 'Belum dijalankan' : 'Not run'))}</td><td>${esc(r.executionVerdict || 'NOT_RUN')}</td><td>${esc(r.provenance || 'NOT_RUN')}</td></tr>`).join('')}
     </tbody>
   </table>
 
@@ -1338,10 +1359,11 @@ ${executionTrace.stages
   </table>` : ''}
 
   ${manuals.length > 0 ? `
-  <h2>6. ISO/IEC/IEEE 26514:2022 Buttons &amp; Filters Encyclopedia (${manuals.length} Modules)</h2>
+  <h2>6. ISO/IEC/IEEE 26514:2022 User Guide Evidence (${manuals.length} Modules)</h2>
   <table>
     <thead><tr><th>Module</th><th>Control / Button / Filter</th><th>Type / Location</th><th>Purpose &amp; Business Rules</th></tr></thead>
     <tbody>
+      ${manuals.map((m) => `<tr><td>${esc(m.moduleName)}</td><td colspan="3">${isId ? 'Dasar konten' : 'Content basis'}: ${esc(m.contentBasis || 'AS_BUILT_DISCOVERED')}; ${(m.publicationLimitations || []).map(esc).join(' ')}</td></tr>`).join('')}
       ${manuals
         .flatMap((m) => [
           ...m.section3_ButtonsAndIconsDictionary.buttons.map(
@@ -1355,7 +1377,7 @@ ${executionTrace.stages
     </tbody>
   </table>` : ''}
   ${manuals.length > 0 ? `
-  <h2>7. ${isId ? 'Aturan Bisnis, Siklus Status & Interaksi UI ke API (Seksi 7–8 ISO 26514)' : 'Business Rules, State Lifecycle & UI-to-API Matrix (ISO 26514 Sections 7–8)'}</h2>
+  <h2>7. ${isId ? 'Aturan Berbasis Bukti & Observasi API (Seksi 7–8 ISO 26514)' : 'Evidence-Based Rules & API Observations (ISO 26514 Sections 7–8)'}</h2>
   <table>
     <thead><tr><th>Module</th><th>Rule / Control</th><th>Name / State</th><th>Plain Rule / Trigger</th><th>Formula / Validation</th><th>Impact / Recovery</th></tr></thead>
     <tbody>

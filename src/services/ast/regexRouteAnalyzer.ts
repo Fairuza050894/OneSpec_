@@ -34,6 +34,7 @@ export const SUPPORTED_ANALYZER_FRAMEWORKS = [
   'Flask',
   'Go Gin',
   'Spring Boot',
+  'ASP.NET Core',
 ] as const;
 
 export type SupportedAnalyzerFramework = (typeof SUPPORTED_ANALYZER_FRAMEWORKS)[number];
@@ -150,8 +151,8 @@ function normalizeFrameworkParamsToColon(rawPath: string): string {
     .replace(/\^|\$/g, '');
 }
 
-const SUPPORTED_SOURCE_EXTS = new Set(['.ts', '.tsx', '.js', '.jsx', '.php', '.py', '.go', '.java', '.kt']);
-const UNSUPPORTED_CODE_EXTS = new Set(['.rb', '.cs', '.rs', '.scala', '.swift', '.dart', '.groovy']);
+const SUPPORTED_SOURCE_EXTS = new Set(['.ts', '.tsx', '.js', '.jsx', '.php', '.py', '.go', '.java', '.kt', '.cs']);
+const UNSUPPORTED_CODE_EXTS = new Set(['.rb', '.rs', '.scala', '.swift', '.dart', '.groovy']);
 const RAW_ROUTE_HINT_RE =
   /(?:@(?:RestController|RequestMapping|GetMapping|PostMapping|PutMapping|DeleteMapping|PatchMapping|app\.route|bp\.route|Get|Post|Put|Delete|Patch|Controller)\b|\b(?:app|router|fastify)\.(?:get|post|put|patch|delete|use)\s*\(|Route::(?:get|post|put|patch|delete|prefix)\s*\(|\.(?:GET|POST|PUT|PATCH|DELETE|Group)\s*\(|\b(?:urlpatterns|re_path|path)\s*(?:=|\())/g;
 
@@ -267,6 +268,8 @@ export class RegexRouteAnalyzer {
           this.parseGoGinRoutesAndDtos(relPath, content, globalDtos, fileDtoMap, globalMounts, rawRoutes);
         } else if (ext === '.java' || ext === '.kt') {
           this.parseJavaSpringBootRoutesAndDtos(relPath, content, globalDtos, fileDtoMap, globalMounts, rawRoutes);
+        } else if (ext === '.cs') {
+          this.parseAspNetRoutes(relPath, content, rawRoutes);
         }
       } catch (parseErr: unknown) {
         skippedFiles.push({
@@ -395,6 +398,29 @@ export class RegexRouteAnalyzer {
         frameworkCounts,
       },
     };
+  }
+
+  private parseAspNetRoutes(
+    relPath: string,
+    content: string,
+    routes: Array<AstEndpointDeclaration & { targetRouterName?: string }>
+  ): void {
+    const classPrefix = content.match(/\[Route\(\s*"([^"]+)"\s*\)\s*\][\s\S]*?class\s+\w+/)?.[1] || '';
+    const methodRe = /\[(HttpGet|HttpPost|HttpPut|HttpDelete|HttpPatch)(?:\(\s*"([^"]*)"\s*\))?\][\s\S]{0,500}?(?:public|private|protected|internal)\s+(?:async\s+)?[\w<>?,\[\].]+\s+(\w+)\s*\(/gi;
+    let match: RegExpExecArray | null;
+    while ((match = methodRe.exec(content))) {
+      const method = match[1].slice(4).toUpperCase() as AstEndpointDeclaration['method'];
+      const rawPath = combineRoutePaths(classPrefix, match[2] || '');
+      const lineNumber = content.slice(0, match.index).split('\n').length;
+      this.pushRawRoute(routes, { method, path: parameterizeRoutePath(rawPath || '/'), rawPath: rawPath || '/', sourceFile: relPath, lineNumber, confidence: 0.85, framework: 'ASP.NET Core', snippet: extractSourceSnippet(content, lineNumber), handlerName: match[3], provenance: 'STATIC_AST' });
+    }
+    const minimalRe = /\b\w+\s*\.\s*Map(Get|Post|Put|Delete)\s*\(\s*"([^"]+)"/g;
+    while ((match = minimalRe.exec(content))) {
+      const method = match[1].toUpperCase() as AstEndpointDeclaration['method'];
+      const rawPath = match[2];
+      const lineNumber = content.slice(0, match.index).split('\n').length;
+      this.pushRawRoute(routes, { method, path: parameterizeRoutePath(rawPath), rawPath, sourceFile: relPath, lineNumber, confidence: 0.82, framework: 'ASP.NET Core', snippet: extractSourceSnippet(content, lineNumber), provenance: 'STATIC_AST' });
+    }
   }
 
   private pushRawRoute(
