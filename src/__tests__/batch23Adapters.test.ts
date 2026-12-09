@@ -20,7 +20,7 @@ test('Batch 3 adapters parse ZAP, generate CycloneDX, and produce deterministic 
   assert.match(exportStructurizrDsl(ir), /workspace \{/);
   assert.deepEqual(JSON.parse(exportSchemaSpyMetadata(ir)), []);
   const absent = await runRepoSecurityTool('semgrep', [], process.cwd());
-  assert.ok(['COMPLETED', 'TOOL_NOT_INSTALLED'].includes(absent.status));
+  assert.equal(absent.status, 'NOT_RUN', 'Semgrep must not run without an explicit ruleset');
   const xlsx = exportDataDrivenExecutionWorkbookXlsx([{ datasetId: 'test', projectId: 'p', name: 'n', updatedAt: '', rows: [] }]);
   assert.deepEqual(Array.from(xlsx.slice(0, 4)), [0x50, 0x4b, 0x03, 0x04]);
 });
