@@ -76,6 +76,19 @@ export async function GET(request: Request) {
       });
     }
 
+    if (format === 'k6') {
+      const code = automationSynthesizerService.generateK6LoadScript(state);
+      const validation = state.k6Summary?.provenance === 'MEASURED_K6'
+        ? 'EXECUTED_OK'
+        : validateGeneratedScript(code, `${slug}.k6.js`, 'javascript');
+      return new NextResponse(code, { status: 200, headers: {
+        'Content-Type': 'text/javascript; charset=utf-8',
+        'Content-Disposition': `attachment; filename="${slug}-load.k6.js"`,
+        'X-OneSpec-Validation': validation,
+        ...(validation === 'SYNTAX_FAILED' ? { Warning: '299 OneSpec "Generated script has syntax errors"' } : {}),
+      } });
+    }
+
     if (format === 'appium' || format === 'mobile') {
       const code = automationBundleExportService.generateAppiumMobileSpecTs(state);
       return new NextResponse(code, {

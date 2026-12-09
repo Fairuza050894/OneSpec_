@@ -49,12 +49,28 @@ export function RunnerScriptsTab({
 }: RunnerScriptsTabProps) {
   const { locale, copy } = useStudioLocale();
   const [selectedPomPath, setSelectedPomPath] = useState<string>(pomFiles[0]?.filePath || '');
+  const [scriptValidation, setScriptValidation] = useState<Record<string, string>>({});
 
   useEffect(() => {
     if (pomFiles.length > 0 && !pomFiles.some((f) => f.filePath === selectedPomPath)) {
       setSelectedPomPath(pomFiles[0].filePath);
     }
   }, [pomFiles, selectedPomPath]);
+
+  useEffect(() => {
+    let active = true;
+    void Promise.all(['cypress', 'selenium', 'k6'].map(async (format) => {
+      try {
+        const response = await fetch(`/api/sdlc/automation-bundle?format=${format}&projectId=${encodeURIComponent(slug)}`);
+        return [format, response.headers.get('X-OneSpec-Validation') || 'TEMPLATE_UNVALIDATED'] as const;
+      } catch {
+        return [format, 'NOT_RUN'] as const;
+      }
+    })).then((results) => {
+      if (active) setScriptValidation(Object.fromEntries(results));
+    });
+    return () => { active = false; };
+  }, [slug]);
 
   const activePomEntry = pomFiles.find((f) => f.filePath === selectedPomPath) || pomFiles[0] || null;
   const pomFallbackCode = `import type { Page } from '@playwright/test';\n\nexport class AppPage {\n  constructor(readonly page: Page) {}\n}\n`;
@@ -90,7 +106,7 @@ export function RunnerScriptsTab({
               name: `${slug}.cy.ts`,
               tag: 'Cypress E2E',
               provenance: 'TEMPLATE_UNVALIDATED' as const,
-              validation: 'TEMPLATE_UNVALIDATED' as const,
+              validation: scriptValidation.cypress || 'NOT_RUN',
               icon: <FileCode className="h-3 w-3 text-cyan-400" />,
             },
             {
@@ -106,7 +122,7 @@ export function RunnerScriptsTab({
               name: `${slug}.k6.js`,
               tag: 'k6 Load & Stress',
               provenance: 'TEMPLATE_UNVALIDATED' as const,
-              validation: 'TEMPLATE_UNVALIDATED' as const,
+              validation: scriptValidation.k6 || 'NOT_RUN',
               icon: <Zap className="h-3 w-3 text-emerald-400" />,
             },
           ].map((s) => (
