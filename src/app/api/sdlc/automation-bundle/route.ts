@@ -6,7 +6,7 @@ import { automationBundleExportService } from '@/services/automationBundleExport
 import { rbacDifferentialMatrixService } from '@/services/rbacDifferentialMatrixService';
 import { selfHealingPatchService } from '@/services/selfHealingPatchService';
 import { automationSynthesizerService } from '@/services/automationSynthesizer';
-import { getRuntimeScriptValidation } from '@/services/automationScriptValidation';
+import { validateGeneratedScript } from '@/services/automationScriptValidation';
 
 export async function GET(request: Request) {
   try {
@@ -50,7 +50,7 @@ export async function GET(request: Request) {
 
     if (format === 'cypress') {
       const code = automationBundleExportService.generateCypressE2eCyTs(state);
-      const validation = getRuntimeScriptValidation(code, `${slug}.cy.ts`, 'typescript');
+      const validation = validateGeneratedScript(code, `${slug}.cy.ts`, 'typescript');
       return new NextResponse(code, {
         status: 200,
         headers: {
@@ -64,7 +64,7 @@ export async function GET(request: Request) {
 
     if (format === 'selenium') {
       const code = automationBundleExportService.generateSeleniumSpecTs(state);
-      const validation = getRuntimeScriptValidation(code, `${slug}.webdriver.spec.ts`, 'typescript');
+      const validation = validateGeneratedScript(code, `${slug}.webdriver.spec.ts`, 'typescript');
       return new NextResponse(code, {
         status: 200,
         headers: {

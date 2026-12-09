@@ -6,7 +6,6 @@ import { FileCode, Cpu, Zap, Copy, Check, Download, Layers } from 'lucide-react'
 import { EvidenceChip } from '@/components/ui/EvidenceChip';
 import { useStudioLocale } from '@/lib/i18n';
 import type { GeneratedPomFileEntry } from '@/services/testing/pomGenerator';
-import { getRuntimeScriptValidation } from '@/services/automationScriptValidation';
 
 const MonacoEditor = dynamic(() => import('@monaco-editor/react'), {
   ssr: false,
@@ -91,7 +90,7 @@ export function RunnerScriptsTab({
               name: `${slug}.cy.ts`,
               tag: 'Cypress E2E',
               provenance: 'TEMPLATE_UNVALIDATED' as const,
-              validation: getRuntimeScriptValidation(cypressSpecCode, `${slug}.cy.ts`, 'typescript'),
+              validation: 'TEMPLATE_UNVALIDATED' as const,
               icon: <FileCode className="h-3 w-3 text-cyan-400" />,
             },
             {
@@ -99,7 +98,7 @@ export function RunnerScriptsTab({
               name: 'ApiContractTest.java',
               tag: 'REST-assured JUnit 5',
               provenance: 'TEMPLATE_UNVALIDATED' as const,
-              validation: getRuntimeScriptValidation(restAssuredJavaCode, 'ApiContractTest.java', 'java'),
+              validation: 'TEMPLATE_UNVALIDATED' as const,
               icon: <Cpu className="h-3 w-3 text-yellow-400" />,
             },
             {
@@ -107,7 +106,7 @@ export function RunnerScriptsTab({
               name: `${slug}.k6.js`,
               tag: 'k6 Load & Stress',
               provenance: 'TEMPLATE_UNVALIDATED' as const,
-              validation: getRuntimeScriptValidation(k6ScriptCode, `${slug}.k6.js`, 'javascript'),
+              validation: 'TEMPLATE_UNVALIDATED' as const,
               icon: <Zap className="h-3 w-3 text-emerald-400" />,
             },
           ].map((s) => (
