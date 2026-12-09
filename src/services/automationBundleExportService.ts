@@ -9,6 +9,8 @@ import { aiAugmentedQaService } from './aiAugmentedQaService';
 import { generateIsoConformanceStatementMarkdown } from '@/lib/isoClaims';
 import { computeExecutionCounts } from '@/lib/releaseGate';
 import { classifyDefaultSuiteType } from './testing/executionProfileService';
+import { getRuntimeScriptValidation } from './automationScriptValidation';
+import { automationSynthesizerService } from './automationSynthesizer';
 
 export class AutomationBundleExportService {
   private static instance: AutomationBundleExportService;
@@ -778,17 +780,18 @@ telemetry:
    * Lists generated script bundles with honest TEMPLATE_UNVALIDATED provenance
    * for Cypress, Selenium, Appium, REST-assured, and unexecuted k6 templates.
    */
-  public getAutomationScriptDescriptors(state: CompiledSdlcState) {
+  public getAutomationScriptDescriptors(state: CompiledSdlcState, scripts?: Partial<Record<'cypress' | 'selenium' | 'appium' | 'rest-assured' | 'k6', string>>) {
     const k6Executed = state.k6Summary?.provenance === 'MEASURED_K6';
     return [
-      { tool: 'cypress' as const, filename: 'cypress.e2e.cy.ts', provenance: 'TEMPLATE_UNVALIDATED' as const },
-      { tool: 'selenium' as const, filename: 'selenium.webdriver.spec.ts', provenance: 'TEMPLATE_UNVALIDATED' as const },
-      { tool: 'appium' as const, filename: 'appium.mobile.spec.ts', provenance: 'TEMPLATE_UNVALIDATED' as const },
-      { tool: 'rest-assured' as const, filename: 'ApiContractTest.java', provenance: 'TEMPLATE_UNVALIDATED' as const },
+      { tool: 'cypress' as const, filename: 'cypress.e2e.cy.ts', provenance: 'TEMPLATE_UNVALIDATED' as const, validation: getRuntimeScriptValidation(scripts?.cypress ?? this.generateCypressE2eCyTs(state), 'cypress.e2e.cy.ts', 'typescript') },
+      { tool: 'selenium' as const, filename: 'selenium.webdriver.spec.ts', provenance: 'TEMPLATE_UNVALIDATED' as const, validation: getRuntimeScriptValidation(scripts?.selenium ?? this.generateSeleniumSpecTs(state), 'selenium.webdriver.spec.ts', 'typescript') },
+      { tool: 'appium' as const, filename: 'appium.mobile.spec.ts', provenance: 'TEMPLATE_UNVALIDATED' as const, validation: getRuntimeScriptValidation(scripts?.appium ?? this.generateAppiumMobileSpecTs(state), 'appium.mobile.spec.ts', 'appium') },
+      { tool: 'rest-assured' as const, filename: 'ApiContractTest.java', provenance: 'TEMPLATE_UNVALIDATED' as const, validation: getRuntimeScriptValidation(scripts?.['rest-assured'] ?? this.generateRestAssuredJava(state), 'ApiContractTest.java', 'java') },
       {
         tool: 'k6' as const,
         filename: 'load.k6.js',
         provenance: k6Executed ? ('MEASURED_K6' as const) : ('TEMPLATE_UNVALIDATED' as const),
+        validation: k6Executed ? 'EXECUTED_OK' as const : getRuntimeScriptValidation(scripts?.k6 ?? automationSynthesizerService.generateK6LoadScript({ appName: state.appName, targetUrl: state.targetUrl }), 'load.k6.js', 'javascript'),
       },
     ];
   }

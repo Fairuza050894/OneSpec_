@@ -6,6 +6,7 @@ import { automationBundleExportService } from '@/services/automationBundleExport
 import { rbacDifferentialMatrixService } from '@/services/rbacDifferentialMatrixService';
 import { selfHealingPatchService } from '@/services/selfHealingPatchService';
 import { automationSynthesizerService } from '@/services/automationSynthesizer';
+import { getRuntimeScriptValidation } from '@/services/automationScriptValidation';
 
 export async function GET(request: Request) {
   try {
@@ -49,22 +50,28 @@ export async function GET(request: Request) {
 
     if (format === 'cypress') {
       const code = automationBundleExportService.generateCypressE2eCyTs(state);
+      const validation = getRuntimeScriptValidation(code, `${slug}.cy.ts`, 'typescript');
       return new NextResponse(code, {
         status: 200,
         headers: {
           'Content-Type': 'text/plain; charset=utf-8',
           'Content-Disposition': `attachment; filename="${slug}-cypress.e2e.cy.ts"`,
+          'X-OneSpec-Validation': validation,
+          ...(validation === 'SYNTAX_FAILED' ? { Warning: '299 OneSpec "Generated script has syntax errors"' } : {}),
         },
       });
     }
 
     if (format === 'selenium') {
       const code = automationBundleExportService.generateSeleniumSpecTs(state);
+      const validation = getRuntimeScriptValidation(code, `${slug}.webdriver.spec.ts`, 'typescript');
       return new NextResponse(code, {
         status: 200,
         headers: {
           'Content-Type': 'text/plain; charset=utf-8',
           'Content-Disposition': `attachment; filename="${slug}-selenium.webdriver.spec.ts"`,
+          'X-OneSpec-Validation': validation,
+          ...(validation === 'SYNTAX_FAILED' ? { Warning: '299 OneSpec "Generated script has syntax errors"' } : {}),
         },
       });
     }
@@ -76,6 +83,7 @@ export async function GET(request: Request) {
         headers: {
           'Content-Type': 'text/plain; charset=utf-8',
           'Content-Disposition': `attachment; filename="${slug}-appium.mobile.spec.ts"`,
+          'X-OneSpec-Validation': 'TEMPLATE_UNVALIDATED',
         },
       });
     }
@@ -87,6 +95,7 @@ export async function GET(request: Request) {
         headers: {
           'Content-Type': 'text/x-java-source; charset=utf-8',
           'Content-Disposition': `attachment; filename="ApiContractTest.java"`,
+          'X-OneSpec-Validation': 'TEMPLATE_UNVALIDATED',
         },
       });
     }
