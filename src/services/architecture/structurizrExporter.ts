@@ -15,10 +15,35 @@ export function exportStructurizrDsl(ir: SystemIR): string {
   return `${lines.join('\n')}\n`;
 }
 
-export function exportSchemaSpyMetadata(ir: SystemIR): string {
+export function exportErdMetadataJson(ir: SystemIR): string {
   return JSON.stringify(ir.entities.filter((entity) => entity.kind === 'PHYSICAL_DB_TABLE' && (entity.source === 'DB_CATALOG_LIVE' || entity.source === 'ORM_MIGRATION_AST')).map((entity) => ({
     table: entity.name,
     provenance: entity.source,
     columns: entity.fields.map((field) => ({ name: field.name, type: field.type, nullable: field.nullable, primaryKey: Boolean(field.primaryKey), foreignKey: Boolean(field.foreignKey), references: field.references })),
   })), null, 2);
+}
+
+export function exportErdMermaid(ir: SystemIR): string {
+  const tables = ir.entities.filter((entity) => entity.kind === 'PHYSICAL_DB_TABLE' && (entity.source === 'DB_CATALOG_LIVE' || entity.source === 'ORM_MIGRATION_AST'));
+  const lines = ['erDiagram'];
+  for (const table of tables) {
+    const name = mermaidIdentifier(table.name);
+    lines.push(`  ${name} {`);
+    for (const field of table.fields) {
+      const flags = [field.primaryKey ? ' PK' : '', field.foreignKey ? ' FK' : ''].join('');
+      lines.push(`    ${mermaidIdentifier(field.type)} ${mermaidIdentifier(field.name)}${flags}`);
+    }
+    lines.push('  }');
+  }
+  for (const table of tables) {
+    for (const field of table.fields) {
+      if (!field.foreignKey || !field.references) continue;
+      lines.push(`  ${mermaidIdentifier(field.references.entity)} ||--o{ ${mermaidIdentifier(table.name)} : ${mermaidIdentifier(field.name)}`);
+    }
+  }
+  return `${lines.join('\n')}\n`;
+}
+
+function mermaidIdentifier(value: string): string {
+  return value.replace(/[^a-zA-Z0-9_]/g, '_') || 'unnamed';
 }

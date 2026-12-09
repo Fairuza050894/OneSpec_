@@ -9,18 +9,18 @@ import type { CompiledSdlcState } from '@/services/sdlcCompiler';
 import type { RegressionDiffSummary } from '@/services/workspaceVaultService';
 import { sanitizeFeatureModuleScreenshots } from '@/lib/featureModuleScreenshotSanitizer';
 import { isBlankRasterDataUrl } from '@/services/screenshotIntegrityService';
-import { exportSchemaSpyMetadata, exportStructurizrDsl } from '@/services/architecture/structurizrExporter';
+import { exportErdMetadataJson, exportErdMermaid, exportStructurizrDsl } from '@/services/architecture/structurizrExporter';
 
 export async function POST(req: NextRequest) {
   try {
     const body = (await req.json()) as {
-      format?: 'docx' | 'pdf' | 'structurizr' | 'schema-metadata';
+      format?: 'docx' | 'pdf' | 'structurizr' | 'erd-metadata' | 'erd-mermaid';
       compiledState?: CompiledSdlcState;
       regressionDiffSummary?: RegressionDiffSummary | null;
       locale?: 'en' | 'id';
     };
 
-    const format = body.format === 'pdf' || body.format === 'structurizr' || body.format === 'schema-metadata' ? body.format : 'docx';
+    const format = ['pdf', 'structurizr', 'erd-metadata', 'erd-mermaid'].includes(body.format || '') ? body.format! : 'docx';
     const locale = body.locale === 'en' ? 'en' : 'id';
     const compiledState = body.compiledState;
 
@@ -32,8 +32,10 @@ export async function POST(req: NextRequest) {
       const systemIr = compiledState.discoveryResult?.systemIr;
       if (!systemIr) return NextResponse.json({ success: false, error: 'SystemIR is required for architecture export' }, { status: 422 });
       const isDsl = body.format === 'structurizr';
-      const content = isDsl ? exportStructurizrDsl(systemIr) : exportSchemaSpyMetadata(systemIr);
-      return new NextResponse(content, { headers: { 'Content-Type': isDsl ? 'text/plain; charset=utf-8' : 'application/json; charset=utf-8', 'Content-Disposition': `attachment; filename="${compiledState.appName.replace(/[^a-z0-9_-]/gi, '_')}${isDsl ? '.dsl' : '-schema.json'}"` } });
+      const isMermaid = body.format === 'erd-mermaid';
+      const content = isDsl ? exportStructurizrDsl(systemIr) : isMermaid ? exportErdMermaid(systemIr) : exportErdMetadataJson(systemIr);
+      const extension = isDsl ? '.dsl' : isMermaid ? '.mmd' : '-erd-metadata.json';
+      return new NextResponse(content, { headers: { 'Content-Type': isDsl || isMermaid ? 'text/plain; charset=utf-8' : 'application/json; charset=utf-8', 'Content-Disposition': `attachment; filename="${compiledState.appName.replace(/[^a-z0-9_-]/gi, '_')}${extension}"` } });
     }
 
     const slug = compiledState.appName.toLowerCase().replace(/[^a-z0-9]/g, '_') || 'onespec_project';
@@ -118,6 +120,6 @@ export async function POST(req: NextRequest) {
   }
 }
 
-function formatIsArchitecture(format?: string): format is 'structurizr' | 'schema-metadata' {
-  return format === 'structurizr' || format === 'schema-metadata';
+function formatIsArchitecture(format?: string): format is 'structurizr' | 'erd-metadata' | 'erd-mermaid' {
+  return format === 'structurizr' || format === 'erd-metadata' || format === 'erd-mermaid';
 }

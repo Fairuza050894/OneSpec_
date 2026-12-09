@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseDataDrivenJson, exportDataDrivenExecutionWorkbookXlsx } from '@/services/testing/dataDrivenMatrixService';
-import { exportSchemaSpyMetadata, exportStructurizrDsl } from '@/services/architecture/structurizrExporter';
+import { exportErdMetadataJson, exportErdMermaid, exportStructurizrDsl } from '@/services/architecture/structurizrExporter';
 import { generateCycloneDx15, runRepoSecurityTool } from '@/services/security/repoSecurityAdapters';
 import { parseZapReport } from '@/services/security/zapAdapter';
 import type { SystemIR } from '@/types/systemIr';
@@ -18,7 +18,8 @@ test('Batch 3 adapters parse ZAP, generate CycloneDX, and produce deterministic 
   assert.equal(parseZapReport({ site: [{ alerts: [{ alert: 'x', riskcode: '2', cweid: '79', wascid: '8', uri: '/x', solution: 'patch' }] }] })[0].provenance, 'EMPIRICAL_ZAP');
   assert.match(generateCycloneDx15('{"name":"demo","dependencies":{"z":"^1.2.0"}}', 'lockfileVersion: 9\n'), /CycloneDX/);
   assert.match(exportStructurizrDsl(ir), /workspace \{/);
-  assert.deepEqual(JSON.parse(exportSchemaSpyMetadata(ir)), []);
+  assert.deepEqual(JSON.parse(exportErdMetadataJson(ir)), []);
+  assert.equal(exportErdMermaid(ir), 'erDiagram\n');
   const absent = await runRepoSecurityTool('semgrep', [], process.cwd());
   assert.equal(absent.status, 'NOT_RUN', 'Semgrep must not run without an explicit ruleset');
   const xlsx = exportDataDrivenExecutionWorkbookXlsx([{ datasetId: 'test', projectId: 'p', name: 'n', updatedAt: '', rows: [] }]);
