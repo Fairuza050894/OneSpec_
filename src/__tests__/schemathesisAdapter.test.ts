@@ -145,3 +145,37 @@ test('P2-03 (2): JUnit XML Schemathesis parser & end-to-end execution adapter em
   assert.equal(pwProbe.liveEvidence, '42 synthesized test cases · 2 recorded traces');
   assert.ok(!pwProbe.liveEvidence.toLowerCase().includes('verified'));
 });
+
+test('W-02: safe methods by default, bounded examples, mutation requires explicit recoverability gates', async () => {
+  const openApiSpec = {
+    openapi: '3.1.0', info: { title: 'Fixture', version: '1' },
+    paths: { '/items': { get: {}, post: {}, delete: {} } },
+  };
+  const availability = { installed: true, mode: 'LOCAL_BINARY' as const, installHint: SCHEMATHESIS_INSTALL_HINT };
+  let observedArgs: string[] = [];
+  const run = async (_file: string, args: string[]) => {
+    observedArgs = args;
+    const junitArg = args.find((arg) => arg.startsWith('--junit-xml='));
+    assert.ok(junitArg);
+    fs.writeFileSync(junitArg.slice('--junit-xml='.length), '<testsuite tests="1"><testcase name="GET /items [check]" /></testsuite>');
+    return { stdout: '', stderr: '' };
+  };
+
+  const safe = await runSchemathesisFuzz({ targetUrl: 'http://127.0.0.1:3000', openApiSpec, availabilityOverride: availability, maxExamples: 500, execRunner: run });
+  assert.equal(safe.status, 'PASSED');
+  assert.ok(observedArgs.includes('--include-method=GET,HEAD,OPTIONS'));
+  assert.ok(observedArgs.includes('--max-examples=25'));
+  assert.ok(!observedArgs.some((arg) => /POST|PUT|PATCH|DELETE/.test(arg)));
+
+  const denied = await runSchemathesisFuzz({ targetUrl: 'http://127.0.0.1:3000', openApiSpec, requestedMode: 'SANDBOX_AUTONOMOUS', allowMutating: true, availabilityOverride: availability, execRunner: run });
+  assert.equal(denied.status, 'BLOCKED_PRODUCTION_GUARD');
+  assert.equal(denied.provenance, 'NOT_RUN');
+
+  const allowed = await runSchemathesisFuzz({
+    targetUrl: 'http://127.0.0.1:3000', openApiSpec, requestedMode: 'SANDBOX_AUTONOMOUS', allowMutating: true,
+    mutationConfirmed: true, targetRecoverable: true, testHeader: '1', availabilityOverride: availability, execRunner: run,
+  });
+  assert.equal(allowed.status, 'PASSED');
+  assert.ok(observedArgs.includes('--include-method=GET,HEAD,OPTIONS,POST,PUT,PATCH,DELETE'));
+  assert.ok(observedArgs.includes('--header=X-OneSpec-Test: 1'));
+});

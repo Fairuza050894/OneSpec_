@@ -35,6 +35,9 @@ export async function POST(req: NextRequest) {
       apiEndpoints?: DiscoveredApiEndpoint[];
       requestedMode?: TargetEnvironmentMode;
       maxExamples?: number;
+      allowMutating?: boolean;
+      mutationConfirmed?: boolean;
+      targetRecoverable?: boolean;
     };
 
     const targetUrl = (body.targetUrl || '').trim();
@@ -55,7 +58,11 @@ export async function POST(req: NextRequest) {
       targetUrl,
       openApiSpec,
       requestedMode: body.requestedMode || 'AUTO_DETECT',
-      maxExamples: body.maxExamples || 10,
+      maxExamples: body.maxExamples ?? 10,
+      allowMutating: body.allowMutating === true,
+      mutationConfirmed: body.mutationConfirmed === true,
+      targetRecoverable: body.targetRecoverable === true,
+      testHeader: req.headers.get('x-onespec-test') || undefined,
     });
 
     return NextResponse.json({ success: true, result });

@@ -54,7 +54,7 @@ export interface SchemathesisFinding {
 }
 
 export interface SchemathesisRunResult {
-  status: 'PASSED' | 'FAILED' | 'NOT_INSTALLED' | 'BLOCKED_PRODUCTION_GUARD' | 'ERROR';
+  status: 'PASSED' | 'FAILED' | 'NOT_INSTALLED' | 'BLOCKED_PRODUCTION_GUARD' | 'NOT_RUN' | 'ERROR';
   provenance: Provenance;
   targetUrl: string;
   executedAt: string;
@@ -62,6 +62,7 @@ export interface SchemathesisRunResult {
   availability: SchemathesisAvailability;
   installHint: string;
   reason?: string;
+  artifactRef?: string;
   summary: {
     totalChecks: number;
     passed: number;

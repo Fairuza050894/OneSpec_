@@ -180,6 +180,11 @@ export async function runSchemathesisFuzz(options: {
   openApiSpec: Record<string, unknown>;
   requestedMode?: TargetEnvironmentMode;
   maxExamples?: number;
+  allowMutating?: boolean;
+  mutationConfirmed?: boolean;
+  targetRecoverable?: boolean;
+  testHeader?: string;
+  artifactDir?: string;
   timeoutMs?: number;
   availabilityOverride?: SchemathesisAvailability;
   execRunner?: (
@@ -193,6 +198,11 @@ export async function runSchemathesisFuzz(options: {
     openApiSpec,
     requestedMode = 'AUTO_DETECT',
     maxExamples = 10,
+    allowMutating = false,
+    mutationConfirmed = false,
+    targetRecoverable = false,
+    testHeader,
+    artifactDir,
     timeoutMs = 90000,
     availabilityOverride,
     execRunner,
@@ -201,6 +211,10 @@ export async function runSchemathesisFuzz(options: {
   const executedAt = new Date().toISOString();
   const env = detectEnvironment(targetUrl, requestedMode);
   const availability = availabilityOverride || detectSchemathesisAvailability();
+  const hasMutatingOperations = Object.values((openApiSpec.paths || {}) as Record<string, unknown>).some((pathItem) =>
+    !!pathItem && typeof pathItem === 'object' && Object.keys(pathItem).some((method) => ['post', 'put', 'patch', 'delete'].includes(method.toLowerCase()))
+  );
+  const explicitlySandbox = requestedMode === 'SANDBOX_AUTONOMOUS';
 
   // Mandatory Production Guard: never run fuzzing against live production domains
   if (!env.isStagingOrLocal) {
@@ -215,6 +229,15 @@ export async function runSchemathesisFuzz(options: {
       reason: env.reason,
       summary: { totalChecks: 0, passed: 0, failed: 0, durationMs: 0 },
       findings: [],
+    };
+  }
+
+  if (allowMutating && (!explicitlySandbox || !mutationConfirmed || !targetRecoverable || testHeader !== '1')) {
+    return {
+      status: 'BLOCKED_PRODUCTION_GUARD', provenance: 'NOT_RUN', targetUrl, executedAt, environmentMode: env.mode,
+      availability, installHint: SCHEMATHESIS_INSTALL_HINT,
+      reason: 'Mutating fuzzing requires explicit SANDBOX_AUTONOMOUS mode, confirmation, recoverable target, and X-OneSpec-Test: 1.',
+      summary: { totalChecks: 0, passed: 0, failed: 0, durationMs: 0 }, findings: [],
     };
   }
 
@@ -256,15 +279,18 @@ export async function runSchemathesisFuzz(options: {
   try {
     fs.writeFileSync(specPath, JSON.stringify(openApiSpec, null, 2), 'utf8');
 
-    const safeExamples = String(Math.min(50, Math.max(1, maxExamples)));
+    const safeExamples = String(Math.min(25, Math.max(1, Number.isFinite(maxExamples) ? maxExamples : 10)));
+    const methods = allowMutating ? 'GET,HEAD,OPTIONS,POST,PUT,PATCH,DELETE' : 'GET,HEAD,OPTIONS';
     const args = [
       'run',
       specPath,
       '--url',
       targetUrl,
       `--max-examples=${safeExamples}`,
+      `--include-method=${methods}`,
       '--checks=not_a_server_error,status_code_conformance,content_type_conformance',
       `--junit-xml=${junitPath}`,
+      ...(testHeader ? [`--header=X-OneSpec-Test: ${testHeader}`] : []),
     ];
 
     const runFn =
@@ -287,8 +313,10 @@ export async function runSchemathesisFuzz(options: {
             '--url',
             targetUrl,
             `--max-examples=${safeExamples}`,
+            `--include-method=${methods}`,
             '--checks=not_a_server_error,status_code_conformance,content_type_conformance',
             '--junit-xml=/work/junit.xml',
+            ...(testHeader ? [`--header=X-OneSpec-Test: ${testHeader}`] : []),
           ],
           { timeout: timeoutMs }
         );
@@ -316,6 +344,14 @@ export async function runSchemathesisFuzz(options: {
 
     const xml = fs.readFileSync(junitPath, 'utf8');
     const parsed = parseSchemathesisJunitXml(xml);
+    let artifactRef: string | undefined;
+    if (artifactDir) {
+      fs.mkdirSync(artifactDir, { recursive: true });
+      const persistedJunit = path.join(artifactDir, 'schemathesis-junit.xml');
+      fs.copyFileSync(junitPath, persistedJunit);
+      fs.writeFileSync(path.join(artifactDir, 'schemathesis-openapi.json'), JSON.stringify(openApiSpec, null, 2), 'utf8');
+      artifactRef = persistedJunit;
+    }
 
     return {
       status: parsed.failed > 0 ? 'FAILED' : 'PASSED',
@@ -325,6 +361,7 @@ export async function runSchemathesisFuzz(options: {
       environmentMode: env.mode,
       availability,
       installHint: SCHEMATHESIS_INSTALL_HINT,
+      artifactRef,
       summary: {
         totalChecks: parsed.totalChecks,
         passed: parsed.passed,
