@@ -48,7 +48,10 @@ jobs:
       - name: Generate Prisma Client
         run: pnpm prisma:generate
 
-      - name: 1. TypeScript Strict Compiler Audit (pnpm lint / tsc --noEmit)
+      - name: 1. TypeScript Strict Compiler Audit (pnpm test:types)
+        run: pnpm test:types
+
+      - name: 1B. Static Code Linter (pnpm lint)
         run: pnpm lint
 
       - name: 2. Run Anti-Fabrication Regression Guard & Full Unit Suite
@@ -61,7 +64,7 @@ jobs:
         run: pnpm run check:i18n
 
       - name: 4. Production Dependency Security Audit (Zero High / Zero Critical)
-        run: pnpm audit --prod --audit-level=high
+        run: pnpm audit
 
       - name: Verify ISO 29119 QA Workbook Sections (16 Sheets)
         run: pnpm test:workbook-sections
@@ -80,3 +83,6 @@ jobs:
 
       - name: 5. Next.js Production Build Gate
         run: pnpm build
+
+      - name: 6. Playwright E2E Gate
+        run: pnpm test:e2e

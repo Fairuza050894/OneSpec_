@@ -55,7 +55,7 @@ const statusTone: Record<string, string> = {
 function StatusBadge({ text, tone }: { text: string; tone?: string }) {
   return (
     <span
-      className={`inline-flex items-center px-2 py-0.5 border rounded-[2px] font-mono text-[11px] font-semibold tracking-wide ${
+      className={`inline-flex items-center px-2 py-0.5 border rounded-[2px] text-[11px] font-semibold tracking-wide ${
         tone || 'bg-[#16191F] text-[#A1A1A1] border-[#22262E]'
       }`}
     >
@@ -373,7 +373,7 @@ export function ProductKnowledgeMonitorHub({
                           : 'bg-[#111317] text-[#A1A1A1] border-[#22262E] hover:text-white hover:bg-[#16191F]'
                       }`}
                     >
-                      <span className="font-mono font-bold text-[11px] opacity-80">{st.stageNumber}.</span>
+                      <span className="font-bold text-[11px] opacity-80">{st.stageNumber}.</span>
                       <span className="font-sans font-medium">{st.moduleName}</span>
                       <span className="font-mono text-xs text-[#707070] hidden md:inline">({st.routePath})</span>
                     </button>
@@ -446,7 +446,7 @@ export function ProductKnowledgeMonitorHub({
                     <div className="text-xs font-bold text-[#EDEDED] font-sans">
                       🔗 {isId ? `Peta Koneksi Data System Analyst: "${activeStage.moduleName}"` : `System Analyst Data Lineage: "${activeStage.moduleName}"`}
                     </div>
-                    <span className="text-[11px] font-mono text-[#707070]">UI ➔ API ➔ DB</span>
+                    <span className="text-[11px] text-[#707070]">UI ➔ API ➔ DB</span>
                   </div>
 
                   {/* Database Table CRUD Badges */}
@@ -454,7 +454,7 @@ export function ProductKnowledgeMonitorHub({
                     {(matchedCrud?.entityPermissions || []).map((ep, i) => (
                       <span
                         key={i}
-                        className="px-2.5 py-1 rounded-[2px] bg-[#0B0C0E] border border-[#22262E] text-xs font-mono text-emerald-300 flex items-center gap-1.5"
+                        className="px-2.5 py-1 rounded-[2px] bg-[#0B0C0E] border border-[#22262E] text-xs text-emerald-300 flex items-center gap-1.5"
                       >
                         <span>🗄️</span>
                         <strong>{ep.tableName}</strong>
@@ -463,7 +463,7 @@ export function ProductKnowledgeMonitorHub({
                       </span>
                     ))}
                     {(!matchedCrud || matchedCrud.entityPermissions.length === 0) && (
-                      <span className="text-xs font-mono text-[#707070] italic">
+                      <span className="text-xs text-[#707070] italic">
                         {isId ? 'Tidak ada dependensi tabel DB langsung pada modul ini.' : 'No direct DB table dependency for this module.'}
                       </span>
                     )}
@@ -471,7 +471,7 @@ export function ProductKnowledgeMonitorHub({
 
                   {/* Lineage Table for this active stage */}
                   <div className="flex-1 min-h-[220px] overflow-x-auto border border-[#22262E] rounded-[2px] bg-[#0B0C0E]">
-                    <table className="w-full text-left border-collapse font-mono text-xs">
+                    <table className="w-full text-left border-collapse text-xs">
                       <thead className="sticky top-0 bg-[#16191F] text-[#A1A1A1] z-10">
                         <tr>
                           <th className="px-3 py-2 border-b border-[#22262E]">{isId ? 'Kontrol / Input UI' : 'UI Control / Input'}</th>
@@ -485,10 +485,10 @@ export function ProductKnowledgeMonitorHub({
                           <tr key={idx} className="hover:bg-[#16191F]/60">
                             <td className="px-3 py-2 text-[#EDEDED] font-sans font-medium">{lin.uiControl}</td>
                             <td className="px-3 py-2 text-blue-300 font-mono text-[11px]">{lin.apiJsonKey}</td>
-                            <td className="px-3 py-2 text-amber-300 font-mono text-[11px]">
+                            <td className="px-3 py-2 text-amber-300 text-[11px]">
                               {lin.databaseColumn} <span className="text-[#707070]">({lin.dataType})</span>
                             </td>
-                            <td className="px-3 py-2 text-emerald-300 font-mono text-[11px]">{lin.validationRule}</td>
+                            <td className="px-3 py-2 text-emerald-300 text-[11px]">{lin.validationRule}</td>
                           </tr>
                         ))}
                         {matchedLineage.length === 0 && (
@@ -539,18 +539,18 @@ export function ProductKnowledgeMonitorHub({
                         </td>
                         <td className="px-3 py-2.5 text-[#A1A1A1]">{stage.userActor}</td>
                         <td className="px-3 py-2.5 text-[#A1A1A1]">{stage.whatUserDoes}</td>
-                        <td className="px-3 py-2.5 font-mono text-[11px] text-[#A1A1A1]">{stage.whatSystemAndApiDoBehindTheScenes}</td>
+                        <td className="px-3 py-2.5 text-[11px] text-[#A1A1A1]">{stage.whatSystemAndApiDoBehindTheScenes}</td>
                         <td className="px-3 py-2.5">
                           <div className="flex flex-wrap gap-1">
                             {stage.affectedDatabaseTables.map((table) => (
                               <StatusBadge key={table} text={table} tone="bg-[#0B0C0E] text-amber-300 border-[#78350F]" />
                             ))}
                             {stage.affectedDatabaseTables.length === 0 && (
-                              <span className="text-[#707070] font-mono text-[11px]">-</span>
+                              <span className="text-[#707070] text-[11px]">-</span>
                             )}
                           </div>
                         </td>
-                        <td className="px-3 py-2.5 text-[#707070] font-mono text-[11px]">{stage.nextStageTransition}</td>
+                        <td className="px-3 py-2.5 text-[#707070] text-[11px]">{stage.nextStageTransition}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -594,7 +594,7 @@ export function ProductKnowledgeMonitorHub({
                       value={lineageQuery}
                       onChange={(e) => setLineageQuery(e.target.value)}
                       placeholder={isId ? 'Cari kontrol, API key, kolom DB, atau VR…' : 'Filter control, API key, DB column, VR…'}
-                      className="w-[280px] bg-transparent outline-none font-mono text-xs text-[#EDEDED] placeholder:text-[#555]"
+                      className="w-[280px] bg-transparent outline-none text-xs text-[#EDEDED] placeholder:text-[#555]"
                     />
                     {lineageQuery && (
                       <button
@@ -625,17 +625,17 @@ export function ProductKnowledgeMonitorHub({
                   <tbody className="divide-y divide-[#1A1D23]">
                     {filteredLineage.map((mapping, idx) => (
                       <tr key={`${mapping.moduleId}-${mapping.uiControl}-${idx}`} className="hover:bg-[#16191F]/50">
-                        <td className="px-3 py-2 font-mono text-[#A1A1A1]">{mapping.moduleName}</td>
+                        <td className="px-3 py-2 text-[#A1A1A1]">{mapping.moduleName}</td>
                         <td className="px-3 py-2 font-semibold text-[#EDEDED]">{mapping.uiControl}</td>
                         <td className="px-3 py-2 font-mono text-blue-300 text-[11px]">{mapping.apiJsonKey}</td>
-                        <td className="px-3 py-2 font-mono text-amber-300 text-[11px]">{mapping.databaseColumn}</td>
-                        <td className="px-3 py-2 font-mono text-[#707070] text-[11px]">{mapping.dataType}</td>
-                        <td className="px-3 py-2 font-mono text-emerald-300 text-[11px]">{mapping.validationRule}</td>
+                        <td className="px-3 py-2 text-amber-300 text-[11px]">{mapping.databaseColumn}</td>
+                        <td className="px-3 py-2 text-[#707070] text-[11px]">{mapping.dataType}</td>
+                        <td className="px-3 py-2 text-emerald-300 text-[11px]">{mapping.validationRule}</td>
                       </tr>
                     ))}
                     {filteredLineage.length === 0 && (
                       <tr>
-                        <td colSpan={6} className="p-8 text-center text-[#707070] font-mono text-xs">
+                        <td colSpan={6} className="p-8 text-center text-[#707070] text-xs">
                           {isId ? 'Tidak ada field yang cocok dengan filter pencarian.' : 'No field matches search filter.'}
                         </td>
                       </tr>
@@ -676,7 +676,7 @@ export function ProductKnowledgeMonitorHub({
                               <td className="px-3 py-2 font-mono text-[#3B82F6] tabular-nums font-bold">{row.moduleId}</td>
                               <td className="px-3 py-2 font-semibold text-[#EDEDED]">{row.moduleName}</td>
                               <td className="px-3 py-2 font-mono text-[#707070] text-[11px]">{row.routePath}</td>
-                              <td className="px-3 py-2 font-mono text-amber-300 font-bold">{permission.tableName}</td>
+                              <td className="px-3 py-2 text-amber-300 font-bold">{permission.tableName}</td>
                               <td className="px-3 py-2">
                                 <StatusBadge
                                   text={permission.crudFlags}
@@ -689,7 +689,7 @@ export function ProductKnowledgeMonitorHub({
                                   }
                                 />
                               </td>
-                              <td className="px-3 py-2 font-mono text-[#A1A1A1] text-[11px]">
+                              <td className="px-3 py-2 text-[#A1A1A1] text-[11px]">
                                 {permission.triggeredEndpoints.join('; ') || '-'}
                               </td>
                             </tr>
@@ -699,7 +699,7 @@ export function ProductKnowledgeMonitorHub({
                               <td className="px-3 py-2 font-mono text-[#3B82F6] tabular-nums font-bold">{row.moduleId}</td>
                               <td className="px-3 py-2 font-semibold text-[#EDEDED]">{row.moduleName}</td>
                               <td className="px-3 py-2 font-mono text-[#707070] text-[11px]">{row.routePath}</td>
-                              <td className="px-3 py-2 text-[#707070] font-mono italic" colSpan={3}>
+                              <td className="px-3 py-2 text-[#707070] italic" colSpan={3}>
                                 {isId ? 'Tidak ada relasi tabel DB terbukti pada pemindaian ini.' : 'No table relation evidenced in this scan.'}
                               </td>
                             </tr>,
@@ -762,9 +762,9 @@ export function ProductKnowledgeMonitorHub({
                           <div className="flex items-start justify-between gap-2">
                             <div>
                               <div className="flex items-center gap-2">
-                                <span className="font-mono text-xs font-bold text-rose-300">{bug.bugId}</span>
+                                <span className="text-xs font-bold text-rose-300">{bug.bugId}</span>
                                 <StatusBadge text={bug.severity} tone={statusTone[bug.severity] || statusTone.ERROR} />
-                                <span className="font-mono text-[11px] text-[#A1A1A1]">{bug.moduleName}</span>
+                                <span className="text-[11px] text-[#A1A1A1]">{bug.moduleName}</span>
                               </div>
                               <div className="text-xs font-semibold text-[#EDEDED] mt-1">{bug.title}</div>
                             </div>
@@ -785,7 +785,7 @@ export function ProductKnowledgeMonitorHub({
 
                           <div className="text-[11px] font-mono text-[#707070]">{bug.featureUrl}</div>
                           <div className="text-xs text-[#A1A1A1] font-sans">
-                            <strong className="text-amber-300 font-mono text-[11px]">Solusi:</strong> {bug.recommendedFix}
+                            <strong className="text-amber-300 text-[11px]">Solusi:</strong> {bug.recommendedFix}
                           </div>
 
                           <div className="flex items-center justify-between pt-1 border-t border-[#1A1D23]">
@@ -831,7 +831,7 @@ export function ProductKnowledgeMonitorHub({
                   <select
                     value={selectedFactoryModIdx}
                     onChange={(e) => setSelectedFactoryModIdx(Number(e.target.value))}
-                    className="h-7 px-2.5 rounded-[3px] bg-[#0B0C0E] border border-[#22262E] font-mono text-xs text-[#EDEDED] cursor-pointer outline-none"
+                    className="h-7 px-2.5 rounded-[3px] bg-[#0B0C0E] border border-[#22262E] text-xs text-[#EDEDED] cursor-pointer outline-none"
                   >
                     {featureModules.map((fm, i) => (
                       <option key={fm.moduleId} value={i}>
@@ -913,7 +913,7 @@ export function ProductKnowledgeMonitorHub({
                     </pre>
                   </div>
                 ) : (
-                  <div className="p-8 text-center text-xs text-[#707070] font-mono border border-dashed border-[#22262E] rounded-[3px]">
+                  <div className="p-8 text-center text-xs text-[#707070] border border-dashed border-[#22262E] rounded-[3px]">
                     {isId ? 'Tidak ada data sintetis untuk modul ini.' : 'No synthetic data for this module.'}
                   </div>
                 )}
@@ -950,7 +950,7 @@ export function ProductKnowledgeMonitorHub({
                       <StatusBadge text={module.healthBadge} tone={statusTone[module.healthBadge]} />
                     </div>
 
-                    <div className="grid grid-cols-3 gap-1.5 font-mono text-xs">
+                    <div className="grid grid-cols-3 gap-1.5 text-xs">
                       <div className="bg-[#111317] border border-[#22262E] rounded-[2px] px-2 py-1">
                         <div className="text-xs text-[#707070] uppercase">Bugs</div>
                         <div className="text-[#EDEDED] font-bold tabular-nums">{module.activeBugsCount}</div>
@@ -968,7 +968,7 @@ export function ProductKnowledgeMonitorHub({
                     </div>
 
                     <div className="flex items-center gap-2 pt-1 border-t border-[#1A1D23]">
-                      <span className="font-mono text-xs text-[#707070] uppercase">Root cause:</span>
+                      <span className="text-xs text-[#707070] uppercase">Root cause:</span>
                       <StatusBadge text={module.rootCauseLayer} tone={statusTone[module.rootCauseLayer]} />
                     </div>
                     <p className="font-sans text-xs text-[#A1A1A1] leading-snug">{module.actionRequiredSummary}</p>
@@ -1015,7 +1015,7 @@ export function ProductKnowledgeMonitorHub({
                   ) : (
                     board.issueLifecycleTracker.persistingOpenIssues.map((bug) => (
                       <div key={bug.bugId} className="font-sans text-xs text-[#A1A1A1] border-b border-[#1A1D23] pb-1.5 last:border-0">
-                        <div className="font-sans font-bold text-[#EDEDED]"><span className="font-mono">{bug.bugId}</span> · {bug.moduleName}</div>
+                        <div className="font-sans font-bold text-[#EDEDED]"><span className="">{bug.bugId}</span> · {bug.moduleName}</div>
                         <div className="text-xs text-[#707070] truncate">{bug.title}</div>
                       </div>
                     ))
@@ -1073,7 +1073,7 @@ export function ProductKnowledgeMonitorHub({
                 <div className="text-lg font-bold text-emerald-400 font-mono tabular-nums">
                   {sreCard.busFactorEliminationPercent}%
                 </div>
-                <div className="text-[11px] text-[#707070] font-mono truncate">
+                <div className="text-[11px] text-[#707070] truncate">
                   {featureModules.length} Modul, {compiledState.discoveryResult?.apiEndpoints?.length || 0} APIs, {compiledState.discoveryResult?.databaseTables?.length || 0} Tables
                 </div>
               </div>
@@ -1085,7 +1085,7 @@ export function ProductKnowledgeMonitorHub({
                 <div className="text-lg font-bold text-blue-400 font-mono tabular-nums">
                   {sreCard.overallSreScore}% READY
                 </div>
-                <div className="text-[11px] text-[#707070] font-mono truncate">OpenAPI 3.1 & ISO/IEC 25010</div>
+                <div className="text-[11px] text-[#707070] truncate">OpenAPI 3.1 & ISO/IEC 25010</div>
               </div>
 
               <div className="p-3 rounded-[3px] bg-[#111317] border border-[#22262E] space-y-1">
@@ -1095,7 +1095,7 @@ export function ProductKnowledgeMonitorHub({
                 <div className="text-lg font-bold text-amber-300 font-mono tabular-nums truncate">
                   {regressionDiff ? `${regressionDiff.previousVersion} ➔ ${regressionDiff.newVersion}` : 'v1.0.0 (Baseline)'}
                 </div>
-                <div className="text-[11px] text-[#707070] font-mono truncate">
+                <div className="text-[11px] text-[#707070] truncate">
                   {regressionDiff?.autoChangeRequestId || 'CR-AUTO-001'}
                 </div>
               </div>
@@ -1107,7 +1107,7 @@ export function ProductKnowledgeMonitorHub({
                 <div className="text-lg font-bold text-emerald-300 font-mono tabular-nums">
                   {sreCard.manHoursSavedTotal} Jam
                 </div>
-                <div className="text-[11px] text-[#707070] font-mono truncate">
+                <div className="text-[11px] text-[#707070] truncate">
                   BA:{sreCard.roleHoursSaved.baAndPmHours}j | SA:{sreCard.roleHoursSaved.systemAnalystAndArchHours}j | QA:{sreCard.roleHoursSaved.qaAndSdetHours}j
                 </div>
               </div>

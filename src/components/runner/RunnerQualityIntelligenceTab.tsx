@@ -335,7 +335,7 @@ export function RunnerQualityIntelligenceTab({
 
           {liveClusters.length === 0 ? (
             <div className="p-4 bg-[#131720] border border-[#21293B] rounded-[3px] flex flex-col items-center justify-center text-center gap-1.5 min-h-[120px]">
-              <span className="font-mono text-sm text-zinc-500">—</span>
+              <span className="text-sm text-zinc-500">—</span>
               <span className="text-xs text-zinc-400">{copy.step07.noClustersRecorded}</span>
             </div>
           ) : (
@@ -376,7 +376,7 @@ export function RunnerQualityIntelligenceTab({
 
           {guardrailItems.length === 0 ? (
             <div className="p-4 bg-[#131720] border border-[#21293B] rounded-[3px] flex flex-col items-center justify-center text-center gap-1.5 min-h-[120px]">
-              <span className="font-mono text-sm text-zinc-500">—</span>
+              <span className="text-sm text-zinc-500">—</span>
               <span className="text-xs text-zinc-400">{copy.step07.noGuardrailsExecuted}</span>
             </div>
           ) : (

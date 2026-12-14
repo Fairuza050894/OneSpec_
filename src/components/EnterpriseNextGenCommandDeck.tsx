@@ -297,14 +297,14 @@ export function EnterpriseNextGenCommandDeck({
 
                 {/* Database Foreign Key Relations for active stage */}
                 {displayFks.length > 0 && (
-                  <div className="flex flex-wrap items-center gap-1.5 text-xs font-mono bg-[#111317] p-1.5 rounded-sm border border-[#22262E]">
+                  <div className="flex flex-wrap items-center gap-1.5 text-xs bg-[#111317] p-1.5 rounded-sm border border-[#22262E]">
                     <span className="text-[#A1A1A1] text-xs uppercase tracking-wider font-semibold">
                       {isId ? 'Relasi FK Database:' : 'DB Foreign Keys:'}
                     </span>
                     {displayFks.map((fk, i) => (
                       <span
                         key={i}
-                        className="px-1.5 py-0.5 rounded-sm bg-[#16191F] border border-[#22262E] text-amber-300 font-mono text-xs"
+                        className="px-1.5 py-0.5 rounded-sm bg-[#16191F] border border-[#22262E] text-amber-300 text-xs"
                         title={`Foreign Key Constraint: ${fk.sourceTable}.${fk.sourceCol} -> ${fk.targetTable}.${fk.targetCol}`}
                       >
                         {fk.sourceTable}.{fk.sourceCol} ➔ {fk.targetTable}.{fk.targetCol}
@@ -315,7 +315,7 @@ export function EnterpriseNextGenCommandDeck({
 
                 <div className="flex flex-wrap gap-1.5">
                   {(matchedCrud?.entityPermissions || []).map((ep, i) => (
-                    <span key={i} className="px-2 py-1 rounded-[2px] bg-[#16191F] border border-[#22262E] text-[11px] font-mono text-emerald-300">
+                    <span key={i} className="px-2 py-1 rounded-[2px] bg-[#16191F] border border-[#22262E] text-[11px] text-emerald-300">
                       🗄️ {ep.tableName} [{ep.crudFlags}] — {ep.triggeredEndpoints.join(', ')}
                     </span>
                   ))}
@@ -323,7 +323,7 @@ export function EnterpriseNextGenCommandDeck({
                 <div className="overflow-x-auto max-h-52">
                   <table className="w-full text-left border-collapse text-[11px]">
                     <thead>
-                      <tr className="bg-[#16191F] text-[#A1A1A1] font-mono">
+                      <tr className="bg-[#16191F] text-[#A1A1A1]">
                         <th className="p-1.5 border border-[#22262E]">{isId ? 'Kontrol / Kolom UI' : 'UI Control / Column'}</th>
                         <th className="p-1.5 border border-[#22262E]">{isId ? 'Endpoint & Field JSON API' : 'JSON API Endpoint & Field'}</th>
                         <th className="p-1.5 border border-[#22262E]">{isId ? 'Tabel & Kolom DB' : 'DB Table & Column'}</th>
@@ -335,8 +335,8 @@ export function EnterpriseNextGenCommandDeck({
                         <tr key={idx} className="border-b border-[#22262E]">
                           <td className="p-1.5 font-semibold text-white">{lin.uiControl}</td>
                           <td className="p-1.5 font-mono text-blue-300">{lin.apiJsonKey}</td>
-                          <td className="p-1.5 font-mono text-amber-300">{lin.databaseColumn} ({lin.dataType})</td>
-                          <td className="p-1.5 font-mono text-[#A1A1A1]">{lin.validationRule}</td>
+                          <td className="p-1.5 text-amber-300">{lin.databaseColumn} ({lin.dataType})</td>
+                          <td className="p-1.5 text-[#A1A1A1]">{lin.validationRule}</td>
                         </tr>
                       ))}
                     </tbody>

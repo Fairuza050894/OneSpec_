@@ -538,7 +538,7 @@ export function IsoRiskAuditWorkbench({
                           {c.auditTelemetryStatus}
                         </span>
                       </td>
-                      <td className="p-2.5 font-mono text-xs text-[#A1A1A1]">{c.evidenceProof}</td>
+                      <td className="p-2.5 text-xs text-[#A1A1A1]">{c.evidenceProof}</td>
                     </tr>
                   ))}
                 </tbody>

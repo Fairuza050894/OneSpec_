@@ -222,7 +222,7 @@ export function RunnerIntegrationsTab({
                     <div className="flex items-center gap-2 flex-wrap">
                       {tool.icon}
                       <span className="font-bold text-[#EDEDED] text-xs">{tool.name}</span>
-                      <span className="text-xs px-1.5 py-0.2 rounded bg-[#1A2234] text-[#8B9BB4] font-mono">
+                      <span className="text-xs px-1.5 py-0.2 rounded bg-[#1A2234] text-[#8B9BB4]">
                         {tool.ext}
                       </span>
                       {isUnvalidatedScript ? (
@@ -315,7 +315,7 @@ export function RunnerIntegrationsTab({
                     <div className="flex items-center gap-2 flex-wrap">
                       {tool.icon}
                       <span className="font-bold text-[#EDEDED] text-xs">{tool.name}</span>
-                      <span className="text-xs px-1.5 py-0.2 rounded bg-[#1A2234] text-[#8B9BB4] font-mono">
+                      <span className="text-xs px-1.5 py-0.2 rounded bg-[#1A2234] text-[#8B9BB4]">
                         {tool.ext}
                       </span>
                       {tool.key === 'k6' ? (
@@ -459,7 +459,7 @@ export function RunnerIntegrationsTab({
 
               <div
                 title={schemathesisResult ? undefined : installCmd}
-                className="text-xs text-[#94A3B8] font-mono bg-[#0B0C0E] p-1.5 rounded border border-[#1E232E] flex flex-wrap items-center justify-between gap-2"
+                className="text-xs text-[#94A3B8] bg-[#0B0C0E] p-1.5 rounded border border-[#1E232E] flex flex-wrap items-center justify-between gap-2"
               >
                 <span className="whitespace-normal break-words flex-1 min-w-[200px]">
                   {schemathesisResult
@@ -532,7 +532,7 @@ export function RunnerIntegrationsTab({
                     <div className="flex items-center gap-2 flex-wrap">
                       {tool.icon}
                       <span className="font-bold text-[#EDEDED] text-xs">{tool.name}</span>
-                      <span className="text-xs px-1.5 py-0.2 rounded bg-[#1A2234] text-[#8B9BB4] font-mono">
+                      <span className="text-xs px-1.5 py-0.2 rounded bg-[#1A2234] text-[#8B9BB4]">
                         {tool.ext}
                       </span>
                       <span
@@ -604,7 +604,7 @@ export function RunnerIntegrationsTab({
                     <div className="flex items-center gap-2 flex-wrap">
                       {tool.icon}
                       <span className="font-bold text-[#EDEDED] text-xs">{tool.name}</span>
-                      <span className="text-xs px-1.5 py-0.2 rounded bg-[#1A2234] text-[#8B9BB4] font-mono">
+                      <span className="text-xs px-1.5 py-0.2 rounded bg-[#1A2234] text-[#8B9BB4]">
                         {tool.ext}
                       </span>
                       <span

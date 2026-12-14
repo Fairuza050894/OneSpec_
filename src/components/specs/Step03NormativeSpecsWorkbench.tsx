@@ -34,7 +34,7 @@ import {
 
 const MonacoEditor = dynamic(() => import('@monaco-editor/react'), {
   ssr: false,
-  loading: () => <div className="p-4 text-xs font-mono text-[#707070]">Loading Monaco editor...</div>,
+  loading: () => <div className="p-4 text-xs text-[#707070]">Loading Monaco editor...</div>,
 });
 
 export interface Step03NormativeSpecsWorkbenchProps {
@@ -429,7 +429,7 @@ ${brdMatrixRows
                       onClick={() => openInspectorForEntity(r.ruleId)}
                       className="hover:bg-[#16191F] cursor-pointer transition-colors"
                     >
-                      <td className="py-3 px-3 font-mono font-bold text-[#3B82F6] border-r border-[#22262E]">
+                      <td className="py-3 px-3 font-bold text-[#3B82F6] border-r border-[#22262E]">
                         <div className="flex flex-col items-start gap-1">
                           <span>{r.ruleId}</span>
                           {rowOrigin === 'STAKEHOLDER_SOURCE' ? (
@@ -456,13 +456,13 @@ ${brdMatrixRows
                         {r.statement}
                       </td>
                       <td
-                        className={`py-3 px-3 font-mono font-medium border-r border-[#22262E] break-words text-[12px] ${
+                        className={`py-3 px-3 font-medium border-r border-[#22262E] break-words text-[12px] ${
                           rowKpi === '—' ? 'text-[#707070]' : 'text-[#059669]'
                         }`}
                       >
                         {rowKpi}
                       </td>
-                      <td className="py-3 px-3 text-[#707070] font-mono text-[11.5px] break-all">
+                      <td className="py-3 px-3 text-[#707070] text-[11.5px] break-all">
                         {r.sourceQuote ? (
                           <div title={`Source Quote: ${r.sourceQuote}`}>
                             <span className="text-[#93C5FD]">{rowLinkedSource}</span>
@@ -502,16 +502,16 @@ ${brdMatrixRows
                     onClick={() => openInspectorForEntity(v.ruleId)}
                     className="hover:bg-[#16191F] cursor-pointer transition-colors"
                   >
-                    <td className="py-3 px-3 font-mono font-bold text-[#D97706] border-r border-[#22262E] whitespace-nowrap">
+                    <td className="py-3 px-3 font-bold text-[#D97706] border-r border-[#22262E] whitespace-nowrap">
                       {v.ruleId}
                     </td>
-                    <td className="py-3 px-3 font-mono font-bold text-[#3B82F6] border-r border-[#22262E] whitespace-nowrap">
+                    <td className="py-3 px-3 font-bold text-[#3B82F6] border-r border-[#22262E] whitespace-nowrap">
                       {v.userStoryId}
                     </td>
-                    <td className="py-3 px-3 font-mono text-[#EDEDED] border-r border-[#22262E] break-all text-[12px]">
+                    <td className="py-3 px-3 text-[#EDEDED] border-r border-[#22262E] break-all text-[12px]">
                       {v.fieldName}
                     </td>
-                    <td className="py-3 px-3 font-mono text-[#A1A1A1] text-[11.5px] border-r border-[#22262E] break-all">
+                    <td className="py-3 px-3 text-[#A1A1A1] text-[11.5px] border-r border-[#22262E] break-all">
                       <code className="text-[#3B82F6]">{v.dataType}</code> · {v.constraintExpression}
                     </td>
                     <td className="py-3 px-3 font-mono font-bold text-[#DC2626] border-r border-[#22262E] whitespace-nowrap tabular-nums">
@@ -601,7 +601,7 @@ ${brdMatrixRows
                       selectedEntityId === t.specId ? 'bg-[#16191F]' : ''
                     }`}
                   >
-                    <td className="py-3 px-3 font-mono font-bold text-[#3B82F6] border-r border-[#22262E] whitespace-nowrap align-top">
+                    <td className="py-3 px-3 font-bold text-[#3B82F6] border-r border-[#22262E] whitespace-nowrap align-top">
                       {t.specId}
                     </td>
                     <td className="py-3 px-2.5 font-sans text-xs text-[#A1A1A1] border-r border-[#22262E] whitespace-nowrap align-top">
@@ -612,12 +612,12 @@ ${brdMatrixRows
                     <td className="py-3 px-3 text-[#EDEDED] leading-relaxed border-r border-[#22262E] break-words align-top">
                       {t.statement}
                     </td>
-                    <td className="py-3 px-3 font-mono text-[11px] text-[#38BDF8] border-r border-[#22262E] align-top">
+                    <td className="py-3 px-3 text-[11px] text-[#38BDF8] border-r border-[#22262E] align-top">
                       <code className="bg-[#0B0C0E] px-1.5 py-0.5 rounded-[2px] block break-all whitespace-pre-wrap leading-snug">
                         {t.grepPattern}
                       </code>
                     </td>
-                    <td className="py-3 px-3 font-mono text-xs text-[#10B981] border-r border-[#22262E] break-all align-top">
+                    <td className="py-3 px-3 text-xs text-[#10B981] border-r border-[#22262E] break-all align-top">
                       {t.matchedFile || 'Pending Scan'}
                     </td>
                     <td className="py-3 px-3 whitespace-nowrap align-top">

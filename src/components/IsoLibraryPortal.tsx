@@ -382,7 +382,7 @@ ${tables || '- Primary entity table'}
             <h1 className="text-[15px] font-bold text-[#EDEDED] tracking-tight">
               {isId ? 'Portal Perpustakaan Produk & Dokumentasi ISO Enterprise' : 'Enterprise ISO Product & Documentation Library'}
             </h1>
-            <span className="px-1.5 py-0.5 bg-[#059669]/20 border border-[#059669]/40 text-[#10B981] font-mono text-xs font-bold rounded">
+            <span className="px-1.5 py-0.5 bg-[#059669]/20 border border-[#059669]/40 text-[#10B981] text-xs font-bold rounded">
               ISO 9001 · 29148 · 29119 · 26514
             </span>
           </div>
@@ -650,7 +650,7 @@ ${tables || '- Primary entity table'}
                       >
                         <div className="min-w-0 space-y-0.5 flex-1">
                           <div className="flex flex-wrap items-center gap-2 text-xs">
-                            <span className={`px-1.5 py-0.5 rounded border text-xs font-bold font-mono ${getCategoryBadgeTone(hit.matchCategory)}`}>
+                            <span className={`px-1.5 py-0.5 rounded border text-xs font-bold ${getCategoryBadgeTone(hit.matchCategory)}`}>
                               {hit.matchCategory}
                             </span>
                             <span className="text-[#3B82F6] font-semibold">{hit.projectName}</span>
@@ -718,11 +718,11 @@ ${tables || '- Primary entity table'}
                           <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-2">
                               <h3 className="text-[14px] font-bold text-[#EDEDED] truncate">{card.projectName}</h3>
-                              <span className="px-1.5 py-0.5 bg-[#2563EB]/20 border border-[#2563EB]/40 text-[#60A5FA] font-mono text-xs font-bold rounded">
+                              <span className="px-1.5 py-0.5 bg-[#2563EB]/20 border border-[#2563EB]/40 text-[#60A5FA] text-xs font-bold rounded">
                                 {card.documentControlId} · {card.versionNumber}
                               </span>
                             </div>
-                            <span className="text-xs font-mono text-zinc-400 truncate block mt-0.5">
+                            <span className="text-xs text-zinc-400 truncate block mt-0.5">
                               {card.targetUrl} · {card.detectedDomainLabel}
                             </span>
                           </div>
@@ -908,7 +908,7 @@ ${tables || '- Primary entity table'}
                         <div className="text-[13.5px] font-bold text-[#EDEDED]">{node.projectName}</div>
                         <div className="text-xs font-mono text-[#3B82F6]">{node.targetUrl}</div>
                       </div>
-                      <span className="px-2 py-0.5 bg-[#10B981]/15 border border-[#10B981]/40 text-[#10B981] font-mono text-xs font-bold rounded">
+                      <span className="px-2 py-0.5 bg-[#10B981]/15 border border-[#10B981]/40 text-[#10B981] text-xs font-bold rounded">
                         {node.exposedEndpointsCount} APIs
                       </span>
                     </div>
@@ -916,7 +916,7 @@ ${tables || '- Primary entity table'}
                     <div className="space-y-1.5 text-xs">
                       <div>
                         <span className="text-zinc-400 uppercase font-semibold block text-xs">{isId ? 'Gateway Autentikasi Bersama:' : 'Shared Auth Gateways:'}</span>
-                        <span className="text-[#A78BFA] font-mono">
+                        <span className="text-[#A78BFA]">
                           {node.sharedAuthGateways.length > 0 ? node.sharedAuthGateways.join(', ') : 'Standard Session / Bearer Gate'}
                         </span>
                       </div>
@@ -930,7 +930,7 @@ ${tables || '- Primary entity table'}
                         <span className="text-zinc-400 uppercase font-semibold block text-xs">{isId ? 'Endpoint Integrasi Utama:' : 'Key Integration Endpoints:'}</span>
                         <div className="flex flex-wrap gap-1 pt-0.5">
                           {node.topEndpoints.map((ep) => (
-                            <span key={ep} className="px-1.5 py-0.5 bg-[#090A0D] border border-white/[0.07] text-[#D4D4D8] font-mono text-xs rounded">
+                            <span key={ep} className="px-1.5 py-0.5 bg-[#090A0D] border border-white/[0.07] text-[#D4D4D8] text-xs rounded">
                               {ep}
                             </span>
                           ))}

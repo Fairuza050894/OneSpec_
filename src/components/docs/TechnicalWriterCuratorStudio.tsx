@@ -695,7 +695,7 @@ export function TechnicalWriterCuratorStudio({
                       key={`row-pin-${pin.calloutNumber}`}
                       className="flex flex-wrap items-center gap-2 p-2 bg-[#0B0C0E] border border-[#22262E] rounded text-xs"
                     >
-                      <span className="font-mono font-bold text-blue-400 w-7">#{pin.calloutNumber}</span>
+                      <span className="font-bold text-blue-400 w-7">#{pin.calloutNumber}</span>
                       <input
                         type="text"
                         value={pin.label}

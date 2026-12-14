@@ -295,7 +295,7 @@ export function ExecutiveOverviewCanvas({
               className="p-2.5 bg-zinc-900/60 border border-white/[0.05] rounded flex items-center justify-between gap-3 text-xs"
             >
               <div className="flex items-center gap-3 min-w-0">
-                <span className="font-mono text-[#8D94A5] font-bold shrink-0">#{idx + 1}</span>
+                <span className="text-[#8D94A5] font-bold shrink-0">#{idx + 1}</span>
                 <span
                   className={`px-1.5 py-0.5 rounded text-xs font-semibold shrink-0 border ${
                     risk.severity === 'CRITICAL'

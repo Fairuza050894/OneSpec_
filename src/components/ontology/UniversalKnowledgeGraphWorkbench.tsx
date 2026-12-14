@@ -916,7 +916,7 @@ export function UniversalKnowledgeGraphWorkbench({
                   )}
                   <span
                     data-testid="step12-readiness-verdict"
-                    className={`px-2.5 py-0.5 rounded-[2px] font-mono text-[11px] font-bold ${
+                    className={`px-2.5 py-0.5 rounded-[2px] text-[11px] font-bold ${
                       qualityMetrics.releaseGateStatus === 'NO_GO'
                         ? 'bg-[#DC2626] text-white'
                         : qualityMetrics.releaseGateStatus === 'PRODUCTION_GO' &&
@@ -1006,7 +1006,7 @@ export function UniversalKnowledgeGraphWorkbench({
                   </span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="px-2 py-0.5 bg-[#1F2937] border border-[#374151] text-[#9CA3AF] text-xs font-mono rounded-[2px]">
+                  <span className="px-2 py-0.5 bg-[#1F2937] border border-[#374151] text-[#9CA3AF] text-xs rounded-[2px]">
                     Session: <strong className="text-[#EDEDED]">{operatorSessionId}</strong>
                   </span>
                   <GateBanner
@@ -1162,7 +1162,7 @@ export function UniversalKnowledgeGraphWorkbench({
                   <span className="font-bold text-[#A1A1A1] uppercase tracking-wider text-xs">
                     {locale === 'id' ? 'Prasyarat Gating (Evaluasi Otomatis):' : 'Gating Prerequisites (Automated Check):'}
                   </span>
-                  <span className="text-xs text-[#94A3B8] font-mono">
+                  <span className="text-xs text-[#94A3B8]">
                     Engine Build: <strong className="text-[#EDEDED]">{CURRENT_ENGINE_BUILD_ID}</strong>
                   </span>
                 </div>
@@ -1291,7 +1291,7 @@ export function UniversalKnowledgeGraphWorkbench({
                       {isConditional && <span className="text-amber-400 ml-1">(* Wajib minimal 20 karakter untuk CONDITIONAL GO)</span>}
                     </label>
                     {isConditional && (
-                      <span className={`text-xs font-mono ${signOffNotes.trim().length >= 20 ? 'text-emerald-400 font-bold' : 'text-amber-400'}`}>
+                      <span className={`text-xs ${signOffNotes.trim().length >= 20 ? 'text-emerald-400 font-bold' : 'text-amber-400'}`}>
                         {signOffNotes.trim().length} / 20 karakter
                       </span>
                     )}
@@ -1503,7 +1503,7 @@ export function UniversalKnowledgeGraphWorkbench({
                           <label className="text-xs text-[#EDEDED] uppercase font-bold">
                             Catatan Justifikasi Pengecualian *
                           </label>
-                          <span className={`text-xs font-mono ${exceptionJustification.trim().length >= 20 ? 'text-emerald-400 font-bold' : 'text-rose-400'}`}>
+                          <span className={`text-xs ${exceptionJustification.trim().length >= 20 ? 'text-emerald-400 font-bold' : 'text-rose-400'}`}>
                             {exceptionJustification.trim().length} / 20 karakter
                           </span>
                         </div>
@@ -1703,7 +1703,7 @@ export function UniversalKnowledgeGraphWorkbench({
                                 </span>
                               )}
                               {sig.engineBuildId && (
-                                <div className="text-xs text-[#94A3B8] font-mono">
+                                <div className="text-xs text-[#94A3B8]">
                                   build: {sig.engineBuildId}
                                 </div>
                               )}
@@ -1947,7 +1947,7 @@ export function UniversalKnowledgeGraphWorkbench({
                     <div className="space-y-2">
                       <div className="flex items-start justify-between gap-2 pb-2 border-b border-[#22262E]">
                         <div>
-                          <span className="text-xs font-mono font-bold text-[#3B82F6] uppercase block">
+                          <span className="text-xs font-bold text-[#3B82F6] uppercase block">
                             {card.stepNumber}
                           </span>
                           <h4 className="text-[13px] font-bold text-[#EDEDED] font-sans leading-snug mt-0.5">
@@ -2076,7 +2076,7 @@ export function UniversalKnowledgeGraphWorkbench({
                       <p className="text-[12.5px] text-[#EDEDED] font-sans leading-relaxed pt-1">{azLib.book1NonTechnical.executiveOverview}</p>
                       <div className="flex flex-wrap gap-1.5 pt-2">
                         {azLib.book1NonTechnical.roleDirectory.map((r) => (
-                          <span key={r} className="px-2 py-0.5 bg-[#0B0C0E] border border-[#22262E] rounded-[2px] text-xs font-mono text-[#60A5FA]">
+                          <span key={r} className="px-2 py-0.5 bg-[#0B0C0E] border border-[#22262E] rounded-[2px] text-xs text-[#60A5FA]">
                             {r}
                           </span>
                         ))}
@@ -2086,7 +2086,7 @@ export function UniversalKnowledgeGraphWorkbench({
                     {/* Module Selector Bar — all MOD-01..MOD-N visible with name, route & control count */}
                     {book1Manuals.length > 0 && (
                       <div className="p-2 bg-[#111317] border border-[#22262E] rounded-[4px] space-y-1.5">
-                        <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-xs">
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                           <div className="flex flex-wrap items-center gap-1.5">
                             <span className="text-[#94A3B8] uppercase font-bold tracking-wide">
                               {isId ? 'Bilah Pemilih Modul' : 'Module Selector Bar'}
@@ -2163,14 +2163,14 @@ export function UniversalKnowledgeGraphWorkbench({
                               <div>
                                 <div className="flex items-center gap-2">
                                   <h4 className="text-[14.5px] font-bold text-[#EDEDED] font-sans">{guide.moduleName}</h4>
-                                  <span className="px-1.5 py-0.2 bg-[#2563EB]/20 border border-[#2563EB]/40 text-[#60A5FA] font-mono text-xs rounded-[2px]">
+                                  <span className="px-1.5 py-0.2 bg-[#2563EB]/20 border border-[#2563EB]/40 text-[#60A5FA] text-xs rounded-[2px]">
                                     ISO/IEC/IEEE 26514:2022
                                   </span>
                                 </div>
                                 <span className="text-xs font-mono text-[#3B82F6]">{guide.routePath}</span>
                               </div>
                               <span
-                                className={`px-2 py-0.5 rounded-[2px] font-mono text-xs font-bold whitespace-nowrap ${
+                                className={`px-2 py-0.5 rounded-[2px] text-xs font-bold whitespace-nowrap ${
                                   guide.isHealthy
                                     ? 'bg-[#059669]/20 text-[#10B981] border border-[#059669]/40'
                                     : 'bg-[#DC2626]/20 text-[#EF4444] border border-[#DC2626]/40'
@@ -2465,7 +2465,7 @@ export function UniversalKnowledgeGraphWorkbench({
                                                 [#{b.calloutNumber ?? bIdx + 1}]
                                               </span>
                                             </td>
-                                            <td className="p-2 border-r border-[#22262E] font-mono font-bold text-[#EDEDED]">{b.buttonName}</td>
+                                            <td className="p-2 border-r border-[#22262E] font-bold text-[#EDEDED]">{b.buttonName}</td>
                                             <td className="p-2 border-r border-[#22262E] text-xs text-[#A1A1A1]">{b.screenLocation}</td>
                                             <td className="p-2 border-r border-[#22262E] text-[#D4D4D8]">{b.primaryPurpose}</td>
                                             <td className="p-2 text-[#A1A1A1]">{b.howToUseAndImpact}</td>
@@ -2501,11 +2501,11 @@ export function UniversalKnowledgeGraphWorkbench({
                                                 [#{f.calloutNumber ?? fIdx + 1}]
                                               </span>
                                             </td>
-                                            <td className="p-2 border-r border-[#22262E] font-mono font-bold text-[#EDEDED]">{f.filterName}</td>
-                                            <td className="p-2 border-r border-[#22262E] font-mono text-xs text-[#3B82F6]">{f.controlType}</td>
+                                            <td className="p-2 border-r border-[#22262E] font-bold text-[#EDEDED]">{f.filterName}</td>
+                                            <td className="p-2 border-r border-[#22262E] text-xs text-[#3B82F6]">{f.controlType}</td>
                                             <td className="p-2 border-r border-[#22262E] text-[#D4D4D8]">{f.businessPurpose}</td>
-                                            <td className="p-2 border-r border-[#22262E] font-mono text-xs text-[#A1A1A1]">{f.sampleValues}</td>
-                                            <td className="p-2 font-mono text-xs text-[#10B981]">{f.validationRule}</td>
+                                            <td className="p-2 border-r border-[#22262E] text-xs text-[#A1A1A1]">{f.sampleValues}</td>
+                                            <td className="p-2 text-xs text-[#10B981]">{f.validationRule}</td>
                                           </tr>
                                         ))}
                                       </tbody>
@@ -2522,7 +2522,7 @@ export function UniversalKnowledgeGraphWorkbench({
                                     {manual.section5_TaskOrientedSops.sops.map((sop) => (
                                       <div key={sop.sopId} className="p-3 bg-[#0B0C0E] border border-[#22262E] rounded-[3px] space-y-1.5">
                                         <div className="font-sans text-xs font-bold text-[#EDEDED]">
-                                          <span className="font-mono text-[#3B82F6] mr-1.5">{sop.sopId}</span>
+                                          <span className="text-[#3B82F6] mr-1.5">{sop.sopId}</span>
                                           {sop.sopTitle}
                                         </div>
                                         <ol className="list-decimal list-inside space-y-1 text-xs text-[#D4D4D8]">
@@ -2625,7 +2625,7 @@ export function UniversalKnowledgeGraphWorkbench({
                                 {/* Section 8: UI-to-API and Error Recovery Matrix */}
                                 {manual.section8_UiToApiAndErrorRecoveryMatrix && (
                                   <div className="p-3 bg-[#0B0C0E] border border-[#10B981]/40 rounded-[3px] space-y-2">
-                                    <div className="font-mono text-xs font-bold text-[#10B981] uppercase pb-1 border-b border-[#22262E]">
+                                    <div className="text-xs font-bold text-[#10B981] uppercase pb-1 border-b border-[#22262E]">
                                       {manual.section8_UiToApiAndErrorRecoveryMatrix.heading}
                                     </div>
                                     <div className="border border-[#22262E] rounded-[2px] overflow-x-auto">
@@ -2644,7 +2644,7 @@ export function UniversalKnowledgeGraphWorkbench({
                                             <tr key={`it-${iIdx}`}>
                                               <td className="p-1.5 border-r border-[#22262E] font-bold text-[#EDEDED] font-sans">
                                                 {it.uiControlOrAction}
-                                                <span className="text-xs text-[#94A3B8] block font-mono">{it.requestPayloadSummary}</span>
+                                                <span className="text-xs text-[#94A3B8] block">{it.requestPayloadSummary}</span>
                                               </td>
                                               <td className="p-1.5 border-r border-[#22262E] text-[#60A5FA]"><code>{it.triggeredEndpoint}</code></td>
                                               <td className="p-1.5 border-r border-[#22262E] text-[#10B981] font-sans">{it.onSuccessHttp200_201}</td>
@@ -2695,9 +2695,9 @@ export function UniversalKnowledgeGraphWorkbench({
                           {azLib.book2BusinessAnalyst.brdRules.map((b) => (
                             <tr key={b.ruleId}>
                               <td className="p-2.5 border-r border-[#22262E] font-mono font-bold text-[#3B82F6]">{b.ruleId}</td>
-                              <td className="p-2.5 border-r border-[#22262E] font-mono text-[11px] text-[#A1A1A1]">{b.moduleName || 'Core'}</td>
+                              <td className="p-2.5 border-r border-[#22262E] text-[11px] text-[#A1A1A1]">{b.moduleName || 'Core'}</td>
                               <td className="p-2.5 border-r border-[#22262E] text-[#EDEDED]">{b.statement}</td>
-                              <td className="p-2.5 font-mono text-[11px] text-[#10B981]">{b.targetKpi}</td>
+                              <td className="p-2.5 text-[11px] text-[#10B981]">{b.targetKpi}</td>
                             </tr>
                           ))}
                         </tbody>
@@ -2725,7 +2725,7 @@ export function UniversalKnowledgeGraphWorkbench({
                             <div className="text-[12.5px] font-bold text-[#EDEDED] font-sans">
                               {isId ? layer.layerName : layer.layerNameEn}
                             </div>
-                            <div className="text-xs font-mono text-[#3B82F6]">{layer.techDetected}</div>
+                            <div className="text-xs text-[#3B82F6]">{layer.techDetected}</div>
                             <p className="text-[11.5px] text-[#D4D4D8] font-sans">
                               {isId ? layer.plainSummary : layer.plainSummaryEn}
                             </p>
@@ -2772,10 +2772,10 @@ export function UniversalKnowledgeGraphWorkbench({
                         <tbody className="divide-y divide-[#22262E]">
                           {azLib.book4QaAndCompliance.uatFlows.map((u) => (
                             <tr key={u.uatId}>
-                              <td className="p-2.5 border-r border-[#22262E] font-mono font-bold text-[#3B82F6]">{u.uatId}</td>
+                              <td className="p-2.5 border-r border-[#22262E] font-bold text-[#3B82F6]">{u.uatId}</td>
                               <td className="p-2.5 border-r border-[#22262E] text-[#EDEDED]">{u.moduleName}</td>
                               <td className="p-2.5 border-r border-[#22262E] text-[#D4D4D8]">{u.businessScenarioTitle}</td>
-                              <td className="p-2.5 font-mono text-xs">
+                              <td className="p-2.5 text-xs">
                                 <span className={u.uatStatus === 'ACCEPTED' ? 'text-[#10B981] font-bold' : 'text-[#F59E0B] font-bold'}>
                                   {u.uatStatus}
                                 </span>
@@ -2809,7 +2809,7 @@ export function UniversalKnowledgeGraphWorkbench({
                   </div>
                   <div className="flex flex-wrap gap-1.5">
                     {plainArch.detectedFrameworks.map((fw) => (
-                      <span key={fw} className="px-2 py-0.5 bg-[#2563EB]/15 border border-[#2563EB]/40 text-[#60A5FA] font-mono text-xs rounded-[2px]">
+                      <span key={fw} className="px-2 py-0.5 bg-[#2563EB]/15 border border-[#2563EB]/40 text-[#60A5FA] text-xs rounded-[2px]">
                         {fw}
                       </span>
                     ))}
@@ -2825,7 +2825,7 @@ export function UniversalKnowledgeGraphWorkbench({
                       <div className="text-[11.5px] font-bold text-[#EDEDED] font-sans">
                         {isId ? layer.layerName : layer.layerNameEn}
                       </div>
-                      <div className="text-xs font-mono text-[#10B981]">{layer.techDetected}</div>
+                      <div className="text-xs text-[#10B981]">{layer.techDetected}</div>
                       <p className="text-[11px] text-[#A1A1A1] font-sans leading-snug">
                         {isId ? layer.plainSummary : layer.plainSummaryEn}
                       </p>
@@ -2846,14 +2846,14 @@ export function UniversalKnowledgeGraphWorkbench({
                       <span className="text-[#A78BFA]">{integrationKit.upstreamLinkedProject.projectName}</span>
                     </h3>
                   </div>
-                  <span className="text-xs font-mono text-[#94A3B8]">
+                  <span className="text-xs text-[#94A3B8]">
                     {integrationKit.upstreamLinkedProject.targetUrl} · {integrationKit.upstreamLinkedProject.linkedContracts.length} Contracts
                   </span>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
                   {integrationKit.upstreamLinkedProject.linkedContracts.map((lc) => (
                     <div key={lc.contractId} className="p-2.5 bg-[#0B0C0E] border border-[#22262E] rounded-[3px] space-y-1 text-[11px]">
-                      <div className="flex items-center justify-between gap-1 font-mono">
+                      <div className="flex items-center justify-between gap-1">
                         <span className="text-[#A78BFA] font-bold">{lc.contractId}</span>
                         <span className="text-xs text-[#F59E0B]">{lc.authMethod}</span>
                       </div>
@@ -2900,7 +2900,7 @@ export function UniversalKnowledgeGraphWorkbench({
 
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse text-[11.5px]">
-                    <thead className="bg-[#16191F] text-[#94A3B8] font-mono text-xs uppercase border-b border-[#22262E]">
+                    <thead className="bg-[#16191F] text-[#94A3B8] text-xs uppercase border-b border-[#22262E]">
                       <tr>
                         <th className="p-2.5 border-r border-[#22262E] w-24">ID</th>
                         <th className="p-2.5 border-r border-[#22262E] w-56">Endpoint &amp; Module</th>
@@ -2912,7 +2912,7 @@ export function UniversalKnowledgeGraphWorkbench({
                     <tbody className="divide-y divide-[#22262E]">
                       {integrationKit.integrationContracts.map((c) => (
                         <tr key={c.contractId} className="hover:bg-[#16191F]/50">
-                          <td className="p-2.5 border-r border-[#22262E] font-mono font-bold text-[#3B82F6] align-top">
+                          <td className="p-2.5 border-r border-[#22262E] font-bold text-[#3B82F6] align-top">
                             {c.contractId}
                           </td>
                           <td className="p-2.5 border-r border-[#22262E] align-top">
@@ -2921,25 +2921,25 @@ export function UniversalKnowledgeGraphWorkbench({
                               {c.method} {c.endpoint}
                             </code>
                           </td>
-                          <td className="p-2.5 border-r border-[#22262E] font-mono text-xs text-[#F59E0B] align-top">
+                          <td className="p-2.5 border-r border-[#22262E] text-xs text-[#F59E0B] align-top">
                             {c.authMethod}
                           </td>
                           <td className="p-2.5 border-r border-[#22262E] font-sans space-y-1 align-top">
                             <div>
-                              <span className="text-[#94A3B8] font-mono text-xs">PARAMS: </span>
+                              <span className="text-[#94A3B8] text-xs">PARAMS: </span>
                               <span className="text-[#EDEDED]">{c.requiredParams.join(', ') || 'None'}</span>
                             </div>
                             {c.requestBodyContract && c.requestBodyContract.schemaFields.length > 0 && (
                               <div>
-                                <span className="text-[#94A3B8] font-mono text-xs">BODY: </span>
-                                <span className="text-[#60A5FA] font-mono text-xs">
+                                <span className="text-[#94A3B8] text-xs">BODY: </span>
+                                <span className="text-[#60A5FA] text-xs">
                                   {c.requestBodyContract.schemaFields.map((f) => `${f.field}${f.required ? '*' : ''}`).join(', ')}
                                 </span>
                               </div>
                             )}
                             <div>
-                              <span className="text-[#94A3B8] font-mono text-xs">200/201 RES: </span>
-                              <span className="text-[#10B981] font-mono text-xs">
+                              <span className="text-[#94A3B8] text-xs">200/201 RES: </span>
+                              <span className="text-[#10B981] text-xs">
                                 {c.successResponses?.[0]?.schemaFields
                                   ? c.successResponses[0].schemaFields.map((f) => f.field).join(', ')
                                   : (c.responseFields || []).join(', ')}
@@ -2950,7 +2950,7 @@ export function UniversalKnowledgeGraphWorkbench({
                                 {c.errorResponses.map((err) => (
                                   <span
                                     key={err.statusCode}
-                                    className="px-1 py-0.2 bg-[#EF4444]/15 border border-[#EF4444]/40 text-[#F87171] font-mono text-xs rounded-[2px]"
+                                    className="px-1 py-0.2 bg-[#EF4444]/15 border border-[#EF4444]/40 text-[#F87171] text-xs rounded-[2px]"
                                     title={`${err.errorCode}: ${err.triggerCondition}`}
                                   >
                                     {err.statusCode}
@@ -2963,7 +2963,7 @@ export function UniversalKnowledgeGraphWorkbench({
                           <td className="p-2.5 align-top">
                             <button
                               onClick={() => handleCopy(c.sampleCurl, c.contractId)}
-                              className="px-2 py-1 bg-[#0B0C0E] border border-[#22262E] hover:border-[#3B82F6] text-[#EDEDED] rounded-[2px] font-mono text-xs flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                              className="px-2 py-1 bg-[#0B0C0E] border border-[#22262E] hover:border-[#3B82F6] text-[#EDEDED] rounded-[2px] text-xs flex items-center gap-1 cursor-pointer whitespace-nowrap"
                               title={c.sampleCurl}
                             >
                               {copiedKey === c.contractId ? (
@@ -3017,13 +3017,13 @@ export function UniversalKnowledgeGraphWorkbench({
                   <tbody className="divide-y divide-[#22262E]">
                     {filteredDictionary.map((d, idx) => (
                       <tr key={`${d.tableName}-${d.fieldName}-${idx}`} className="hover:bg-[#16191F]/50">
-                        <td className="p-2.5 border-r border-[#22262E] font-mono font-bold text-[#3B82F6]">{d.tableName}</td>
-                        <td className="p-2.5 border-r border-[#22262E] font-mono text-[#EDEDED]">{d.fieldName}</td>
-                        <td className="p-2.5 border-r border-[#22262E] font-mono text-xs text-[#A1A1A1]">
+                        <td className="p-2.5 border-r border-[#22262E] font-bold text-[#3B82F6]">{d.tableName}</td>
+                        <td className="p-2.5 border-r border-[#22262E] text-[#EDEDED]">{d.fieldName}</td>
+                        <td className="p-2.5 border-r border-[#22262E] text-xs text-[#A1A1A1]">
                           {d.dataType} {d.isPrimaryKey ? '· PK' : d.isForeignKey ? '· FK' : ''} {d.nullable ? '· NULL' : '· NOT NULL'}
                         </td>
                         <td className="p-2.5 border-r border-[#22262E] font-sans text-[#D4D4D8]">{d.businessMeaning}</td>
-                        <td className="p-2.5 font-mono text-xs text-[#10B981]">{d.validationRef}</td>
+                        <td className="p-2.5 text-xs text-[#10B981]">{d.validationRef}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -3184,7 +3184,7 @@ export function UniversalKnowledgeGraphWorkbench({
                           <span>
                             Triples: <strong className="text-[#38BDF8]">{connectedEdges.length} Connected</strong>
                           </span>
-                          <span className="text-[#A1A1A1] font-mono text-xs">{node.id}</span>
+                          <span className="text-[#A1A1A1] text-xs">{node.id}</span>
                         </div>
                       </div>
                     );
@@ -3219,11 +3219,11 @@ export function UniversalKnowledgeGraphWorkbench({
                             className="p-2 bg-[#0B0C0E] border border-[#22262E] rounded-[2px] flex items-center justify-between text-xs"
                           >
                             <div className="flex items-center gap-1.5">
-                              <span className="text-[#38BDF8] font-mono">{edge.source}</span>
+                              <span className="text-[#38BDF8]">{edge.source}</span>
                               <ArrowRight className="h-3 w-3 text-[#94A3B8]" />
                               <span className="text-[#F59E0B] font-bold">:{edge.predicate}</span>
                               <ArrowRight className="h-3 w-3 text-[#94A3B8]" />
-                              <span className="text-[#10B981] font-mono">{edge.target}</span>
+                              <span className="text-[#10B981]">{edge.target}</span>
                             </div>
                             <span className="text-[#94A3B8]">{edge.description}</span>
                           </div>

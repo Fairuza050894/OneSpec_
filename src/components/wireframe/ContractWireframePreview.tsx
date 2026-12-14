@@ -280,7 +280,7 @@ export function ContractWireframePreview({
                       }
                     }}
                     placeholder={`Enter ${rule.fieldName}...`}
-                    className={`w-full bg-[#111317] border px-3 py-1.5 text-[12px] font-mono text-[#EDEDED] rounded-[2px] outline-none transition-colors ${
+                    className={`w-full bg-[#111317] border px-3 py-1.5 text-[12px] text-[#EDEDED] rounded-[2px] outline-none transition-colors ${
                       isFailingField
                         ? 'border-[#DC2626] bg-[#DC2626]/10 text-white'
                         : 'border-[#22262E] focus:border-[#3B82F6]'

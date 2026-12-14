@@ -430,7 +430,7 @@ export function TriModalDiscoveryToolbar({
                   if (modeCNotice) setModeCNotice(null);
                 }}
                 placeholder="https://staging.internal/service"
-                className="bg-transparent border-none outline-none text-zinc-100 text-[11px] font-mono flex-1 min-w-0"
+                className="bg-transparent border-none outline-none text-zinc-100 text-[11px] flex-1 min-w-0"
               />
             </div>
           )}
@@ -443,7 +443,7 @@ export function TriModalDiscoveryToolbar({
                 value={gitUrl}
                 onChange={(e) => setGitUrl(e.target.value)}
                 placeholder="https://github.com/org/repo.git"
-                className="bg-transparent border-none outline-none text-zinc-100 text-[11px] font-mono flex-1 min-w-0"
+                className="bg-transparent border-none outline-none text-zinc-100 text-[11px] flex-1 min-w-0"
               />
             </div>
           )}
@@ -459,7 +459,7 @@ export function TriModalDiscoveryToolbar({
                 <span>Browse .ZIP / Folder</span>
               </button>
               {uploadedTelemetry && (
-                <span className="text-xs text-zinc-400 font-mono truncate">
+                <span className="text-xs text-zinc-400 truncate">
                   {uploadedTelemetry.filename} ({uploadedTelemetry.sizeFormatted})
                 </span>
               )}
@@ -516,7 +516,7 @@ export function TriModalDiscoveryToolbar({
               value={gitUrl}
               onChange={(e) => setGitUrl(e.target.value)}
               placeholder="https://github.com/org/repo.git or git@github.com:org/repo.git"
-              className="bg-[#111317] border border-[#22262E] px-2 py-1 text-[#EDEDED] text-[11px] font-mono rounded-[2px] outline-none flex-1 focus:border-[#3B82F6]"
+              className="bg-[#111317] border border-[#22262E] px-2 py-1 text-[#EDEDED] text-[11px] rounded-[2px] outline-none flex-1 focus:border-[#3B82F6]"
             />
           </div>
 
@@ -528,7 +528,7 @@ export function TriModalDiscoveryToolbar({
               value={gitToken}
               onChange={(e) => setGitToken(e.target.value)}
               placeholder="PAT Token (Optional)"
-              className="bg-[#111317] border border-[#22262E] px-2 py-1 text-[#EDEDED] text-[11px] font-mono rounded-[2px] outline-none w-full focus:border-[#3B82F6]"
+              className="bg-[#111317] border border-[#22262E] px-2 py-1 text-[#EDEDED] text-[11px] rounded-[2px] outline-none w-full focus:border-[#3B82F6]"
             />
           </div>
 
@@ -617,7 +617,7 @@ export function TriModalDiscoveryToolbar({
                 value={localPathInput}
                 onChange={(e) => setLocalPathInput(e.target.value)}
                 placeholder="/absolute/path/to/project or ."
-                className="bg-[#111317] border border-[#22262E] px-2 py-1 text-[#EDEDED] text-[11px] font-mono rounded-[2px] outline-none flex-1 focus:border-[#3B82F6]"
+                className="bg-[#111317] border border-[#22262E] px-2 py-1 text-[#EDEDED] text-[11px] rounded-[2px] outline-none flex-1 focus:border-[#3B82F6]"
               />
             </div>
           </div>
@@ -675,7 +675,7 @@ export function TriModalDiscoveryToolbar({
                 value={dbUri}
                 onChange={(e) => setDbUri(e.target.value)}
                 placeholder="postgresql://readonly:***@host:5432/db"
-                className="bg-[#111317] border border-[#22262E] px-2 py-1 text-[#EDEDED] text-[11px] font-mono rounded-[2px] outline-none w-full min-w-0 focus:border-[#3B82F6]"
+                className="bg-[#111317] border border-[#22262E] px-2 py-1 text-[#EDEDED] text-[11px] rounded-[2px] outline-none w-full min-w-0 focus:border-[#3B82F6]"
               />
             </div>
 
@@ -771,7 +771,7 @@ export function TriModalDiscoveryToolbar({
                 value={modeCBearerToken}
                 onChange={(e) => setModeCBearerToken(e.target.value)}
                 placeholder="Bearer eyJhbG... or session cookie"
-                className="bg-[#111317] border border-[#22262E] px-2 py-1 text-[#EDEDED] text-[11px] font-mono rounded-[2px] outline-none flex-1 min-w-0 focus:border-[#3B82F6]"
+                className="bg-[#111317] border border-[#22262E] px-2 py-1 text-[#EDEDED] text-[11px] rounded-[2px] outline-none flex-1 min-w-0 focus:border-[#3B82F6]"
               />
             </div>
           )}

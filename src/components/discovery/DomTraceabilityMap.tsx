@@ -161,7 +161,7 @@ export function DomTraceabilityMap({
                     <td className="py-1 px-2.5 border-r border-[#22262E] font-bold text-[#EDEDED] truncate">
                       {binding.testCaseId}
                     </td>
-                    <td className="py-1 px-2.5 border-r border-[#22262E] truncate font-mono">
+                    <td className="py-1 px-2.5 border-r border-[#22262E] truncate">
                       <div className="flex items-center justify-between gap-1">
                         <code className="text-[#3B82F6] truncate max-w-[340px]" title={binding.domSelector}>
                           {binding.domSelector}
@@ -184,10 +184,10 @@ export function DomTraceabilityMap({
                         {binding.ariaRole}
                       </span>
                     </td>
-                    <td className="py-1 px-2.5 border-r border-[#22262E] text-[#EDEDED] truncate font-mono text-xs">
+                    <td className="py-1 px-2.5 border-r border-[#22262E] text-[#EDEDED] truncate text-xs">
                       {binding.apiEndpoint}
                     </td>
-                    <td className="py-1 px-2.5 border-r border-[#22262E] text-[#D97706] truncate font-mono text-xs">
+                    <td className="py-1 px-2.5 border-r border-[#22262E] text-[#D97706] truncate text-xs">
                       {binding.dbTarget}
                     </td>
                     <td className="py-1 px-2.5 truncate">

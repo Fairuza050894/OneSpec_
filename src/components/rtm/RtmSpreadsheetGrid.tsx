@@ -322,7 +322,7 @@ export function RtmSpreadsheetGrid({
         header: 'TC ID',
         size: 88,
         cell: (info) => (
-          <span className="font-mono font-bold text-[#3B82F6] whitespace-nowrap">
+          <span className="font-bold text-[#3B82F6] whitespace-nowrap">
             {info.getValue() as string}
           </span>
         ),
@@ -452,7 +452,7 @@ export function RtmSpreadsheetGrid({
           const verdict = (info.getValue() as string) || 'NOT_RUN';
           return (
             <span
-              className={`inline-block px-2 py-0.5 text-xs font-mono font-bold rounded-[2px] whitespace-nowrap border ${
+              className={`inline-block px-2 py-0.5 text-xs font-bold rounded-[2px] whitespace-nowrap border ${
                 verdict === 'PASSED'
                   ? 'bg-[#059669]/20 text-[#34D399] border-[#059669]'
                   : verdict === 'FAILED'
@@ -550,7 +550,7 @@ export function RtmSpreadsheetGrid({
           >
             <Layers className="h-3.5 w-3.5 text-blue-400 shrink-0" />
             <span>{copy.step04.tabScenarios}</span>
-            <span className="font-mono text-xs text-[#8D94A5]">({filteredScenarios.length})</span>
+            <span className="text-xs text-[#8D94A5]">({filteredScenarios.length})</span>
           </button>
 
           <button
@@ -565,7 +565,7 @@ export function RtmSpreadsheetGrid({
           >
             <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
             <span>{copy.step04.tabCases}</span>
-            <span className="font-mono text-xs text-[#8D94A5]">({filteredData.length})</span>
+            <span className="text-xs text-[#8D94A5]">({filteredData.length})</span>
           </button>
 
           <button
@@ -580,7 +580,7 @@ export function RtmSpreadsheetGrid({
           >
             <Bug className={`h-3.5 w-3.5 shrink-0 ${filteredBugs.length > 0 ? 'text-red-400' : 'text-[#8D94A5]'}`} />
             <span>{copy.step04.tabDefects}</span>
-            <span className="font-mono text-xs text-[#8D94A5]">({filteredBugs.length})</span>
+            <span className="text-xs text-[#8D94A5]">({filteredBugs.length})</span>
           </button>
 
           <button
@@ -590,7 +590,7 @@ export function RtmSpreadsheetGrid({
             className={`h-full px-2.5 flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 text-xs border-b-2 -mb-px ${effectiveWorkbookTab === 'SPEC_GAPS' ? 'border-violet-500 text-white font-semibold' : 'border-transparent text-[#B4BAC8] hover:text-white font-medium'}`}
           >
             <span>{isId ? 'Gap Spesifikasi' : 'Spec Gaps'}</span>
-            <span className="font-mono text-xs text-[#8D94A5]">({specificationGaps.length})</span>
+            <span className="text-xs text-[#8D94A5]">({specificationGaps.length})</span>
           </button>
 
           <button
@@ -605,7 +605,7 @@ export function RtmSpreadsheetGrid({
           >
             <ShieldCheck className="h-3.5 w-3.5 text-amber-400 shrink-0" />
             <span>{copy.step04.tabUat}</span>
-            <span className="font-mono text-xs text-[#8D94A5]">({filteredUats.length})</span>
+            <span className="text-xs text-[#8D94A5]">({filteredUats.length})</span>
           </button>
 
           {dataDrivenSlot && (
@@ -621,7 +621,7 @@ export function RtmSpreadsheetGrid({
             >
               <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
               <span>{copy.dataDriven.tabLabel}</span>
-              <span className="font-mono text-xs text-[#8D94A5]">({dataDrivenRowCount})</span>
+              <span className="text-xs text-[#8D94A5]">({dataDrivenRowCount})</span>
             </button>
           )}
         </div>
@@ -896,7 +896,7 @@ export function RtmSpreadsheetGrid({
                             <span className="text-xs font-mono text-[#8D94A5]">{routePath}</span>
                           </div>
                           <div className="flex items-center gap-2">
-                            <span className="text-xs font-mono text-[#8D94A5]">{groupScenarios.length} scenarios</span>
+                            <span className="text-xs text-[#8D94A5]">{groupScenarios.length} scenarios</span>
                             {onRunSanityForModule && groupScenarios[0]?.moduleId && (
                               <button
                                 type="button"
@@ -930,7 +930,7 @@ export function RtmSpreadsheetGrid({
                         }}
                         className="hover:bg-[#16191F] cursor-pointer transition-colors"
                       >
-                        <td className="py-2 px-3 font-mono font-bold text-[#3B82F6] border-r border-[#22262E] whitespace-nowrap align-top">
+                        <td className="py-2 px-3 font-bold text-[#3B82F6] border-r border-[#22262E] whitespace-nowrap align-top">
                           <div>{sc.scenarioId}</div>
                           <span
                             className={`mt-1 inline-block px-1.5 py-0.2 rounded-[2px] border text-xs font-sans font-bold ${
@@ -968,7 +968,7 @@ export function RtmSpreadsheetGrid({
                         <td className="py-2 px-3 align-top">
                           <div className="flex flex-wrap gap-1">
                             {sc.linkedTestCaseIds.map((tcId) => (
-                              <span key={tcId} className="px-1.5 py-0.5 bg-[#2563EB]/20 text-[#60A5FA] border border-[#2563EB]/40 rounded-[2px] font-mono text-xs font-bold">
+                              <span key={tcId} className="px-1.5 py-0.5 bg-[#2563EB]/20 text-[#60A5FA] border border-[#2563EB]/40 rounded-[2px] text-xs font-bold">
                                 {tcId}
                               </span>
                             ))}
@@ -1064,11 +1064,11 @@ export function RtmSpreadsheetGrid({
                               <Layers className="h-3.5 w-3.5 text-[#4C7DFF]" />
                               <span className="font-semibold text-[#E8EAF0]">{modName}</span>
                               {groupedItems[0]?.row.original.pagePath && (
-                                <span className="text-xs font-mono text-[#8D94A5]">{groupedItems[0].row.original.pagePath}</span>
+                                <span className="text-xs text-[#8D94A5]">{groupedItems[0].row.original.pagePath}</span>
                               )}
                             </div>
                             <div className="flex items-center gap-2">
-                              <span className="text-xs font-mono text-[#8D94A5]">{groupedItems.length} test cases</span>
+                              <span className="text-xs text-[#8D94A5]">{groupedItems.length} test cases</span>
                               {onRunSanityForModule && groupedItems[0]?.row.original.moduleId && (
                                 <button
                                   type="button"
@@ -1248,9 +1248,9 @@ export function RtmSpreadsheetGrid({
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-2 min-w-0">
-                          <span className="font-mono font-bold text-violet-300">{sc.acceptanceId}</span>
+                          <span className="font-bold text-violet-300">{sc.acceptanceId}</span>
                           <span className="font-semibold text-[#EDEDED]">{sc.featureName}: {sc.scenarioTitle}</span>
-                          <span className="px-1.5 py-0.5 rounded-[2px] border border-violet-500/40 bg-violet-950/40 text-violet-200 font-mono text-[11px]">
+                          <span className="px-1.5 py-0.5 rounded-[2px] border border-violet-500/40 bg-violet-950/40 text-violet-200 text-[11px]">
                             {sc.provenance}
                           </span>
                         </div>
@@ -1268,7 +1268,7 @@ export function RtmSpreadsheetGrid({
                           </span>
                           <span
                             data-testid={`uat-gherkin-status-${sc.acceptanceId}`}
-                            className={`px-2 py-0.5 rounded-[2px] border text-[11px] font-bold font-mono ${
+                            className={`px-2 py-0.5 rounded-[2px] border text-[11px] font-bold ${
                               isBlocked
                                 ? 'border-amber-500/60 bg-amber-950/60 text-amber-300'
                                 : 'border-emerald-500/60 bg-emerald-950/60 text-emerald-300'
@@ -1296,19 +1296,19 @@ export function RtmSpreadsheetGrid({
                             className="flex flex-wrap items-center justify-between gap-2 px-2 py-1 rounded-[2px] bg-[#111317] border border-[#22262E]/70 text-xs"
                           >
                             <div className="min-w-0">
-                              <span className="font-mono font-semibold text-violet-300 mr-1.5">
+                              <span className="font-semibold text-violet-300 mr-1.5">
                                 {st.rawKeyword}
                               </span>
                               <span className="text-[#EDEDED]">{st.text}</span>
                             </div>
                             {st.mapped ? (
-                              <span className="font-mono text-[11px] text-emerald-300 shrink-0">
+                              <span className="text-[11px] text-emerald-300 shrink-0">
                                 {st.matchedRoutePath || ''}{' '}
                                 {st.matchedSelector ? `· ${st.matchedSelector}` : ''}{' '}
                                 {st.matchedEndpoint ? `· ${st.matchedEndpoint}` : ''}
                               </span>
                             ) : (
-                              <span className="font-mono text-[11px] text-amber-300 shrink-0">
+                              <span className="text-[11px] text-amber-300 shrink-0">
                                 {copy.step04.uatStatusBlocked}
                               </span>
                             )}

@@ -212,7 +212,7 @@ export function ReverseDfdWorkbench({
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 shrink-0 font-sans text-[11px]">
           <div className="p-3 bg-[#111317] border border-[#22262E] rounded-[3px] flex flex-col justify-between">
             <span className="text-xs text-[#707070] uppercase font-bold">Current Level</span>
-            <span className="text-[16px] font-bold text-[#3B82F6] font-mono">{selectedLevel}</span>
+            <span className="text-[16px] font-bold text-[#3B82F6]">{selectedLevel}</span>
             <span className="text-xs text-[#A1A1A1]">Gane-Sarson View</span>
           </div>
           <div className="p-3 bg-[#111317] border border-[#22262E] rounded-[3px] flex flex-col justify-between">
@@ -360,7 +360,7 @@ export function ReverseDfdWorkbench({
                           <span className="text-[#A1A1A1]">{flow.toNodeId}</span>
                           <span className="text-[#707070] ml-2">({flow.protocol})</span>
                         </div>
-                        <div className="text-xs text-[#38BDF8] font-mono">
+                        <div className="text-xs text-[#38BDF8]">
                           Attrs: {flow.dataAttributes.join(', ')}
                         </div>
                       </div>
@@ -427,7 +427,7 @@ export function ReverseDfdWorkbench({
                         {f.fromNodeId} $\to$ {f.toNodeId}
                       </td>
                       <td className="p-2.5 border-r border-[#22262E] font-bold text-[#EDEDED]">{f.dataLabel}</td>
-                      <td className="p-2.5 border-r border-[#22262E] text-[#38BDF8] text-xs font-mono">
+                      <td className="p-2.5 border-r border-[#22262E] text-[#38BDF8] text-xs">
                         {f.dataAttributes.join(', ')}
                       </td>
                       <td className="p-2.5 border-r border-[#22262E] text-[#A1A1A1] text-xs">{f.protocol}</td>

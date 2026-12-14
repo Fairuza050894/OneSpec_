@@ -168,7 +168,7 @@ export function ExportBundleDropdown({
                 <Archive className="w-3.5 h-3.5 text-zinc-400 group-hover:text-zinc-200" strokeWidth={1.5} />
                 <span>Unified Bundle (.zip)</span>
               </div>
-              <span className="text-xs text-zinc-400 font-mono">10 Files</span>
+              <span className="text-xs text-zinc-400">10 Files</span>
             </a>
           )}
 
@@ -194,7 +194,7 @@ export function ExportBundleDropdown({
               )}
               <span>QA Workbook (.xlsx)</span>
             </div>
-            <span className="text-xs text-zinc-400 font-mono">16 Sheets</span>
+            <span className="text-xs text-zinc-400">16 Sheets</span>
           </button>
 
           <button
@@ -252,7 +252,7 @@ export function ExportBundleDropdown({
               <Code2 className="w-3.5 h-3.5 text-zinc-400 group-hover:text-zinc-200" strokeWidth={1.5} />
               <span>Playwright (.spec.ts)</span>
             </div>
-            <span className="text-xs text-zinc-400 font-mono">E2E</span>
+            <span className="text-xs text-zinc-400">E2E</span>
           </a>
 
           <a
@@ -265,7 +265,7 @@ export function ExportBundleDropdown({
               <Send className="w-3.5 h-3.5 text-zinc-400 group-hover:text-zinc-200" strokeWidth={1.5} />
               <span>Postman Collection</span>
             </div>
-            <span className="text-xs text-zinc-400 font-mono">v2.1</span>
+            <span className="text-xs text-zinc-400">v2.1</span>
           </a>
 
           <a
@@ -279,7 +279,7 @@ export function ExportBundleDropdown({
               <ShieldCheck className="w-3.5 h-3.5 text-zinc-400 group-hover:text-zinc-200" strokeWidth={1.5} />
               <span>Contoh Patch (ilustratif, tidak untuk diterapkan)</span>
             </div>
-            <span className="text-xs text-zinc-400 font-mono">.patch</span>
+            <span className="text-xs text-zinc-400">.patch</span>
           </a>
         </div>
       )}

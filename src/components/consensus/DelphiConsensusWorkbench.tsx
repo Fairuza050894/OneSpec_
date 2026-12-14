@@ -520,7 +520,7 @@ export function DelphiConsensusWorkbench({
 
                   <div className="p-2 bg-[#0B0C0E] border border-[#22262E] rounded-[2px] space-y-1">
                     <span className="text-xs text-[#707070] uppercase font-bold block">Digital Seal Signature:</span>
-                    <span className={`font-mono text-xs break-all block ${
+                    <span className={`text-xs break-all block ${
                       seal.status === 'CHALLENGED_UNRESOLVED' ? 'text-[#EF4444]' : 'text-[#10B981]'
                     }`}>
                       {seal.signatureDigest}

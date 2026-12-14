@@ -272,7 +272,7 @@ export function VerifiedArchitectureMapCanvas({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={isId ? 'Cari komponen / route...' : 'Search node / route...'}
-              className="bg-transparent border-none outline-none text-[#EDEDED] text-xs w-32 font-mono select-text"
+              className="bg-transparent border-none outline-none text-[#EDEDED] text-xs w-32 select-text"
             />
             {searchQuery && (
               <button

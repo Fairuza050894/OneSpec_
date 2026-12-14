@@ -354,7 +354,7 @@ export function ArchitectureDeconstructorWorkbench({
                         </div>
                         <p className="text-xs text-[#A1A1A1] font-sans">{c.responsibility}</p>
                         {c.sourcePath && (
-                          <div className="text-xs text-[#707070] font-mono truncate pt-0.5">
+                          <div className="text-xs text-[#707070] truncate pt-0.5">
                             Source: {c.sourcePath}
                           </div>
                         )}
@@ -635,7 +635,7 @@ export function ArchitectureDeconstructorWorkbench({
                     <span className="font-sans text-[11px] text-[#3B82F6] font-bold">
                       ISO/IEC/IEEE 42010:2011 &amp; IEEE STD 1016-2009 ARCHITECTURE BLUEPRINT
                     </span>
-                    <span className="font-mono text-xs text-[#707070]">
+                    <span className="text-xs text-[#707070]">
                       DOC-ARCH-{(hla.systemName || 'SYS').toUpperCase()}-001
                     </span>
                   </div>
@@ -667,7 +667,7 @@ export function ArchitectureDeconstructorWorkbench({
                 {/* Section 1: Executive Architectural Summary */}
                 <div className="space-y-3">
                   <h2 className="text-[16px] font-bold text-[#EDEDED] flex items-center gap-2 border-b border-[#22262E]/60 pb-2">
-                    <span className="text-[#3B82F6] font-mono text-[14px]">1.0</span>
+                    <span className="text-[#3B82F6] text-[14px]">1.0</span>
                     <span>Executive Architectural Summary &amp; Technology Stack</span>
                   </h2>
                   <p className="text-[13px] text-[#A1A1A1] leading-relaxed">
@@ -714,7 +714,7 @@ export function ArchitectureDeconstructorWorkbench({
                 {/* Section 2: End-to-End Component Call Chain */}
                 <div className="space-y-3">
                   <h2 className="text-[16px] font-bold text-[#EDEDED] flex items-center gap-2 border-b border-[#22262E]/60 pb-2">
-                    <span className="text-[#3B82F6] font-mono text-[14px]">2.0</span>
+                    <span className="text-[#3B82F6] text-[14px]">2.0</span>
                     <span>Low-Level Component Call Chain Traceability Matrix</span>
                   </h2>
 
@@ -747,7 +747,7 @@ export function ArchitectureDeconstructorWorkbench({
                 {/* Section 3: Security & Concurrency Topology */}
                 <div className="space-y-3">
                   <h2 className="text-[16px] font-bold text-[#EDEDED] flex items-center gap-2 border-b border-[#22262E]/60 pb-2">
-                    <span className="text-[#3B82F6] font-mono text-[14px]">3.0</span>
+                    <span className="text-[#3B82F6] text-[14px]">3.0</span>
                     <span>Security, Invariant &amp; Concurrency Architecture</span>
                   </h2>
 
@@ -774,7 +774,7 @@ export function ArchitectureDeconstructorWorkbench({
                 {/* Section 4: Data Schema & Storage Architecture */}
                 <div className="space-y-3 pb-8">
                   <h2 className="text-[16px] font-bold text-[#EDEDED] flex items-center gap-2 border-b border-[#22262E]/60 pb-2">
-                    <span className="text-[#3B82F6] font-mono text-[14px]">4.0</span>
+                    <span className="text-[#3B82F6] text-[14px]">4.0</span>
                     <span>Data Persistence &amp; Storage Architecture ({lla.storageArchitecture.totalEntities} Relational Entities)</span>
                   </h2>
 

@@ -206,7 +206,7 @@ export function GapAuditorWorkbench({
               <strong>Mode As-Built Baseline (Belum ada Dokumen PRD/MoM Pembanding)</strong> — Menganalisis konsistensi spesifikasi as-built hasil reverse-engineering dari live surface & AST. Untuk audit 1:1 terhadap kebutuhan bisnis, masukkan MoM/PRD pada Step 01.
             </span>
           </div>
-          <span className="text-xs text-[#94A3B8] font-mono">
+          <span className="text-xs text-[#94A3B8]">
             {summary.baselineMatchCount ?? summary.totalAudited} BASELINE (N/A Kepatuhan — Baseline Reference)
           </span>
         </div>

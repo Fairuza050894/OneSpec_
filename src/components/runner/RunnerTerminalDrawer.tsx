@@ -21,13 +21,13 @@ export function RunnerTerminalDrawer({
   if (!isStreamExpanded) return null;
 
   return (
-    <div className="bg-[#0B0C0E] border border-white/[0.08] rounded-lg p-2.5 shrink-0 space-y-2 max-h-56 overflow-hidden flex flex-col font-mono text-xs">
+    <div className="bg-[#0B0C0E] border border-white/[0.08] rounded-lg p-2.5 shrink-0 space-y-2 max-h-56 overflow-hidden flex flex-col text-xs">
       <div className="flex items-center justify-between border-b border-white/[0.06] pb-1.5 text-xs text-zinc-400">
         <div className="flex items-center gap-2 font-semibold text-zinc-200">
           <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
           <span>Real-Time Execution &amp; Telemetry Stream</span>
           {activeRunningItem && (
-            <span className="text-amber-400 font-mono text-xs">[{activeRunningItem}]</span>
+            <span className="text-amber-400 text-xs">[{activeRunningItem}]</span>
           )}
         </div>
 
@@ -47,7 +47,7 @@ export function RunnerTerminalDrawer({
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto space-y-1 font-mono text-xs pr-1">
+      <div className="flex-1 overflow-y-auto space-y-1 text-xs pr-1">
         {filteredStreamLogs.map((log) => (
           <div
             key={log.id}

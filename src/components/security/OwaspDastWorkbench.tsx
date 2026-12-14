@@ -241,7 +241,7 @@ export function OwaspDastWorkbench({
           <div className="p-3 bg-[#111317] border border-[#22262E] rounded-[3px] flex flex-col justify-between">
             <span className="text-xs text-[#707070] uppercase font-bold">Grade</span>
             <span
-              className={`text-[18px] font-bold font-mono ${
+              className={`text-[18px] font-bold ${
                 assessment.securityPostureGrade.startsWith('A')
                   ? 'text-[#10B981]'
                   : assessment.securityPostureGrade === 'B'
@@ -359,7 +359,7 @@ export function OwaspDastWorkbench({
                             {f.cvssScore} {f.severity}
                           </span>
                         ) : (
-                          <span className="text-xs text-[#A1A1A1] font-mono">
+                          <span className="text-xs text-[#A1A1A1]">
                             {f.status === 'NOT_TESTED'
                               ? (f.potentialImpactIfExposed || copy.step09.potentialImpactLabel)
                               : '—'}
@@ -370,7 +370,7 @@ export function OwaspDastWorkbench({
                       <td className="p-2.5 border-r border-[#22262E] text-[#A1A1A1] text-xs">
                         <div className="flex items-center gap-1.5">
                           <span
-                            className={`px-1 py-0.2 rounded-[2px] font-mono text-xs font-bold ${
+                            className={`px-1 py-0.2 rounded-[2px] text-xs font-bold ${
                               f.provenance === 'OBSERVED_PROBE'
                                 ? 'bg-[#059669]/20 text-[#10B981]'
                                 : 'bg-[#707070]/20 text-[#707070]'
@@ -421,7 +421,7 @@ export function OwaspDastWorkbench({
 
                 {/* Empirical HTTP Probe Evidence Box */}
                 {selectedFinding.evidence ? (
-                  <div className="p-3 bg-[#0B0C0E] border border-[#22262E] rounded-[2px] text-xs font-mono space-y-1.5">
+                  <div className="p-3 bg-[#0B0C0E] border border-[#22262E] rounded-[2px] text-xs space-y-1.5">
                     <div className="flex items-center justify-between">
                       <span className="text-[#10B981] font-bold uppercase tracking-wider text-xs">
                         ● Empirical HTTP Evidence ({selectedFinding.provenance})
@@ -472,7 +472,7 @@ export function OwaspDastWorkbench({
                     )}
                   </div>
                 ) : (
-                  <div className="p-2.5 bg-[#0B0C0E] border border-[#22262E] rounded-[2px] text-xs text-[#707070] font-mono flex items-center justify-between">
+                  <div className="p-2.5 bg-[#0B0C0E] border border-[#22262E] rounded-[2px] text-xs text-[#707070] flex items-center justify-between">
                     <span>Status: Belum diuji secara empiris (NOT_RUN).</span>
                     <span className="text-xs text-[#A1A1A1]">Jalankan Uji DAST Aktif untuk merekam bukti HTTP</span>
                   </div>
@@ -566,10 +566,10 @@ export function OwaspDastWorkbench({
                           {h.isPresent ? 'PASS' : 'MISSING'}
                         </span>
                       </td>
-                      <td className="p-2.5 font-mono text-xs text-[#38BDF8] border-r border-[#22262E] truncate">
+                      <td className="p-2.5 text-xs text-[#38BDF8] border-r border-[#22262E] truncate">
                         {h.actualValue || 'None'}
                       </td>
-                      <td className="p-2.5 font-mono text-xs text-[#A1A1A1] border-r border-[#22262E]">
+                      <td className="p-2.5 text-xs text-[#A1A1A1] border-r border-[#22262E]">
                         {h.recommendedValue}
                       </td>
                       <td className="p-2.5 text-[#A1A1A1] font-sans text-xs">{h.description}</td>

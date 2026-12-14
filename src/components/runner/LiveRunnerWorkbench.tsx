@@ -1331,7 +1331,7 @@ export function LiveRunnerWorkbench({
             >
               <Terminal className="w-3.5 h-3.5 text-sky-400" />
               <span>{isId ? 'Log Eksekusi' : 'Execution Logs'}</span>
-              <span className="px-1 py-0.2 rounded bg-zinc-800 text-zinc-400 text-xs font-mono">
+              <span className="px-1 py-0.2 rounded bg-zinc-800 text-zinc-400 text-xs">
                 {liveStreamLogs.length}
               </span>
               {isStreamExpanded ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
@@ -1469,7 +1469,7 @@ export function LiveRunnerWorkbench({
                 >
                   <span>
                     {copy.step07.targetModulesLabel}:{' '}
-                    <span className="font-mono">
+                    <span className="">
                       {selectedSanityModuleIds.length > 0
                         ? selectedSanityModuleIds.join(', ')
                         : copy.step04.allModules}
@@ -1496,7 +1496,7 @@ export function LiveRunnerWorkbench({
                             }}
                             className="rounded border-zinc-600 bg-zinc-950"
                           />
-                          <span className="font-mono text-amber-300 text-[11px]">{mod.id}</span>
+                          <span className="text-amber-300 text-[11px]">{mod.id}</span>
                           <span className="truncate">{mod.name}</span>
                         </label>
                       );
@@ -1514,7 +1514,7 @@ export function LiveRunnerWorkbench({
                 >
                   <BookmarkCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
                   <span>{copy.step07.baselineComparingLabel}:</span>
-                  <span className="font-mono text-zinc-100">
+                  <span className="text-zinc-100">
                     {activeBaselineRun ? activeBaselineRun.runId : copy.step07.noBaselineLabel}
                   </span>
                 </span>

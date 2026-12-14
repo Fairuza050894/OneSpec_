@@ -279,7 +279,7 @@ export function SmtFormalVerifierWorkbench({
           </div>
           <div className="p-3 bg-[#111317] border border-[#22262E] rounded-[3px] flex flex-col justify-between">
             <span className="text-xs text-[#707070] uppercase font-bold">Standard</span>
-            <span className="text-[16px] font-bold text-[#F59E0B] font-mono">SMT-LIB v2</span>
+            <span className="text-[16px] font-bold text-[#F59E0B]">SMT-LIB v2</span>
             <span className="text-xs text-[#A1A1A1]">ISO/IEC 25010</span>
           </div>
         </div>
@@ -336,7 +336,7 @@ export function SmtFormalVerifierWorkbench({
                       </td>
                       <td className="p-2.5 border-r border-[#22262E]">
                         {inv.solverSatisfiability === 'NOT_SOLVED' ? (
-                          <span className="text-zinc-500 font-mono text-[11px]">—</span>
+                          <span className="text-zinc-500 text-[11px]">—</span>
                         ) : (
                           <span
                             className={`badge-tag px-1.5 py-0.2 rounded font-bold text-xs ${
@@ -351,7 +351,7 @@ export function SmtFormalVerifierWorkbench({
                       </td>
                       <td className="p-2.5 border-r border-[#22262E]">
                         {inv.solverVerdict === 'SPEC_GENERATED' ? (
-                          <span className="text-zinc-500 font-mono text-[11px]">—</span>
+                          <span className="text-zinc-500 text-[11px]">—</span>
                         ) : (
                           <span
                             className={`badge-tag px-1.5 py-0.2 rounded font-bold text-xs ${

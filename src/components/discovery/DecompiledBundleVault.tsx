@@ -237,7 +237,7 @@ export function DecompiledBundleVault({
                     >
                       <div className="flex items-center gap-1.5 truncate">
                         <FileCode className="h-3.5 w-3.5 shrink-0 text-[#707070]" />
-                        <span className="truncate font-mono">{file.filePath}</span>
+                        <span className="truncate">{file.filePath}</span>
                       </div>
                       <span className="text-xs text-[#707070] font-mono tabular-nums shrink-0">
                         {(file.sizeBytes / 1024).toFixed(1)} KB
@@ -344,7 +344,7 @@ export function DecompiledBundleVault({
                         </td>
                         <td className="p-2.5 border-r border-[#22262E]">
                           <div className="flex items-center justify-between gap-2">
-                            <span className="font-mono text-xs text-[#EF4444] truncate max-w-[200px]">
+                            <span className="text-xs text-[#EF4444] truncate max-w-[200px]">
                               {isRevealed ? sec.rawSnippet : sec.maskedValue}
                             </span>
                             <button
@@ -406,7 +406,7 @@ export function DecompiledBundleVault({
                   {unpackResult.shadowEndpoints.map((ep) => (
                     <tr key={ep.id} className="hover:bg-[#16191F] transition-colors">
                       <td className="p-2.5 font-bold text-[#3B82F6] border-r border-[#22262E]">{ep.id}</td>
-                      <td className="p-2.5 font-bold text-[#38BDF8] border-r border-[#22262E] font-mono">{ep.path}</td>
+                      <td className="p-2.5 font-bold text-[#38BDF8] border-r border-[#22262E]">{ep.path}</td>
                       <td className="p-2.5 font-bold text-[#10B981] border-r border-[#22262E]">{ep.methodGuess}</td>
                       <td className="p-2.5 border-r border-[#22262E]">
                         <span

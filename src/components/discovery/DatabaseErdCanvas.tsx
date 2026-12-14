@@ -99,7 +99,7 @@ function ErdTableNode({ data, selected }: NodeProps) {
                     title={`Foreign Key (${cardinalityBadge}) -> ${col.foreignKeyTarget?.table}.${col.foreignKeyTarget?.column}`}
                   >
                     <span>FK</span>
-                    {cardinalityBadge && <span className="text-xs text-[#93C5FD] font-mono">{cardinalityBadge}</span>}
+                    {cardinalityBadge && <span className="text-xs text-[#93C5FD]">{cardinalityBadge}</span>}
                   </span>
                 ) : (
                   <span className="w-3" />
@@ -115,7 +115,7 @@ function ErdTableNode({ data, selected }: NodeProps) {
               </div>
 
               <div className="flex items-center gap-1 text-xs text-[#707070]">
-                <span className="font-mono">{col.type}</span>
+                <span className="">{col.type}</span>
                 {col.isNullable && <span className="text-[#DC2626]/70">?</span>}
               </div>
             </div>

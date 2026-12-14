@@ -121,26 +121,26 @@ export function CoverageCard({
           <div className="flex flex-wrap items-center gap-3 text-xs text-zinc-300 tabular-nums">
             <span>
               {copy.coverageModel.benchmarkDetectionLabel}:{' '}
-              <strong className="font-mono text-emerald-400">
+              <strong className="text-emerald-400">
                 {Math.round(benchmark.defects.detectionRate * 100)}%
               </strong>{' '}
               ({benchmark.defects.detectedTotal}/{benchmark.defects.seededTotal})
             </span>
             <span>
               {copy.coverageModel.benchmarkRecallLabel}:{' '}
-              <strong className="font-mono text-sky-400">
+              <strong className="text-sky-400">
                 {Math.round(benchmark.discovery.endpoints.recall * 100)}%
               </strong>
             </span>
             <span>
               {copy.coverageModel.benchmarkFalsePositiveLabel}:{' '}
-              <strong className="font-mono text-zinc-200">
+              <strong className="text-zinc-200">
                 {benchmark.defects.cleanFixtureHighFindings}
               </strong>
             </span>
             <span>
               {copy.coverageModel.benchmarkFlakeLabel}:{' '}
-              <strong className="font-mono text-zinc-200">
+              <strong className="text-zinc-200">
                 {Math.round(benchmark.tests.flakeRate * 100)}%
               </strong>
             </span>

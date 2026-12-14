@@ -461,7 +461,7 @@ export function Step01IngestionWorkbench({
                     : 'Surface Configuration & Authentication Credentials'}
                 </span>
               </div>
-              <span className="text-zinc-400 font-mono text-[11px] truncate max-w-[360px]">
+              <span className="text-zinc-400 text-[11px] truncate max-w-[360px]">
                 {maskSensitiveText(loginSurfaceProbe?.targetUrl || blindTargetUrl || 'http://localhost:3000')}
               </span>
             </div>
@@ -794,7 +794,7 @@ export function Step01IngestionWorkbench({
           )}
 
           {/* Environment Classification & Mutation Guard */}
-          <div className="pt-2.5 border-t border-white/[0.07] flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+          <div className="pt-2.5 border-t border-white/[0.07] flex flex-wrap items-center justify-between gap-2 text-xs">
             <div className="flex items-center gap-2">
               <span className="text-zinc-400 uppercase font-semibold text-[11px]">{copy.step01.safetyGuardLabel}</span>
               {detectEnvironment(blindTargetUrl).mode === 'SANDBOX_AUTONOMOUS' ? (
@@ -1079,7 +1079,7 @@ export function Step01IngestionWorkbench({
                 <textarea
                   readOnly
                   value={rawMoMNotes}
-                  className="flex-1 w-full min-h-[130px] bg-[#0B0C0E] border border-[#22262E] rounded-[3px] p-2.5 text-xs font-mono leading-[1.5] text-[#A1A1A1] resize-none outline-none cursor-default"
+                  className="flex-1 w-full min-h-[130px] bg-[#0B0C0E] border border-[#22262E] rounded-[3px] p-2.5 text-xs leading-[1.5] text-[#A1A1A1] resize-none outline-none cursor-default"
                 />
               </div>
             )}
@@ -1166,7 +1166,7 @@ export function Step01IngestionWorkbench({
                         {ent.type}
                       </span>
                     </td>
-                    <td className="py-2.5 px-3 font-mono font-semibold text-zinc-100 border-r border-white/[0.07] break-words text-xs">
+                    <td className="py-2.5 px-3 font-semibold text-zinc-100 border-r border-white/[0.07] break-words text-xs">
                       {ent.type === 'ACTOR' &&
                       /quotation|invoice|order|product|dashboard|report|catalog|billing|setting|menu|list|form|table/i.test(ent.identifier) &&
                       !/user|admin|operator|officer|manager|customer|partner|client|auditor|super/i.test(ent.identifier)
@@ -1176,7 +1176,7 @@ export function Step01IngestionWorkbench({
                     <td className="py-2.5 px-3 text-[#EDEDED] leading-relaxed border-r border-[#22262E] break-words">
                       {ent.label}
                     </td>
-                    <td className="py-2.5 px-3 text-[#94A3B8] text-xs font-mono italic break-words">
+                    <td className="py-2.5 px-3 text-[#94A3B8] text-xs italic break-words">
                       &ldquo;{ent.sourceText}&rdquo;
                     </td>
                   </tr>
@@ -1185,7 +1185,7 @@ export function Step01IngestionWorkbench({
             </table>
           </div>
 
-          <div className="text-xs font-mono text-[#94A3B8]">
+          <div className="text-xs text-[#94A3B8]">
             {copy.step01.entitiesTip}
           </div>
         </div>
@@ -1275,12 +1275,12 @@ export function Step01IngestionWorkbench({
                 <tbody className="divide-y divide-[#22262E]">
                   {effectiveJourney.uatEvidenceRows.map((row) => (
                     <tr key={row.stepIndex} className="hover:bg-[#16191F]">
-                      <td className="py-1.5 px-2.5 font-mono text-[#EDEDED] whitespace-nowrap">{row.step}</td>
+                      <td className="py-1.5 px-2.5 text-[#EDEDED] whitespace-nowrap">{row.step}</td>
                       <td className="py-1.5 px-2.5 text-[#EDEDED]">{row.action}</td>
-                      <td className="py-1.5 px-2.5 font-mono text-[#94A3B8]">{row.inputMasked}</td>
+                      <td className="py-1.5 px-2.5 text-[#94A3B8]">{row.inputMasked}</td>
                       <td className="py-1.5 px-2.5 text-[#94A3B8]">{row.expectedUiOrApi}</td>
-                      <td className="py-1.5 px-2.5 text-[#34D399] font-mono">{row.actual}</td>
-                      <td className="py-1.5 px-2.5 font-mono font-bold text-[#10B981]">{row.verdict}</td>
+                      <td className="py-1.5 px-2.5 text-[#34D399]">{row.actual}</td>
+                      <td className="py-1.5 px-2.5 font-bold text-[#10B981]">{row.verdict}</td>
                     </tr>
                   ))}
                 </tbody>

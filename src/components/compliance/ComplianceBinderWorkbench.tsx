@@ -358,7 +358,7 @@ export function ComplianceBinderWorkbench(props: ComplianceBinderWorkbenchProps)
                       <td className="p-2.5 font-bold text-[#3B82F6] border-r border-[#22262E]">{c.controlId}</td>
                       <td className="p-2.5 border-r border-[#22262E] text-[#EDEDED] font-semibold">{c.clauseReference}</td>
                       <td className="p-2.5 border-r border-[#22262E] text-[#A1A1A1]">{c.title}</td>
-                      <td className="p-2.5 border-r border-[#22262E] text-[#EDEDED] font-mono text-xs">
+                      <td className="p-2.5 border-r border-[#22262E] text-[#EDEDED] text-xs">
                         {c.technicalProof}
                       </td>
                       <td className="p-2.5">

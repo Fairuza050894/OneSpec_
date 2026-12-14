@@ -468,7 +468,7 @@ export function DataDrivenMatrixPanel({
                     : { ...activeDataset, targetEndpoint: e.target.value }
                 )
               }
-              className="flex-1 min-w-[160px] px-2 py-1 bg-[#0B0C0E] border border-[#2A303C] rounded text-xs text-[#EDEDED] font-mono"
+              className="flex-1 min-w-[160px] px-2 py-1 bg-[#0B0C0E] border border-[#2A303C] rounded text-xs text-[#EDEDED]"
             />
           </label>
         </div>
@@ -503,7 +503,7 @@ export function DataDrivenMatrixPanel({
             <tbody className="divide-y divide-[#1E232E]">
               {activeDataset.rows.map((row, idx) => (
                 <tr key={row.rowId || idx} className="hover:bg-[#141820]">
-                  <td className="p-2 font-mono text-[#EDEDED] whitespace-nowrap">{row.rowId}</td>
+                  <td className="p-2 text-[#EDEDED] whitespace-nowrap">{row.rowId}</td>
                   <td className="p-2">
                     <select
                       value={row.datasetType}
@@ -537,7 +537,7 @@ export function DataDrivenMatrixPanel({
                           ),
                         })
                       }
-                      className="w-24 px-1.5 py-0.5 bg-[#0B0C0E] border border-[#2A303C] rounded text-xs font-mono text-[#EDEDED]"
+                      className="w-24 px-1.5 py-0.5 bg-[#0B0C0E] border border-[#2A303C] rounded text-xs text-[#EDEDED]"
                     />
                   </td>
                   <td className="p-2">
@@ -557,7 +557,7 @@ export function DataDrivenMatrixPanel({
                           }
                         } catch {}
                       }}
-                      className="w-56 px-1.5 py-0.5 bg-[#0B0C0E] border border-[#2A303C] rounded text-xs font-mono text-sky-300"
+                      className="w-56 px-1.5 py-0.5 bg-[#0B0C0E] border border-[#2A303C] rounded text-xs text-sky-300"
                     />
                   </td>
                   <td className="p-2">
@@ -575,7 +575,7 @@ export function DataDrivenMatrixPanel({
                             ),
                           })
                         }
-                        className="w-16 px-1.5 py-0.5 bg-[#0B0C0E] border border-[#2A303C] rounded text-xs font-mono text-[#EDEDED]"
+                        className="w-16 px-1.5 py-0.5 bg-[#0B0C0E] border border-[#2A303C] rounded text-xs text-[#EDEDED]"
                       />
                       <input
                         type="text"

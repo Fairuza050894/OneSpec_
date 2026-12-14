@@ -174,7 +174,7 @@ export function RunnerScriptsTab({
               data-testid="pom-file-selector"
               value={activePomEntry?.filePath || ''}
               onChange={(e) => setSelectedPomPath(e.target.value)}
-              className="h-6 px-2 text-xs bg-[#0B0C0E] border border-[#22262E] text-zinc-200 rounded-[2px] font-mono outline-none cursor-pointer max-w-[220px]"
+              className="h-6 px-2 text-xs bg-[#0B0C0E] border border-[#22262E] text-zinc-200 rounded-[2px] outline-none cursor-pointer max-w-[220px]"
             >
               {pomFiles.map((pom) => (
                 <option key={pom.filePath} value={pom.filePath} className="bg-[#111317] text-white">

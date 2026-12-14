@@ -471,7 +471,7 @@ export function CamundaBpmnViewer({
   return (
     <div className="relative w-full h-full flex-1 bg-[#0E1015] border border-[#22262E] rounded-[2px] overflow-hidden flex flex-col min-h-[480px]">
       {/* Modeler & Orchestrator Toolbar */}
-      <div className="min-h-[36px] py-1 bg-[#16191F] border-b border-[#22262E] px-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono z-10 select-none shrink-0">
+      <div className="min-h-[36px] py-1 bg-[#16191F] border-b border-[#22262E] px-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] z-10 select-none shrink-0">
         <div className="flex items-center gap-2 min-w-0">
           <Activity className="h-4 w-4 text-[#3B82F6] shrink-0" />
           <span className="text-[#EDEDED] font-bold whitespace-nowrap">Camunda Modeler</span>
@@ -582,7 +582,7 @@ export function CamundaBpmnViewer({
       </div>
 
       {error ? (
-        <div className="flex-1 flex flex-col items-center justify-center p-6 text-center text-xs font-mono text-[#DC2626]">
+        <div className="flex-1 flex flex-col items-center justify-center p-6 text-center text-xs text-[#DC2626]">
           <AlertTriangle className="h-6 w-6 mb-2" />
           <div className="font-bold">Failed to render BPMN 2.0 XML Schema</div>
           <div className="text-xs text-[#707070] mt-1">{error}</div>

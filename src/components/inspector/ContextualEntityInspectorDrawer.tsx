@@ -20,7 +20,7 @@ import { RunnerStageInspector } from '@/components/runner/RunnerStageInspector';
 
 const MonacoEditor = dynamic(() => import('@monaco-editor/react'), {
   ssr: false,
-  loading: () => <div className="p-4 text-xs font-mono text-[#94A3B8]">Loading Monaco editor...</div>,
+  loading: () => <div className="p-4 text-xs text-[#94A3B8]">Loading Monaco editor...</div>,
 });
 
 export interface ContextualEntityInspectorDrawerProps {
@@ -69,7 +69,7 @@ export function ContextualEntityInspectorDrawer({
         <div className="flex items-center gap-2">
           <Sliders className="h-4 w-4 text-[#60A5FA]" />
           <span className="font-bold text-[#EDEDED]">{copy.inspector.title}</span>
-          <span className="badge-tag px-1.5 py-0.5 bg-[#2563EB]/20 text-[#60A5FA] font-mono font-bold text-xs">
+          <span className="badge-tag px-1.5 py-0.5 bg-[#2563EB]/20 text-[#60A5FA] font-bold text-xs">
             {selectedEntityId}
           </span>
         </div>
@@ -90,7 +90,7 @@ export function ContextualEntityInspectorDrawer({
           <div className="space-y-4">
             <div className="p-3 bg-[#0B0C0E] border border-[#22262E] rounded-[3px] space-y-2">
               <div className="text-xs text-[#94A3B8] uppercase font-bold">{isId ? 'Identitas Persyaratan:' : 'Requirement Identity:'}</div>
-              <div className="text-[13px] font-bold font-mono text-[#EDEDED]">{selectedEntityId}</div>
+              <div className="text-[13px] font-bold text-[#EDEDED]">{selectedEntityId}</div>
               <div className="text-[11.5px] text-[#A1A1A1] leading-relaxed">
                 {brdMatrixRows.find((r) => r.ruleId === selectedEntityId)?.statement ||
                   validationRules.find((v) => v.ruleId === selectedEntityId)?.exactUiErrorString ||
@@ -182,7 +182,7 @@ export function ContextualEntityInspectorDrawer({
               <div className="p-3 bg-[#0B0C0E] border border-[#22262E] rounded-[3px] space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="text-xs text-[#94A3B8] uppercase font-bold">{copy.inspector.manualSpecHeader}</span>
-                  <span className="badge-tag px-1.5 py-0.5 bg-[#2563EB]/20 text-[#60A5FA] font-mono font-bold text-xs">
+                  <span className="badge-tag px-1.5 py-0.5 bg-[#2563EB]/20 text-[#60A5FA] font-bold text-xs">
                     {selectedRtmRow.testId}
                   </span>
                 </div>
@@ -195,9 +195,9 @@ export function ContextualEntityInspectorDrawer({
                     {selectedRtmRow.scenarioType}
                   </span>
                   <span className="text-[#94A3B8]">{isId ? 'Referensi:' : 'Refs:'}</span>
-                  <span className="text-[#60A5FA] font-mono font-bold">{selectedRtmRow.brdRef}</span>
+                  <span className="text-[#60A5FA] font-bold">{selectedRtmRow.brdRef}</span>
                   <span className="text-[#94A3B8]">/</span>
-                  <span className="text-[#F59E0B] font-mono font-bold">{selectedRtmRow.validationRef}</span>
+                  <span className="text-[#F59E0B] font-bold">{selectedRtmRow.validationRef}</span>
                 </div>
               </div>
 
@@ -230,12 +230,12 @@ export function ContextualEntityInspectorDrawer({
                         className="p-2 bg-[#111317] border border-[#22262E] rounded-[2px] text-[11px] space-y-1 font-sans"
                       >
                         <div className="flex items-center gap-1.5 font-sans text-xs">
-                          <span className="h-4 w-4 bg-[#2563EB] text-white rounded-full flex items-center justify-center font-mono font-bold">
+                          <span className="h-4 w-4 bg-[#2563EB] text-white rounded-full flex items-center justify-center font-bold">
                             {st.stepNumber}
                           </span>
                           <strong className="text-[#EDEDED]">{st.action}</strong>
                         </div>
-                        <div className="font-mono text-xs text-[#38BDF8] break-all">
+                        <div className="text-xs text-[#38BDF8] break-all">
                           Input: {st.testData}
                         </div>
                         <div className="text-[#A1A1A1] text-[11px]">

@@ -318,7 +318,7 @@ export function ApiContractExplorer({
                         setActiveEndpointId(ep.id);
                         onEndpointSelect?.(ep);
                       }}
-                      className={`p-2.5 cursor-pointer transition-colors font-mono text-[11px] ${
+                      className={`p-2.5 cursor-pointer transition-colors text-[11px] ${
                         isSelected
                           ? 'bg-[#16191F] border-l-2 border-l-[#2563EB]'
                           : 'hover:bg-[#16191F]/60'
@@ -500,7 +500,7 @@ export function ApiContractExplorer({
                         value={sandboxBody}
                         onChange={(e) => setSandboxBody(e.target.value)}
                         rows={4}
-                        className="w-full p-2 bg-[#111317] border border-[#22262E] focus:border-[#3B82F6] text-[#EDEDED] rounded-[2px] outline-none font-mono text-xs select-text"
+                        className="w-full p-2 bg-[#111317] border border-[#22262E] focus:border-[#3B82F6] text-[#EDEDED] rounded-[2px] outline-none text-xs select-text"
                       />
                     )}
 

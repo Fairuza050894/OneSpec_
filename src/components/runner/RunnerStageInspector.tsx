@@ -173,7 +173,7 @@ export function RunnerStageInspector({
       ) : (
         <div className="p-3 bg-[#0B0C0E] border border-white/[0.07] rounded-md space-y-1.5 text-xs">
           <div className="text-zinc-400 font-semibold">{copy.step07.noQueryPlanRecorded}</div>
-          <div className="text-zinc-500 font-mono">—</div>
+          <div className="text-zinc-500">—</div>
         </div>
       )}
     </div>

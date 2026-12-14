@@ -27,7 +27,7 @@ export const BottomTerminalDrawer: React.FC<BottomTerminalDrawerProps> = ({
   return (
     <div
       data-testid="bottom-terminal-drawer"
-      className="h-[220px] min-h-[220px] bg-[#0E1015] border-t border-[#22262E] flex flex-col font-mono text-xs z-30 shrink-0"
+      className="h-[220px] min-h-[220px] bg-[#0E1015] border-t border-[#22262E] flex flex-col text-xs z-30 shrink-0"
     >
       {/* Expanded Terminal Header */}
       <div className="h-[28px] bg-[#16191F] border-b border-[#22262E] px-4 flex items-center justify-between text-[#EDEDED] select-none">
@@ -67,7 +67,7 @@ export const BottomTerminalDrawer: React.FC<BottomTerminalDrawerProps> = ({
       </div>
 
       {/* Terminal Body */}
-      <div className="flex-1 overflow-y-auto p-3 text-[#A1A1A1] space-y-1 font-mono select-text">
+      <div className="flex-1 overflow-y-auto p-3 text-[#A1A1A1] space-y-1 select-text">
         {activeDrawerTab === 'TERMINAL' && (
           <div>
             {terminalLogs.map((log, i) => (

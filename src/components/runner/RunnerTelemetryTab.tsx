@@ -99,7 +99,7 @@ export function PipelineStageNode({ data, selected }: NodeProps) {
   return (
     <div
       onClick={() => stageData.onSelect(stage)}
-      className={`min-w-[280px] max-w-[320px] rounded-[3px] border p-2.5 transition-all cursor-pointer font-mono text-xs ${getStatusBorder()}`}
+      className={`min-w-[280px] max-w-[320px] rounded-[3px] border p-2.5 transition-all cursor-pointer text-xs ${getStatusBorder()}`}
     >
       <Handle
         type="target"
@@ -770,7 +770,7 @@ export function RunnerTelemetryTab({
               <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
               <span>Governance Gate</span>
             </span>
-            <span className={`text-xs px-1.5 py-0.5 rounded font-mono shrink-0 ${
+            <span className={`text-xs px-1.5 py-0.5 rounded shrink-0 ${
               effectiveGateVerdict === 'NO_GO'
                 ? 'bg-rose-950/60 border border-rose-800/50 text-rose-300'
                 : effectiveGateVerdict === 'CONDITIONAL_GO'
@@ -848,7 +848,7 @@ export function RunnerTelemetryTab({
               </h3>
               <EvidenceChip provenance="MEASURED_PIXEL_DIFF" locale={effectiveLocale} />
               {activeProjectId && (
-                <span className="px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-700 text-xs text-zinc-300 font-mono">
+                <span className="px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-700 text-xs text-zinc-300">
                   {activeProjectId}
                 </span>
               )}
@@ -866,7 +866,7 @@ export function RunnerTelemetryTab({
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2 text-xs">
-                      <span className="px-2 py-0.5 rounded bg-purple-950/60 border border-purple-800/50 text-purple-200 font-mono">
+                      <span className="px-2 py-0.5 rounded bg-purple-950/60 border border-purple-800/50 text-purple-200">
                         {diffItem.routePath}
                       </span>
                       <span className="text-zinc-400 font-sans">
@@ -949,7 +949,7 @@ export function RunnerTelemetryTab({
                           className="w-full h-36 object-contain bg-zinc-950 rounded border border-white/[0.05]"
                         />
                       ) : (
-                        <div className="w-full h-36 flex items-center justify-center bg-zinc-950 rounded text-xs text-zinc-500 font-mono">
+                        <div className="w-full h-36 flex items-center justify-center bg-zinc-950 rounded text-xs text-zinc-500">
                           —
                         </div>
                       )}
@@ -971,7 +971,7 @@ export function RunnerTelemetryTab({
                           className="w-full h-36 object-contain bg-zinc-950 rounded border border-white/[0.05]"
                         />
                       ) : (
-                        <div className="w-full h-36 flex items-center justify-center bg-zinc-950 rounded text-xs text-zinc-500 font-mono">
+                        <div className="w-full h-36 flex items-center justify-center bg-zinc-950 rounded text-xs text-zinc-500">
                           —
                         </div>
                       )}
@@ -1014,7 +1014,7 @@ export function RunnerTelemetryTab({
             <span className="font-semibold text-zinc-100">{activeCopy.step07.regressionDeltaTitle}</span>
             <span className="text-zinc-500">·</span>
             <span className="text-zinc-400">{activeCopy.step07.baselineComparingLabel}:</span>
-            <span className="px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-700 text-zinc-200 font-mono text-[11px]">
+            <span className="px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-700 text-zinc-200 text-[11px]">
               {baselineRun?.runId || regressionDiff.baselineRunId}
             </span>
           </div>
@@ -1049,7 +1049,7 @@ export function RunnerTelemetryTab({
               <span className="font-bold text-[#EDEDED] whitespace-nowrap">
                 {activeCopy.step07.empiricalInspectorTitle}
               </span>
-              <span className="px-1.5 py-0.2 rounded bg-blue-950/80 text-blue-300 font-bold font-mono whitespace-nowrap shrink-0">
+              <span className="px-1.5 py-0.2 rounded bg-blue-950/80 text-blue-300 font-bold whitespace-nowrap shrink-0">
                 {selectedTestCase ? selectedTestCase.testId : activeTrace ? activeTrace.testId : '—'}
               </span>
               {selectedTestCase && (
@@ -1120,7 +1120,7 @@ export function RunnerTelemetryTab({
                   return (
                     <div className="p-4 bg-[#121620] border border-[#22293C] rounded-[3px] flex flex-col items-center justify-center text-center gap-2 min-h-[200px]">
                       <div className="flex items-center gap-2">
-                        <span className="text-zinc-400 font-mono text-sm">—</span>
+                        <span className="text-zinc-400 text-sm">—</span>
                         <EvidenceChip provenance="NOT_RUN" locale={effectiveLocale} />
                       </div>
                       <p className="text-xs text-zinc-400 max-w-xs">{activeCopy.step07.noTraceRecorded}</p>
@@ -1154,7 +1154,7 @@ export function RunnerTelemetryTab({
                               {selectedTestCase.title.replace(/^\[[^\]]+\]\s*/, '')}
                             </span>
                             <span
-                              className={`px-1.5 py-0.5 rounded border text-[11px] font-mono font-bold shrink-0 ${
+                              className={`px-1.5 py-0.5 rounded border text-[11px] font-bold shrink-0 ${
                                 selectedTestCase.verdict === 'PASSED'
                                   ? 'bg-emerald-950/70 text-emerald-300 border-emerald-700/60'
                                   : selectedTestCase.verdict === 'BOTTLENECK' || selectedTestCase.verdict === 'OBSERVED_NO_LIMIT'
@@ -1233,7 +1233,7 @@ export function RunnerTelemetryTab({
                                   </div>
                                 </div>
                                 {stepItem.locator && (
-                                  <div className="text-[11px] font-mono text-sky-300 truncate">
+                                  <div className="text-[11px] text-sky-300 truncate">
                                     {stepItem.locator}
                                   </div>
                                 )}
@@ -1253,7 +1253,7 @@ export function RunnerTelemetryTab({
                         {/* HTTP Probe Payload (Redacted) */}
                         {ev?.httpProbe && (
                           <div className="p-2.5 bg-[#121620] border border-[#22293C] rounded-[3px] space-y-1 text-xs">
-                            <div className="flex items-center justify-between gap-2 font-mono">
+                            <div className="flex items-center justify-between gap-2">
                               <span className="text-emerald-300 font-semibold truncate">
                                 {ev.httpProbe.method} {ev.httpProbe.url}
                               </span>
@@ -1273,7 +1273,7 @@ export function RunnerTelemetryTab({
                         {(ev?.errorMessage || ev?.stackTrace || selectedTestCase.errorPayload) && (
                           <div className="p-2 bg-rose-950/20 border border-rose-800/40 rounded-[3px] space-y-1">
                             {ev?.errorMessage && (
-                              <div className="text-xs font-mono text-rose-300">{ev.errorMessage}</div>
+                              <div className="text-xs text-rose-300">{ev.errorMessage}</div>
                             )}
                             {(ev?.stackTrace || selectedTestCase.errorPayload) && (
                               <pre className="text-[11px] font-mono text-rose-200 overflow-x-auto max-h-28 p-1.5 bg-[#060709] rounded border border-rose-800/30">
@@ -1343,10 +1343,10 @@ export function RunnerTelemetryTab({
                                 </span>
                               </div>
                               <div className="mt-1.5 space-y-0.5 text-xs">
-                                <div className="text-[#8B9BB4] font-mono truncate">
+                                <div className="text-[#8B9BB4] truncate">
                                   Target: <strong className="text-[#E2E8F0]">{stg.componentSource || '—'}</strong>
                                 </div>
-                                <div className="text-[#94A3B8] font-mono truncate">
+                                <div className="text-[#94A3B8] truncate">
                                   Live: <span className="text-[#EDEDED]">{stg.outputPayload || '—'}</span>
                                 </div>
                               </div>
@@ -1534,7 +1534,7 @@ export function RunnerTelemetryTab({
                       <span className="font-bold text-[#EDEDED] font-mono shrink-0">{t.testId}</span>
                       {t.moduleName && (
                         <span
-                          className="px-1.5 py-0.5 bg-blue-950/60 text-blue-300 border border-blue-800/40 rounded text-xs font-mono shrink-0"
+                          className="px-1.5 py-0.5 bg-blue-950/60 text-blue-300 border border-blue-800/40 rounded text-xs shrink-0"
                           title={t.moduleName}
                         >
                           {getModuleBadge(t.moduleName)}
@@ -1545,7 +1545,7 @@ export function RunnerTelemetryTab({
 
                     <div className="flex items-center gap-2.5 shrink-0">
                       <span
-                        className={`w-20 text-center px-1.5 py-0.5 rounded-[2px] text-xs font-mono border ${
+                        className={`w-20 text-center px-1.5 py-0.5 rounded-[2px] text-xs border ${
                           rowSuite === 'SMOKE'
                             ? 'bg-emerald-950/50 text-emerald-300 border-emerald-700/50'
                             : rowSuite === 'SANITY'
@@ -1557,7 +1557,7 @@ export function RunnerTelemetryTab({
                       </span>
                       <span
                         data-testid={`assertion-level-${t.testId}`}
-                        className={`w-20 text-center px-1.5 py-0.5 rounded-[2px] text-[11px] font-mono border ${
+                        className={`w-20 text-center px-1.5 py-0.5 rounded-[2px] text-[11px] border ${
                           t.assertionLevel === 'FUNCTIONAL'
                             ? 'bg-emerald-950/50 text-emerald-300 border-emerald-700/50'
                             : t.assertionLevel === 'SMOKE'
@@ -1572,7 +1572,7 @@ export function RunnerTelemetryTab({
                       </span>
                       {hasRegressionDiff && (
                         <span
-                          className={`w-20 text-center px-1 py-0.5 rounded-[2px] text-xs font-mono font-semibold border ${
+                          className={`w-20 text-center px-1 py-0.5 rounded-[2px] text-xs font-semibold border ${
                             rowDelta === 'REGRESSED'
                               ? 'bg-rose-950/70 text-rose-300 border-rose-700/60'
                               : rowDelta === 'FIXED'
