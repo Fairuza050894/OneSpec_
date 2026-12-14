@@ -6,7 +6,7 @@ import { workspaceVaultService } from '@/services/workspaceVaultService';
 import { productKnowledgeAndMonitoringService } from '@/services/productKnowledgeAndMonitoringService';
 import { rbacDifferentialMatrixService } from '@/services/rbacDifferentialMatrixService';
 import { iso26514UserManualService } from '@/services/iso26514UserManualService';
-import { CompiledSdlcState } from '@/services/sdlcCompiler';
+import { computeUnifiedQualityMetrics, CompiledSdlcState } from '@/services/sdlcCompiler';
 
 export interface CiGateEvaluationResult {
   timestamp: string;
@@ -100,27 +100,34 @@ function evaluateCiGates(
 ): CiGateEvaluationResult {
   const modules = state.discoveredFeatureModules || [];
   const brdRows = state.brdMatrixRows || [];
-  const metrics = workspaceVaultService.extractMetricsFromState(state);
+  const qm = computeUnifiedQualityMetrics(state);
   const sreScorecard = productKnowledgeAndMonitoringService.buildSreAndCtoGovernanceScorecard(state);
 
-  // 1. ISO 29148: Requirements Parity (all discovered modules bound to BRD/SyRS)
-  const reqParityPass = modules.length > 0 && brdRows.length >= Math.min(modules.length, 1);
-  const reqScore = reqParityPass ? 100 : Math.round((brdRows.length / Math.max(modules.length, 1)) * 100);
+  // 1. ISO 29148: Requirements Parity (all discovered modules covered by BRD/SyRS)
+  const reqParityPass = modules.length > 0 && brdRows.length >= modules.length;
+  const reqScore = modules.length > 0 ? Math.min(100, Math.round((brdRows.length / modules.length) * 100)) : 0;
   const gate1 = {
     status: reqParityPass ? ('PASS' as const) : ('FAIL' as const),
     score: reqScore,
     evidence: reqParityPass
-      ? `${modules.length} discovered module(s) 100% bound to ${brdRows.length} BRD/SyRS requirements specification rows.`
-      : `Discrepancy: Only ${brdRows.length} BRD requirements found for ${modules.length} modules.`,
+      ? `${modules.length} discovered module(s) covered by ${brdRows.length} BRD/SyRS requirements specification rows.`
+      : `Discrepancy: Only ${brdRows.length} BRD requirements found for ${modules.length} discovered module(s).`,
   };
 
-  // 2. ISO 29119: QA Pass Rate (>= 85%)
-  const qaPassRate = metrics.passRatePercent;
-  const qaPass = qaPassRate >= 85;
+  // 2. ISO 29119: QA Pass Rate (>= 85%, requires empirical execution — NOT_RUN cannot pass)
+  const qaExecuted = qm.totalCases > 0 && qm.executedCount > 0;
+  const qaPassRate = qaExecuted ? qm.passRatePercent : 0;
+  const qaPass =
+    qaExecuted &&
+    qaPassRate >= 85 &&
+    qm.releaseGateStatus !== 'NOT_EXECUTED' &&
+    qm.releaseGateStatus !== 'NO_GO';
   const gate2 = {
     status: qaPass ? ('PASS' as const) : ('FAIL' as const),
     score: qaPassRate,
-    evidence: `Automated QA Pass Rate: ${qaPassRate}% (Benchmark: >= 85%, Total: ${metrics.totalTests}, Passed: ${metrics.passedTests}, Failed: ${metrics.totalTests - metrics.passedTests}).`,
+    evidence: !qaExecuted
+      ? `QA NOT_RUN: 0/${qm.totalCases} test cases executed empirically. Execute Live Runner before production gate.`
+      : `Automated QA Pass Rate: ${qaPassRate}% (Benchmark: >= 85%, Executed: ${qm.executedCount}/${qm.totalCases}, Passed: ${qm.passedCases}, Failed: ${qm.failedCases}).`,
   };
 
   // 3. ISO 26514: Zero Undocumented Controls (9-Section Manual & Visual Callout Pins)
@@ -164,12 +171,19 @@ function evaluateCiGates(
     hasVerifiedRbac = false;
   }
 
-  const owaspPass = criticalBugs === 0 && criticalDast === 0 && hasVerifiedRbac;
-  const owaspScore = owaspPass ? 100 : Math.max(0, 100 - (criticalBugs + criticalDast) * 35);
+  const dastExecuted = Boolean(state.owaspDastSummary);
+  const owaspPass = dastExecuted && criticalBugs === 0 && criticalDast === 0 && hasVerifiedRbac;
+  const owaspScore = !dastExecuted
+    ? 0
+    : owaspPass
+    ? 100
+    : Math.max(0, 100 - (criticalBugs + criticalDast) * 35);
   const gate4 = {
     status: owaspPass ? ('PASS' as const) : ('FAIL' as const),
     score: owaspScore,
-    evidence: owaspPass
+    evidence: !dastExecuted
+      ? 'DAST NOT_RUN: OWASP DAST scan has not been executed on this snapshot.'
+      : owaspPass
       ? `0 Critical OWASP vulnerabilities detected (Bugs: ${criticalBugs}, DAST: ${criticalDast}) and multi-persona RBAC differential matrix verified.`
       : `Security Gate Alert: Critical vulnerabilities found (${criticalBugs} bugs, ${criticalDast} DAST) or RBAC unverified.`,
   };
@@ -298,7 +312,9 @@ export async function POST(request: Request) {
     } catch {}
 
     const projectId = body?.projectId || null;
-    const target = resolveTargetState(projectId);
+    const target = body?.compiledState
+      ? { projectId: projectId || 'inline-eval', state: body.compiledState as CompiledSdlcState }
+      : resolveTargetState(projectId);
 
     if (!target) {
       return NextResponse.json(

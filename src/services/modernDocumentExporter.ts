@@ -35,6 +35,8 @@ import { enterpriseLibraryPortalService } from './enterpriseLibraryPortalService
 import { productKnowledgeAndMonitoringService } from './productKnowledgeAndMonitoringService';
 import { computeUnifiedQualityMetrics, type CompiledSdlcState } from './sdlcCompiler';
 import { prepareCleanDocumentModel } from './docs/documentQualityGate';
+import { createDocumentReviewLedger, transitionSectionReview } from './docs/documentReviewService';
+import { enterpriseQualityFacade } from './enterpriseQualityFacade';
 import type { RegressionDiffSummary } from './workspaceVaultService';
 import type { VisualCalloutPinItem } from '@/types/sdlc';
 import { buildFeatureModuleBlueprintSvgDataUrl } from '@/lib/featureModuleBlueprint';
@@ -1123,6 +1125,97 @@ export class ModernDocumentExporterService {
           ]),
           [11, 14, 11, 16, 15, 13, 12, 8]
         )
+      );
+    }
+
+    // =========================================================================
+    // APPENDIX: ISO DOCUMENT REVIEW GOVERNANCE, SHA-256 SECTION SEALS & SCOPE BOUNDARY (W-10 / W-13)
+    // =========================================================================
+    children.push(new Paragraph({ children: [new PageBreak()] }));
+    addHeading1(
+      isId
+        ? 'Lampiran Tata Kelola: Status Tinjauan ISO, Segel SHA-256 & Batasan Cakupan'
+        : 'Appendix: ISO Document Review Governance, SHA-256 Section Seals & Scope Boundary'
+    );
+    const featureMods = cleanState.discoveredFeatureModules || [];
+    let reviewLedger = createDocumentReviewLedger(
+      corpMeta?.documentCode || docControl.documentControlId,
+      `${cleanState.appName} SDLC & User Manual`,
+      [
+        {
+          sectionId: 'BOOK-1-MANUAL',
+          title: isId ? 'Buku 1: Panduan Pengguna (ISO/IEC/IEEE 26514)' : 'Book 1: User Manual (ISO/IEC/IEEE 26514)',
+          content: JSON.stringify(featureMods.map((m) => ({ id: m.moduleId, name: m.moduleName, prov: m.curationProvenance, heading: m.pageHeading, prereq: m.curationPrerequisites }))),
+        },
+        {
+          sectionId: 'BOOK-2-REQUIREMENTS',
+          title: isId ? 'Buku 2: Spesifikasi BRD / PRD (ISO/IEC/IEEE 29148)' : 'Book 2: BRD / PRD Specification (ISO/IEC/IEEE 29148)',
+          content: JSON.stringify((cleanState.brdMatrixRows || []).map((r) => ({ id: r.ruleId, st: r.statement }))),
+        },
+        {
+          sectionId: 'BOOK-3-ARCHITECTURE',
+          title: isId ? 'Buku 3: Arsitektur, API & ERD (ISO/IEC/IEEE 42010)' : 'Book 3: Architecture, API & ERD (ISO/IEC/IEEE 42010)',
+          content: JSON.stringify({
+            apis: (cleanState.discoveryResult?.apiEndpoints || []).length,
+            tables: (cleanState.databaseTables || cleanState.discoveryResult?.databaseTables || []).length,
+          }),
+        },
+        {
+          sectionId: 'BOOK-4-VERIFICATION',
+          title: isId ? 'Buku 4: Verifikasi QA, RTM & UAT (ISO/IEC/IEEE 29119)' : 'Book 4: QA Verification, RTM & UAT (ISO/IEC/IEEE 29119)',
+          content: JSON.stringify({
+            totalCases: qm.totalCases,
+            executedCount: qm.executedCount,
+            passedCases: qm.passedCases,
+            failedCases: qm.failedCases,
+          }),
+        },
+      ]
+    );
+
+    const allModulesHumanVerified =
+      featureMods.length > 0 && featureMods.every((m) => m.curationProvenance === 'HUMAN_VERIFIED');
+    if (allModulesHumanVerified) {
+      reviewLedger = transitionSectionReview(reviewLedger, 'BOOK-1-MANUAL', 'REVIEWED', {
+        name: featureMods[0]?.curationVerifiedBy || corpMeta?.reviewer || 'Technical Writer',
+        role: 'Technical Writer (HUMAN_VERIFIED)',
+        note: 'All discovered modules curated and locked in Technical Writer Studio.',
+      });
+    }
+
+    children.push(
+      makeStyledTable(
+        isId
+          ? ['ID Bagian', 'Judul Buku / Bagian', 'Status Tinjauan', 'Pemeriksa', 'Segel Hash (SHA-256)']
+          : ['Section ID', 'Book / Section Title', 'Review Status', 'Reviewer', 'Content Seal (SHA-256)'],
+        reviewLedger.sections.map((sec) => [
+          sec.sectionId,
+          sec.title,
+          sec.status,
+          sec.lastReviewedBy ? `${sec.lastReviewedBy} (${sec.lastReviewedRole || 'Reviewer'})` : (isId ? 'Belum ditinjau' : 'Unreviewed'),
+          sec.contentHash.slice(0, 16),
+        ]),
+        [18, 32, 14, 20, 16]
+      )
+    );
+
+    const latestBench = enterpriseQualityFacade.readLatestBenchmarkReport();
+    addHeading2(
+      isId
+        ? 'Batasan Cakupan Target & Kalibrasi Benchmark Empiris'
+        : 'Target Scope Boundaries & Empirical Benchmark Calibration'
+    );
+    addBody(
+      isId
+        ? 'Cakupan aktif: Aplikasi Web (Playwright/HAR), Kontrak API (OpenAPI 3.1/Schemathesis/ZAP), dan Repositori Kode Sumber (AST/SBOM/Unit Tests). Aplikasi desktop & mobile native: BELUM DIDUKUNG (Di Luar Cakupan — W-13).'
+        : 'Supported scope: Web Applications (Playwright/HAR), API Contracts (OpenAPI 3.1/Schemathesis/ZAP), and Source Repositories (AST/SBOM/Unit Tests). Desktop/Mobile Native Applications: Out of Scope (Not Yet Supported — W-13).',
+      { boldPrefix: isId ? 'Batas Cakupan:' : 'Scope Declaration:' }
+    );
+    if (latestBench.benchmark) {
+      const b = latestBench.benchmark;
+      addBody(
+        `Provenance: ${b.provenance} (${b.targetType}) · Defect Detection: ${Math.round(b.defects.detectionRate * 100)}% (${b.defects.detectedTotal}/${b.defects.seededTotal}) · Clean FP: ${b.defects.cleanFixtureHighFindings} · Flake Rate: ${Math.round(b.tests.flakeRate * 100)}%.`,
+        { boldPrefix: isId ? 'Benchmark Terukur (Fixture Sintetis Lokal):' : 'Measured Local Synthetic Benchmark:' }
       );
     }
 

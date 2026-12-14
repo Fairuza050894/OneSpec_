@@ -325,10 +325,9 @@ export class WorkspaceVaultService {
     const apis = state.discoveryResult?.apiEndpoints || [];
     const apisCount = apis.length;
     const rtmRows = state.rtmRows || [];
-    const totalTests = rtmRows.length || state.testScenarios?.length || 1;
-    const failedTests = rtmRows.filter((r) => r.executionVerdict === 'FAILED').length;
-    const passedTests = Math.max(0, totalTests - failedTests);
-    const passRatePercent = Math.round((passedTests / Math.max(totalTests, 1)) * 100);
+    const totalTests = rtmRows.length || state.testScenarios?.length || 0;
+    const passedTests = rtmRows.filter((r) => r.executionVerdict === 'PASSED').length;
+    const passRatePercent = totalTests > 0 ? Math.round((passedTests / totalTests) * 100) : 0;
     const bugs = state.bugReports || [];
     const openBugsCount = bugs.length;
     const uatAcceptedCount = (state.uatFlows || []).filter(

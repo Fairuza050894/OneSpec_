@@ -31,6 +31,7 @@ import {
 } from '../src/services/db/liveDbIntrospector';
 import { triModalDiscoveryService } from '../src/services/triModalDiscoveryService';
 import { parameterizeRoutePath } from '../src/services/crawler/navigation';
+import { enterpriseQualityFacade } from '../src/services/enterpriseQualityFacade';
 import type {
   SystemIR,
   SystemIrModule,
@@ -49,6 +50,7 @@ export interface CliAuditOptions {
   locale?: 'en' | 'id';
   out?: string;
   failOnGate?: 'NO_GO' | 'CONDITIONAL_GO';
+  repoQuality?: boolean;
   help?: boolean;
 }
 
@@ -60,6 +62,7 @@ export interface CliAuditResult {
   outDir: string;
   systemIrPath: string;
   summaryPath: string;
+  repoQualityPath?: string;
   summaryMarkdown: string;
   stats: {
     modulesCount: number;
@@ -83,6 +86,7 @@ export function parseCliArguments(rawArgs: string[]): CliAuditOptions {
       locale: { type: 'string', default: 'en' },
       out: { type: 'string' },
       'fail-on-gate': { type: 'string' },
+      'repo-quality': { type: 'boolean' },
       help: { type: 'boolean', short: 'h' },
     },
     allowPositionals: true,
@@ -103,6 +107,7 @@ export function parseCliArguments(rawArgs: string[]): CliAuditOptions {
     locale,
     out: values.out,
     failOnGate,
+    repoQuality: Boolean(values['repo-quality']),
     help: values.help,
   };
 }
@@ -538,7 +543,7 @@ export async function runCliAudit(rawArgs: string[]): Promise<CliAuditResult> {
 
   fs.writeFileSync(systemIrPath, JSON.stringify(systemIr, null, 2), 'utf-8');
 
-  const summaryMarkdown = generateAuditSummaryMarkdown(
+  let summaryMarkdown = generateAuditSummaryMarkdown(
     systemIr,
     verdict,
     gatePassed,
@@ -546,6 +551,23 @@ export async function runCliAudit(rawArgs: string[]): Promise<CliAuditResult> {
     options.locale || 'en',
     dbSource
   );
+
+  let repoQualityPath: string | undefined;
+  if (options.repoQuality) {
+    const repoQuality = await enterpriseQualityFacade.runUnifiedRepoQualityAudit(targetRepo);
+    repoQualityPath = path.join(outDir, 'repo-quality.json');
+    fs.writeFileSync(repoQualityPath, JSON.stringify(repoQuality, null, 2), 'utf-8');
+    summaryMarkdown += [
+      '',
+      isId ? '## Kualitas Repositori, Graf Dependensi & SBOM' : '## Repository Quality, Dependency Graph & SBOM',
+      `- **Project Tests (${repoQuality.testRun.provenance})**: ${repoQuality.testRun.status} (passed=${repoQuality.testRun.passed}, failed=${repoQuality.testRun.failed}, skipped=${repoQuality.testRun.skipped})`,
+      `- **Module Dependency Graph (${repoQuality.dependencyGraph.provenance})**: ${repoQuality.dependencyGraph.nodes.length} nodes, ${repoQuality.dependencyGraph.edges.length} edges, ${repoQuality.dependencyGraph.circularDependencies.length} circular`,
+      `- **SBOM**: ${repoQuality.security.sbom?.status || 'NOT_RUN'} (${repoQuality.security.sbom?.format || 'N/A'}, components=${repoQuality.security.sbom?.componentsCount ?? 0})`,
+      `- **Security Findings (SAST/Secrets/SCA)**: ${repoQuality.security.totalFindings}`,
+      '',
+    ].join('\n');
+  }
+
   fs.writeFileSync(summaryPath, summaryMarkdown, 'utf-8');
 
   // 9. Output Clean Terminal Table
@@ -586,6 +608,7 @@ export async function runCliAudit(rawArgs: string[]): Promise<CliAuditResult> {
     outDir,
     systemIrPath,
     summaryPath,
+    ...(repoQualityPath ? { repoQualityPath } : {}),
     summaryMarkdown,
     stats: {
       modulesCount: systemIr.stats.totalModules,
