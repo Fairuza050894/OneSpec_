@@ -8,6 +8,7 @@ import {
 } from './repo/dependencyGraph';
 import { runRepoProjectTests, type RepoTestRunReport } from './repo/projectTestRunner';
 import { generateCycloneDx15, runRepoSecurityTool } from './security/repoSecurityAdapters';
+import { analyzeRepoIacTopology } from './ast/iacArchitectureAnalyzer';
 import {
   createDocumentReviewLedger,
   renderReviewGovernanceMarkdown,
@@ -92,9 +93,10 @@ export class EnterpriseQualityFacade {
           runRepoSecurityTool('osv-scanner', [], repoDir),
         ]).then(([sast, secrets, sca]) => ({ sast, secrets, sca }));
 
-    const [testRun, dependencyGraph, secTools] = await Promise.all([
+    const [testRun, dependencyGraph, iacTopology, secTools] = await Promise.all([
       testRunPromise,
       Promise.resolve(buildModuleDependencyGraph(repoDir)),
+      Promise.resolve(analyzeRepoIacTopology(repoDir)),
       securityPromise,
     ]);
 
@@ -108,6 +110,7 @@ export class EnterpriseQualityFacade {
       repoDir,
       testRun,
       dependencyGraph,
+      iacTopology,
       security: {
         sast: secTools.sast,
         secrets: secTools.secrets,

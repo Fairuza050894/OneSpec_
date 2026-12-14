@@ -324,9 +324,9 @@ export function OwaspDastWorkbench({
                 <thead className="bg-[#16191F] text-[#707070] border-b border-[#22262E] uppercase text-xs">
                   <tr>
                     <th className="p-2.5 w-28 border-r border-[#22262E]">Attack ID</th>
-                    <th className="p-2.5 w-64 border-r border-[#22262E]">OWASP API Category</th>
-                    <th className="p-2.5 w-32 border-r border-[#22262E]">CVSS v3.1</th>
-                    <th className="p-2.5 w-52 border-r border-[#22262E]">Target Endpoint</th>
+                    <th className="p-2.5 w-56 border-r border-[#22262E]">OWASP API Category</th>
+                    <th className="p-2.5 w-64 border-r border-[#22262E]">CVSS v3.1</th>
+                    <th className="p-2.5 w-48 border-r border-[#22262E]">Target Endpoint</th>
                     <th className="p-2.5 border-r border-[#22262E]">Observed Ingress Verdict</th>
                     <th className="p-2.5 w-32">Status</th>
                   </tr>
@@ -359,7 +359,10 @@ export function OwaspDastWorkbench({
                             {f.cvssScore} {f.severity}
                           </span>
                         ) : (
-                          <span className="text-xs text-[#A1A1A1]">
+                          <span
+                            className="text-xs text-[#A1A1A1] line-clamp-2 leading-relaxed"
+                            title={f.status === 'NOT_TESTED' ? (f.potentialImpactIfExposed || copy.step09.potentialImpactLabel) : undefined}
+                          >
                             {f.status === 'NOT_TESTED'
                               ? (f.potentialImpactIfExposed || copy.step09.potentialImpactLabel)
                               : '—'}

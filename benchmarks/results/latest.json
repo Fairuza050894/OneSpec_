@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1.0.0",
   "provenance": "EMPIRICAL_PLAYWRIGHT",
-  "measuredAt": "2026-12-14T18:10:33.780Z",
+  "measuredAt": "2026-12-14T19:36:27.123Z",
   "targetType": "LOCAL_SYNTHETIC_FIXTURES",
   "fixtures": [
     "static-site",
@@ -176,5 +176,26 @@
       "apiEndpointsPrecision": 1,
       "repoDependencyGraphEdges": 2
     }
+  },
+  "multiStackCorpus": {
+    "archetypesEvaluated": 8,
+    "archetypes": [
+      "static-site",
+      "spa-crud",
+      "api-service",
+      "mobile-pwa",
+      "polyglot-spring-repo",
+      "polyglot-python-repo",
+      "cloud-iac-stack",
+      "self-healing-dom"
+    ],
+    "mobileTouchPassRate": 1,
+    "mobileBrokenDetected": true,
+    "polyglotRoutesDiscovered": 4,
+    "iacResourcesDiscovered": 6,
+    "iacMisconfigurationsDetected": 4,
+    "selfHealingRecoveredCount": 3,
+    "selfHealingTotalCount": 3,
+    "selfHealingRecoveryRate": 1
   }
 }

@@ -416,7 +416,7 @@ ${brdMatrixRows
               <thead className="bg-[#16191F] text-[#8D94A5] border-b border-[#22262E] sticky top-0 font-sans text-xs uppercase z-10">
                 <tr>
                   <th className="py-2.5 px-3 w-[190px] border-r border-[#22262E]">{copy.step03.colRuleId}</th>
-                  <th className="py-2.5 px-3 w-[145px] border-r border-[#22262E]">{copy.step03.colCategory}</th>
+                  <th className="py-2.5 px-3 w-[195px] border-r border-[#22262E]">{copy.step03.colCategory}</th>
                   <th className="py-2.5 px-3 border-r border-[#22262E]">
                     {copy.step03.colStatement}
                   </th>

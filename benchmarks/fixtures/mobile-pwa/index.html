@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OneSpec Mobile PWA Fixture</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, sans-serif; background: #0f172a; color: #f8fafc; padding: 16px; }
+    header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+    button { min-width: 44px; min-height: 44px; padding: 10px 16px; border-radius: 8px; border: 1px solid #334155; background: #2563eb; color: #fff; font-size: 14px; }
+    #drawer { display: none; padding: 12px; background: #1e293b; border-radius: 8px; margin-bottom: 16px; }
+    #drawer.open { display: block; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Mobile Ops PWA</h1>
+    <button id="mobile-menu-btn" data-mobile-menu aria-expanded="false" type="button">Menu</button>
+  </header>
+  <nav id="drawer" aria-label="Mobile Navigation">
+    <a href="#orders" style="display:inline-block;padding:10px 12px;color:#93c5fd;">Orders</a>
+  </nav>
+  <main>
+    <p id="status-msg">Ready for touch verification.</p>
+    <button id="primary-action-btn" type="button">Sync Orders</button>
+  </main>
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('brokenMobile') === '1') {
+      const overflowEl = document.createElement('div');
+      overflowEl.style.width = '780px';
+      overflowEl.style.height = '20px';
+      overflowEl.textContent = 'Intentional horizontal overflow defect';
+      document.body.appendChild(overflowEl);
+      const tinyBtn = document.createElement('button');
+      tinyBtn.textContent = 'x';
+      tinyBtn.style.minWidth = '12px';
+      tinyBtn.style.minHeight = '12px';
+      tinyBtn.style.width = '12px';
+      tinyBtn.style.height = '12px';
+      tinyBtn.style.padding = '0';
+      document.body.appendChild(tinyBtn);
+    }
+    const menuBtn = document.getElementById('mobile-menu-btn');
+    const drawer = document.getElementById('drawer');
+    menuBtn.addEventListener('click', () => {
+      const open = drawer.classList.toggle('open');
+      menuBtn.setAttribute('aria-expanded', String(open));
+      document.getElementById('status-msg').textContent = open ? 'Menu opened' : 'Menu closed';
+    });
+  </script>
+</body>
+</html>

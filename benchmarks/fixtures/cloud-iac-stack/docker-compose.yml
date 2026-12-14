@@ -1,0 +1,9 @@
+services:
+  web:
+    image: acme/web:1.4.2
+    ports:
+      - "8080:8080"
+  worker:
+    image: acme/worker:latest
+    ports:
+      - "9090:9090"

@@ -1130,7 +1130,7 @@ export function Step01IngestionWorkbench({
             <table className="w-full table-fixed border-collapse text-left text-[12px]">
               <thead className="bg-[#16191F] text-[#94A3B8] border-b border-[#22262E] sticky top-0 font-sans text-xs uppercase z-10">
                 <tr>
-                  <th className="py-2.5 px-3 w-[112px] border-r border-white/[0.07]">
+                  <th className="py-2.5 px-3 w-[152px] border-r border-white/[0.07]">
                     {copy.step01.colType}
                   </th>
                   <th className="py-2.5 px-3 w-[184px] border-r border-white/[0.07]">

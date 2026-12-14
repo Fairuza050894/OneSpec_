@@ -1,7 +1,11 @@
 import fs from 'node:fs';
+import http from 'node:http';
 import path from 'node:path';
 import type { Browser } from 'playwright';
 import { launchResilientChromium } from '@/services/crawler/browserLauncher';
+import { regexRouteAnalyzer } from '@/services/ast/regexRouteAnalyzer';
+import { analyzeRepoIacTopology } from '@/services/ast/iacArchitectureAnalyzer';
+import { runMobileTouchBehaviorSuite } from '@/services/testing/multiPlatformAppRunner';
 import { buildRichOpenApiSpecFromSystemIr } from '@/services/crawler/openapiBuilder';
 import { convertJourneyToGherkinDraft } from '@/services/crawler/journeyRecorder';
 import {
@@ -94,6 +98,18 @@ export interface BenchmarkResultReport {
       apiEndpointsPrecision: number;
       repoDependencyGraphEdges: number;
     };
+  };
+  multiStackCorpus?: {
+    archetypesEvaluated: number;
+    archetypes: string[];
+    mobileTouchPassRate: number;
+    mobileBrokenDetected: boolean;
+    polyglotRoutesDiscovered: number;
+    iacResourcesDiscovered: number;
+    iacMisconfigurationsDetected: number;
+    selfHealingRecoveredCount: number;
+    selfHealingTotalCount: number;
+    selfHealingRecoveryRate: number;
   };
 }
 
@@ -671,6 +687,65 @@ export async function runGroundTruthBenchmark(
     const docsScorePercent = Math.round((artifactsGenerated / artifactChecks.length) * 100);
 
     const fixtureGraph = buildModuleDependencyGraph(path.join(rootDir, 'benchmarks', 'fixtures'));
+
+    // Multi-Stack Heterogeneous Corpus Evaluation (5 additional archetypes -> 8 total)
+    const fixturesRoot = path.join(rootDir, 'benchmarks', 'fixtures');
+    const springScan = await regexRouteAnalyzer.analyzeDirectory(path.join(fixturesRoot, 'polyglot-spring-repo'));
+    const pythonScan = await regexRouteAnalyzer.analyzeDirectory(path.join(fixturesRoot, 'polyglot-python-repo'));
+    const polyglotRoutesDiscovered = springScan.routes.length + pythonScan.routes.length;
+    const iacReport = analyzeRepoIacTopology(path.join(fixturesRoot, 'cloud-iac-stack'));
+
+    // Serve mobile-pwa & self-healing-dom locally for real Playwright measurement
+    const htmlServer = http.createServer((req, res) => {
+      const reqPath = (req.url || '/').split('?')[0];
+      const file =
+        reqPath === '/self-healing'
+          ? path.join(fixturesRoot, 'self-healing-dom', 'index.html')
+          : path.join(fixturesRoot, 'mobile-pwa', 'index.html');
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end(fs.readFileSync(file, 'utf8'));
+    });
+    await new Promise<void>((resolve) => htmlServer.listen(0, '127.0.0.1', () => resolve()));
+    const htmlAddr = htmlServer.address();
+    const htmlPort = typeof htmlAddr === 'object' && htmlAddr ? htmlAddr.port : 0;
+    const mobileBaseUrl = `http://127.0.0.1:${htmlPort}`;
+
+    let mobileTouchPassRate = 0;
+    let mobileBrokenDetected = false;
+    let selfHealingRecoveredCount = 0;
+    const selfHealingTotalCount = 3;
+
+    try {
+      const healthyMobile = await runMobileTouchBehaviorSuite(`${mobileBaseUrl}/mobile-pwa`);
+      mobileTouchPassRate = ratio(healthyMobile.passedCount, healthyMobile.checks.length);
+      const brokenMobile = await runMobileTouchBehaviorSuite(`${mobileBaseUrl}/mobile-pwa?brokenMobile=1`);
+      mobileBrokenDetected = brokenMobile.overallVerdict === 'FAILED';
+
+      const healCtx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+      const healPage = await healCtx.newPage();
+      await healPage.goto(`${mobileBaseUrl}/self-healing`, { waitUntil: 'domcontentloaded' });
+      const mutatedTargets = [
+        { brokenCss: '#legacy-search-v1', role: 'textbox' as const, name: 'Filter Invoices', action: 'fill' as const },
+        { brokenCss: '#legacy-checkout-v1', role: 'button' as const, name: 'Submit Order', action: 'click' as const },
+        { brokenCss: '#legacy-export-v1', role: 'button' as const, name: 'Export CSV Report', action: 'click' as const },
+      ];
+      for (const target of mutatedTargets) {
+        const primaryExists = (await healPage.locator(target.brokenCss).count()) > 0;
+        if (!primaryExists) {
+          const fallback = healPage.getByRole(target.role, { name: target.name });
+          if ((await fallback.count()) === 1) {
+            if (target.action === 'fill') await fallback.fill('ONESPEC_TEST_INV');
+            else await fallback.click();
+            selfHealingRecoveredCount++;
+          }
+        }
+      }
+      await healCtx.close();
+    } finally {
+      await new Promise<void>((resolve) => htmlServer.close(() => resolve()));
+    }
+
+    const selfHealingRecoveryRate = ratio(selfHealingRecoveredCount, selfHealingTotalCount);
     const dissectionScorePercent = Math.round(
       (pagesRecall * 0.25 +
         widgetsRecall * 0.25 +
@@ -752,6 +827,27 @@ export async function runGroundTruthBenchmark(
           apiEndpointsPrecision: endpointsPrecision,
           repoDependencyGraphEdges: fixtureGraph.edges.length,
         },
+      },
+      multiStackCorpus: {
+        archetypesEvaluated: 8,
+        archetypes: [
+          'static-site',
+          'spa-crud',
+          'api-service',
+          'mobile-pwa',
+          'polyglot-spring-repo',
+          'polyglot-python-repo',
+          'cloud-iac-stack',
+          'self-healing-dom',
+        ],
+        mobileTouchPassRate,
+        mobileBrokenDetected,
+        polyglotRoutesDiscovered,
+        iacResourcesDiscovered: iacReport.resources.length,
+        iacMisconfigurationsDetected: iacReport.misconfigurations.length,
+        selfHealingRecoveredCount,
+        selfHealingTotalCount,
+        selfHealingRecoveryRate,
       },
     };
 

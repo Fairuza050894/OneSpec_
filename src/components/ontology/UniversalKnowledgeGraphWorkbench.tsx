@@ -1211,18 +1211,18 @@ export function UniversalKnowledgeGraphWorkbench({
                       : 'bg-rose-500/10 border-rose-500/30 text-rose-400'
                   }`}>
                     <div className="font-bold uppercase tracking-wider text-xs opacity-80">
-                      Temuan Keamanan Kritis
+                      {copy.step12.gateCritFindingsTitle}
                     </div>
                     <div className="flex items-center gap-1.5 font-bold text-[11px]">
                       {criticalFindingsCount === 0 ? (
                         <>
                           <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-                          <span>0 Temuan Kritis</span>
+                          <span>{copy.step12.gateZeroCritFindings}</span>
                         </>
                       ) : (
                         <>
                           <XCircle className="h-3.5 w-3.5 shrink-0" />
-                          <span>{criticalFindingsCount} Temuan Kritis</span>
+                          <span>{criticalFindingsCount} {copy.step12.gateCritFindingsUnit}</span>
                         </>
                       )}
                     </div>
@@ -1235,18 +1235,18 @@ export function UniversalKnowledgeGraphWorkbench({
                       : 'bg-amber-500/10 border-amber-500/30 text-amber-400'
                   }`}>
                     <div className="font-bold uppercase tracking-wider text-xs opacity-80">
-                      Status Cache State
+                      {copy.step12.gateCacheTitle}
                     </div>
                     <div className="flex items-center gap-1.5 font-bold text-[11px]">
                       {!isStale ? (
                         <>
                           <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-                          <span>Cache Mutakhir</span>
+                          <span>{copy.step12.gateCacheFresh}</span>
                         </>
                       ) : (
                         <>
                           <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-                          <span>Cache Basi (Jalankan Ulang)</span>
+                          <span>{copy.step12.gateCacheStale}</span>
                         </>
                       )}
                     </div>
@@ -1259,17 +1259,17 @@ export function UniversalKnowledgeGraphWorkbench({
                       : 'bg-blue-500/10 border-blue-500/30 text-blue-400'
                   }`}>
                     <div className="font-bold uppercase tracking-wider text-xs opacity-80">
-                      Tinjauan QA & Gap Audit
+                      {copy.step12.gateQaReviewTitle}
                     </div>
                     <div className="flex items-center justify-between gap-1">
                       {qaReviewed ? (
                         <div className="flex items-center gap-1.5 font-bold text-[11px]">
                           <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-                          <span>Ditinjau ({qaReviewInfo?.name || localProfile.name || 'QA'})</span>
+                          <span>{copy.step12.gateQaReviewedPrefix} ({qaReviewInfo?.name || localProfile.name || 'QA'})</span>
                         </div>
                       ) : (
                         <>
-                          <span className="italic text-[#9CA3AF]">Belum Ditinjau</span>
+                          <span className="italic text-[#9CA3AF]">{copy.step12.gateQaUnreviewed}</span>
                           <button
                             type="button"
                             onClick={() => {
@@ -1280,7 +1280,7 @@ export function UniversalKnowledgeGraphWorkbench({
                             }}
                             className="px-2 py-0.5 bg-blue-600 hover:bg-blue-500 text-white rounded-[2px] text-xs font-bold cursor-pointer transition-colors"
                           >
-                            Tandai Ditinjau
+                            {copy.step12.gateQaMarkReviewedBtn}
                           </button>
                         </>
                       )}

@@ -2634,10 +2634,9 @@ Attendees: Head of Product, Lead QA Architect, Senior Backend Engineer, Security
                       href={`/api/sdlc/automation-bundle?format=git-patch${activeVaultProjectId ? `&projectId=${activeVaultProjectId}` : ''}`}
                       download={`${(compiledSdlcState?.appName || 'onespec').toLowerCase().replace(/[^a-z0-9]+/g, '-')}-contoh-patch-ilustratif.patch`}
                       className="px-2.5 py-1 rounded text-xs font-sans font-semibold bg-emerald-950/80 text-emerald-300 border border-emerald-700/60 hover:bg-emerald-900/80 transition flex items-center gap-1"
-                      title="Contoh Patch (ilustratif, tidak untuk diterapkan)"
+                      title={copy.step12.samplePatchTitle}
                     >
-                      <span>🩹</span>
-                      <span>Contoh Patch (ilustratif)</span>
+                      <span>{copy.step12.samplePatchBtn}</span>
                     </a>
                     <div className="text-xs font-sans text-[#94A3B8] hidden 2xl:inline whitespace-nowrap">
                       {copy.step08.subtitle}
@@ -2726,10 +2725,9 @@ Attendees: Head of Product, Lead QA Architect, Senior Backend Engineer, Security
                     href={`/api/sdlc/automation-bundle?format=git-patch${activeVaultProjectId ? `&projectId=${activeVaultProjectId}` : ''}`}
                     download={`${(compiledSdlcState?.appName || 'onespec').toLowerCase().replace(/[^a-z0-9]+/g, '-')}-contoh-patch-ilustratif.patch`}
                     className="px-2.5 py-1 rounded text-xs font-sans font-semibold bg-emerald-950/80 text-emerald-300 border border-emerald-700/60 hover:bg-emerald-900/80 transition flex items-center gap-1"
-                    title="Contoh Patch (ilustratif, tidak untuk diterapkan)"
+                    title={copy.step12.samplePatchTitle}
                   >
-                    <span>🩹</span>
-                    <span>Contoh Patch (ilustratif)</span>
+                    <span>{copy.step12.samplePatchBtn}</span>
                   </a>
                   <p className="text-xs text-[#94A3B8] font-sans truncate hidden xl:inline">{copy.step09.subtitle}</p>
                 </div>

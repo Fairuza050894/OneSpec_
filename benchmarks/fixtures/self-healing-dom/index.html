@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Self-Healing Locator Fixture</title>
+</head>
+<body>
+  <main>
+    <input id="mutated-search-v99" type="text" aria-label="Filter Invoices" placeholder="Search invoices..." />
+    <button id="mutated-checkout-v99" type="button" aria-label="Submit Order">Submit Order</button>
+    <button id="mutated-export-v99" type="button" aria-label="Export CSV Report">Export CSV Report</button>
+    <div id="heal-log"></div>
+  </main>
+  <script>
+    const log = document.getElementById('heal-log');
+    document.getElementById('mutated-checkout-v99').addEventListener('click', () => {
+      log.dataset.checkoutClicked = 'true';
+    });
+    document.getElementById('mutated-export-v99').addEventListener('click', () => {
+      log.dataset.exportClicked = 'true';
+    });
+  </script>
+</body>
+</html>

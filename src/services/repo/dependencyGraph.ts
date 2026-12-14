@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { AdapterResult } from '../security/repoSecurityAdapters';
 import type { RepoTestRunReport } from './projectTestRunner';
+import type { IacTopologyReport } from '../ast/iacArchitectureAnalyzer';
 
 export interface ModuleDependencyEdge {
   from: string;
@@ -21,6 +22,7 @@ export interface RepoQualityReport {
   repoDir: string;
   testRun: RepoTestRunReport;
   dependencyGraph: ModuleDependencyGraph;
+  iacTopology?: IacTopologyReport;
   security: {
     sast?: AdapterResult;
     secrets?: AdapterResult;
@@ -143,6 +145,7 @@ export function buildRepoQualityReport(params: {
   repoDir: string;
   testRun: RepoTestRunReport;
   dependencyGraph: ModuleDependencyGraph;
+  iacTopology?: IacTopologyReport;
   security?: RepoQualityReport['security'];
 }): RepoQualityReport {
   const sec = params.security || { totalFindings: 0 };
@@ -156,6 +159,7 @@ export function buildRepoQualityReport(params: {
     repoDir: params.repoDir,
     testRun: params.testRun,
     dependencyGraph: params.dependencyGraph,
+    ...(params.iacTopology ? { iacTopology: params.iacTopology } : {}),
     security: {
       ...sec,
       totalFindings: sec.totalFindings || totalFindings,

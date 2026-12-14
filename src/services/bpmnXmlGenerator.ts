@@ -68,10 +68,10 @@ export function computeTaskDimensions(labels: string[]): { width: number; height
     }
   }
 
-  // Minimum width 150px, up to 240px. Character width ~7.5px average at 12px font
-  const wordWidthNeeded = Math.ceil(maxWordLen * 8 + 32);
-  const totalWidthNeeded = Math.ceil((maxLen / 2.3) * 7.5 + 32);
-  const width = Math.max(150, Math.min(240, Math.max(wordWidthNeeded, totalWidthNeeded)));
+  // Minimum width 175px, up to 250px. Character width ~8px average at 12px font
+  const wordWidthNeeded = Math.ceil(maxWordLen * 8.5 + 36);
+  const totalWidthNeeded = Math.ceil((maxLen / 2.0) * 8 + 36);
+  const width = Math.max(175, Math.min(250, Math.max(wordWidthNeeded, totalWidthNeeded)));
 
   // Compute height based on number of wrapped lines at this width
   const charsPerLine = Math.max(14, Math.floor((width - 24) / 7.5));
@@ -108,7 +108,7 @@ interface ModuleGroup {
 }
 
 export function generateCanonicalBpmn2Xml(input: BpmnGeneratorInput = {}): string {
-  const poolName = escapeXml(input.poolName || 'Pipeline Workflow Engine Orchestrator');
+  const poolName = escapeXml(input.poolName || 'Workflow Pool');
   const userStoryId = escapeXml(input.userStoryId || 'REQ-US-01');
   const brList = escapeXml(
     input.businessRuleIds && input.businessRuleIds.length > 0
@@ -116,9 +116,9 @@ export function generateCanonicalBpmn2Xml(input: BpmnGeneratorInput = {}): strin
       : 'BR-01, VR-01'
   );
 
-  const laneUser = escapeXml(input.laneUserTitle || 'Presentation Layer (DOM)');
-  const laneApi = escapeXml(input.laneApiTitle || 'Gateway & Service Logic');
-  const laneDb = escapeXml(input.laneDbTitle || 'Persistence & DB (ACID)');
+  const laneUser = escapeXml(input.laneUserTitle || 'UI Layer (DOM)');
+  const laneApi = escapeXml(input.laneApiTitle || 'API & Service');
+  const laneDb = escapeXml(input.laneDbTitle || 'Database (ACID)');
 
   const startName = escapeXml(input.startEventName || 'User Ingress');
   const userTaskName = escapeXml(input.userTaskName || `Client Form Dispatch [${userStoryId}]`);
@@ -667,119 +667,119 @@ export function generateCanonicalBpmn2Xml(input: BpmnGeneratorInput = {}): strin
     <bpmndi:BPMNPlane id="BPMNPlane_Orchestrator" bpmnElement="Collaboration_WorkflowOrchestrator">
       <!-- Participant Pool Shape -->
       <bpmndi:BPMNShape id="Participant_Engine_di" bpmnElement="Participant_Engine" isHorizontal="true">
-        <dc:Bounds x="60" y="40" width="${poolW}" height="460" />
+        <dc:Bounds x="60" y="40" width="${poolW}" height="555" />
       </bpmndi:BPMNShape>
 
       <!-- Lane 1: UI Shape -->
       <bpmndi:BPMNShape id="Lane_UI_di" bpmnElement="Lane_UI" isHorizontal="true">
-        <dc:Bounds x="90" y="40" width="${laneW}" height="150" />
+        <dc:Bounds x="90" y="40" width="${laneW}" height="185" />
       </bpmndi:BPMNShape>
 
       <!-- Lane 2: API Gateway & Service Invariants Shape -->
       <bpmndi:BPMNShape id="Lane_API_di" bpmnElement="Lane_API" isHorizontal="true">
-        <dc:Bounds x="90" y="190" width="${laneW}" height="155" />
+        <dc:Bounds x="90" y="225" width="${laneW}" height="185" />
       </bpmndi:BPMNShape>
 
       <!-- Lane 3: Persistence Shape -->
       <bpmndi:BPMNShape id="Lane_DB_di" bpmnElement="Lane_DB" isHorizontal="true">
-        <dc:Bounds x="90" y="345" width="${laneW}" height="155" />
+        <dc:Bounds x="90" y="410" width="${laneW}" height="185" />
       </bpmndi:BPMNShape>
 
       <!-- Start Event (Lane 1) -->
       <bpmndi:BPMNShape id="StartEvent_Trigger_di" bpmnElement="StartEvent_Trigger">
-        <dc:Bounds x="130" y="92" width="36" height="36" />
+        <dc:Bounds x="130" y="110" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="115" y="133" width="66" height="14" />
+          <dc:Bounds x="115" y="151" width="66" height="14" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
 
       <!-- User Task (Lane 1) -->
       <bpmndi:BPMNShape id="UserTask_Interaction_di" bpmnElement="UserTask_Interaction">
-        <dc:Bounds x="${authX}" y="70" width="${userW}" height="${userH}" />
+        <dc:Bounds x="${authX}" y="88" width="${userW}" height="${userH}" />
       </bpmndi:BPMNShape>
 
       <!-- Service Task 1: Gateway Auth (Lane 2) -->
       <bpmndi:BPMNShape id="ServiceTask_GatewayAuth_di" bpmnElement="ServiceTask_GatewayAuth">
-        <dc:Bounds x="${authX}" y="225" width="${authW}" height="${authH}" />
+        <dc:Bounds x="${authX}" y="275" width="${authW}" height="${authH}" />
       </bpmndi:BPMNShape>
 
       <!-- Service Task 2: Backend Validation (Lane 2) -->
       <bpmndi:BPMNShape id="ServiceTask_BackendValidation_di" bpmnElement="ServiceTask_BackendValidation">
-        <dc:Bounds x="${valX}" y="225" width="${valW}" height="${valH}" />
+        <dc:Bounds x="${valX}" y="275" width="${valW}" height="${valH}" />
       </bpmndi:BPMNShape>
 
       <!-- Exclusive Gateway Decision (Lane 2) -->
       <bpmndi:BPMNShape id="Gateway_ValidationDecision_di" bpmnElement="Gateway_ValidationDecision" isMarkerVisible="true">
-        <dc:Bounds x="${gwX}" y="235" width="50" height="50" />
+        <dc:Bounds x="${gwX}" y="285" width="50" height="50" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="${gwX - 10}" y="292" width="70" height="14" />
+          <dc:Bounds x="${gwX - 10}" y="342" width="70" height="14" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
 
       ${includeDbCommit ? `<!-- Service Task 3: DB Commit (Lane 3) -->
       <bpmndi:BPMNShape id="ServiceTask_DbCommit_di" bpmnElement="ServiceTask_DbCommit">
-        <dc:Bounds x="${dbX}" y="380" width="${dbW}" height="${dbH}" />
+        <dc:Bounds x="${dbX}" y="460" width="${dbW}" height="${dbH}" />
       </bpmndi:BPMNShape>` : ''}
 
       <!-- End Event: Success (Lane 3) -->
       <bpmndi:BPMNShape id="EndEvent_Success_di" bpmnElement="EndEvent_Success">
-        <dc:Bounds x="${endSuccessX}" y="402" width="36" height="36" />
+        <dc:Bounds x="${endSuccessX}" y="482" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="${endSuccessX - 15}" y="445" width="66" height="14" />
+          <dc:Bounds x="${endSuccessX - 15}" y="525" width="66" height="14" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
 
       <!-- End Event: Error Feedback (Lane 1) -->
       <bpmndi:BPMNShape id="EndEvent_ErrorFeedback_di" bpmnElement="EndEvent_ErrorFeedback">
-        <dc:Bounds x="${endSuccessX}" y="92" width="36" height="36" />
+        <dc:Bounds x="${endSuccessX}" y="110" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="${endSuccessX - 20}" y="133" width="76" height="14" />
+          <dc:Bounds x="${endSuccessX - 20}" y="151" width="76" height="14" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
 
       <!-- Edges / Sequence Flows -->
       <bpmndi:BPMNEdge id="Flow_StartToUserTask_di" bpmnElement="Flow_StartToUserTask">
-        <di:waypoint x="166" y="110" />
-        <di:waypoint x="${authX}" y="110" />
+        <di:waypoint x="166" y="128" />
+        <di:waypoint x="${authX}" y="128" />
       </bpmndi:BPMNEdge>
 
       <bpmndi:BPMNEdge id="Flow_UserTaskToGatewayAuth_di" bpmnElement="Flow_UserTaskToGatewayAuth">
-        <di:waypoint x="${authX + Math.round(userW / 2)}" y="${70 + userH}" />
-        <di:waypoint x="${authX + Math.round(userW / 2)}" y="225" />
+        <di:waypoint x="${authX + Math.round(userW / 2)}" y="${88 + userH}" />
+        <di:waypoint x="${authX + Math.round(userW / 2)}" y="275" />
       </bpmndi:BPMNEdge>
 
       <bpmndi:BPMNEdge id="Flow_GatewayToValidation_di" bpmnElement="Flow_GatewayToValidation">
-        <di:waypoint x="${authX + authW}" y="${225 + Math.round(authH / 2)}" />
-        <di:waypoint x="${valX}" y="${225 + Math.round(valH / 2)}" />
+        <di:waypoint x="${authX + authW}" y="${275 + Math.round(authH / 2)}" />
+        <di:waypoint x="${valX}" y="${275 + Math.round(valH / 2)}" />
       </bpmndi:BPMNEdge>
 
       <bpmndi:BPMNEdge id="Flow_ValidationToDecision_di" bpmnElement="Flow_ValidationToDecision">
-        <di:waypoint x="${valX + valW}" y="${225 + Math.round(valH / 2)}" />
-        <di:waypoint x="${gwX}" y="260" />
+        <di:waypoint x="${valX + valW}" y="${275 + Math.round(valH / 2)}" />
+        <di:waypoint x="${gwX}" y="310" />
       </bpmndi:BPMNEdge>
 
       <bpmndi:BPMNEdge id="Flow_DecisionHappyPath_di" bpmnElement="Flow_DecisionHappyPath">
-        <di:waypoint x="${gwX + 50}" y="260" />
-        <di:waypoint x="${includeDbCommit ? dbX - 25 : gwX + 90}" y="260" />
-        <di:waypoint x="${includeDbCommit ? dbX - 25 : gwX + 90}" y="${includeDbCommit ? 380 + Math.round(dbH / 2) : 420}" />
-        <di:waypoint x="${includeDbCommit ? dbX : endSuccessX}" y="${includeDbCommit ? 380 + Math.round(dbH / 2) : 420}" />
+        <di:waypoint x="${gwX + 50}" y="310" />
+        <di:waypoint x="${includeDbCommit ? dbX - 25 : gwX + 90}" y="310" />
+        <di:waypoint x="${includeDbCommit ? dbX - 25 : gwX + 90}" y="${includeDbCommit ? 460 + Math.round(dbH / 2) : 500}" />
+        <di:waypoint x="${includeDbCommit ? dbX : endSuccessX}" y="${includeDbCommit ? 460 + Math.round(dbH / 2) : 500}" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="${dbX - 45}" y="315" width="65" height="14" />
+          <dc:Bounds x="${dbX - 45}" y="370" width="65" height="14" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
 
       <bpmndi:BPMNEdge id="Flow_DecisionNegativePath_di" bpmnElement="Flow_DecisionNegativePath">
-        <di:waypoint x="${gwX + 25}" y="235" />
-        <di:waypoint x="${gwX + 25}" y="110" />
-        <di:waypoint x="${endSuccessX}" y="110" />
+        <di:waypoint x="${gwX + 25}" y="285" />
+        <di:waypoint x="${gwX + 25}" y="128" />
+        <di:waypoint x="${endSuccessX}" y="128" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="${gwX + 35}" y="160" width="70" height="14" />
+          <dc:Bounds x="${gwX + 35}" y="190" width="70" height="14" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
 
       ${includeDbCommit ? `<bpmndi:BPMNEdge id="Flow_DbToSuccess_di" bpmnElement="Flow_DbToSuccess">
-        <di:waypoint x="${dbX + dbW}" y="${380 + Math.round(dbH / 2)}" />
-        <di:waypoint x="${endSuccessX}" y="420" />
+        <di:waypoint x="${dbX + dbW}" y="${460 + Math.round(dbH / 2)}" />
+        <di:waypoint x="${endSuccessX}" y="500" />
       </bpmndi:BPMNEdge>` : ''}
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

@@ -290,6 +290,8 @@ export interface StudioCopy {
     levelAll: string;
     colSuite: string;
     runSanityModuleBtn: string;
+    emptyScenariosTitle: string;
+    emptyScenariosHint: string;
   };
   step05: {
     title: string;
@@ -545,6 +547,22 @@ export interface StudioCopy {
     copyBookMd: string;
     copyCurl: string;
     copied: string;
+    gateCritFindingsTitle: string;
+    gateZeroCritFindings: string;
+    gateCritFindingsUnit: string;
+    gateCacheTitle: string;
+    gateCacheFresh: string;
+    gateCacheStale: string;
+    gateQaReviewTitle: string;
+    gateQaReviewedPrefix: string;
+    gateQaUnreviewed: string;
+    gateQaMarkReviewedBtn: string;
+    samplePatchBtn: string;
+    samplePatchTitle: string;
+    emptyPortfolioTitle: string;
+    emptyPortfolioHiddenHint: string;
+    emptyPortfolioNoProjectsHint: string;
+    showFixturesCtaBtn: string;
   };
   coverageModel: {
     title: string;
@@ -963,6 +981,8 @@ export const EN_COPY: StudioCopy = {
     levelAll: 'All Levels',
     colSuite: 'Suite',
     runSanityModuleBtn: 'Run Sanity on This Module',
+    emptyScenariosTitle: 'No Test Scenarios Synthesized Yet',
+    emptyScenariosHint: 'Run Live Web Discovery, Git AST scan, or Build Full SDLC Pipeline in Step 01 to generate ISO 29119 scenarios and test cases.',
   },
   step05: {
     title: '05. Quad-Modal Technical Auto-Discovery',
@@ -1218,6 +1238,22 @@ export const EN_COPY: StudioCopy = {
     copyBookMd: 'Copy Book (.md)',
     copyCurl: 'Copy cURL',
     copied: 'Copied',
+    gateCritFindingsTitle: 'Critical Security Findings',
+    gateZeroCritFindings: '0 Critical Findings',
+    gateCritFindingsUnit: 'Critical Findings',
+    gateCacheTitle: 'Workspace Cache State',
+    gateCacheFresh: 'Cache Up-to-Date',
+    gateCacheStale: 'Stale Cache (Re-Run Required)',
+    gateQaReviewTitle: 'QA & Gap Audit Review',
+    gateQaReviewedPrefix: 'Reviewed',
+    gateQaUnreviewed: 'Unreviewed',
+    gateQaMarkReviewedBtn: 'Mark Reviewed',
+    samplePatchBtn: 'Sample Patch (illustrative)',
+    samplePatchTitle: 'Sample Patch (illustrative, not auto-applied)',
+    emptyPortfolioTitle: 'No Production Applications Cataloged Yet',
+    emptyPortfolioHiddenHint: 'fixture / test project(s) are currently hidden by filter. Enable "Show test projects" or scan a live application in Step 01.',
+    emptyPortfolioNoProjectsHint: 'Run Discovery in Step 01 or Step 05 to catalog your first enterprise application.',
+    showFixturesCtaBtn: 'Show Test Projects',
   },
   coverageModel: {
     title: 'Self-Measured Coverage Model (10 Layers · Weight 100)',
@@ -1636,6 +1672,8 @@ export const ID_COPY: StudioCopy = {
     levelAll: 'Semua Level',
     colSuite: 'Suite',
     runSanityModuleBtn: 'Jalankan Sanity pada Modul Ini',
+    emptyScenariosTitle: 'Belum Ada Skenario Uji Tersintesis',
+    emptyScenariosHint: 'Jalankan Live Web Discovery, pemindaian Git AST, atau Bangun Pipeline SDLC di Step 01 untuk menghasilkan skenario & test case ISO 29119.',
   },
   step05: {
     title: '05. Penemuan Teknis Quad-Modal Otomatis',
@@ -1891,6 +1929,22 @@ export const ID_COPY: StudioCopy = {
     copyBookMd: 'Salin Buku (.md)',
     copyCurl: 'Salin cURL',
     copied: 'Tersalin',
+    gateCritFindingsTitle: 'Temuan Keamanan Kritis',
+    gateZeroCritFindings: '0 Temuan Kritis',
+    gateCritFindingsUnit: 'Temuan Kritis',
+    gateCacheTitle: 'Status Cache State',
+    gateCacheFresh: 'Cache Mutakhir',
+    gateCacheStale: 'Cache Basi (Jalankan Ulang)',
+    gateQaReviewTitle: 'Tinjauan QA & Gap Audit',
+    gateQaReviewedPrefix: 'Ditinjau',
+    gateQaUnreviewed: 'Belum Ditinjau',
+    gateQaMarkReviewedBtn: 'Tandai Ditinjau',
+    samplePatchBtn: 'Contoh Patch (ilustratif)',
+    samplePatchTitle: 'Contoh Patch (ilustratif, tidak untuk diterapkan otomatis)',
+    emptyPortfolioTitle: 'Belum Ada Aplikasi Produksi Terkatalog',
+    emptyPortfolioHiddenHint: 'proyek uji / fixture saat ini disembunyikan oleh filter. Aktifkan "Tampilkan proyek uji" atau pindai aplikasi di Step 01.',
+    emptyPortfolioNoProjectsHint: 'Jalankan Discovery pada Step 01 atau Step 05 untuk mengatalogkan aplikasi enterprise pertama Anda.',
+    showFixturesCtaBtn: 'Tampilkan Proyek Uji',
   },
   coverageModel: {
     title: 'Model Cakupan Terukur Mandiri (10 Lapisan · Bobot 100)',

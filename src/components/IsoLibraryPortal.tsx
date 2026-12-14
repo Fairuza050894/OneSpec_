@@ -61,7 +61,7 @@ export function IsoLibraryPortal({
   onSwitchVaultProject,
   onCuratedStateUpdate,
 }: IsoLibraryPortalProps) {
-  const { locale: contextLocale } = useStudioLocale();
+  const { locale: contextLocale, copy } = useStudioLocale();
   const locale = propLocale || contextLocale || 'en';
   const isId = locale === 'id';
   const activeState = compiledSdlcState || propActiveState || null;
@@ -705,6 +705,30 @@ ${tables || '- Primary entity table'}
                 </div>
               </div>
 
+              {portfolio.productCatalogCards.length === 0 && !isLoading ? (
+                <div
+                  data-testid="iso-library-empty-state"
+                  className="p-8 bg-[#101217] border border-dashed border-white/[0.12] rounded-md text-center space-y-3"
+                >
+                  <div className="text-sm font-semibold text-[#EDEDED]">
+                    {copy.step12.emptyPortfolioTitle}
+                  </div>
+                  <p className="text-xs text-zinc-400 max-w-lg mx-auto leading-relaxed">
+                    {portfolio.hiddenFixturesCount > 0
+                      ? `${portfolio.hiddenFixturesCount} ${copy.step12.emptyPortfolioHiddenHint}`
+                      : copy.step12.emptyPortfolioNoProjectsHint}
+                  </p>
+                  {portfolio.hiddenFixturesCount > 0 && !showFixtureProjects && (
+                    <button
+                      type="button"
+                      onClick={() => setShowFixtureProjects(true)}
+                      className="px-3 py-1.5 rounded bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold cursor-pointer transition-colors"
+                    >
+                      {copy.step12.showFixturesCtaBtn} ({portfolio.hiddenFixturesCount})
+                    </button>
+                  )}
+                </div>
+              ) : (
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                 {portfolio.productCatalogCards.map((card: ProductCatalogCard) => {
                   const rec = visibleRecords.find((r) => r.projectId === card.projectId);
@@ -817,6 +841,7 @@ ${tables || '- Primary entity table'}
                   );
                 })}
               </div>
+              )}
             </div>
           </div>
         )}

@@ -875,7 +875,17 @@ export function RtmSpreadsheetGrid({
               </tr>
             </thead>
             <tbody className="divide-y divide-[#22262E] bg-[#111317]">
-              {Array.from(
+              {filteredScenarios.length === 0 ? (
+                <tr>
+                  <td colSpan={4} className="py-16 px-6 text-center">
+                    <div className="max-w-md mx-auto space-y-1.5">
+                      <div className="text-sm font-semibold text-[#EDEDED]">{copy.step04.emptyScenariosTitle}</div>
+                      <p className="text-xs text-[#94A3B8] leading-relaxed">{copy.step04.emptyScenariosHint}</p>
+                    </div>
+                  </td>
+                </tr>
+              ) : (
+              Array.from(
                 filteredScenarios.reduce((map, sc) => {
                   const grp = `${sc.moduleName || 'Core'}||${sc.routePath || '/'}`;
                   const list = map.get(grp) || [];
@@ -978,7 +988,7 @@ export function RtmSpreadsheetGrid({
                     );})}
                   </React.Fragment>
                 );
-              })}
+              }))}
             </tbody>
           </table>
         </div>
