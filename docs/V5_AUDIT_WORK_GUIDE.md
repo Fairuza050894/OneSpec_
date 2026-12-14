@@ -19,7 +19,7 @@ Use the owner's external audit in this document as the source of truth for W-01â
 
 1. W-01 Repo security adapters (completed + hardened: semgrep `--error` exit 1 & gitleaks `Match` redaction)
 2. W-02 Schemathesis safe defaults (completed + hardened: auth headers, rate limit, cassette, `curl` repro)
-3. W-03 OWASP ZAP rich spec/authentication (blocked pending owner answers in `docs/QUESTIONS.md`)
+3. W-03 OWASP ZAP rich spec/authentication (completed, `54b6eb7`: rich OpenAPI 3.1 params/body/securitySchemes, host allowlist, auth headers/coverage label, OWASP Top 10 mapping, stderr surfacing)
 4. W-04 Validate exported scripts (completed + hardened: TS/JS ESM/JSON/YAML/`javac`, UI warning & descriptors)
 5. W-05 Honest Structurizr DSL / ERD metadata (completed + hardened: `validateStructurizrDsl`, SQL DDL export)
 6. W-06 Ground-truth benchmark (completed, `509d718`: 3 local synthetic fixtures, 12 seeded defects, `pnpm benchmark`, `CoverageCard` split, CI gate)

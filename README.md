@@ -313,6 +313,14 @@ pnpm benchmark
 For detailed changelog of **V3 audit & integrity hardening** (`V3-01` through `V3-18`), see [`docs/V3_CHANGELOG.md`](./docs/V3_CHANGELOG.md) and [`docs/AUDIT_REVAMP_SPEC.md`](./docs/AUDIT_REVAMP_SPEC.md).  
 For **V5 Audit Hardening** (`W-01`–`W-13`, including grounded benchmark metrics in [`benchmarks/results/latest.json`](./benchmarks/results/latest.json)), see [`docs/V5_AUDIT_WORK_GUIDE.md`](./docs/V5_AUDIT_WORK_GUIDE.md).
 
+### Empirical Enterprise Capability Scorecard (Local Synthetic Fixtures)
+
+| Pillar | Target | Measured | Evidence |
+| :--- | :---: | :---: | :--- |
+| Full Automation Testing (11 widgets, 12 defects, axe a11y, 3x flake) | > 80% | **100%** | [`benchmarks/results/latest.json`](./benchmarks/results/latest.json) |
+| ISO Documentation Generation (7 generators: C4, ERD, DDL, OpenAPI, Governance, UAT/POM) | > 70% | **100%** | [`benchmarks/results/latest.json`](./benchmarks/results/latest.json) |
+| System Dissection (Web UI, API recall/precision, Repo Dependency Graph) | > 80% | **100%** | [`benchmarks/results/latest.json`](./benchmarks/results/latest.json) |
+
 > **ISO Alignment Disclaimer:** Documents, test matrices, and specifications synthesized by OneSpec are **automated drafts aligned with** ISO/IEC/IEEE 29148:2018, 29119-3:2022, 19510, and 26514:2022 structures and require human review before official compliance sign-off.
 
 ---
