@@ -1754,7 +1754,8 @@ test('T-28: Meaningful CI Pipeline, Strict Engine Alignment & Secret Scanning Ve
   );
 
   // Scripts
-  assert.strictEqual(pkg.scripts['lint'], 'tsc --noEmit', 'package.json must include lint script');
+  assert.strictEqual(pkg.scripts['test:types'], 'tsc --noEmit', 'package.json must include test:types script');
+  assert.strictEqual(pkg.scripts['lint'], 'tsx scripts/lint.ts', 'package.json must include dedicated lint script');
   assert.strictEqual(pkg.scripts['test'], 'pnpm run test:unit', 'package.json must include test script');
 
   // 3. Acceptance Criterion 4: Secret scanning detection (sengaja memasukkan secret palsu -> gagal)

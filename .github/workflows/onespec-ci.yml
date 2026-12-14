@@ -64,7 +64,7 @@ jobs:
         run: pnpm run check:i18n
 
       - name: 4. Production Dependency Security Audit (Zero High / Zero Critical)
-        run: pnpm audit
+        run: pnpm audit --prod --audit-level=high
 
       - name: Verify ISO 29119 QA Workbook Sections (16 Sheets)
         run: pnpm test:workbook-sections

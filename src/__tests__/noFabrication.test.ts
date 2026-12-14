@@ -507,7 +507,9 @@ test('V4-P0: GitHub Actions workflow runs full pnpm test:unit suite covering all
     scripts?: Record<string, string>;
   };
   const testUnitCmd = pkg.scripts?.['test:unit'] || '';
-  const unitTestFiles = testUnitCmd.match(/src\/__tests__\/[^\s]+\.test\.ts/g) || [];
+  const unitTestFiles = testUnitCmd.includes('src/__tests__/*.test.ts')
+    ? fs.readdirSync(path.join(process.cwd(), 'src', '__tests__')).filter((f) => f.endsWith('.test.ts'))
+    : testUnitCmd.match(/src\/__tests__\/[^\s]+\.test\.ts/g) || [];
   assert.ok(unitTestFiles.length >= 26, `Expected at least 26 unit test files in test:unit, got ${unitTestFiles.length}`);
 
   const ciYml = fs.readFileSync(path.join(process.cwd(), '.github/workflows/onespec-ci.yml'), 'utf8');
