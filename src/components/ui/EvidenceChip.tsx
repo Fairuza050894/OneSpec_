@@ -150,7 +150,7 @@ const PROVENANCE_MAP: Record<Provenance, ProvenanceConfig> = {
   NOT_RUN: {
     label: 'Belum dijalankan',
     labelEn: 'Not Run',
-    colorClass: 'text-zinc-400 bg-zinc-800/60 border-zinc-700/60',
+    colorClass: 'text-zinc-500 bg-zinc-900/40 border-white/[0.07]',
     ariaLabel: 'Belum dijalankan',
     ariaLabelEn: 'Not Run',
   },

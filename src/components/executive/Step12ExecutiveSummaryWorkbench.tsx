@@ -35,30 +35,30 @@ export function Step12ExecutiveSummaryWorkbench({
 
   return (
     <div className="h-full flex flex-col space-y-2 min-h-0 overflow-hidden font-sans text-xs">
-      <div className="h-10 min-h-[40px] px-2 flex items-center gap-1.5 overflow-x-auto min-w-0 bg-[#101217] border border-white/[0.07] rounded-[4px] text-xs shrink-0">
+      <div className="h-10 min-h-[40px] px-2 flex items-center gap-1.5 overflow-x-auto min-w-0 bg-[#0F1218] border border-white/[0.08] rounded-lg text-xs shrink-0">
         <button
           type="button"
           onClick={() => setStep12View('KNOWLEDGE_GRAPH')}
-          className={`h-7 px-3 rounded-[3px] flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+          className={`h-7 px-3 rounded-md flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
             step12View === 'KNOWLEDGE_GRAPH'
-              ? 'bg-[#2563EB] text-white font-semibold'
-              : 'text-[#B4BAC8] hover:text-[#E8EAF0] hover:bg-[#171B24]'
+              ? 'bg-blue-600 text-white font-semibold'
+              : 'text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04]'
           }`}
         >
           <Network className="h-3.5 w-3.5 shrink-0" />
           <span>
             {locale === 'id'
-              ? 'Knowledge Graph & Ontologi'
-              : 'Knowledge Graph & Ontology'}
+              ? 'Ringkasan & Library A–Z'
+              : 'Executive Hub & A–Z Library'}
           </span>
         </button>
         <button
           type="button"
           onClick={() => setStep12View('PRODUCT_KNOWLEDGE')}
-          className={`h-7 px-3 rounded-[3px] flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+          className={`h-7 px-3 rounded-md flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
             step12View === 'PRODUCT_KNOWLEDGE'
-              ? 'bg-[#2563EB] text-white font-semibold'
-              : 'text-[#B4BAC8] hover:text-[#E8EAF0] hover:bg-[#171B24]'
+              ? 'bg-blue-600 text-white font-semibold'
+              : 'text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04]'
           }`}
         >
           <Compass className="h-3.5 w-3.5 shrink-0" />
@@ -71,17 +71,17 @@ export function Step12ExecutiveSummaryWorkbench({
         <button
           type="button"
           onClick={() => setStep12View('EXECUTIVE_SUMMARY')}
-          className={`h-7 px-3 rounded-[3px] flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+          className={`h-7 px-3 rounded-md flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
             step12View === 'EXECUTIVE_SUMMARY'
-              ? 'bg-[#2563EB] text-white font-semibold'
-              : 'text-[#B4BAC8] hover:text-[#E8EAF0] hover:bg-[#171B24]'
+              ? 'bg-blue-600 text-white font-semibold'
+              : 'text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04]'
           }`}
         >
           <ShieldCheck className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
           <span>
             {locale === 'id'
-              ? 'Ringkasan Eksekutif & Sign-Off'
-              : 'Executive Summary & Sign-Off'}
+              ? 'Tampilan Ringkas & Sign-Off'
+              : 'Executive Quick View & Sign-Off'}
           </span>
         </button>
         <span className="ml-auto text-xs text-[#8D94A5] hidden xl:inline whitespace-nowrap shrink-0">

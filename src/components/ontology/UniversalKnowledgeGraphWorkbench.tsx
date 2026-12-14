@@ -262,7 +262,10 @@ export function UniversalKnowledgeGraphWorkbench({
     return computeUnifiedQualityMetrics(compiledState);
   }, [compiledState]);
 
-  const gateVerdict: 'GO' | 'CONDITIONAL_GO' | 'NO_GO' = useMemo(() => {
+  const gateVerdict: 'GO' | 'CONDITIONAL_GO' | 'NO_GO' | 'NOT_RUN' = useMemo(() => {
+    if (qualityMetrics.executedCount === 0 || qualityMetrics.releaseGateStatus === 'NOT_EXECUTED') {
+      return 'NOT_RUN';
+    }
     if (qualityMetrics.releaseGateStatus === 'PRODUCTION_GO') return 'GO';
     if (qualityMetrics.releaseGateStatus === 'CONDITIONAL_GO') return 'CONDITIONAL_GO';
     return 'NO_GO';
@@ -1033,7 +1036,9 @@ export function UniversalKnowledgeGraphWorkbench({
                     </span>
                     <span className="px-2 py-0.5 bg-amber-500/10 border border-amber-500/30 text-amber-400 font-bold rounded-[2px] text-xs flex items-center gap-1">
                       <ShieldAlert className="h-3 w-3" />
-                      self-attested (bukan tanda tangan non-repudiation)
+                      {locale === 'id'
+                        ? 'self-attested (bukan tanda tangan non-repudiation)'
+                        : 'self-attested (not a third-party non-repudiation signature)'}
                     </span>
                   </div>
                   <button

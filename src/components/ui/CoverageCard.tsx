@@ -107,49 +107,55 @@ export function CoverageCard({
         </div>
       </div>
 
-      {/* Measured Benchmark Section — explicitly separated from Estimated coverage */}
-      <div
-        data-testid="coverage-benchmark-section"
-        className="px-2.5 py-2 rounded bg-[#0B0D12] border border-white/[0.06] flex flex-wrap items-center justify-between gap-2 text-xs"
-      >
-        <div className="flex items-center gap-2 min-w-0">
-          <BarChart3 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-          <span className="font-semibold text-zinc-200">{copy.coverageModel.benchmarkSectionLabel}</span>
-          <EvidenceChip provenance={benchmark ? benchmark.provenance : 'NOT_RUN'} locale={locale} />
-        </div>
-        {benchmark ? (
-          <div className="flex flex-wrap items-center gap-3 text-xs text-zinc-300 tabular-nums">
-            <span>
-              {copy.coverageModel.benchmarkDetectionLabel}:{' '}
-              <strong className="text-emerald-400">
-                {Math.round(benchmark.defects.detectionRate * 100)}%
-              </strong>{' '}
-              ({benchmark.defects.detectedTotal}/{benchmark.defects.seededTotal})
-            </span>
-            <span>
-              {copy.coverageModel.benchmarkRecallLabel}:{' '}
-              <strong className="text-sky-400">
-                {Math.round(benchmark.discovery.endpoints.recall * 100)}%
-              </strong>
-            </span>
-            <span>
-              {copy.coverageModel.benchmarkFalsePositiveLabel}:{' '}
-              <strong className="text-zinc-200">
-                {benchmark.defects.cleanFixtureHighFindings}
-              </strong>
-            </span>
-            <span>
-              {copy.coverageModel.benchmarkFlakeLabel}:{' '}
-              <strong className="text-zinc-200">
-                {Math.round(benchmark.tests.flakeRate * 100)}%
-              </strong>
-            </span>
-            <span className="text-zinc-400">{copy.coverageModel.benchmarkScopeNote}</span>
+      {expanded && (
+        <>
+          {/* Measured Benchmark Section — explicitly separated from Estimated coverage */}
+          <div
+            data-testid="coverage-benchmark-section"
+            className="px-2.5 py-2 rounded bg-[#0B0D12] border border-white/[0.06] flex flex-wrap items-center justify-between gap-2 text-xs"
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <BarChart3 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+              <span className="font-semibold text-zinc-200">{copy.coverageModel.benchmarkSectionLabel}</span>
+              <EvidenceChip
+                provenance={benchmark ? benchmark.provenance : 'NOT_RUN'}
+                hasPlaywrightTrace={Boolean(benchmark)}
+                locale={locale}
+              />
+            </div>
+            {benchmark ? (
+              <div className="flex flex-wrap items-center gap-3 text-xs text-zinc-300 tabular-nums">
+                <span>
+                  {copy.coverageModel.benchmarkDetectionLabel}:{' '}
+                  <strong className="text-emerald-400">
+                    {Math.round(benchmark.defects.detectionRate * 100)}%
+                  </strong>{' '}
+                  ({benchmark.defects.detectedTotal}/{benchmark.defects.seededTotal})
+                </span>
+                <span>
+                  {copy.coverageModel.benchmarkRecallLabel}:{' '}
+                  <strong className="text-sky-400">
+                    {Math.round(benchmark.discovery.endpoints.recall * 100)}%
+                  </strong>
+                </span>
+                <span>
+                  {copy.coverageModel.benchmarkFalsePositiveLabel}:{' '}
+                  <strong className="text-zinc-200">
+                    {benchmark.defects.cleanFixtureHighFindings}
+                  </strong>
+                </span>
+                <span>
+                  {copy.coverageModel.benchmarkFlakeLabel}:{' '}
+                  <strong className="text-zinc-200">
+                    {Math.round(benchmark.tests.flakeRate * 100)}%
+                  </strong>
+                </span>
+                <span className="text-zinc-400">{copy.coverageModel.benchmarkScopeNote}</span>
+              </div>
+            ) : (
+              <span className="text-zinc-400">{copy.coverageModel.benchmarkNotRunLabel}</span>
+            )}
           </div>
-        ) : (
-          <span className="text-zinc-400">{copy.coverageModel.benchmarkNotRunLabel}</span>
-        )}
-      </div>
 
       {benchmark?.enterprisePillars && (
         <div
@@ -199,8 +205,7 @@ export function CoverageCard({
         </div>
       )}
 
-      {expanded && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-2 pt-1">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-2 pt-1">
           {summary.layers.map((layer) => {
             const capPct = Math.round(layer.capability * 100);
             const verPct = Math.round(layer.verified * 100);
@@ -240,7 +245,8 @@ export function CoverageCard({
               </div>
             );
           })}
-        </div>
+          </div>
+        </>
       )}
     </div>
   );

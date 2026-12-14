@@ -158,6 +158,7 @@ export function TriModalDiscoveryToolbar({
   const [modeCPassword, setModeCPassword] = useState('');
   const [modeCAccessRole, setModeCAccessRole] = useState('');
   const [modeCBearerToken, setModeCBearerToken] = useState('');
+  const [showAdvancedModeC, setShowAdvancedModeC] = useState(false);
   const [showModeCPassword, setShowModeCPassword] = useState(false);
   const [modeCNotice, setModeCNotice] = useState<string | null>(null);
   useEffect(() => {
@@ -408,7 +409,7 @@ export function TriModalDiscoveryToolbar({
             onClick={() => setActiveMode('MODE_C_STAGING')}
             className={`h-full px-2.5 rounded-[3px] flex items-center gap-1.5 transition-colors cursor-pointer text-[11px] font-medium whitespace-nowrap ${
               activeMode === 'MODE_C_STAGING'
-                ? 'bg-amber-600 text-white font-semibold'
+                ? 'bg-blue-600 text-white font-semibold'
                 : 'text-zinc-400 hover:text-zinc-200'
             }`}
           >
@@ -421,7 +422,7 @@ export function TriModalDiscoveryToolbar({
         <div className="flex items-center gap-2 flex-1 min-w-[240px]">
           {activeMode === 'MODE_C_STAGING' && (
             <div className="flex items-center gap-1.5 flex-1 min-w-[200px] bg-[#0B0C0E] border border-white/[0.08] px-2.5 py-1 rounded-[3px] h-8">
-              <Globe className="h-3.5 w-3.5 text-amber-400 shrink-0" />
+              <Globe className="h-3.5 w-3.5 text-blue-400 shrink-0" />
               <input
                 type="text"
                 value={stagingUrl}
@@ -469,6 +470,20 @@ export function TriModalDiscoveryToolbar({
 
         {/* Right: Main Discovery Trigger Action Button */}
         <div className="flex items-center gap-2 shrink-0">
+          {activeMode === 'MODE_C_STAGING' && (
+            <button
+              type="button"
+              onClick={() => setShowAdvancedModeC((prev) => !prev)}
+              className={`h-8 px-2.5 rounded-[3px] border text-[11px] font-medium flex items-center gap-1.5 transition-colors cursor-pointer ${
+                showAdvancedModeC
+                  ? 'bg-[#1B2230] border-blue-500/40 text-blue-300'
+                  : 'bg-[#0B0C0E] border-white/[0.08] hover:border-white/[0.16] text-zinc-300'
+              }`}
+            >
+              <Database className="h-3.5 w-3.5 text-zinc-400" />
+              <span>{copy.step05.authDbConfigBtn}</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={handleTriggerDiscovery}
@@ -664,7 +679,7 @@ export function TriModalDiscoveryToolbar({
       )}
 
       {/* Row 2: Mode C (Live Staging URL, Auth Credentials & Read-Only DB URI) */}
-      {activeMode === 'MODE_C_STAGING' && (
+      {activeMode === 'MODE_C_STAGING' && showAdvancedModeC && (
         <div className="bg-[#0B0C0E] border border-[#22262E] p-2.5 rounded-[3px] flex flex-col gap-2.5">
           <div className="flex flex-wrap items-center gap-2.5">
             <div className="flex items-center gap-1.5 w-full sm:w-64">

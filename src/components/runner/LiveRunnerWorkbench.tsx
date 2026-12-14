@@ -155,50 +155,8 @@ export function LiveRunnerWorkbench({
   const slug = effectiveProjectName.toLowerCase().replace(/[^a-z0-9]+/g, '-');
   const projectParam = activeVaultProjectId ? `&projectId=${encodeURIComponent(activeVaultProjectId)}` : '';
 
-  // Offline Replay Integration State
-  const [availableReplays, setAvailableReplays] = useState<
-    Array<{ projectSlug: string; recordedOrigin: string; recordedAt: string; endpointCount: number }>
-  >([]);
-  const [useOfflineReplay, setUseOfflineReplay] = useState<boolean>(false);
-
-  useEffect(() => {
-    let isMounted = true;
-    async function loadReplays() {
-      try {
-        const res = await fetch('/api/replay');
-        if (res.ok) {
-          const data = await res.json();
-          if (isMounted && data?.success && Array.isArray(data.replays)) {
-            setAvailableReplays(data.replays);
-          }
-        }
-      } catch {}
-    }
-    loadReplays();
-    return () => {
-      isMounted = false;
-    };
-  }, []);
-
-  const matchingReplay = useMemo(() => {
-    if (!availableReplays.length) return null;
-    const found = availableReplays.find(
-      (r) => r.projectSlug === slug || slug.includes(r.projectSlug) || r.projectSlug.includes(slug)
-    );
-    return found || availableReplays[0] || null;
-  }, [availableReplays, slug]);
-
-  const replayTargetUrl = useMemo(() => {
-    if (!matchingReplay) return '';
-    return typeof window !== 'undefined'
-      ? `${window.location.origin}/api/replay/${matchingReplay.projectSlug}`
-      : `http://localhost:3000/api/replay/${matchingReplay.projectSlug}`;
-  }, [matchingReplay]);
-
-  const isOfflineReplayActive = useOfflineReplay && Boolean(matchingReplay);
-  const runtimeTargetUrl = isOfflineReplayActive ? replayTargetUrl : effectiveTargetUrl;
+  const runtimeTargetUrl = effectiveTargetUrl;
   const isReplayOrMirrorTarget =
-    isOfflineReplayActive ||
     /\/api\/replay\//i.test(runtimeTargetUrl) ||
     /^https?:\/\/127\.0\.0\.1:41\d{2}\b/i.test(runtimeTargetUrl);
 
@@ -1199,28 +1157,6 @@ export function LiveRunnerWorkbench({
           <div className="text-xs text-zinc-400 font-sans hidden lg:flex items-center gap-2">
             <span>Target:</span>
             <span className="text-zinc-200 font-mono font-semibold truncate max-w-[260px]">{runtimeTargetUrl}</span>
-            {matchingReplay && (
-              <button
-                type="button"
-                onClick={() => setUseOfflineReplay((prev) => !prev)}
-                className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] font-sans font-bold transition-colors cursor-pointer border ${
-                  isOfflineReplayActive
-                    ? 'bg-amber-500/20 text-amber-300 border-amber-500/50'
-                    : 'bg-zinc-900 hover:bg-zinc-800 text-zinc-400 hover:text-zinc-200 border-zinc-800'
-                }`}
-                title={copy.step01.offlineReplayDesc}
-              >
-                <span
-                  className={`w-1.5 h-1.5 rounded-full ${
-                    isOfflineReplayActive ? 'bg-amber-400 animate-pulse' : 'bg-zinc-600'
-                  }`}
-                />
-                <span>{isOfflineReplayActive ? copy.step01.offlineReplayActive : copy.step01.offlineReplayToggle}</span>
-                <span className="text-[11px] text-zinc-400 font-normal">
-                  ({matchingReplay.endpointCount})
-                </span>
-              </button>
-            )}
           </div>
         </div>
 
@@ -1244,14 +1180,10 @@ export function LiveRunnerWorkbench({
                   type="button"
                   data-testid={`profile-btn-${prof.id}`}
                   onClick={() => setSelectedProfile(prof.id)}
-                  className={`px-2.5 py-1 rounded text-xs font-sans font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                  className={`px-2.5 py-1 rounded text-xs font-sans font-semibold transition-colors cursor-pointer whitespace-nowrap border ${
                     selectedProfile === prof.id
-                      ? prof.id === 'SMOKE'
-                        ? 'bg-cyan-600 text-white shadow-sm'
-                        : prof.id === 'SANITY'
-                        ? 'bg-amber-600 text-white shadow-sm'
-                        : 'bg-indigo-600 text-white shadow-sm'
-                      : 'text-zinc-400 hover:text-zinc-200'
+                      ? 'bg-[#1B2230] text-white border-blue-500/40 shadow-sm'
+                      : 'text-zinc-400 hover:text-zinc-200 border-transparent'
                   }`}
                 >
                   {prof.label}

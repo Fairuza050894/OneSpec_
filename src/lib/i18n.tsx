@@ -303,6 +303,7 @@ export interface StudioCopy {
     modeCStaging: string;
     executeDiscovery: string;
     launchGuided: string;
+    authDbConfigBtn: string;
     errStagingUrl: string;
     targetApisLabel: string;
     thirdPartyApisLabel: string;
@@ -960,6 +961,7 @@ export const EN_COPY: StudioCopy = {
     modeCStaging: 'Mode C: Live URL / Blind Crawl',
     executeDiscovery: 'Execute Auto-Discovery',
     launchGuided: 'Launch Guided Browser',
+    authDbConfigBtn: 'Auth & DB Config',
     errStagingUrl: 'Enter a staging or target URL before launching the guided browser.',
     targetApisLabel: 'Target-owned',
     thirdPartyApisLabel: 'Third-party',
@@ -1617,6 +1619,7 @@ export const ID_COPY: StudioCopy = {
     modeCStaging: 'Mode C: URL Langsung / Blind Crawl',
     executeDiscovery: 'Jalankan Penemuan Otomatis',
     launchGuided: 'Buka Browser Terpandu',
+    authDbConfigBtn: 'Konfigurasi Auth & DB',
     errStagingUrl: 'Masukkan URL staging atau target sebelum membuka browser terpandu.',
     targetApisLabel: 'Milik target',
     thirdPartyApisLabel: 'Pihak ketiga',

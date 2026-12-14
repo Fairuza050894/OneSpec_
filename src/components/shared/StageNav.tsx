@@ -612,7 +612,7 @@ export function StageNav({
               <button
                 type="button"
                 onClick={() => toggleStage(stage.key)}
-                className="w-full px-3 py-1 flex items-center justify-between gap-2 text-[10.5px] font-sans font-semibold text-zinc-400 hover:text-zinc-200 uppercase tracking-[0.06em] text-left transition-colors cursor-pointer group"
+                className="w-full px-2.5 py-1 flex items-center justify-between gap-1.5 text-[10.5px] font-sans font-semibold text-zinc-400 hover:text-zinc-200 uppercase tracking-tight text-left transition-colors cursor-pointer group"
               >
                 <div className="flex items-center gap-1.5 min-w-0 flex-1 overflow-hidden">
                   {isOpen ? (

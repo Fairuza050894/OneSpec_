@@ -127,94 +127,95 @@ export function Step05TechnicalDiscoveryWorkbench({
   return (
     <div className="h-full flex flex-col space-y-4 font-sans text-xs">
       {/* Canvas Header & Sub-View Switcher Pill */}
-      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-2.5 pb-3 border-b border-[#22262E]">
-        <div>
-          <h1 className="text-[18px] font-bold text-[#EDEDED] tracking-tight">
-            {copy.step05.title}
-          </h1>
-          <p className="text-xs text-[#707070] font-sans mt-0.5">
-            {copy.step05.subtitle}
-          </p>
-        </div>
+      <div className="flex flex-col gap-2.5 pb-3 border-b border-white/[0.08]">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+          <div className="min-w-0">
+            <h1 className="text-[18px] font-bold text-[#EDEDED] tracking-tight">
+              {copy.step05.title}
+            </h1>
+            <p className="text-xs text-zinc-400 font-sans mt-0.5">
+              {copy.step05.subtitle}
+            </p>
+          </div>
 
-        <div className="flex flex-wrap items-center gap-2 self-start">
-          <button
-            type="button"
-            onClick={handleRecaptureScreenshots}
-            disabled={isRecapturingScreenshots}
-            className="flex items-center gap-1.5 px-3 py-1 bg-[#171A21] hover:bg-[#1E232B] disabled:opacity-50 text-[#EDEDED] border border-[#2E3440] hover:border-[#388BFD] text-[11px] font-sans rounded transition-colors shadow-sm cursor-pointer"
-            title={locale === 'id' ? 'Jalankan Playwright crawler untuk mengambil ulang screenshot modul beresolusi tinggi' : 'Re-run headless Playwright crawler to capture high-definition real screenshots for all discovered modules'}
-          >
-            <Camera className={`w-3.5 h-3.5 text-[#388BFD] ${isRecapturingScreenshots ? 'animate-pulse' : ''}`} />
-            <span>{isRecapturingScreenshots ? (locale === 'id' ? 'Memotret Ulang...' : 'Re-Capturing...') : (locale === 'id' ? 'Potret Ulang Screenshot' : 'Re-Capture Screenshots')}</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={handleRecaptureScreenshots}
+              disabled={isRecapturingScreenshots}
+              className="flex items-center gap-1.5 px-3 h-8 bg-[#161B26] hover:bg-[#1E2534] disabled:opacity-50 text-zinc-100 border border-white/[0.10] hover:border-blue-500/50 text-xs font-medium rounded-md transition-colors cursor-pointer"
+              title={locale === 'id' ? 'Jalankan Playwright crawler untuk mengambil ulang screenshot modul beresolusi tinggi' : 'Re-run headless Playwright crawler to capture high-definition real screenshots for all discovered modules'}
+            >
+              <Camera className={`w-3.5 h-3.5 text-blue-400 ${isRecapturingScreenshots ? 'animate-pulse' : ''}`} />
+              <span>{isRecapturingScreenshots ? (locale === 'id' ? 'Memotret Ulang...' : 'Re-Capturing...') : (locale === 'id' ? 'Potret Ulang Screenshot' : 'Re-Capture Screenshots')}</span>
+            </button>
 
-          <div className="flex flex-wrap items-center bg-[#111317] border border-[#22262E] p-0.5 rounded-[4px] gap-2 text-[11px] font-sans">
-            <div className="flex items-center gap-0.5">
-              <button
-                type="button"
-                onClick={() => setStep5SubTab('API_EXPLORER')}
-                className={`px-2.5 py-1 rounded-[3px] transition-colors cursor-pointer whitespace-nowrap ${
-                  step5SubTab === 'API_EXPLORER'
-                    ? 'bg-[#2563EB] text-white font-semibold'
-                    : 'text-[#A1A1A1] hover:text-[#EDEDED]'
-                }`}
-              >
-                {copy.step05.tabApi}
-              </button>
-              <button
-                type="button"
-                onClick={() => setStep5SubTab('ERD_CANVAS')}
-                className={`px-2.5 py-1 rounded-[3px] transition-colors cursor-pointer whitespace-nowrap ${
-                  step5SubTab === 'ERD_CANVAS'
-                    ? 'bg-[#2563EB] text-white font-semibold'
-                    : 'text-[#A1A1A1] hover:text-[#EDEDED]'
-                }`}
-              >
-                {copy.step05.tabErd}
-              </button>
-              <button
-                type="button"
-                onClick={() => setStep5SubTab('DOM_MAP')}
-                className={`px-2.5 py-1 rounded-[3px] transition-colors cursor-pointer whitespace-nowrap ${
-                  step5SubTab === 'DOM_MAP'
-                    ? 'bg-[#2563EB] text-white font-semibold'
-                    : 'text-[#A1A1A1] hover:text-[#EDEDED]'
-                }`}
-              >
-                {copy.step05.tabDom}
-              </button>
-              <button
-                type="button"
-                onClick={() => setStep5SubTab('BUNDLE_VAULT')}
-                className={`px-2.5 py-1 rounded-[3px] transition-colors cursor-pointer whitespace-nowrap ${
-                  step5SubTab === 'BUNDLE_VAULT'
-                    ? 'bg-[#2563EB] text-white font-semibold'
-                    : 'text-[#A1A1A1] hover:text-[#EDEDED]'
-                }`}
-              >
-                {copy.step05.tabVault}
-              </button>
-            </div>
-
-            {/* Concise Telemetry Stats Badge */}
-            <div className="flex flex-wrap items-center gap-1.5 text-[11px] px-2 py-0.5 bg-[#0B0C0E] border border-white/[0.06] rounded text-zinc-400 shrink-0">
+            <div className="flex flex-wrap items-center gap-1.5 text-[11px] px-2.5 h-8 bg-[#0B0D12] border border-white/[0.07] rounded-md text-zinc-400">
               <span className="text-emerald-400 font-semibold tabular-nums">
                 {safeApiEndpoints.length} APIs ({copy.step05.targetApisLabel}: {apiOwnership.firstPartyCount} · {copy.step05.thirdPartyApisLabel}: {apiOwnership.thirdPartyCount})
               </span>
-              <span className="text-zinc-600">{'•'}</span>
+              <span className="text-zinc-600">{'·'}</span>
               <span className="text-zinc-200 tabular-nums">
                 {discoveryResult.databaseTables?.length || 0} {discoveryResult.branchOrDatabase === 'crawled:har' ? 'Table Inferred' : 'Tables'}
               </span>
-              <span className="text-zinc-600">{'•'}</span>
+              <span className="text-zinc-600">{'·'}</span>
               <span className="text-sky-400 tabular-nums">
                 {discoveryResult.domTraceability?.length || 0} Selectors
               </span>
-              <span className="text-zinc-600">{'•'}</span>
-              <span className="text-zinc-300">
+              <span className="text-zinc-600 hidden 2xl:inline">{'·'}</span>
+              <span className="text-zinc-400 hidden 2xl:inline truncate max-w-[280px]" title={enginesFooterText}>
                 {copy.step05.enginesLabel}: {enginesFooterText}
               </span>
             </div>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center bg-[#0F1218] border border-white/[0.08] p-0.5 rounded-md gap-0.5 text-xs font-sans">
+            <button
+              type="button"
+              onClick={() => setStep5SubTab('API_EXPLORER')}
+              className={`px-3 h-7 rounded-[5px] transition-colors cursor-pointer whitespace-nowrap ${
+                step5SubTab === 'API_EXPLORER'
+                  ? 'bg-blue-600 text-white font-semibold'
+                  : 'text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04]'
+              }`}
+            >
+              {copy.step05.tabApi}
+            </button>
+            <button
+              type="button"
+              onClick={() => setStep5SubTab('ERD_CANVAS')}
+              className={`px-3 h-7 rounded-[5px] transition-colors cursor-pointer whitespace-nowrap ${
+                step5SubTab === 'ERD_CANVAS'
+                  ? 'bg-blue-600 text-white font-semibold'
+                  : 'text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04]'
+              }`}
+            >
+              {copy.step05.tabErd}
+            </button>
+            <button
+              type="button"
+              onClick={() => setStep5SubTab('DOM_MAP')}
+              className={`px-3 h-7 rounded-[5px] transition-colors cursor-pointer whitespace-nowrap ${
+                step5SubTab === 'DOM_MAP'
+                  ? 'bg-blue-600 text-white font-semibold'
+                  : 'text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04]'
+              }`}
+            >
+              {copy.step05.tabDom}
+            </button>
+            <button
+              type="button"
+              onClick={() => setStep5SubTab('BUNDLE_VAULT')}
+              className={`px-3 h-7 rounded-[5px] transition-colors cursor-pointer whitespace-nowrap ${
+                step5SubTab === 'BUNDLE_VAULT'
+                  ? 'bg-blue-600 text-white font-semibold'
+                  : 'text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04]'
+              }`}
+            >
+              {copy.step05.tabVault}
+            </button>
           </div>
         </div>
       </div>
