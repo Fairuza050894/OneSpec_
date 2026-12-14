@@ -17,13 +17,13 @@ Use the owner's external audit in this document as the source of truth for W-01â
 
 ## Ticket order
 
-1. W-01 Repo security adapters (completed, `81c4597`)
-2. W-02 Schemathesis safe defaults (completed, `7719557`)
+1. W-01 Repo security adapters (completed + hardened: semgrep `--error` exit 1 & gitleaks `Match` redaction)
+2. W-02 Schemathesis safe defaults (completed + hardened: auth headers, rate limit, cassette, `curl` repro)
 3. W-03 OWASP ZAP rich spec/authentication (blocked pending owner answers in `docs/QUESTIONS.md`)
-4. W-04 Validate exported scripts (completed, `603bfa3`; syntax-check implementation must remain server-only)
-5. W-05 Honest Structurizr DSL / ERD metadata
-6. W-06 Ground-truth benchmark
-7. W-07 Widget and visual-diff coverage
+4. W-04 Validate exported scripts (completed + hardened: TS/JS ESM/JSON/YAML/`javac`, UI warning & descriptors)
+5. W-05 Honest Structurizr DSL / ERD metadata (completed + hardened: `validateStructurizrDsl`, SQL DDL export)
+6. W-06 Ground-truth benchmark (completed, `509d718`: 3 local synthetic fixtures, 12 seeded defects, `pnpm benchmark`, `CoverageCard` split, CI gate)
+7. W-07 Widget and visual-diff coverage (completed, `916ac7f`: 7 new widget behavior oracles â€” modal/dialog, tabs, dropdown/combobox, checkbox/radio/toggle, date picker, file upload, accordion; masked/anti-aliased/multi-viewport 1280/768/390 pixel-diff; `@axe-core/playwright` severity-mapped a11y audit)
 8. W-08 Evidence-backed business E2E/UAT
 9. W-09 Repo test quality and dependency graph
 10. W-10 Document review workflow
