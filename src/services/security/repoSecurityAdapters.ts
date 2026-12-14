@@ -45,7 +45,7 @@ const list = (value: unknown): Record<string, unknown>[] => Array.isArray(value)
 function redactSecrets(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(redactSecrets);
   if (!value || typeof value !== 'object') return value;
-  return Object.fromEntries(Object.entries(value).map(([key, item]) => [/password|secret|token|authorization|api[_-]?key/i.test(key) ? key : key, /password|secret|token|authorization|api[_-]?key/i.test(key) ? '[REDACTED]' : redactSecrets(item)]));
+  return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, /password|secret|token|authorization|api[_-]?key|match/i.test(key) ? '[REDACTED]' : redactSecrets(item)]));
 }
 
 function normalizeFindings(tool: RepoSecurityTool, parsed: unknown): RepoFinding[] {
@@ -62,9 +62,9 @@ function normalizeFindings(tool: RepoSecurityTool, parsed: unknown): RepoFinding
     const region = firstLocation?.region as Record<string, unknown> | undefined;
     return {
       tool,
-      ruleId: String(r.RuleID ?? r.rule_id ?? r.id ?? r.ruleId ?? 'UNKNOWN'),
-      severity: String(r.Severity ?? r.severity ?? r.level ?? 'UNKNOWN').toUpperCase(),
-      file: String(r.File ?? r.file ?? artifact?.uri ?? '' ) || undefined,
+      ruleId: String(r.RuleID ?? r.rule_id ?? r.check_id ?? r.id ?? r.ruleId ?? 'UNKNOWN'),
+      severity: String(r.Severity ?? r.severity ?? extra.severity ?? r.level ?? 'UNKNOWN').toUpperCase(),
+      file: String(r.File ?? r.file ?? r.path ?? artifact?.uri ?? '') || undefined,
       line: Number(r.StartLine ?? r.line ?? start.line ?? region?.startLine) || undefined,
       message: secretSafe(r.Description ?? r.message ?? extra.message ?? r.Summary ?? r.summary ?? r.title ?? 'Finding reported by tool'),
       evidenceRef: `${tool}:finding:${i + 1}`,
@@ -93,7 +93,10 @@ export async function runRepoSecurityTool(tool: RepoSecurityTool, args: string[]
       fs.writeFileSync(path.join(options.artifactDir, `${tool}-raw.json`), safeOutput, 'utf8');
     }
     const findings = normalizeFindings(tool, parsed);
-    const expectedFindingExit = (tool === 'gitleaks' || tool === 'osv-scanner') && code === 1 && findings.length > 0;
+    const expectedFindingExit =
+      code === 1 &&
+      findings.length > 0 &&
+      (tool === 'gitleaks' || tool === 'osv-scanner' || (tool === 'semgrep' && args.includes('--error')));
     if (code !== 0 && !expectedFindingExit) {
       return { status: 'ERROR', provenance: 'NOT_RUN', findings: [], rawOutput: safeOutput, errorMessage: secretSafe(stderr || `Tool exited with code ${code}.`).slice(0, 2000) };
     }

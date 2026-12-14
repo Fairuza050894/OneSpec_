@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import type { CompiledSdlcState } from '@/services/sdlcCompiler';
 import { unifiedReportGenerator } from '@/services/unifiedReportGenerator';
-import { exportErdMetadataJson, exportErdMermaid, exportStructurizrDsl } from '@/services/architecture/structurizrExporter';
+import { exportErdDdl, exportErdMetadataJson, exportErdMermaid, exportStructurizrDsl } from '@/services/architecture/structurizrExporter';
 import { isSystemIr } from '@/types/systemIr';
 
 export interface ExportBundleDropdownProps {
@@ -240,6 +240,7 @@ export function ExportBundleDropdown({
             <a href="#" onClick={async (event) => { event.preventDefault(); const res = await fetch('/api/export/document', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ format: 'structurizr', compiledState, locale }) }); if (res.ok) downloadText(await res.text(), `${slug}.dsl`, 'text/plain'); setIsOpen(false); }} className="px-2.5 py-1.5 text-zinc-200 hover:bg-white/[0.06] rounded-[4px]">{locale === 'id' ? 'Arsitektur Structurizr (.dsl)' : 'Structurizr Architecture (.dsl)'}</a>
             <button type="button" onClick={() => { downloadText(exportErdMetadataJson(compiledState.discoveryResult.systemIr!), `${slug}-erd-metadata.json`, 'application/json'); setIsOpen(false); }} className="px-2.5 py-1.5 text-left text-zinc-200 hover:bg-white/[0.06] rounded-[4px]">{locale === 'id' ? 'Metadata ERD (.json)' : 'ERD Metadata (.json)'}</button>
             <button type="button" onClick={() => { downloadText(exportErdMermaid(compiledState.discoveryResult.systemIr!), `${slug}-erd.mmd`, 'text/plain'); setIsOpen(false); }} className="px-2.5 py-1.5 text-left text-zinc-200 hover:bg-white/[0.06] rounded-[4px]">{locale === 'id' ? 'Diagram ERD Mermaid (.mmd)' : 'Mermaid ERD Diagram (.mmd)'}</button>
+            <button type="button" onClick={() => { downloadText(exportErdDdl(compiledState.discoveryResult.systemIr!), `${slug}-erd.sql`, 'text/sql'); setIsOpen(false); }} className="px-2.5 py-1.5 text-left text-zinc-200 hover:bg-white/[0.06] rounded-[4px]">{locale === 'id' ? 'Skema ERD SQL DDL (.sql)' : 'ERD SQL DDL (.sql)'}</button>
           </>}
           <a
             href={`/api/sdlc/automation-bundle?format=playwright${projectParam}`}

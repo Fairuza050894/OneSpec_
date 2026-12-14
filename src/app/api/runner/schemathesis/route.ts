@@ -38,6 +38,9 @@ export async function POST(req: NextRequest) {
       allowMutating?: boolean;
       mutationConfirmed?: boolean;
       targetRecoverable?: boolean;
+      authHeaders?: Record<string, string>;
+      cookies?: string[];
+      rateLimit?: string;
     };
 
     const targetUrl = (body.targetUrl || '').trim();
@@ -63,6 +66,9 @@ export async function POST(req: NextRequest) {
       mutationConfirmed: body.mutationConfirmed === true,
       targetRecoverable: body.targetRecoverable === true,
       testHeader: req.headers.get('x-onespec-test') || undefined,
+      authHeaders: body.authHeaders,
+      cookies: body.cookies,
+      rateLimit: body.rateLimit,
     });
 
     return NextResponse.json({ success: true, result });

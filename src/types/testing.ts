@@ -49,6 +49,7 @@ export interface SchemathesisFinding {
   durationMs: number;
   statusCode?: number;
   redactedPayloadExample?: string;
+  curlCommand?: string;
   message?: string;
   provenance: Provenance;
 }
@@ -63,6 +64,7 @@ export interface SchemathesisRunResult {
   installHint: string;
   reason?: string;
   artifactRef?: string;
+  cassetteRef?: string;
   summary: {
     totalChecks: number;
     passed: number;

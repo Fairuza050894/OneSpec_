@@ -101,10 +101,27 @@ function parseEndpointFromCaseName(name: string): { method: string; endpoint: st
   };
 }
 
+function buildCurlCommand(
+  targetUrl: string,
+  method: string,
+  endpoint: string,
+  hasAuth: boolean
+): string {
+  const base = targetUrl.replace(/\/+$/, '');
+  const rel = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
+  const fullUrl = /^https?:\/\//i.test(endpoint) ? endpoint : `${base}${rel}`;
+  const safeUrl = fullUrl.replace(/'/g, "'\\''");
+  const authPart = hasAuth ? " -H 'Authorization: <REDACTED_SESSION_TOKEN>'" : '';
+  return `curl -i -X ${method.toUpperCase()}${authPart} '${safeUrl}'`;
+}
+
 /**
  * Deterministic JUnit XML parser for `--junit-xml` output produced by `schemathesis run`.
  */
-export function parseSchemathesisJunitXml(xmlText: string): {
+export function parseSchemathesisJunitXml(
+  xmlText: string,
+  reproContext?: { targetUrl?: string; hasAuth?: boolean }
+): {
   findings: SchemathesisFinding[];
   totalChecks: number;
   passed: number;
@@ -149,6 +166,14 @@ export function parseSchemathesisJunitXml(xmlText: string): {
         durationMs,
         statusCode: statusMatch ? Number(statusMatch[1]) : undefined,
         redactedPayloadExample: redactSecretsInExample(failBody || failMsg),
+        curlCommand: reproContext?.targetUrl
+          ? buildCurlCommand(
+              reproContext.targetUrl,
+              parsedMeta.method,
+              parsedMeta.endpoint,
+              Boolean(reproContext.hasAuth)
+            )
+          : undefined,
         message: redactSecretsInExample(failMsg),
         provenance: 'EMPIRICAL_SCHEMATHESIS',
       });
@@ -184,6 +209,9 @@ export async function runSchemathesisFuzz(options: {
   mutationConfirmed?: boolean;
   targetRecoverable?: boolean;
   testHeader?: string;
+  authHeaders?: Record<string, string>;
+  cookies?: string[];
+  rateLimit?: string;
   artifactDir?: string;
   timeoutMs?: number;
   availabilityOverride?: SchemathesisAvailability;
@@ -202,6 +230,9 @@ export async function runSchemathesisFuzz(options: {
     mutationConfirmed = false,
     targetRecoverable = false,
     testHeader,
+    authHeaders,
+    cookies,
+    rateLimit = '5/s',
     artifactDir,
     timeoutMs = 90000,
     availabilityOverride,
@@ -211,9 +242,6 @@ export async function runSchemathesisFuzz(options: {
   const executedAt = new Date().toISOString();
   const env = detectEnvironment(targetUrl, requestedMode);
   const availability = availabilityOverride || detectSchemathesisAvailability();
-  const hasMutatingOperations = Object.values((openApiSpec.paths || {}) as Record<string, unknown>).some((pathItem) =>
-    !!pathItem && typeof pathItem === 'object' && Object.keys(pathItem).some((method) => ['post', 'put', 'patch', 'delete'].includes(method.toLowerCase()))
-  );
   const explicitlySandbox = requestedMode === 'SANDBOX_AUTONOMOUS';
 
   // Mandatory Production Guard: never run fuzzing against live production domains
@@ -275,22 +303,40 @@ export async function runSchemathesisFuzz(options: {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'onespec-schemathesis-'));
   const specPath = path.join(tmpDir, 'openapi.json');
   const junitPath = path.join(tmpDir, 'junit.xml');
+  const cassettePath = path.join(tmpDir, 'cassette.yaml');
 
   try {
     fs.writeFileSync(specPath, JSON.stringify(openApiSpec, null, 2), 'utf8');
 
     const safeExamples = String(Math.min(25, Math.max(1, Number.isFinite(maxExamples) ? maxExamples : 10)));
+    const safeRateLimit = /^[0-9]+\/[smh]$/.test(rateLimit.trim()) ? rateLimit.trim() : '5/s';
     const methods = allowMutating ? 'GET,HEAD,OPTIONS,POST,PUT,PATCH,DELETE' : 'GET,HEAD,OPTIONS';
+    const forwardedHeaders: string[] = [];
+    if (authHeaders) {
+      for (const [k, v] of Object.entries(authHeaders)) {
+        const key = k.replace(/[\r\n:]/g, '').trim();
+        const val = String(v ?? '').replace(/[\r\n]/g, '').trim();
+        if (key && val) forwardedHeaders.push(`--header=${key}: ${val}`);
+      }
+    }
+    if (cookies && cookies.length > 0) {
+      const cookieHeader = cookies.map((c) => c.replace(/[\r\n]/g, '').trim()).filter(Boolean).join('; ');
+      if (cookieHeader) forwardedHeaders.push(`--header=Cookie: ${cookieHeader}`);
+    }
+    const hasAuth = forwardedHeaders.length > 0;
     const args = [
       'run',
       specPath,
       '--url',
       targetUrl,
       `--max-examples=${safeExamples}`,
+      `--rate-limit=${safeRateLimit}`,
       `--include-method=${methods}`,
       '--checks=not_a_server_error,status_code_conformance,content_type_conformance',
       `--junit-xml=${junitPath}`,
+      `--cassette-path=${cassettePath}`,
       ...(testHeader ? [`--header=X-OneSpec-Test: ${testHeader}`] : []),
+      ...forwardedHeaders,
     ];
 
     const runFn =
@@ -313,10 +359,13 @@ export async function runSchemathesisFuzz(options: {
             '--url',
             targetUrl,
             `--max-examples=${safeExamples}`,
+            `--rate-limit=${safeRateLimit}`,
             `--include-method=${methods}`,
             '--checks=not_a_server_error,status_code_conformance,content_type_conformance',
             '--junit-xml=/work/junit.xml',
+            '--cassette-path=/work/cassette.yaml',
             ...(testHeader ? [`--header=X-OneSpec-Test: ${testHeader}`] : []),
+            ...forwardedHeaders,
           ],
           { timeout: timeoutMs }
         );
@@ -343,14 +392,20 @@ export async function runSchemathesisFuzz(options: {
     }
 
     const xml = fs.readFileSync(junitPath, 'utf8');
-    const parsed = parseSchemathesisJunitXml(xml);
+    const parsed = parseSchemathesisJunitXml(xml, { targetUrl, hasAuth });
     let artifactRef: string | undefined;
+    let cassetteRef: string | undefined;
     if (artifactDir) {
       fs.mkdirSync(artifactDir, { recursive: true });
       const persistedJunit = path.join(artifactDir, 'schemathesis-junit.xml');
       fs.copyFileSync(junitPath, persistedJunit);
       fs.writeFileSync(path.join(artifactDir, 'schemathesis-openapi.json'), JSON.stringify(openApiSpec, null, 2), 'utf8');
       artifactRef = persistedJunit;
+      if (fs.existsSync(cassettePath)) {
+        const persistedCassette = path.join(artifactDir, 'schemathesis-cassette.yaml');
+        fs.copyFileSync(cassettePath, persistedCassette);
+        cassetteRef = persistedCassette;
+      }
     }
 
     return {
@@ -362,6 +417,7 @@ export async function runSchemathesisFuzz(options: {
       availability,
       installHint: SCHEMATHESIS_INSTALL_HINT,
       artifactRef,
+      cassetteRef,
       summary: {
         totalChecks: parsed.totalChecks,
         passed: parsed.passed,

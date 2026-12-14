@@ -39,11 +39,14 @@ export async function GET(request: Request) {
 
     if (format === 'postman') {
       const json = automationBundleExportService.generatePostmanCollectionJson(state);
+      const validation = validateGeneratedScript(json, `${slug}-postman-v2.1.json`, 'json');
       return new NextResponse(json, {
         status: 200,
         headers: {
           'Content-Type': 'application/json; charset=utf-8',
           'Content-Disposition': `attachment; filename="${slug}-postman-v2.1.json"`,
+          'X-OneSpec-Validation': validation,
+          ...(validation === 'SYNTAX_FAILED' ? { Warning: '299 OneSpec "Generated script has syntax errors"' } : {}),
         },
       });
     }
@@ -103,12 +106,14 @@ export async function GET(request: Request) {
 
     if (format === 'rest-assured' || format === 'java') {
       const code = automationBundleExportService.generateRestAssuredJava(state);
+      const validation = validateGeneratedScript(code, 'ApiContractTest.java', 'java');
       return new NextResponse(code, {
         status: 200,
         headers: {
           'Content-Type': 'text/x-java-source; charset=utf-8',
           'Content-Disposition': `attachment; filename="ApiContractTest.java"`,
-          'X-OneSpec-Validation': 'TEMPLATE_UNVALIDATED',
+          'X-OneSpec-Validation': validation,
+          ...(validation === 'SYNTAX_FAILED' ? { Warning: '299 OneSpec "Generated script has syntax errors"' } : {}),
         },
       });
     }
@@ -137,22 +142,28 @@ export async function GET(request: Request) {
 
     if (format === 'promptfoo' || format === 'promptfoo-eval' || format === 'yaml') {
       const yaml = automationBundleExportService.generatePromptfooYaml(state);
+      const validation = validateGeneratedScript(yaml, 'promptfooconfig.yaml', 'yaml');
       return new NextResponse(yaml, {
         status: 200,
         headers: {
           'Content-Type': 'text/yaml; charset=utf-8',
           'Content-Disposition': `attachment; filename="promptfooconfig.yaml"`,
+          'X-OneSpec-Validation': validation,
+          ...(validation === 'SYNTAX_FAILED' ? { Warning: '299 OneSpec "Generated script has syntax errors"' } : {}),
         },
       });
     }
 
     if (format === 'allure' || format === 'allure-ci-bundle' || format === 'ci') {
       const json = automationBundleExportService.generateAllureCiBundleJson(state);
+      const validation = validateGeneratedScript(json, `${slug}-onespec-devops-ci-bundle.json`, 'json');
       return new NextResponse(json, {
         status: 200,
         headers: {
           'Content-Type': 'application/json; charset=utf-8',
           'Content-Disposition': `attachment; filename="${slug}-onespec-devops-ci-bundle.json"`,
+          'X-OneSpec-Validation': validation,
+          ...(validation === 'SYNTAX_FAILED' ? { Warning: '299 OneSpec "Generated script has syntax errors"' } : {}),
         },
       });
     }

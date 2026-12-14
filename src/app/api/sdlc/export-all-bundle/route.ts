@@ -1,5 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { exportErdMetadataJson, exportStructurizrDsl } from '@/services/architecture/structurizrExporter';
+import {
+  exportErdDdl,
+  exportErdMetadataJson,
+  exportErdMermaid,
+  exportStructurizrDsl,
+  validateStructurizrDsl,
+} from '@/services/architecture/structurizrExporter';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { workspaceVaultService } from '@/services/workspaceVaultService';
@@ -227,7 +233,14 @@ async function handleExportBundle(req: NextRequest) {
       { name: `04_OneSpec_Postman_${slug}.postman_collection.json`, content: postmanJson },
       { name: `05_OneSpec_RBAC_Matrix_${slug}.json`, content: JSON.stringify(rbacMatrix, null, 2) },
       { name: `06_OneSpec_OpenAPI_3.1_${slug}.json`, content: JSON.stringify(openApiSpec, null, 2) },
-      ...(systemIr ? [{ name: `07_OneSpec_Structurizr_${slug}.dsl`, content: exportStructurizrDsl(systemIr) }, { name: `08_OneSpec_ERD_Metadata_${slug}.json`, content: exportErdMetadataJson(systemIr) }] : []),
+      ...(systemIr
+        ? [
+            { name: `07_OneSpec_Structurizr_${slug}.dsl`, content: exportStructurizrDsl(systemIr) },
+            { name: `08_OneSpec_ERD_Metadata_${slug}.json`, content: exportErdMetadataJson(systemIr) },
+            { name: `09_OneSpec_ERD_Diagram_${slug}.mmd`, content: exportErdMermaid(systemIr) },
+            { name: `10_OneSpec_ERD_DDL_${slug}.sql`, content: exportErdDdl(systemIr) },
+          ]
+        : []),
       { name: `07_OneSpec_Contoh_Patch_Ilustratif_${slug}.patch`, content: remediationPatch },
       { name: `08_OneSpec_Remediation_Runbook_${slug}.md`, content: remediationRunbook },
       { name: `test-data/${slug}-matrix.json`, content: dataDrivenMatrixJson },
@@ -237,8 +250,13 @@ async function handleExportBundle(req: NextRequest) {
       { name: 'AUTHORIZATION.md', content: dastAuthorizationMarkdown },
     ];
 
+    const scriptValidations = automationBundleExportService.getBundleScriptValidations(exportState);
+    const hasSyntaxFailure = Object.values(scriptValidations).includes('SYNTAX_FAILED');
+
     const zipBuffer = createZip(zipFiles);
     const blob = new Blob([zipBuffer.buffer as ArrayBuffer], { type: 'application/zip' });
+
+    const dslStatus = systemIr ? validateStructurizrDsl(exportStructurizrDsl(systemIr)).status : 'DSL_GENERATED_UNVALIDATED';
 
     return new NextResponse(blob, {
       status: 200,
@@ -246,6 +264,9 @@ async function handleExportBundle(req: NextRequest) {
         'Content-Type': 'application/zip',
         'Content-Disposition': `attachment; filename="OneSpec_Master_ISO_Bundle_${slug}.zip"`,
         'Content-Length': String(zipBuffer.byteLength),
+        'X-OneSpec-Structurizr-Status': dslStatus,
+        'X-OneSpec-Script-Validation': JSON.stringify(scriptValidations),
+        ...(hasSyntaxFailure ? { Warning: '299 OneSpec "One or more exported scripts failed syntax validation"' } : {}),
       },
     });
   } catch (error: any) {

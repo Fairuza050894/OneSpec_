@@ -2077,8 +2077,8 @@ export function SingleProductDeepReader({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#22262E] bg-[#0B0C0E]">
-                    {filteredTestCases.map((tc) => (
-                      <tr key={tc.testId} className="hover:bg-[#16191F]/40 transition-colors">
+                    {filteredTestCases.map((tc, tcIndex) => (
+                      <tr key={`${tc.testId}-${tcIndex}`} className="hover:bg-[#16191F]/40 transition-colors">
                         <td className="p-2 border-r border-[#22262E] font-bold text-[#38BDF8]">{tc.testId}</td>
                         <td className="p-2 border-r border-[#22262E] text-[#EDEDED]">{tc.moduleName || 'Core'}</td>
                         <td className="p-2 border-r border-[#22262E] font-sans text-[#D4D4D8]">

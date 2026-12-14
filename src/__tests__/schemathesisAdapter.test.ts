@@ -178,4 +178,36 @@ test('W-02: safe methods by default, bounded examples, mutation requires explici
   assert.equal(allowed.status, 'PASSED');
   assert.ok(observedArgs.includes('--include-method=GET,HEAD,OPTIONS,POST,PUT,PATCH,DELETE'));
   assert.ok(observedArgs.includes('--header=X-OneSpec-Test: 1'));
+  assert.ok(observedArgs.includes('--rate-limit=5/s'));
+
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const artDir = fs.mkdtempSync(path.join(os.tmpdir(), 'onespec-sch-art-'));
+  try {
+    const failedRun = await runSchemathesisFuzz({
+      targetUrl: 'http://127.0.0.1:3000',
+      openApiSpec,
+      authHeaders: { Authorization: 'Bearer secret-session-tok' },
+      cookies: ['sid=abc'],
+      rateLimit: '10/s',
+      artifactDir: artDir,
+      availabilityOverride: availability,
+      execRunner: async (_file, args) => {
+        observedArgs = args;
+        const junitArg = args.find((a) => a.startsWith('--junit-xml='))!;
+        const cassetteArg = args.find((a) => a.startsWith('--cassette-path='))!;
+        fs.writeFileSync(junitArg.slice('--junit-xml='.length), '<testsuite tests="1" failures="1"><testcase name="GET /items [not_a_server_error]"><failure message="HTTP 500">Server error</failure></testcase></testsuite>');
+        fs.writeFileSync(cassetteArg.slice('--cassette-path='.length), 'http_interactions: []\n');
+        return { stdout: '', stderr: '' };
+      },
+    });
+    assert.equal(failedRun.status, 'FAILED');
+    assert.ok(observedArgs.includes('--rate-limit=10/s'));
+    assert.ok(observedArgs.includes('--header=Authorization: Bearer secret-session-tok'));
+    assert.ok(observedArgs.includes('--header=Cookie: sid=abc'));
+    assert.ok(failedRun.cassetteRef && fs.existsSync(failedRun.cassetteRef));
+    assert.match(failedRun.findings[0]?.curlCommand || '', /^curl -i -X GET -H 'Authorization: <REDACTED_SESSION_TOKEN>' 'http:\/\/127\.0\.0\.1:3000\/items'$/);
+  } finally {
+    fs.rmSync(artDir, { recursive: true, force: true });
+  }
 });

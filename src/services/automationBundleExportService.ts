@@ -9,6 +9,8 @@ import { aiAugmentedQaService } from './aiAugmentedQaService';
 import { generateIsoConformanceStatementMarkdown } from '@/lib/isoClaims';
 import { computeExecutionCounts } from '@/lib/releaseGate';
 import { classifyDefaultSuiteType } from './testing/executionProfileService';
+import { automationSynthesizerService } from './automationSynthesizer';
+import { validateGeneratedScript, type AutomationScriptValidation } from './automationScriptValidation';
 
 export class AutomationBundleExportService {
   private static instance: AutomationBundleExportService;
@@ -775,23 +777,67 @@ telemetry:
   }
 
   /**
-   * Lists generated script bundles with honest TEMPLATE_UNVALIDATED provenance
-   * for Cypress, Selenium, Appium, REST-assured, and unexecuted k6 templates.
+   * Lists generated script bundles with live syntax validation status and honest provenance
+   * for Cypress, Selenium, Appium, REST-assured, and k6.
    */
   public getAutomationScriptDescriptors(state: CompiledSdlcState) {
     const k6Executed = state.k6Summary?.provenance === 'MEASURED_K6';
+    const cypressCode = this.generateCypressE2eCyTs(state);
+    const seleniumCode = this.generateSeleniumSpecTs(state);
+    const appiumCode = this.generateAppiumMobileSpecTs(state);
+    const javaCode = this.generateRestAssuredJava(state);
+    const k6Code = automationSynthesizerService.generateK6LoadScript(state);
+
     return [
-      { tool: 'cypress' as const, filename: 'cypress.e2e.cy.ts', provenance: 'TEMPLATE_UNVALIDATED' as const, validation: 'TEMPLATE_UNVALIDATED' as const },
-      { tool: 'selenium' as const, filename: 'selenium.webdriver.spec.ts', provenance: 'TEMPLATE_UNVALIDATED' as const, validation: 'TEMPLATE_UNVALIDATED' as const },
-      { tool: 'appium' as const, filename: 'appium.mobile.spec.ts', provenance: 'TEMPLATE_UNVALIDATED' as const, validation: 'TEMPLATE_UNVALIDATED' as const },
-      { tool: 'rest-assured' as const, filename: 'ApiContractTest.java', provenance: 'TEMPLATE_UNVALIDATED' as const, validation: 'TEMPLATE_UNVALIDATED' as const },
+      {
+        tool: 'cypress' as const,
+        filename: 'cypress.e2e.cy.ts',
+        provenance: 'TEMPLATE_UNVALIDATED' as const,
+        validation: validateGeneratedScript(cypressCode, 'cypress.e2e.cy.ts', 'typescript'),
+      },
+      {
+        tool: 'selenium' as const,
+        filename: 'selenium.webdriver.spec.ts',
+        provenance: 'TEMPLATE_UNVALIDATED' as const,
+        validation: validateGeneratedScript(seleniumCode, 'selenium.webdriver.spec.ts', 'typescript'),
+      },
+      {
+        tool: 'appium' as const,
+        filename: 'appium.mobile.spec.ts',
+        provenance: 'TEMPLATE_UNVALIDATED' as const,
+        validation: validateGeneratedScript(appiumCode, 'appium.mobile.spec.ts', 'appium'),
+      },
+      {
+        tool: 'rest-assured' as const,
+        filename: 'ApiContractTest.java',
+        provenance: 'TEMPLATE_UNVALIDATED' as const,
+        validation: validateGeneratedScript(javaCode, 'ApiContractTest.java', 'java'),
+      },
       {
         tool: 'k6' as const,
         filename: 'load.k6.js',
         provenance: k6Executed ? ('MEASURED_K6' as const) : ('TEMPLATE_UNVALIDATED' as const),
-        validation: k6Executed ? 'EXECUTED_OK' as const : 'TEMPLATE_UNVALIDATED' as const,
+        validation: k6Executed
+          ? ('EXECUTED_OK' as const)
+          : validateGeneratedScript(k6Code, 'load.k6.js', 'javascript'),
       },
     ];
+  }
+
+  public getBundleScriptValidations(state: CompiledSdlcState): Record<string, AutomationScriptValidation> {
+    const playwrightCode = this.generatePlaywrightSpecTs(state);
+    const postmanJson = this.generatePostmanCollectionJson(state);
+    const promptfooYaml = this.generatePromptfooYaml(state);
+    const descriptors = this.getAutomationScriptDescriptors(state);
+    const summary: Record<string, AutomationScriptValidation> = {
+      playwright: validateGeneratedScript(playwrightCode, 'e2e.spec.ts', 'typescript'),
+      postman: validateGeneratedScript(postmanJson, 'postman.json', 'json'),
+      promptfoo: validateGeneratedScript(promptfooYaml, 'promptfooconfig.yaml', 'yaml'),
+    };
+    for (const d of descriptors) {
+      summary[d.tool] = d.validation;
+    }
+    return summary;
   }
 }
 

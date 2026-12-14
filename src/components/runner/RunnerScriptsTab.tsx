@@ -59,7 +59,7 @@ export function RunnerScriptsTab({
 
   useEffect(() => {
     let active = true;
-    void Promise.all(['cypress', 'selenium', 'k6'].map(async (format) => {
+    void Promise.all(['cypress', 'selenium', 'rest-assured', 'k6'].map(async (format) => {
       try {
         const response = await fetch(`/api/sdlc/automation-bundle?format=${format}&projectId=${encodeURIComponent(slug)}`);
         return [format, response.headers.get('X-OneSpec-Validation') || 'TEMPLATE_UNVALIDATED'] as const;
@@ -71,6 +71,23 @@ export function RunnerScriptsTab({
     });
     return () => { active = false; };
   }, [slug]);
+
+  const formatValidationLabel = (status?: string) => {
+    if (status === 'SYNTAX_OK') return copy.step07.validationSyntaxOk;
+    if (status === 'SYNTAX_FAILED') return copy.step07.validationSyntaxFailed;
+    if (status === 'EXECUTED_OK') return copy.step07.validationExecutedOk;
+    if (status === 'EXECUTED_FAILED') return copy.step07.validationExecutedFailed;
+    if (status === 'TEMPLATE_UNVALIDATED') return copy.step07.validationTemplateUnvalidated;
+    return copy.step07.validationNotRun;
+  };
+  const activeValidation =
+    activeScriptTab === 'CYPRESS'
+      ? scriptValidation.cypress
+      : activeScriptTab === 'REST_ASSURED'
+      ? scriptValidation['rest-assured']
+      : activeScriptTab === 'K6'
+      ? scriptValidation.k6
+      : undefined;
 
   const activePomEntry = pomFiles.find((f) => f.filePath === selectedPomPath) || pomFiles[0] || null;
   const pomFallbackCode = `import type { Page } from '@playwright/test';\n\nexport class AppPage {\n  constructor(readonly page: Page) {}\n}\n`;
@@ -114,7 +131,7 @@ export function RunnerScriptsTab({
               name: 'ApiContractTest.java',
               tag: 'REST-assured JUnit 5',
               provenance: 'TEMPLATE_UNVALIDATED' as const,
-              validation: 'TEMPLATE_UNVALIDATED' as const,
+              validation: scriptValidation['rest-assured'] || 'TEMPLATE_UNVALIDATED',
               icon: <Cpu className="h-3 w-3 text-yellow-400" />,
             },
             {
@@ -140,7 +157,11 @@ export function RunnerScriptsTab({
               {s.icon}
               <span>{s.name}</span>
               <span className="text-xs px-1 rounded bg-[#0B0C0E] text-[#8B9BB4]">{s.tag}</span>
-              {'validation' in s && <span className="text-xs text-amber-300">{s.validation}</span>}
+              {'validation' in s && (
+                <span className={`text-xs ${s.validation === 'SYNTAX_FAILED' ? 'text-red-400' : 'text-amber-300'}`}>
+                  {formatValidationLabel(s.validation)}
+                </span>
+              )}
               <EvidenceChip provenance={s.provenance} locale={locale} />
             </button>
           ))}
@@ -218,6 +239,15 @@ export function RunnerScriptsTab({
           </button>
         </div>
       </div>
+
+      {activeValidation === 'SYNTAX_FAILED' && (
+        <div
+          data-testid="script-syntax-warning"
+          className="px-3 py-1.5 bg-red-950/50 border-b border-red-800/60 text-xs text-red-200 shrink-0"
+        >
+          {copy.step07.validationSyntaxWarning}
+        </div>
+      )}
 
       {/* Monaco Editor Container */}
       <div className="flex-1 min-h-0">
