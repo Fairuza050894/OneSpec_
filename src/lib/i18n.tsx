@@ -563,6 +563,8 @@ export interface StudioCopy {
     benchmarkFlakeLabel: string;
     benchmarkNotRunLabel: string;
     benchmarkScopeNote: string;
+    nonWebScopeLabel: string;
+    nonWebScopeNote: string;
   };
   curatorStudio: {
     openBtn: string;
@@ -1215,6 +1217,8 @@ export const EN_COPY: StudioCopy = {
     benchmarkFlakeLabel: 'Flake Rate',
     benchmarkNotRunLabel: 'NOT_RUN — run pnpm benchmark to measure on local synthetic fixtures.',
     benchmarkScopeNote: 'Local synthetic fixtures only (does not establish office target accuracy).',
+    nonWebScopeLabel: 'Desktop/mobile apps: not yet supported',
+    nonWebScopeNote: 'Excluded from web coverage percentage (not counted as a hidden 0%).',
   },
   curatorStudio: {
     openBtn: 'Technical Writer Studio',
@@ -1867,6 +1871,8 @@ export const ID_COPY: StudioCopy = {
     benchmarkFlakeLabel: 'Laju Flake',
     benchmarkNotRunLabel: 'NOT_RUN — jalankan pnpm benchmark untuk mengukur pada fixture sintetis lokal.',
     benchmarkScopeNote: 'Hanya fixture sintetis lokal (bukan bukti akurasi target kantor).',
+    nonWebScopeLabel: 'Aplikasi desktop/mobile: belum didukung',
+    nonWebScopeNote: 'Di luar cakupan perhitungan persentase web (tidak dihitung sebagai 0% tersembunyi).',
   },
   curatorStudio: {
     openBtn: 'Studio Technical Writer',

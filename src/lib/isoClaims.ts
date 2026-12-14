@@ -463,3 +463,12 @@ export const LOCATOR_VERIFICATION_CLAIM = {
   forbiddenWording: ['Verified Locators'],
   rationale: 'Kontrol negatif atau locator yang belum lolos probe tidak boleh diklaim secara umum sebagai Verified Locators.',
 } as const;
+
+export const NON_WEB_SCOPE_STATEMENT = {
+  desktopMobileSupported: false,
+  status: 'OUT_OF_SCOPE',
+  labelId: 'Aplikasi desktop/mobile: belum didukung',
+  labelEn: 'Desktop/mobile apps: not yet supported',
+  excludedFromCoverageDenominator: true,
+  rationale: 'Option A: target desktop/mobile dinyatakan eksplisit di luar cakupan hingga benchmark web >= 70%, dan tidak dihitung sebagai 0% tersembunyi dalam metrik cakupan web.',
+} as const;

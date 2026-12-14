@@ -151,6 +151,15 @@ export function CoverageCard({
         )}
       </div>
 
+      {/* Explicit Non-Web Scope Statement (W-13 Option A) */}
+      <div
+        data-testid="coverage-nonweb-scope"
+        className="px-2.5 py-1.5 rounded bg-[#0B0D12] border border-white/[0.06] text-xs text-zinc-400 flex flex-wrap items-center justify-between gap-2"
+      >
+        <span className="font-medium text-zinc-300">{copy.coverageModel.nonWebScopeLabel}</span>
+        <span>{copy.coverageModel.nonWebScopeNote}</span>
+      </div>
+
       {summary.allMissingInputs.length > 0 && (
         <div
           data-testid="coverage-missing-inputs"
