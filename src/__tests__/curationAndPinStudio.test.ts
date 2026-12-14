@@ -395,8 +395,12 @@ test('P2-POLISH (Step 03): Wireframe SVG fallback escaping, auto-seeded Pin Stud
     })
   );
   assert.ok(studioHtml.includes('data-testid="curator-add-pin-btn"'));
+  assert.ok(studioHtml.includes('data-testid="curator-spread-pins-btn"'));
+  assert.ok(studioHtml.includes('data-testid="curator-progress-badge"'));
+  assert.ok(studioHtml.includes('0/1'));
   assert.ok(studioHtml.includes('data-testid="curator-pin-list"'));
   assert.ok(studioHtml.includes('aspect-[16/10] max-h-[280px]'));
   assert.ok(studioHtml.includes('rows="3"'));
   assert.ok(!studioHtml.includes('Tutup Studio'), 'EN studio must not leak Indonesian copy');
+  assert.ok(!studioHtml.includes('Rapikan Pin'), 'EN studio must not leak Indonesian copy');
 });

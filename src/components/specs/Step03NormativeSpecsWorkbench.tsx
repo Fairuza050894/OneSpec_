@@ -88,6 +88,9 @@ export function Step03NormativeSpecsWorkbench({
 }: Step03NormativeSpecsWorkbenchProps) {
   const { copy: localeCopy } = useStudioLocale();
   const [isCuratorOpen, setIsCuratorOpen] = useState<boolean>(false);
+  const curatorModules = compiledSdlcState?.discoveredFeatureModules ?? [];
+  const totalModCount = curatorModules.length;
+  const verifiedModCount = curatorModules.filter((m) => m.curationProvenance === 'HUMAN_VERIFIED').length;
   const [step3SubTab, setStep3SubTab] = useState<
     'BRD_MATRIX' | 'PRD_CONTRACT' | 'TSD_TRD' | 'RAW_MARKDOWN'
   >('BRD_MATRIX');
@@ -295,11 +298,17 @@ ${brdMatrixRows
           <button
             type="button"
             data-testid="step03-open-curator-btn"
+            title={localeCopy.curatorStudio.openBtnTooltip}
             onClick={() => setIsCuratorOpen(true)}
             className="px-3 py-1 rounded-[3px] bg-teal-600/20 hover:bg-teal-600/30 text-teal-300 border border-teal-600/50 transition-colors cursor-pointer flex items-center gap-1.5 font-semibold whitespace-nowrap"
           >
             <FileSignature className="h-3.5 w-3.5" />
             <span>{localeCopy.curatorStudio.openBtn}</span>
+            {totalModCount > 0 && (
+              <span className="px-1.5 py-0.5 rounded bg-[#0B0C0E]/70 border border-teal-500/40 text-[11px] font-bold text-teal-200">
+                {verifiedModCount}/{totalModCount}
+              </span>
+            )}
           </button>
         </div>
       </div>

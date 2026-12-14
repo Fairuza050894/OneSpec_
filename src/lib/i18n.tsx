@@ -605,6 +605,21 @@ export interface StudioCopy {
     savePinsBtn: string;
     driftWarning: string;
     savedNotice: string;
+    workflowStep1: string;
+    workflowStep2: string;
+    workflowStep3: string;
+    progressLabel: string;
+    corpToggleEdit: string;
+    corpToggleHide: string;
+    corpEmptyHint: string;
+    unsavedBadge: string;
+    saveAllBtn: string;
+    spreadPinsBtn: string;
+    spreadPinsTitle: string;
+    clickToPlaceHint: string;
+    prevModuleBtn: string;
+    nextModuleBtn: string;
+    openBtnTooltip: string;
   };
   dataDriven: {
     toggleBtn: string;
@@ -1263,6 +1278,21 @@ export const EN_COPY: StudioCopy = {
     savePinsBtn: 'Lock Pin Layout (HUMAN_VERIFIED)',
     driftWarning: 'Source Drift Detected: Underlying UI controls changed during last crawl — please review locked copy.',
     savedNotice: 'Locked in Vault (.onespec-vault/curations/) as HUMAN_VERIFIED.',
+    workflowStep1: '1. Corporate Header',
+    workflowStep2: '2. Module Narrative & Rules',
+    workflowStep3: '3. Visual Pins & Lock',
+    progressLabel: 'Modules Locked',
+    corpToggleEdit: 'Edit Profile',
+    corpToggleHide: 'Collapse',
+    corpEmptyHint: 'Set Company Name & Doc Code for DOCX headers',
+    unsavedBadge: 'Unsaved changes',
+    saveAllBtn: 'Save & Lock Module (Narrative + Pins)',
+    spreadPinsBtn: 'Auto-Spread Pins',
+    spreadPinsTitle: 'Automatically spread overlapping pins into a clean grid',
+    clickToPlaceHint: 'Click screenshot or drag to move selected pin',
+    prevModuleBtn: 'Prev',
+    nextModuleBtn: 'Next',
+    openBtnTooltip: 'Curate corporate DOCX headers, operational narratives, and screenshot callout pins with HUMAN_VERIFIED anti-overwrite lock',
   },
   dataDriven: {
     toggleBtn: 'Data-Driven Matrix',
@@ -1921,6 +1951,21 @@ export const ID_COPY: StudioCopy = {
     savePinsBtn: 'Kunci Tata Letak Pin (HUMAN_VERIFIED)',
     driftWarning: 'Perubahan Sumber Terdeteksi: Kontrol UI pada crawl terbaru berubah — harap tinjau ulang naskah terkunci.',
     savedNotice: 'Terkunci aman di Vault (.onespec-vault/curations/) dengan status HUMAN_VERIFIED.',
+    workflowStep1: '1. Header Korporat',
+    workflowStep2: '2. Narasi & Aturan Modul',
+    workflowStep3: '3. Pin Visual & Kunci',
+    progressLabel: 'Modul Terkunci',
+    corpToggleEdit: 'Edit Profil',
+    corpToggleHide: 'Tutup',
+    corpEmptyHint: 'Isi Nama Perusahaan & Kode Dokumen untuk header DOCX',
+    unsavedBadge: 'Perubahan belum disimpan',
+    saveAllBtn: 'Simpan & Kunci Modul (Narasi + Pin)',
+    spreadPinsBtn: 'Rapikan Pin',
+    spreadPinsTitle: 'Otomatis sebar pin yang menumpuk agar tidak saling tindih',
+    clickToPlaceHint: 'Klik pada gambar atau geser untuk memindahkan pin terpilih',
+    prevModuleBtn: 'Sebelumnya',
+    nextModuleBtn: 'Berikutnya',
+    openBtnTooltip: 'Kurasi header DOCX korporat, narasi operasional, dan pin callout screenshot dengan kunci anti-timpa HUMAN_VERIFIED',
   },
   dataDriven: {
     toggleBtn: 'Matriks Data-Driven',
