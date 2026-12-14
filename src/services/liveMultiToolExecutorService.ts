@@ -11,6 +11,7 @@
  */
 
 import sharp from 'sharp';
+import type { Browser } from 'playwright';
 import type { CompiledSdlcState } from './sdlcCompiler';
 import { workspaceVaultService } from './workspaceVaultService';
 import { persistBase64ScreenshotToDisk, resolveAssetToBase64 } from './assetStoreService';
@@ -93,12 +94,71 @@ export interface Engine2ApiBvaFuzzingReport {
   };
 }
 
+export type VisualViewportPreset = 1280 | 768 | 390;
+
+export const STANDARD_VISUAL_VIEWPORTS: Record<
+  VisualViewportPreset,
+  { width: number; height: number; label: string }
+> = {
+  1280: { width: 1280, height: 800, label: 'Desktop 1280px' },
+  768: { width: 768, height: 1024, label: 'Tablet 768px' },
+  390: { width: 390, height: 844, label: 'Mobile 390px' },
+};
+
+export interface VisualIgnoreRegion {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  label?: string;
+}
+
+export interface VisualDiffOptions {
+  maskSelectors?: string[];
+  ignoreRegions?: VisualIgnoreRegion[];
+  ignoreRegionsByRoute?: Record<string, VisualIgnoreRegion[]>;
+  antiAliasingTolerance?: boolean;
+  channelThreshold?: number;
+  viewports?: VisualViewportPreset[];
+  currentScreenshotsByViewport?: Partial<Record<VisualViewportPreset, Record<string, string>>>;
+  baselineScreenshotsByViewport?: Partial<Record<VisualViewportPreset, Record<string, string>>>;
+}
+
+export type AccessibilitySeverity = 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW';
+
+export interface AccessibilityViolationFinding {
+  ruleId: string;
+  impact: string;
+  severity: AccessibilitySeverity;
+  help: string;
+  description: string;
+  helpUrl: string;
+  routePath: string;
+  nodesCount: number;
+  targetSelectors: string[];
+  wcagTags: string[];
+}
+
+export interface AccessibilityAuditReport {
+  status: 'MEASURED_AXE_PLAYWRIGHT' | 'NOT_RUN' | 'FAILED';
+  provenance: 'EMPIRICAL_PLAYWRIGHT' | 'NOT_RUN';
+  executedAt: string;
+  routesChecked: string[];
+  totalViolations: number;
+  bySeverity: Record<AccessibilitySeverity, number>;
+  findings: AccessibilityViolationFinding[];
+  reason?: string;
+}
+
 export interface VisualRouteDiffItem {
   routePath: string;
+  viewport?: VisualViewportPreset | null;
   baselineAssetUrl: string;
   currentAssetUrl: string;
   diffOverlayAssetUrl: string | null;
   diffPixelCount: number;
+  maskedPixelCount?: number;
+  antiAliasedPixelCount?: number;
   totalPixels: number;
   visualParity: number;
   dimensionDelta: {
@@ -134,6 +194,9 @@ export interface Engine3VisualDomDiffReport {
   visualParityPercent: number | null;
   diffOverlayAssetUrl?: string | null;
   routeDiffs?: VisualRouteDiffItem[];
+  viewportsCompared?: VisualViewportPreset[];
+  maskSelectors?: string[];
+  antiAliasingTolerance?: boolean;
   reason?: string;
 }
 
@@ -674,12 +737,79 @@ export class LiveMultiToolExecutorService {
     return withSlash.replace(/\/+$/, '') || '/';
   }
 
+  private isPointInIgnoreRegions(
+    x: number,
+    y: number,
+    regions: VisualIgnoreRegion[]
+  ): boolean {
+    for (const r of regions) {
+      if (x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private pixelLuminance(pixels: Buffer, idx: number): number {
+    return 0.299 * pixels[idx] + 0.587 * pixels[idx + 1] + 0.114 * pixels[idx + 2];
+  }
+
+  /**
+   * Anti-aliasing detector (Y-channel / edge-gradient heuristic in 3x3 neighborhood):
+   * Suppresses 1px anti-aliased edge pixels where at least two adjacent neighbors differ
+   * significantly in luminance from the center, while never suppressing solid block regressions.
+   */
+  private isAntiAliasedPixel(
+    basePixels: Buffer,
+    currPixels: Buffer,
+    width: number,
+    height: number,
+    x: number,
+    y: number
+  ): boolean {
+    let baseHighContrastNeighbors = 0;
+    let currHighContrastNeighbors = 0;
+    let identicalNeighbors = 0;
+    const centerIdx = (y * width + x) * 4;
+    const baseLum = this.pixelLuminance(basePixels, centerIdx);
+    const currLum = this.pixelLuminance(currPixels, centerIdx);
+
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        if (dx === 0 && dy === 0) continue;
+        const nx = x + dx;
+        const ny = y + dy;
+        if (nx < 0 || nx >= width || ny < 0 || ny >= height) continue;
+        const nIdx = (ny * width + nx) * 4;
+        const nBaseLum = this.pixelLuminance(basePixels, nIdx);
+        const nCurrLum = this.pixelLuminance(currPixels, nIdx);
+
+        if (Math.abs(baseLum - nBaseLum) > 24) baseHighContrastNeighbors++;
+        if (Math.abs(currLum - nCurrLum) > 24) currHighContrastNeighbors++;
+        if (
+          Math.abs(basePixels[nIdx] - currPixels[nIdx]) <= 16 &&
+          Math.abs(basePixels[nIdx + 1] - currPixels[nIdx + 1]) <= 16 &&
+          Math.abs(basePixels[nIdx + 2] - currPixels[nIdx + 2]) <= 16
+        ) {
+          identicalNeighbors++;
+        }
+      }
+    }
+
+    return (
+      identicalNeighbors >= 3 &&
+      (baseHighContrastNeighbors >= 2 || currHighContrastNeighbors >= 2)
+    );
+  }
+
   /**
    * Engine 3: Live Visual Regression & DOM Layout Diff Engine (sharp + Vault Snapshot Comparator)
+   * Supports optional ignoreRegions, maskSelectors, antiAliasingTolerance, and per-viewport baselines (1280/768/390).
    */
   public async executeEngine3VisualDomDiff(
     state: CompiledSdlcState,
-    projectId?: string
+    projectId?: string,
+    options?: VisualDiffOptions
   ): Promise<Engine3VisualDomDiffReport> {
     const modules = state.discoveredFeatureModules || [];
     const stateWithMeta = state as CompiledSdlcState & {
@@ -695,9 +825,36 @@ export class LiveMultiToolExecutorService {
     let imageDimensions: Engine3VisualDomDiffReport['imageDimensions'];
 
     const currentShotsByRoute = new Map<string, string>();
-    for (const m of modules) {
-      if (m.routePath && m.screenshotDataUrl) {
-        currentShotsByRoute.set(this.normalizeVisualRouteKey(m.routePath), m.screenshotDataUrl);
+    const viewportByEntryKey = new Map<string, VisualViewportPreset | null>();
+    const baseRouteByEntryKey = new Map<string, string>();
+    const viewportsComparedSet = new Set<VisualViewportPreset>();
+
+    if (options?.currentScreenshotsByViewport) {
+      const targetViewports: VisualViewportPreset[] =
+        options.viewports && options.viewports.length > 0
+          ? options.viewports
+          : ([1280, 768, 390] as VisualViewportPreset[]);
+      for (const vp of targetViewports) {
+        const vpShots = options.currentScreenshotsByViewport[vp];
+        if (!vpShots) continue;
+        viewportsComparedSet.add(vp);
+        for (const [route, shot] of Object.entries(vpShots)) {
+          if (!shot) continue;
+          const nr = this.normalizeVisualRouteKey(route);
+          const entryKey = `${nr}@${vp}px`;
+          currentShotsByRoute.set(entryKey, shot);
+          viewportByEntryKey.set(entryKey, vp);
+          baseRouteByEntryKey.set(entryKey, nr);
+        }
+      }
+    } else {
+      for (const m of modules) {
+        if (m.routePath && m.screenshotDataUrl) {
+          const nr = this.normalizeVisualRouteKey(m.routePath);
+          currentShotsByRoute.set(nr, m.screenshotDataUrl);
+          viewportByEntryKey.set(nr, null);
+          baseRouteByEntryKey.set(nr, nr);
+        }
       }
     }
 
@@ -798,6 +955,20 @@ export class LiveMultiToolExecutorService {
       }
     }
 
+    if (options?.baselineScreenshotsByViewport) {
+      for (const [vpStr, routeMap] of Object.entries(options.baselineScreenshotsByViewport)) {
+        const vpNum = Number(vpStr) as VisualViewportPreset;
+        if (!routeMap) continue;
+        for (const [route, shot] of Object.entries(routeMap)) {
+          if (!shot) continue;
+          const nr = this.normalizeVisualRouteKey(route);
+          const entryKey = `${nr}@${vpNum}px`;
+          baselineShotsByRoute.set(entryKey, shot);
+          explicitOrApprovedRoutes.add(entryKey);
+        }
+      }
+    }
+
     const latestApprovalByRoute = new Map<string, { approvedAt: string; approvedBy: string }>();
     for (const approval of activeProject?.visualBaselineAuditTrail || []) {
       const nr = this.normalizeVisualRouteKey(approval.routePath);
@@ -817,11 +988,24 @@ export class LiveMultiToolExecutorService {
     const routeDiffs: VisualRouteDiffItem[] = [];
     const projectAssetSlug = resolvedProjectId || 'active-workspace';
 
-    for (const [route, currShot] of currentShotsByRoute.entries()) {
-      const baseShot = baselineShotsByRoute.get(route);
+    const channelThreshold = options?.channelThreshold ?? 16;
+    const antiAliasingTolerance = Boolean(options?.antiAliasingTolerance);
+
+    for (const [entryKey, currShot] of currentShotsByRoute.entries()) {
+      const vpForEntry = viewportByEntryKey.get(entryKey) ?? null;
+      const baseRoute = baseRouteByEntryKey.get(entryKey) ?? entryKey;
+      const baseShot =
+        baselineShotsByRoute.get(entryKey) ??
+        (vpForEntry === null ? baselineShotsByRoute.get(baseRoute) : undefined);
       if (!baseShot) continue;
       // Avoid fake 100% diffing an identical unversioned state against itself on initial single-snapshot save
-      if (!explicitBaselines && !explicitOrApprovedRoutes.has(route) && snapshots.length < 2 && baseShot === currShot) {
+      if (
+        !explicitBaselines &&
+        !options?.baselineScreenshotsByViewport &&
+        !explicitOrApprovedRoutes.has(entryKey) &&
+        snapshots.length < 2 &&
+        baseShot === currShot
+      ) {
         continue;
       }
 
@@ -881,33 +1065,63 @@ export class LiveMultiToolExecutorService {
 
         const diffRgba = Buffer.alloc(expectedBytes);
         let routeDiffPixels = 0;
-        const channelThreshold = 16;
-        for (let i = 0; i < expectedBytes; i += 4) {
-          const dr = Math.abs(basePixels[i] - currPixels[i]);
-          const dg = Math.abs(basePixels[i + 1] - currPixels[i + 1]);
-          const db = Math.abs(basePixels[i + 2] - currPixels[i + 2]);
-          const da = Math.abs(basePixels[i + 3] - currPixels[i + 3]);
-          if (
-            dr > channelThreshold ||
-            dg > channelThreshold ||
-            db > channelThreshold ||
-            da > channelThreshold
-          ) {
-            routeDiffPixels++;
-            diffRgba[i] = 239;
-            diffRgba[i + 1] = 68;
-            diffRgba[i + 2] = 68;
-            diffRgba[i + 3] = 255;
-          } else {
-            diffRgba[i] = Math.round(currPixels[i] * 0.28);
-            diffRgba[i + 1] = Math.round(currPixels[i + 1] * 0.28);
-            diffRgba[i + 2] = Math.round(currPixels[i + 2] * 0.28);
-            diffRgba[i + 3] = 255;
+        let maskedPixelCount = 0;
+        let antiAliasedPixelCount = 0;
+        const routeRegions: VisualIgnoreRegion[] = [
+          ...(options?.ignoreRegions || []),
+          ...(options?.ignoreRegionsByRoute?.[entryKey] || []),
+          ...(entryKey !== baseRoute ? options?.ignoreRegionsByRoute?.[baseRoute] || [] : []),
+        ];
+
+        for (let y = 0; y < targetH; y++) {
+          for (let x = 0; x < targetW; x++) {
+            const i = (y * targetW + x) * 4;
+            if (routeRegions.length > 0 && this.isPointInIgnoreRegions(x, y, routeRegions)) {
+              maskedPixelCount++;
+              diffRgba[i] = 100;
+              diffRgba[i + 1] = 116;
+              diffRgba[i + 2] = 139;
+              diffRgba[i + 3] = 255;
+              continue;
+            }
+
+            const dr = Math.abs(basePixels[i] - currPixels[i]);
+            const dg = Math.abs(basePixels[i + 1] - currPixels[i + 1]);
+            const db = Math.abs(basePixels[i + 2] - currPixels[i + 2]);
+            const da = Math.abs(basePixels[i + 3] - currPixels[i + 3]);
+            if (
+              dr > channelThreshold ||
+              dg > channelThreshold ||
+              db > channelThreshold ||
+              da > channelThreshold
+            ) {
+              if (
+                antiAliasingTolerance &&
+                this.isAntiAliasedPixel(basePixels, currPixels, targetW, targetH, x, y)
+              ) {
+                antiAliasedPixelCount++;
+                diffRgba[i] = Math.round(currPixels[i] * 0.28);
+                diffRgba[i + 1] = Math.round(currPixels[i + 1] * 0.28);
+                diffRgba[i + 2] = Math.round(currPixels[i + 2] * 0.28);
+                diffRgba[i + 3] = 255;
+              } else {
+                routeDiffPixels++;
+                diffRgba[i] = 239;
+                diffRgba[i + 1] = 68;
+                diffRgba[i + 2] = 68;
+                diffRgba[i + 3] = 255;
+              }
+            } else {
+              diffRgba[i] = Math.round(currPixels[i] * 0.28);
+              diffRgba[i + 1] = Math.round(currPixels[i + 1] * 0.28);
+              diffRgba[i + 2] = Math.round(currPixels[i + 2] * 0.28);
+              diffRgba[i + 3] = 255;
+            }
           }
         }
 
-        const baselineAssetUrl = persistBase64ScreenshotToDisk(baseShot, projectAssetSlug, route);
-        const currentAssetUrl = persistBase64ScreenshotToDisk(currShot, projectAssetSlug, route);
+        const baselineAssetUrl = persistBase64ScreenshotToDisk(baseShot, projectAssetSlug, entryKey);
+        const currentAssetUrl = persistBase64ScreenshotToDisk(currShot, projectAssetSlug, entryKey);
         let diffOverlayAssetUrl: string | null = null;
 
         if (routeDiffPixels > 0) {
@@ -921,7 +1135,7 @@ export class LiveMultiToolExecutorService {
             diffOverlayAssetUrl = persistBase64ScreenshotToDisk(
               diffDataUrl,
               projectAssetSlug,
-              `${route}-diff-overlay`
+              `${entryKey}-diff-overlay`
             );
           } catch (overlayErr) {
             console.warn(
@@ -931,19 +1145,23 @@ export class LiveMultiToolExecutorService {
           }
         }
 
+        const comparedPixels = Math.max(0, pixelCount - maskedPixelCount);
         const routeVisualParity =
-          pixelCount > 0
-            ? Number((((pixelCount - routeDiffPixels) / pixelCount) * 100).toFixed(2))
+          comparedPixels > 0
+            ? Number((((comparedPixels - routeDiffPixels) / comparedPixels) * 100).toFixed(2))
             : 100;
-        const latestApproval = latestApprovalByRoute.get(route);
+        const latestApproval = latestApprovalByRoute.get(entryKey) ?? latestApprovalByRoute.get(baseRoute);
 
         routeDiffs.push({
-          routePath: route,
+          routePath: baseRoute,
+          ...(vpForEntry !== null ? { viewport: vpForEntry } : {}),
           baselineAssetUrl,
           currentAssetUrl,
           diffOverlayAssetUrl,
           diffPixelCount: routeDiffPixels,
-          totalPixels: pixelCount,
+          ...(maskedPixelCount > 0 ? { maskedPixelCount } : {}),
+          ...(antiAliasedPixelCount > 0 ? { antiAliasedPixelCount } : {}),
+          totalPixels: comparedPixels,
           visualParity: routeVisualParity,
           dimensionDelta: routeDimDelta,
           approvedAt: latestApproval?.approvedAt ?? null,
@@ -951,12 +1169,12 @@ export class LiveMultiToolExecutorService {
         });
 
         diffPixelsTotal += routeDiffPixels;
-        totalPixelsCompared += pixelCount;
+        totalPixelsCompared += comparedPixels;
         comparisonsExecuted++;
       } catch (diffErr) {
         const msg = diffErr instanceof Error ? diffErr.message : String(diffErr);
         decodeFailureReason = msg || 'Corrupt screenshot image buffer';
-        console.warn('[LiveMultiToolExecutor] Pixel diff failed for route:', route, msg);
+        console.warn('[LiveMultiToolExecutor] Pixel diff failed for route:', entryKey, msg);
       }
     }
 
@@ -1039,6 +1257,234 @@ export class LiveMultiToolExecutorService {
       visualParityPercent: measuredParity,
       diffOverlayAssetUrl: primaryDiffOverlayAssetUrl,
       routeDiffs,
+      ...(viewportsComparedSet.size > 0
+        ? { viewportsCompared: Array.from(viewportsComparedSet) }
+        : {}),
+      ...(options?.maskSelectors?.length ? { maskSelectors: options.maskSelectors } : {}),
+      ...(options?.antiAliasingTolerance !== undefined
+        ? { antiAliasingTolerance: options.antiAliasingTolerance }
+        : {}),
+    };
+  }
+
+  /**
+   * Captures multi-viewport (1280/768/390) screenshots via Playwright with dynamic maskSelectors
+   * and resolves bounding boxes into VisualIgnoreRegion entries for Engine 3 pixel diffing.
+   */
+  public async captureViewportScreenshotsWithMasks(options: {
+    targetUrl: string;
+    routes?: string[];
+    viewports?: VisualViewportPreset[];
+    maskSelectors?: string[];
+    browser?: Browser;
+    timeoutMs?: number;
+  }): Promise<{
+    screenshotsByViewport: Partial<Record<VisualViewportPreset, Record<string, string>>>;
+    resolvedIgnoreRegions: Record<string, VisualIgnoreRegion[]>;
+  }> {
+    const cleanBase = (options.targetUrl || 'http://127.0.0.1:3000').replace(/\/$/, '');
+    const routes = Array.from(
+      new Set((options.routes && options.routes.length > 0 ? options.routes : ['/']).slice(0, 6))
+    );
+    const viewports: VisualViewportPreset[] =
+      options.viewports && options.viewports.length > 0 ? options.viewports : [1280, 768, 390];
+    const maskSelectors = options.maskSelectors || [];
+    const timeoutMs = options.timeoutMs ?? 8000;
+
+    const screenshotsByViewport: Partial<Record<VisualViewportPreset, Record<string, string>>> = {};
+    const resolvedIgnoreRegions: Record<string, VisualIgnoreRegion[]> = {};
+
+    const ownBrowser = !options.browser;
+    let browser = options.browser || null;
+    try {
+      if (!browser) {
+        browser = await launchResilientChromium({ headless: true });
+      }
+      for (const vp of viewports) {
+        const preset = STANDARD_VISUAL_VIEWPORTS[vp];
+        const ctx = await browser.newContext({
+          viewport: { width: preset.width, height: preset.height },
+          ignoreHTTPSErrors: true,
+        });
+        const page = await ctx.newPage();
+        const routeShots: Record<string, string> = {};
+
+        for (const routePath of routes) {
+          const nr = this.normalizeVisualRouteKey(routePath);
+          const fullUrl = new URL(nr, cleanBase).toString();
+          try {
+            await page.goto(fullUrl, { waitUntil: 'domcontentloaded', timeout: timeoutMs });
+            await page.waitForTimeout(120);
+
+            const regions: VisualIgnoreRegion[] = [];
+            const maskLocators = [];
+            for (const sel of maskSelectors) {
+              const loc = page.locator(sel);
+              maskLocators.push(loc);
+              const count = await loc.count().catch(() => 0);
+              for (let idx = 0; idx < count; idx++) {
+                const box = await loc.nth(idx).boundingBox().catch(() => null);
+                if (box && box.width > 0 && box.height > 0) {
+                  regions.push({
+                    x: Math.max(0, Math.floor(box.x)),
+                    y: Math.max(0, Math.floor(box.y)),
+                    width: Math.ceil(box.width),
+                    height: Math.ceil(box.height),
+                    label: sel,
+                  });
+                }
+              }
+            }
+            if (regions.length > 0) {
+              resolvedIgnoreRegions[`${nr}@${vp}px`] = regions;
+            }
+
+            const buf = await page.screenshot({
+              type: 'png',
+              mask: maskLocators.length > 0 ? maskLocators : undefined,
+            });
+            routeShots[nr] = `data:image/png;base64,${buf.toString('base64')}`;
+          } catch {
+            // Skip unreachable route cleanly
+          }
+        }
+        screenshotsByViewport[vp] = routeShots;
+        await ctx.close().catch(() => {});
+      }
+    } finally {
+      if (ownBrowser && browser) {
+        await browser.close().catch(() => {});
+      }
+    }
+
+    return { screenshotsByViewport, resolvedIgnoreRegions };
+  }
+
+  /**
+   * Executes WCAG Accessibility Audit via @axe-core/playwright across target routes.
+   * Maps axe impact levels to OneSpec severities (CRITICAL/HIGH/MEDIUM/LOW).
+   */
+  public async executeAccessibilityAudit(options: {
+    targetUrl: string;
+    routes?: string[];
+    browser?: Browser;
+    timeoutMs?: number;
+  }): Promise<AccessibilityAuditReport> {
+    const executedAt = new Date().toISOString();
+    const cleanBase = (options.targetUrl || 'http://127.0.0.1:3000').replace(/\/$/, '');
+    const routes = Array.from(
+      new Set((options.routes && options.routes.length > 0 ? options.routes : ['/']).slice(0, 6))
+    );
+    const timeoutMs = options.timeoutMs ?? 8000;
+
+    const bySeverity: Record<AccessibilitySeverity, number> = {
+      CRITICAL: 0,
+      HIGH: 0,
+      MEDIUM: 0,
+      LOW: 0,
+    };
+    const findings: AccessibilityViolationFinding[] = [];
+    const routesChecked: string[] = [];
+
+    const mapImpactToSeverity = (impact?: string | null): AccessibilitySeverity => {
+      switch (impact) {
+        case 'critical':
+          return 'CRITICAL';
+        case 'serious':
+          return 'HIGH';
+        case 'moderate':
+          return 'MEDIUM';
+        default:
+          return 'LOW';
+      }
+    };
+
+    const ownBrowser = !options.browser;
+    let browser = options.browser || null;
+    try {
+      const { AxeBuilder } = await import('@axe-core/playwright');
+      if (!browser) {
+        browser = await launchResilientChromium({ headless: true });
+      }
+      const ctx = await browser.newContext({
+        viewport: { width: 1280, height: 800 },
+        ignoreHTTPSErrors: true,
+      });
+      const page = await ctx.newPage();
+
+      for (const routePath of routes) {
+        const nr = this.normalizeVisualRouteKey(routePath);
+        const fullUrl = new URL(nr, cleanBase).toString();
+        try {
+          const resp = await page.goto(fullUrl, { waitUntil: 'domcontentloaded', timeout: timeoutMs });
+          if (!resp || resp.status() >= 400) continue;
+          await page.waitForTimeout(100);
+          routesChecked.push(nr);
+
+          const axeResults = await new AxeBuilder({
+            page: page as unknown as ConstructorParameters<typeof AxeBuilder>[0]['page'],
+          }).analyze();
+          for (const v of axeResults.violations) {
+            const severity = mapImpactToSeverity(v.impact);
+            bySeverity[severity]++;
+            findings.push({
+              ruleId: v.id,
+              impact: v.impact || 'minor',
+              severity,
+              help: v.help,
+              description: v.description,
+              helpUrl: v.helpUrl,
+              routePath: nr,
+              nodesCount: v.nodes.length,
+              targetSelectors: v.nodes
+                .slice(0, 5)
+                .map((n) => (Array.isArray(n.target) ? n.target.join(' ') : String(n.target))),
+              wcagTags: v.tags.filter((t) => /^wcag|^best-practice/i.test(t)),
+            });
+          }
+        } catch {
+          // Skip route that errored during navigation
+        }
+      }
+      await ctx.close().catch(() => {});
+    } catch (err) {
+      return {
+        status: 'NOT_RUN',
+        provenance: 'NOT_RUN',
+        executedAt,
+        routesChecked,
+        totalViolations: 0,
+        bySeverity,
+        findings: [],
+        reason: sanitizeRuntimeErrorMessage(err),
+      };
+    } finally {
+      if (ownBrowser && browser) {
+        await browser.close().catch(() => {});
+      }
+    }
+
+    if (routesChecked.length === 0) {
+      return {
+        status: 'NOT_RUN',
+        provenance: 'NOT_RUN',
+        executedAt,
+        routesChecked: [],
+        totalViolations: 0,
+        bySeverity,
+        findings: [],
+        reason: 'No reachable HTTP < 400 routes available for axe-core accessibility audit.',
+      };
+    }
+
+    return {
+      status: 'MEASURED_AXE_PLAYWRIGHT',
+      provenance: 'EMPIRICAL_PLAYWRIGHT',
+      executedAt,
+      routesChecked,
+      totalViolations: findings.length,
+      bySeverity,
+      findings,
     };
   }
 

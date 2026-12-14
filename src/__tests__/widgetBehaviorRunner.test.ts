@@ -232,7 +232,7 @@ describe('P1-02: Functional UI Widget Behavior Verifier (widgetBehaviorRunner)',
   it('records route-load failure as NOT_RUN rather than fabricated widget failures', async () => {
     assert.ok(server && baseUrl);
     const report = await widgetBehaviorRunner.runWidgetBehaviorSuite({ targetUrl: baseUrl, routes: ['/missing'] });
-    assert.equal(report.checks.length, 4);
+    assert.equal(report.checks.length, 11);
     assert.ok(report.checks.every((check) => check.verdict === 'NOT_RUN'));
     assert.ok(report.checks.every((check) => check.httpStatus === 404 && check.provenance === 'NOT_RUN'));
     assert.equal(report.newlyDiscoveredBugs.length, 0);
