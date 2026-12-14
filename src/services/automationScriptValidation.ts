@@ -1,8 +1,10 @@
-import { execFileSync } from 'node:child_process';
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
-import { stripTypeScriptTypes } from 'node:module';
+type NodeBuiltinLoader = <T>(id: string) => T | undefined;
+
+function getNodeBuiltin<T>(id: string): T | undefined {
+  if (typeof window !== 'undefined' || typeof process === 'undefined') return undefined;
+  const loader = (process as unknown as { getBuiltinModule?: NodeBuiltinLoader }).getBuiltinModule;
+  return typeof loader === 'function' ? loader<T>(id) : undefined;
+}
 
 export type AutomationScriptValidation =
   | 'SYNTAX_OK'
@@ -50,12 +52,18 @@ function validateYamlStructure(source: string): AutomationScriptValidation {
 }
 
 function validateJavaSyntax(source: string, filename: string, javacBinary = 'javac'): AutomationScriptValidation {
+  const childProcess = getNodeBuiltin<typeof import('node:child_process')>('node:child_process');
+  const fs = getNodeBuiltin<typeof import('node:fs')>('node:fs');
+  const os = getNodeBuiltin<typeof import('node:os')>('node:os');
+  const path = getNodeBuiltin<typeof import('node:path')>('node:path');
+  if (!childProcess || !fs || !os || !path) return 'TEMPLATE_UNVALIDATED';
+
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'onespec-javac-'));
   const baseName = path.basename(filename || 'ApiContractTest.java').replace(/[^a-zA-Z0-9_.-]/g, '_') || 'ApiContractTest.java';
   const javaFile = path.join(dir, baseName);
   try {
     fs.writeFileSync(javaFile, source, 'utf8');
-    execFileSync(javacBinary, ['-Xlint:none', '-proc:none', '-d', dir, javaFile], {
+    childProcess.execFileSync(javacBinary, ['-Xlint:none', '-proc:none', '-d', dir, javaFile], {
       encoding: 'utf8',
       timeout: 8000,
       stdio: ['ignore', 'pipe', 'pipe'],
@@ -86,10 +94,15 @@ export function validateGeneratedScript(
   if (tool === 'appium') return 'TEMPLATE_UNVALIDATED';
   if (tool === 'java') return validateJavaSyntax(source, filename, options.javacBinary || 'javac');
   try {
-    if (tool === 'typescript') stripTypeScriptTypes(source, { mode: 'strip', sourceUrl: filename });
-    else if (tool === 'javascript') {
-      const stripped = stripTypeScriptTypes(source, { mode: 'strip' });
-      if (stripped !== source) return 'SYNTAX_FAILED';
+    if (tool === 'typescript' || tool === 'javascript') {
+      const nodeModule = getNodeBuiltin<typeof import('node:module')>('node:module');
+      if (!nodeModule?.stripTypeScriptTypes) return 'TEMPLATE_UNVALIDATED';
+      if (tool === 'typescript') {
+        nodeModule.stripTypeScriptTypes(source, { mode: 'strip', sourceUrl: filename });
+      } else {
+        const stripped = nodeModule.stripTypeScriptTypes(source, { mode: 'strip' });
+        if (stripped !== source) return 'SYNTAX_FAILED';
+      }
     }
     else if (tool === 'json') JSON.parse(source);
     else if (tool === 'yaml') return validateYamlStructure(source);

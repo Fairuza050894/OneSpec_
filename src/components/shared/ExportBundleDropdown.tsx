@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import type { CompiledSdlcState } from '@/services/sdlcCompiler';
 import { unifiedReportGenerator } from '@/services/unifiedReportGenerator';
-import { exportErdDdl, exportErdMetadataJson, exportErdMermaid, exportStructurizrDsl } from '@/services/architecture/structurizrExporter';
+import { exportErdDdl, exportErdMetadataJson, exportErdMermaid, exportStructurizrDsl } from '@/services/architecture/structurizrExporterClient';
 import { isSystemIr } from '@/types/systemIr';
 
 export interface ExportBundleDropdownProps {
