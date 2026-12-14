@@ -37,6 +37,14 @@ export interface PlaywrightParsedRtmResult {
   targetPath?: string;
 }
 
+export interface LocatorVerificationEntry {
+  moduleId: string;
+  controlId: string;
+  selector: string;
+  verified: boolean;
+  source: string;
+}
+
 export interface PlaywrightExecutionReport {
   status: 'EXECUTED' | 'DRY_RUN' | 'FAILED';
   specFilePath?: string;
@@ -48,10 +56,28 @@ export interface PlaywrightExecutionReport {
   skippedTests: number;
   totalDurationMs: number;
   rtmResults: PlaywrightParsedRtmResult[];
+  locatorVerifications?: LocatorVerificationEntry[];
   widgetBehaviorReport?: WidgetBehaviorSuiteReport;
   rawJsonOutput?: Record<string, unknown>;
   errorMessage?: string;
   executedAt: string;
+}
+
+export function extractLocatorVerifications(systemIr?: SystemIR): LocatorVerificationEntry[] {
+  const out: LocatorVerificationEntry[] = [];
+  for (const mod of systemIr?.modules || []) {
+    for (const ctrl of mod.primaryControls || []) {
+      const rec = ctrl as unknown as { verified?: boolean; source?: string };
+      out.push({
+        moduleId: mod.moduleId,
+        controlId: ctrl.controlId,
+        selector: ctrl.stableSelector || ctrl.selector,
+        verified: typeof rec.verified === 'boolean' ? rec.verified : Boolean(ctrl.stableSelector),
+        source: rec.source || 'SYSTEM_IR_DISCOVERY',
+      });
+    }
+  }
+  return out;
 }
 
 export interface PlaywrightRunnerOptions {
@@ -77,7 +103,7 @@ export function synthesizeVerifiedPlaywrightSpec(systemIr?: SystemIR, baseUrl?: 
   const lines: string[] = [
     `/**`,
     ` * OneSpec SDLC Studio — Generated Playwright Empirical E2E Suite`,
-    ` * Built deterministically from Canonical SystemIR with Verified Locators.`,
+    ` * Locators: dipilih dari SystemIR; status verifikasi per locator tercantum di laporan.`,
     ` */`,
     `import { test, expect } from 'playwright/test';`,
     ``,
@@ -104,7 +130,7 @@ export function synthesizeVerifiedPlaywrightSpec(systemIr?: SystemIR, baseUrl?: 
     lines.push(`  });`);
     lines.push(``);
 
-    // 2. Primary Controls with Verified Locators (strict — no silent catch)
+    // 2. Primary Controls (per-locator verification status tracked in report)
     if (mod.primaryControls && mod.primaryControls.length > 0) {
       mod.primaryControls.slice(0, 5).forEach((ctrl, idx) => {
         const safeSel = (ctrl.stableSelector || ctrl.selector).replace(/\\/g, '\\\\').replace(/'/g, "\\'");

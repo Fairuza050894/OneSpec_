@@ -457,3 +457,9 @@ ${tableLines}
 3. Keputusan kelayakan rilis dan kepatuhan regulasi sepenuhnya menjadi tanggung jawab peran manusia yang berwenang di organisasi.
 `;
 }
+
+export const LOCATOR_VERIFICATION_CLAIM = {
+  allowedWording: 'Locators: dipilih dari SystemIR; status verifikasi per locator tercantum di laporan.',
+  forbiddenWording: ['Verified Locators'],
+  rationale: 'Kontrol negatif atau locator yang belum lolos probe tidak boleh diklaim secara umum sebagai Verified Locators.',
+} as const;
