@@ -285,3 +285,80 @@ export function ensureRtmRowSuiteTypes(rows: SynthesizedRtmRow[]): SynthesizedRt
     suiteType: row.suiteType ?? classifyDefaultSuiteType(row),
   }));
 }
+
+export interface ScenarioRunAttempt {
+  attempt: number;
+  status: 'PASSED' | 'FAILED' | 'BLOCKED_UNMAPPED';
+  durationMs: number;
+  tracePath?: string;
+  videoPath?: string;
+  screenshotPath?: string;
+  error?: string;
+}
+
+export interface QuarantinedScenarioResult {
+  scenarioId: string;
+  title: string;
+  attempts: ScenarioRunAttempt[];
+  finalStatus: 'PASSED' | 'FAILED' | 'FLAKY' | 'BLOCKED_UNMAPPED';
+  quarantined: boolean;
+  countedAsPassed: boolean;
+  evidenceArtifacts: {
+    traces: string[];
+    videos: string[];
+    screenshots: string[];
+  };
+}
+
+/**
+ * Executes a business E2E/UAT scenario 3x through the execution profile and quarantines flaky runs.
+ * Mixed PASSED/FAILED attempts are marked FLAKY (quarantined: true, countedAsPassed: false).
+ */
+export async function runScenarioWithFlakeQuarantine(
+  scenario: { scenarioId: string; title: string },
+  executor: (attempt: number) => Promise<Omit<ScenarioRunAttempt, 'attempt'>>,
+  options: { runs?: number } = {}
+): Promise<QuarantinedScenarioResult> {
+  const runs = Math.max(1, options.runs ?? 3);
+  const attempts: ScenarioRunAttempt[] = [];
+  const traces: string[] = [];
+  const videos: string[] = [];
+  const screenshots: string[] = [];
+
+  for (let i = 1; i <= runs; i++) {
+    const res = await executor(i);
+    attempts.push({ attempt: i, ...res });
+    if (res.tracePath) traces.push(res.tracePath);
+    if (res.videoPath) videos.push(res.videoPath);
+    if (res.screenshotPath) screenshots.push(res.screenshotPath);
+    if (res.status === 'BLOCKED_UNMAPPED') break;
+  }
+
+  const hasBlocked = attempts.some((a) => a.status === 'BLOCKED_UNMAPPED');
+  const passCount = attempts.filter((a) => a.status === 'PASSED').length;
+  const failCount = attempts.filter((a) => a.status === 'FAILED').length;
+
+  let finalStatus: QuarantinedScenarioResult['finalStatus'];
+  if (hasBlocked) {
+    finalStatus = 'BLOCKED_UNMAPPED';
+  } else if (passCount > 0 && failCount > 0) {
+    finalStatus = 'FLAKY';
+  } else if (failCount > 0) {
+    finalStatus = 'FAILED';
+  } else {
+    finalStatus = 'PASSED';
+  }
+
+  const quarantined = finalStatus === 'FLAKY';
+  const countedAsPassed = finalStatus === 'PASSED' && passCount === runs;
+
+  return {
+    scenarioId: scenario.scenarioId,
+    title: scenario.title,
+    attempts,
+    finalStatus,
+    quarantined,
+    countedAsPassed,
+    evidenceArtifacts: { traces, videos, screenshots },
+  };
+}

@@ -846,3 +846,66 @@ export class JourneyRecorder {
     });
   }
 }
+
+export interface JourneyGherkinDraftResult {
+  featureText: string;
+  pageObjectCode: string;
+  pageObjectFileName: string;
+  testDataPrefix: 'ONESPEC_TEST_';
+  stepCount: number;
+}
+
+/**
+ * Converts a recorded Guided Browser journey into an editable Gherkin UAT draft + Playwright POM.
+ * Prefixes non-secret fill values with ONESPEC_TEST_ and embeds user-supplied Then acceptance criteria.
+ */
+export function convertJourneyToGherkinDraft(
+  journey: RecordedJourney,
+  acceptanceCriteriaByStep: Record<number, string> = {}
+): JourneyGherkinDraftResult {
+  const pom = generatePlaywrightPomFromJourney(journey);
+  const featureName = journey.title || `Recorded Business Journey (${journey.journeyId})`;
+  const scenarioTitle = `UAT E2E Flow: ${featureName}`;
+  const lines: string[] = [
+    `Feature: ${featureName}`,
+    `  Scenario: ${scenarioTitle}`,
+  ];
+
+  const steps = journey.steps || [];
+  steps.forEach((step, idx) => {
+    const stepNum = step.stepIndex ?? idx + 1;
+    const label = step.targetLabel || step.routePath || step.action;
+    if (step.action === 'navigate') {
+      lines.push(`    Given user navigates to "${step.routePath || step.url}"`);
+    } else if (step.action === 'fill') {
+      const val =
+        step.isSensitive
+          ? 'ONESPEC_TEST_SECRET_MASKED'
+          : step.inputValueMasked && step.inputValueMasked.startsWith('ONESPEC_TEST_')
+          ? step.inputValueMasked
+          : `ONESPEC_TEST_${(step.inputValueMasked || 'VALUE').replace(/\s+/g, '_')}`;
+      lines.push(`    When user enters "${val}" into "${label}"`);
+    } else if (step.action === 'select') {
+      lines.push(`    When user selects "${step.selectedOptionLabel || 'ONESPEC_TEST_OPTION'}" in "${label}"`);
+    } else {
+      lines.push(`    When user clicks "${label}"`);
+    }
+
+    const customThen = acceptanceCriteriaByStep[stepNum]?.trim();
+    if (customThen) {
+      lines.push(`    Then ${customThen}`);
+    }
+  });
+
+  if (!Object.values(acceptanceCriteriaByStep).some((v) => v && v.trim())) {
+    lines.push(`    Then the journey completes cleanly with zero runtime errors`);
+  }
+
+  return {
+    featureText: `${lines.join('\n')}\n`,
+    pageObjectCode: pom.pageObjectCode,
+    pageObjectFileName: pom.pageObjectPath,
+    testDataPrefix: 'ONESPEC_TEST_',
+    stepCount: steps.length,
+  };
+}

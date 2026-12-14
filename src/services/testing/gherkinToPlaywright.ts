@@ -1045,3 +1045,74 @@ export function compileStakeholderGherkinToPlaywright(params: {
     };
   });
 }
+
+export interface UatApprovalRecord {
+  approverName: string;
+  approverRole: string;
+  approvedAt: string;
+  note?: string;
+}
+
+export interface UatAcceptanceDecision {
+  status: 'ACCEPTED' | 'PENDING_APPROVAL' | 'REJECTED';
+  reason: string;
+  testDataPrefix: 'ONESPEC_TEST_';
+  cleanupRequired: true;
+  passedCount: number;
+  flakyCount: number;
+  failedCount: number;
+  blockedCount: number;
+}
+
+/**
+ * Evaluates final UAT acceptance:
+ * - Any FAILED, FLAKY, or BLOCKED_UNMAPPED scenario -> REJECTED
+ * - All PASSED without named approver -> PENDING_APPROVAL
+ * - All PASSED (>=1) + named approver (name + role) -> ACCEPTED
+ */
+export function evaluateUatAcceptance(
+  scenarios: Array<{ finalStatus: 'PASSED' | 'FAILED' | 'FLAKY' | 'BLOCKED_UNMAPPED' }>,
+  approval?: UatApprovalRecord | null
+): UatAcceptanceDecision {
+  const passedCount = scenarios.filter((s) => s.finalStatus === 'PASSED').length;
+  const flakyCount = scenarios.filter((s) => s.finalStatus === 'FLAKY').length;
+  const failedCount = scenarios.filter((s) => s.finalStatus === 'FAILED').length;
+  const blockedCount = scenarios.filter((s) => s.finalStatus === 'BLOCKED_UNMAPPED').length;
+
+  if (failedCount > 0 || flakyCount > 0 || blockedCount > 0 || passedCount === 0) {
+    return {
+      status: 'REJECTED',
+      reason: `Cannot accept UAT: passed=${passedCount}, flaky=${flakyCount}, failed=${failedCount}, blocked=${blockedCount}.`,
+      testDataPrefix: 'ONESPEC_TEST_',
+      cleanupRequired: true,
+      passedCount,
+      flakyCount,
+      failedCount,
+      blockedCount,
+    };
+  }
+
+  if (!approval?.approverName?.trim() || !approval?.approverRole?.trim()) {
+    return {
+      status: 'PENDING_APPROVAL',
+      reason: 'All UAT scenarios passed 3x execution; awaiting named stakeholder approval.',
+      testDataPrefix: 'ONESPEC_TEST_',
+      cleanupRequired: true,
+      passedCount,
+      flakyCount,
+      failedCount,
+      blockedCount,
+    };
+  }
+
+  return {
+    status: 'ACCEPTED',
+    reason: `Approved by ${approval.approverName.trim()} (${approval.approverRole.trim()}) at ${approval.approvedAt}.`,
+    testDataPrefix: 'ONESPEC_TEST_',
+    cleanupRequired: true,
+    passedCount,
+    flakyCount,
+    failedCount,
+    blockedCount,
+  };
+}
