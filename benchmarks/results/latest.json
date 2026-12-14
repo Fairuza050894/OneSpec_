@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1.0.0",
   "provenance": "EMPIRICAL_PLAYWRIGHT",
-  "measuredAt": "2026-12-14T09:03:00.778Z",
+  "measuredAt": "2026-12-14T18:10:33.780Z",
   "targetType": "LOCAL_SYNTHETIC_FIXTURES",
   "fixtures": [
     "static-site",
@@ -116,5 +116,65 @@
     "totalCases": 20,
     "flakyCases": 0,
     "flakeRate": 0
+  },
+  "enterprisePillars": {
+    "automationTesting": {
+      "scorePercent": 100,
+      "targetPercent": 80,
+      "passedTarget": true,
+      "widgetsPassed": 11,
+      "widgetsTotal": 11,
+      "defectsDetected": 12,
+      "defectsTotal": 12,
+      "a11yAuditExecuted": true,
+      "flakeRate": 0
+    },
+    "documentationGeneration": {
+      "scorePercent": 100,
+      "targetPercent": 70,
+      "passedTarget": true,
+      "artifactsGenerated": 7,
+      "artifactsTotal": 7,
+      "artifactChecks": [
+        {
+          "name": "Structurizr C4 DSL",
+          "generated": true
+        },
+        {
+          "name": "ERD Metadata JSON",
+          "generated": true
+        },
+        {
+          "name": "Mermaid erDiagram",
+          "generated": true
+        },
+        {
+          "name": "SQL DDL",
+          "generated": true
+        },
+        {
+          "name": "OpenAPI 3.1 Spec",
+          "generated": true
+        },
+        {
+          "name": "ISO Review Governance",
+          "generated": true
+        },
+        {
+          "name": "UAT Gherkin & POM",
+          "generated": true
+        }
+      ]
+    },
+    "systemDissection": {
+      "scorePercent": 100,
+      "targetPercent": 80,
+      "passedTarget": true,
+      "webPagesRecall": 1,
+      "webWidgetsRecall": 1,
+      "apiEndpointsRecall": 1,
+      "apiEndpointsPrecision": 1,
+      "repoDependencyGraphEdges": 2
+    }
   }
 }

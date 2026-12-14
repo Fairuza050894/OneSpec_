@@ -151,6 +151,32 @@ export function CoverageCard({
         )}
       </div>
 
+      {benchmark?.enterprisePillars && (
+        <div
+          data-testid="coverage-enterprise-pillars"
+          className="px-2.5 py-2 rounded bg-[#0B0D12] border border-white/[0.06] grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs tabular-nums"
+        >
+          <div className="flex items-center justify-between gap-2 px-2 py-1 rounded bg-[#11141B] border border-white/[0.05]">
+            <span className="text-zinc-400">{copy.coverageModel.pillarAutomationLabel}</span>
+            <strong className="text-emerald-400 font-mono">
+              {benchmark.enterprisePillars.automationTesting.scorePercent}%
+            </strong>
+          </div>
+          <div className="flex items-center justify-between gap-2 px-2 py-1 rounded bg-[#11141B] border border-white/[0.05]">
+            <span className="text-zinc-400">{copy.coverageModel.pillarDocumentationLabel}</span>
+            <strong className="text-sky-400 font-mono">
+              {benchmark.enterprisePillars.documentationGeneration.scorePercent}%
+            </strong>
+          </div>
+          <div className="flex items-center justify-between gap-2 px-2 py-1 rounded bg-[#11141B] border border-white/[0.05]">
+            <span className="text-zinc-400">{copy.coverageModel.pillarDissectionLabel}</span>
+            <strong className="text-violet-400 font-mono">
+              {benchmark.enterprisePillars.systemDissection.scorePercent}%
+            </strong>
+          </div>
+        </div>
+      )}
+
       {/* Explicit Non-Web Scope Statement (W-13 Option A) */}
       <div
         data-testid="coverage-nonweb-scope"

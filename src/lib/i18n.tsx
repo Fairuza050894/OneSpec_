@@ -565,6 +565,9 @@ export interface StudioCopy {
     benchmarkScopeNote: string;
     nonWebScopeLabel: string;
     nonWebScopeNote: string;
+    pillarAutomationLabel: string;
+    pillarDocumentationLabel: string;
+    pillarDissectionLabel: string;
   };
   curatorStudio: {
     openBtn: string;
@@ -1219,6 +1222,9 @@ export const EN_COPY: StudioCopy = {
     benchmarkScopeNote: 'Local synthetic fixtures only (does not establish office target accuracy).',
     nonWebScopeLabel: 'Desktop/mobile apps: not yet supported',
     nonWebScopeNote: 'Excluded from web coverage percentage (not counted as a hidden 0%).',
+    pillarAutomationLabel: 'Full Automation',
+    pillarDocumentationLabel: 'ISO Documentation',
+    pillarDissectionLabel: 'System Dissection',
   },
   curatorStudio: {
     openBtn: 'Technical Writer Studio',
@@ -1873,6 +1879,9 @@ export const ID_COPY: StudioCopy = {
     benchmarkScopeNote: 'Hanya fixture sintetis lokal (bukan bukti akurasi target kantor).',
     nonWebScopeLabel: 'Aplikasi desktop/mobile: belum didukung',
     nonWebScopeNote: 'Di luar cakupan perhitungan persentase web (tidak dihitung sebagai 0% tersembunyi).',
+    pillarAutomationLabel: 'Otomasi Pengujian',
+    pillarDocumentationLabel: 'Dokumentasi ISO',
+    pillarDissectionLabel: 'Bedah Sistem',
   },
   curatorStudio: {
     openBtn: 'Studio Technical Writer',
