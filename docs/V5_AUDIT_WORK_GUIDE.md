@@ -24,12 +24,12 @@ Use the owner's external audit in this document as the source of truth for W-01�
 5. W-05 Honest Structurizr DSL / ERD metadata (completed + hardened: `validateStructurizrDsl`, SQL DDL export)
 6. W-06 Ground-truth benchmark (completed, `509d718`: 3 local synthetic fixtures, 12 seeded defects, `pnpm benchmark`, `CoverageCard` split, CI gate)
 7. W-07 Widget and visual-diff coverage (completed, `916ac7f`: 7 new widget behavior oracles — modal/dialog, tabs, dropdown/combobox, checkbox/radio/toggle, date picker, file upload, accordion; masked/anti-aliased/multi-viewport 1280/768/390 pixel-diff; `@axe-core/playwright` severity-mapped a11y audit)
-8. W-08 Evidence-backed business E2E/UAT
-9. W-09 Repo test quality and dependency graph
-10. W-10 Document review workflow
-11. W-11 Scripts/CI hygiene
-12. W-12 Locator verification wording
-13. W-13 Explicit non-web scope decision
+8. W-08 Evidence-backed business E2E/UAT (completed, `a865e6e`: Record->Edit->Run Gherkin+POM draft, 3x flake quarantine, `ONESPEC_TEST_` prefix, named approval)
+9. W-09 Repo test quality and dependency graph (completed, `93cad30`: network-isolated `projectTestRunner`, static `dependencyGraph`, unified `RepoQualityReport`)
+10. W-10 Document review workflow (completed, `9f9dc27`: `DRAFT -> REVIEWED -> APPROVED` per section, SHA-256 hash invalidation, review history & benchmark appendix)
+11. W-11 Scripts/CI hygiene (completed, `70784a7`: glob `test:unit`, `scripts/lint.ts`, `audit` script, CI gates, `font-mono` reduced to 213)
+12. W-12 Locator verification wording (completed, `3131a4e`: removed blanket `Verified Locators`, added per-locator `verified` report)
+13. W-13 Explicit non-web scope decision (completed, `c0c7ccb`: Option A — desktop/mobile apps explicitly out-of-scope in `CoverageCard` & `isoClaims.ts`)
 
 ## Important V5 findings and acceptance notes
 

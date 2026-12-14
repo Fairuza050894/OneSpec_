@@ -285,10 +285,13 @@ Run the automated test and verification suite to ensure zero regressions:
 # Verify TypeScript compiler check (Zero errors allowed)
 pnpm test:types
 
+# Run static code & design-token linter
+pnpm lint
+
 # Verify i18n JSX strict compliance audit (ID/EN)
 pnpm run check:i18n
 
-# Run full automated unit & component test suites (V3 hardening + ISO parity)
+# Run full automated unit & component test suites (glob auto-discovery)
 pnpm test:unit
 
 # Verify 16-sheet Excel QA Workbook structure
@@ -308,7 +311,7 @@ pnpm benchmark
 ```
 
 For detailed changelog of **V3 audit & integrity hardening** (`V3-01` through `V3-18`), see [`docs/V3_CHANGELOG.md`](./docs/V3_CHANGELOG.md) and [`docs/AUDIT_REVAMP_SPEC.md`](./docs/AUDIT_REVAMP_SPEC.md).  
-For **V5 Audit Hardening** (`W-01`–`W-07`, including grounded benchmark metrics in [`benchmarks/results/latest.json`](./benchmarks/results/latest.json)), see [`docs/V5_AUDIT_WORK_GUIDE.md`](./docs/V5_AUDIT_WORK_GUIDE.md).
+For **V5 Audit Hardening** (`W-01`–`W-13`, including grounded benchmark metrics in [`benchmarks/results/latest.json`](./benchmarks/results/latest.json)), see [`docs/V5_AUDIT_WORK_GUIDE.md`](./docs/V5_AUDIT_WORK_GUIDE.md).
 
 > **ISO Alignment Disclaimer:** Documents, test matrices, and specifications synthesized by OneSpec are **automated drafts aligned with** ISO/IEC/IEEE 29148:2018, 29119-3:2022, 19510, and 26514:2022 structures and require human review before official compliance sign-off.
 
