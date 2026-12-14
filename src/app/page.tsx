@@ -1950,12 +1950,12 @@ Attendees: Head of Product, Lead QA Architect, Senior Backend Engineer, Security
       {/* =========================================================================
        * 1. SINGLE TOP HEADER BAR (h-12 px-4 border-b border-white/[0.07] bg-[#090A0D])
        * ========================================================================= */}
-      <header className="h-12 min-h-12 px-4 bg-[#090A0D] border-b border-white/[0.07] flex items-center justify-between gap-3 z-30 select-none shrink-0">
+      <header className="h-[52px] min-h-[52px] px-4 bg-[#090B10]/95 backdrop-blur-md border-b border-white/[0.08] flex items-center justify-between gap-3 z-30 select-none shrink-0">
         {/* Left: Logo OneSpec + Active Project Dropdown + Mode Switcher */}
         <div className="flex items-center gap-2.5 min-w-0 shrink-0">
           {/* Logo OneSpec */}
-          <div className="flex items-center gap-2 pr-2.5 border-r border-white/[0.07] shrink-0">
-            <div className="h-5 w-5 bg-zinc-800 border border-white/[0.1] rounded-[3px] flex items-center justify-center text-white font-mono text-xs font-semibold shrink-0">
+          <div className="flex items-center gap-2 pr-3 border-r border-white/[0.08] shrink-0">
+            <div className="h-6 w-6 bg-blue-500/10 border border-blue-500/30 rounded-md flex items-center justify-center text-blue-300 font-mono text-[11px] font-bold shrink-0">
               1S
             </div>
             <span className="font-semibold text-[13px] tracking-tight text-zinc-100 whitespace-nowrap">
@@ -1964,7 +1964,7 @@ Attendees: Head of Product, Lead QA Architect, Senior Backend Engineer, Security
           </div>
 
           {/* Active Project Dropdown + New Project + Snapshot History */}
-          <div className="flex items-center gap-1 text-xs shrink-0">
+          <div className="flex items-center gap-1.5 text-xs shrink-0">
             <select
               aria-label="Active Project Workspace Vault Selector"
               value={activeVaultProjectId || ''}
@@ -1972,7 +1972,7 @@ Attendees: Head of Product, Lead QA Architect, Senior Backend Engineer, Security
                 const val = e.target.value;
                 if (val) handleSwitchVaultProject(val);
               }}
-              className="bg-[#101217] border border-white/[0.07] hover:border-zinc-500 text-zinc-200 px-2 h-7 rounded-[4px] outline-none text-xs cursor-pointer w-[130px] min-[1400px]:w-[155px] min-[1720px]:w-[185px] truncate"
+              className="bg-[#11141B] border border-white/[0.09] hover:border-white/[0.18] text-zinc-200 px-2.5 h-8 rounded-md outline-none text-xs cursor-pointer w-[180px] min-[1400px]:w-[220px] min-[1720px]:w-[250px] truncate transition-colors"
             >
               {vaultProjects.length === 0 && (
                 <option value="">
@@ -1990,21 +1990,23 @@ Attendees: Head of Product, Lead QA Architect, Senior Backend Engineer, Security
               type="button"
               onClick={() => setIsNewProjectModalOpen(true)}
               title={copy.header.newProjectBtn}
-              className="h-7 w-7 bg-[#101217] border border-white/[0.07] hover:border-zinc-500 text-zinc-400 hover:text-white rounded-[4px] flex items-center justify-center cursor-pointer transition-colors shrink-0"
+              className="h-8 w-8 bg-[#11141B] border border-white/[0.09] hover:border-white/[0.18] text-zinc-400 hover:text-white rounded-md flex items-center justify-center cursor-pointer transition-colors shrink-0"
             >
               <Plus className="h-3.5 w-3.5 text-zinc-400" strokeWidth={1.5} />
             </button>
           </div>
 
+          <div className="h-5 w-px bg-white/[0.08] shrink-0" />
+
           {/* Mode Switcher: 12-Step Studio | ISO Library */}
-          <div className="flex items-center bg-[#101217] border border-white/[0.07] p-0.5 rounded-[4px] gap-0.5 shrink-0 text-xs">
+          <div className="flex items-center bg-[#11141B] border border-white/[0.08] p-0.5 rounded-md gap-0.5 shrink-0 text-xs h-8">
             <button
               type="button"
               data-testid="mode-switcher-studio-btn"
               onClick={() => setWorkspaceMode('STUDIO')}
-              className={`px-2.5 h-7 rounded-[3px] transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap font-medium ${
+              className={`px-2.5 h-full rounded-[5px] transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap font-medium ${
                 workspaceMode === 'STUDIO'
-                  ? 'bg-zinc-800 text-white shadow-sm'
+                  ? 'bg-white/[0.10] text-white shadow-sm'
                   : 'text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.04]'
               }`}
               title="Switch to 12-Step SDLC Engineering Studio"
@@ -2016,16 +2018,16 @@ Attendees: Head of Product, Lead QA Architect, Senior Backend Engineer, Security
               type="button"
               data-testid="mode-switcher-library-btn"
               onClick={() => setWorkspaceMode('ENTERPRISE_LIBRARY')}
-              className={`px-2.5 h-7 rounded-[3px] transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap font-medium ${
+              className={`px-2.5 h-full rounded-[5px] transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap font-medium ${
                 workspaceMode === 'ENTERPRISE_LIBRARY'
-                  ? 'bg-zinc-800 text-white shadow-sm'
+                  ? 'bg-white/[0.10] text-white shadow-sm'
                   : 'text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.04]'
               }`}
               title="Switch to Enterprise ISO Product & Documentation Library Portal"
             >
               <Building2 className="h-3.5 w-3.5 text-zinc-400" strokeWidth={1.5} />
               <span>{locale === 'id' ? 'Library ISO' : 'ISO Library'}</span>
-              <span className="px-1 py-0.2 bg-zinc-900 border border-white/[0.07] text-zinc-300 text-xs rounded-[2px] tabular-nums">
+              <span className="px-1.5 py-0.2 bg-zinc-900/90 border border-white/[0.08] text-zinc-300 text-[11px] rounded-[3px] tabular-nums">
                 {Math.max(1, vaultProjects.length)}
               </span>
             </button>
@@ -2034,7 +2036,7 @@ Attendees: Head of Product, Lead QA Architect, Senior Backend Engineer, Security
           {/* View Mode: Ringkas (Executive) | Pakar (Technical Audit) */}
           {workspaceMode === 'STUDIO' && (
             <div
-              className="hidden min-[1360px]:flex items-center bg-[#101217] border border-white/[0.07] p-0.5 rounded-[4px] gap-0.5 shrink-0 text-xs"
+              className="hidden min-[1360px]:flex items-center bg-[#11141B] border border-white/[0.08] p-0.5 rounded-md gap-0.5 shrink-0 text-xs h-8"
               role="group"
               aria-label={locale === 'id' ? 'Mode Tampilan' : 'Display Mode'}
             >
@@ -2042,9 +2044,9 @@ Attendees: Head of Product, Lead QA Architect, Senior Backend Engineer, Security
                 type="button"
                 data-testid="display-mode-executive-btn"
                 onClick={() => setDisplayMode('EXECUTIVE')}
-                className={`px-2 h-7 rounded-[3px] transition-colors flex items-center gap-1 cursor-pointer whitespace-nowrap text-xs font-medium ${
+                className={`px-2.5 h-full rounded-[5px] transition-colors flex items-center gap-1 cursor-pointer whitespace-nowrap text-xs font-medium ${
                   displayMode === 'EXECUTIVE'
-                    ? 'bg-zinc-800 text-white shadow-sm'
+                    ? 'bg-white/[0.10] text-white shadow-sm'
                     : 'text-zinc-400 hover:text-zinc-200'
                 }`}
                 title={locale === 'id' ? 'Mode Ringkas Executive' : 'Executive Summary Mode'}
@@ -2055,9 +2057,9 @@ Attendees: Head of Product, Lead QA Architect, Senior Backend Engineer, Security
                 type="button"
                 data-testid="display-mode-technical-btn"
                 onClick={() => setDisplayMode('TECHNICAL')}
-                className={`px-2 h-7 rounded-[3px] transition-colors flex items-center gap-1 cursor-pointer whitespace-nowrap text-xs font-medium ${
+                className={`px-2.5 h-full rounded-[5px] transition-colors flex items-center gap-1 cursor-pointer whitespace-nowrap text-xs font-medium ${
                   displayMode === 'TECHNICAL'
-                    ? 'bg-zinc-800 text-white shadow-sm'
+                    ? 'bg-white/[0.10] text-white shadow-sm'
                     : 'text-zinc-400 hover:text-zinc-200'
                 }`}
                 title={locale === 'id' ? 'Mode Pakar Technical Audit' : 'Technical Audit Mode'}
@@ -2078,15 +2080,17 @@ Attendees: Head of Product, Lead QA Architect, Senior Backend Engineer, Security
             isStale={isCacheStale}
           />
 
+          <div className="h-5 w-px bg-white/[0.08] shrink-0" />
+
           {/* Log Toggle Button (T-23 / U-09) */}
           <button
             type="button"
             data-testid="header-logs-btn"
             onClick={() => setIsTerminalExpanded((prev) => !prev)}
-            className={`flex items-center gap-1.5 px-2.5 h-7 border text-xs rounded-[4px] transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+            className={`flex items-center gap-1.5 px-2.5 h-8 border text-xs rounded-md transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
               isTerminalExpanded
                 ? 'bg-sky-500/15 border-sky-500/40 text-sky-300 font-medium'
-                : 'bg-[#101217] border-white/[0.07] hover:border-zinc-500 text-zinc-400 hover:text-zinc-200'
+                : 'bg-[#11141B] border-white/[0.08] hover:border-white/[0.18] text-zinc-400 hover:text-zinc-200'
             }`}
             title={locale === 'id' ? 'Buka / Tutup Terminal Log' : 'Toggle Terminal Logs'}
           >
@@ -2097,7 +2101,7 @@ Attendees: Head of Product, Lead QA Architect, Senior Backend Engineer, Security
 
           {/* Language Switcher: ID | EN */}
           <div
-            className="flex items-center bg-[#101217] border border-white/[0.07] p-0.5 rounded-[4px] text-xs h-7 shrink-0"
+            className="flex items-center bg-[#11141B] border border-white/[0.08] p-0.5 rounded-md text-xs h-8 shrink-0"
             role="group"
             aria-label={copy.header.localeTooltip}
             title={copy.header.localeTooltip}
@@ -2106,8 +2110,8 @@ Attendees: Head of Product, Lead QA Architect, Senior Backend Engineer, Security
               type="button"
               data-testid="locale-id-btn"
               onClick={() => setLocale('id')}
-              className={`px-2 h-full rounded-[2px] font-medium transition-colors cursor-pointer ${
-                locale === 'id' ? 'bg-zinc-800 text-white' : 'text-zinc-400 hover:text-zinc-200'
+              className={`px-2 h-full rounded-[4px] font-medium transition-colors cursor-pointer ${
+                locale === 'id' ? 'bg-white/[0.10] text-white' : 'text-zinc-400 hover:text-zinc-200'
               }`}
             >
               ID
@@ -2116,8 +2120,8 @@ Attendees: Head of Product, Lead QA Architect, Senior Backend Engineer, Security
               type="button"
               data-testid="locale-en-btn"
               onClick={() => setLocale('en')}
-              className={`px-2 h-full rounded-[2px] font-medium transition-colors cursor-pointer ${
-                locale === 'en' ? 'bg-zinc-800 text-white' : 'text-zinc-400 hover:text-zinc-200'
+              className={`px-2 h-full rounded-[4px] font-medium transition-colors cursor-pointer ${
+                locale === 'en' ? 'bg-white/[0.10] text-white' : 'text-zinc-400 hover:text-zinc-200'
               }`}
             >
               EN
@@ -2129,10 +2133,10 @@ Attendees: Head of Product, Lead QA Architect, Senior Backend Engineer, Security
             type="button"
             onClick={() => setIsCmdkOpen(true)}
             title={copy.header.cmdkTooltip}
-            className="flex items-center gap-1.5 px-2 h-7 bg-[#101217] border border-white/[0.07] hover:border-zinc-500 text-zinc-400 hover:text-zinc-200 text-xs rounded-[4px] transition-colors cursor-pointer shrink-0"
+            className="flex items-center gap-1.5 px-2.5 h-8 bg-[#11141B] border border-white/[0.08] hover:border-white/[0.18] text-zinc-400 hover:text-zinc-200 text-xs rounded-md transition-colors cursor-pointer shrink-0"
           >
             <Search className="h-3.5 w-3.5 text-zinc-400 shrink-0" strokeWidth={1.5} />
-            <kbd className="text-xs bg-zinc-900 px-1 py-0.2 rounded-[2px] text-zinc-400 border border-white/[0.07]">
+            <kbd className="text-[11px] bg-zinc-900 px-1 py-0.2 rounded-[3px] text-zinc-400 border border-white/[0.08]">
               ⌘K
             </kbd>
           </button>
@@ -2143,7 +2147,7 @@ Attendees: Head of Product, Lead QA Architect, Senior Backend Engineer, Security
               type="button"
               data-testid="header-more-actions-btn"
               onClick={() => setIsTopMenuOpen((prev) => !prev)}
-              className="flex items-center justify-center w-7 h-7 bg-[#101217] border border-white/[0.07] hover:border-zinc-500 text-zinc-400 hover:text-white rounded-[4px] cursor-pointer transition-colors shrink-0"
+              className="flex items-center justify-center w-8 h-8 bg-[#11141B] border border-white/[0.08] hover:border-white/[0.18] text-zinc-400 hover:text-white rounded-md cursor-pointer transition-colors shrink-0"
               title={locale === 'id' ? 'Menu Tambahan' : 'More Options'}
             >
               <MoreHorizontal className="h-4 w-4" />

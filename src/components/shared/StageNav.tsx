@@ -513,7 +513,7 @@ export function StageNav({
           <span
             data-testid={`step-status-${step}`}
             data-status="COMPLETED"
-            className="flex items-center gap-1 text-emerald-400 font-medium text-xs shrink-0"
+            className="flex items-center gap-1 text-emerald-400/90 font-medium text-[10.5px] shrink-0"
             title={isId ? 'Selesai dijalankan' : 'Completed'}
           >
             <CheckCircle2 className="w-3 h-3 text-emerald-400 shrink-0" />
@@ -525,7 +525,7 @@ export function StageNav({
           <span
             data-testid={`step-status-${step}`}
             data-status="PARTIAL"
-            className="flex items-center gap-1 text-amber-400 font-semibold text-xs shrink-0 bg-amber-500/10 px-1 py-0.2 rounded border border-amber-500/30"
+            className="flex items-center gap-1 text-amber-400/90 font-medium text-[10.5px] shrink-0"
             title={isId ? 'Sebagian selesai / perlu kelengkapan sumber' : 'Partial coverage / missing source or verification'}
           >
             <AlertCircle className="w-3 h-3 text-amber-400 shrink-0" />
@@ -537,7 +537,7 @@ export function StageNav({
           <span
             data-testid={`step-status-${step}`}
             data-status="STALE"
-            className="flex items-center gap-1 text-amber-400 font-semibold text-xs shrink-0 bg-amber-500/10 px-1 py-0.2 rounded border border-amber-500/30"
+            className="flex items-center gap-1 text-amber-300 font-semibold text-[10.5px] shrink-0 bg-amber-500/10 px-1.5 py-0.5 rounded border border-amber-500/30"
             title={isId ? 'Data basi (stale) dari build mesin lama' : 'Stale cached data from previous build'}
           >
             <Clock className="w-3 h-3 text-amber-400 shrink-0" />
@@ -549,7 +549,7 @@ export function StageNav({
           <span
             data-testid={`step-status-${step}`}
             data-status="RUNNING"
-            className="flex items-center gap-1 text-sky-400 font-medium text-xs shrink-0"
+            className="flex items-center gap-1 text-sky-400 font-medium text-[10.5px] shrink-0"
             title={isId ? 'Sedang berjalan...' : 'Running...'}
           >
             <RotateCw className="w-3 h-3 text-sky-400 animate-spin shrink-0" />
@@ -561,7 +561,7 @@ export function StageNav({
           <span
             data-testid={`step-status-${step}`}
             data-status="BLOCKED"
-            className="flex items-center gap-1 text-rose-400 font-semibold text-xs shrink-0 bg-rose-500/10 px-1 py-0.2 rounded border border-rose-500/30"
+            className="flex items-center gap-1 text-rose-300 font-semibold text-[10.5px] shrink-0 bg-rose-500/10 px-1.5 py-0.5 rounded border border-rose-500/30"
             title={isId ? 'Terblokir oleh gate rilis / kegagalan pengujian' : 'Blocked by release gate or test failure'}
           >
             <AlertOctagon className="w-3 h-3 text-rose-400 shrink-0" />
@@ -574,10 +574,10 @@ export function StageNav({
           <span
             data-testid={`step-status-${step}`}
             data-status="NOT_RUN"
-            className="flex items-center gap-1 text-zinc-400 text-xs shrink-0"
+            className="flex items-center gap-1 text-zinc-500 text-[10.5px] shrink-0"
             title={isId ? 'Belum dijalankan' : 'Not run'}
           >
-            <CircleDashed className="w-3 h-3 text-zinc-400 shrink-0" />
+            <CircleDashed className="w-3 h-3 text-zinc-500 shrink-0" />
             <span>{isId ? 'Belum' : 'Not Run'}</span>
           </span>
         );
@@ -587,10 +587,10 @@ export function StageNav({
   return (
     <aside
       data-testid="stage-nav-sidebar"
-      className="w-[280px] min-w-[280px] max-w-[280px] bg-[#101217] border-r border-white/[0.07] flex flex-col justify-between overflow-y-auto select-none shrink-0"
+      className="w-[264px] min-w-[264px] max-w-[264px] bg-[#0B0D11] border-r border-white/[0.08] flex flex-col justify-between overflow-y-auto select-none shrink-0"
     >
       {/* Stepper Navigation: 5 Stages (T-23 / U-03, U-06) */}
-      <div className="py-2 space-y-2">
+      <div className="py-3 space-y-3">
         {stages.map((stage) => {
           const isOpen = openStages[stage.key] !== false;
           const stepStatuses = stage.steps.map((s) =>
@@ -607,41 +607,41 @@ export function StageNav({
           const blockedCount = stepStatuses.filter((st) => st === 'BLOCKED').length;
 
           return (
-            <div key={stage.key} className="space-y-0.5">
+            <div key={stage.key} className="space-y-1">
               {/* Stage Header */}
               <button
                 type="button"
                 onClick={() => toggleStage(stage.key)}
-                className="w-full px-3 py-1 flex items-center justify-between gap-2 text-[11px] font-sans font-semibold text-zinc-300 hover:text-white uppercase tracking-normal text-left transition-colors cursor-pointer group"
+                className="w-full px-3 py-1 flex items-center justify-between gap-2 text-[10.5px] font-sans font-semibold text-zinc-400 hover:text-zinc-200 uppercase tracking-[0.06em] text-left transition-colors cursor-pointer group"
               >
                 <div className="flex items-center gap-1.5 min-w-0 flex-1 overflow-hidden">
                   {isOpen ? (
-                    <ChevronDown className="w-3 h-3 text-zinc-400 group-hover:text-zinc-300 transition-transform shrink-0" />
+                    <ChevronDown className="w-3 h-3 text-zinc-500 group-hover:text-zinc-300 transition-transform shrink-0" />
                   ) : (
-                    <ChevronRight className="w-3 h-3 text-zinc-400 group-hover:text-zinc-300 transition-transform shrink-0" />
+                    <ChevronRight className="w-3 h-3 text-zinc-500 group-hover:text-zinc-300 transition-transform shrink-0" />
                   )}
                   <span className="truncate">{stage.title}</span>
                 </div>
                 <span
                   data-testid={`stage-summary-${stage.key}`}
-                  className="flex items-center gap-1 text-[11px] font-mono tabular-nums shrink-0 whitespace-nowrap"
+                  className="flex items-center gap-1 text-[10.5px] font-mono tabular-nums shrink-0 whitespace-nowrap"
                   title={
                     isId
                       ? `Selesai: ${completedCount} · Parsial: ${partialCount} · Terblokir: ${blockedCount}`
                       : `Completed: ${completedCount} · Partial: ${partialCount} · Blocked: ${blockedCount}`
                   }
                 >
-                  <span className="inline-flex items-center gap-0.5 text-emerald-400">
+                  <span className={`inline-flex items-center gap-0.5 ${completedCount === 0 ? 'text-zinc-600' : 'text-emerald-400'}`}>
                     <CheckCircle2 className="w-2.5 h-2.5 shrink-0" />
                     {completedCount}
                   </span>
-                  <span className="text-zinc-600">/</span>
-                  <span className="inline-flex items-center gap-0.5 text-amber-400">
+                  <span className="text-zinc-700">/</span>
+                  <span className={`inline-flex items-center gap-0.5 ${partialCount === 0 ? 'text-zinc-600' : 'text-amber-400'}`}>
                     <AlertCircle className="w-2.5 h-2.5 shrink-0" />
                     {partialCount}
                   </span>
-                  <span className="text-zinc-600">/</span>
-                  <span className="inline-flex items-center gap-0.5 text-rose-400">
+                  <span className="text-zinc-700">/</span>
+                  <span className={`inline-flex items-center gap-0.5 ${blockedCount === 0 ? 'text-zinc-600' : 'text-rose-400'}`}>
                     <AlertOctagon className="w-2.5 h-2.5 shrink-0" />
                     {blockedCount}
                   </span>
@@ -668,10 +668,10 @@ export function StageNav({
                         data-testid={`stage-step-btn-${item.step}`}
                         title={item.title}
                         onClick={() => onSelectStep(item.step)}
-                        className={`w-full min-h-[34px] px-2 flex items-center justify-between gap-1.5 rounded-[4px] text-xs font-sans transition-colors text-left cursor-pointer ${
+                        className={`w-full min-h-[34px] px-2.5 flex items-center justify-between gap-1.5 rounded-md text-xs font-sans transition-colors text-left cursor-pointer ${
                           isActive
-                            ? 'bg-white/[0.08] text-white font-semibold border-l-2 border-l-blue-500 shadow-sm'
-                            : 'text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.03] border-l-2 border-l-transparent'
+                            ? 'bg-blue-500/[0.10] text-white font-medium border-l-2 border-l-blue-500 shadow-sm'
+                            : 'text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.04] border-l-2 border-l-transparent'
                         }`}
                       >
                         <div className="flex items-center gap-2 truncate min-w-0">
