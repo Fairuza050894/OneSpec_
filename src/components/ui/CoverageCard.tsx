@@ -1,17 +1,20 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
-import { ChevronDown, ChevronUp, Layers, AlertCircle } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { ChevronDown, ChevronUp, Layers, AlertCircle, BarChart3 } from 'lucide-react';
 import {
   computeCoverageModel,
   type CoverageStateInput,
   type CoverageSummary,
 } from '@/lib/coverageModel';
 import { useStudioLocale } from '@/lib/i18n';
+import { EvidenceChip } from '@/components/ui/EvidenceChip';
+import type { BenchmarkResultReport } from '@/services/benchmark/groundTruthBenchmarkService';
 
 export interface CoverageCardProps {
   input?: CoverageStateInput;
   summary?: CoverageSummary;
+  benchmarkReport?: BenchmarkResultReport | null;
   compact?: boolean;
   className?: string;
 }
@@ -19,11 +22,29 @@ export interface CoverageCardProps {
 export function CoverageCard({
   input,
   summary: providedSummary,
+  benchmarkReport: providedBenchmark,
   compact = false,
   className = '',
 }: CoverageCardProps) {
-  const { copy } = useStudioLocale();
+  const { locale, copy } = useStudioLocale();
   const [expanded, setExpanded] = useState(!compact);
+  const [fetchedBenchmark, setFetchedBenchmark] = useState<BenchmarkResultReport | null>(null);
+
+  useEffect(() => {
+    if (providedBenchmark !== undefined) return;
+    let active = true;
+    void fetch('/api/benchmark/latest')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { report?: BenchmarkResultReport | null } | null) => {
+        if (active && data?.report) setFetchedBenchmark(data.report);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [providedBenchmark]);
+
+  const benchmark = providedBenchmark !== undefined ? providedBenchmark : fetchedBenchmark;
 
   const summary = useMemo(() => {
     if (providedSummary) return providedSummary;
@@ -46,7 +67,9 @@ export function CoverageCard({
 
         <div className="flex items-center gap-4 shrink-0">
           <div className="text-right">
-            <div className="text-xs text-zinc-400">{copy.coverageModel.capabilityLabel}</div>
+            <div className="text-xs text-zinc-400">
+              {copy.coverageModel.capabilityLabel} · {copy.coverageModel.estimatedSectionLabel}
+            </div>
             <div
               data-testid="coverage-capability-pct"
               className="text-lg font-bold font-mono text-sky-400 tabular-nums"
@@ -82,6 +105,50 @@ export function CoverageCard({
             )}
           </button>
         </div>
+      </div>
+
+      {/* Measured Benchmark Section — explicitly separated from Estimated coverage */}
+      <div
+        data-testid="coverage-benchmark-section"
+        className="px-2.5 py-2 rounded bg-[#0B0D12] border border-white/[0.06] flex flex-wrap items-center justify-between gap-2 text-xs"
+      >
+        <div className="flex items-center gap-2 min-w-0">
+          <BarChart3 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+          <span className="font-semibold text-zinc-200">{copy.coverageModel.benchmarkSectionLabel}</span>
+          <EvidenceChip provenance={benchmark ? benchmark.provenance : 'NOT_RUN'} locale={locale} />
+        </div>
+        {benchmark ? (
+          <div className="flex flex-wrap items-center gap-3 text-xs text-zinc-300 tabular-nums">
+            <span>
+              {copy.coverageModel.benchmarkDetectionLabel}:{' '}
+              <strong className="font-mono text-emerald-400">
+                {Math.round(benchmark.defects.detectionRate * 100)}%
+              </strong>{' '}
+              ({benchmark.defects.detectedTotal}/{benchmark.defects.seededTotal})
+            </span>
+            <span>
+              {copy.coverageModel.benchmarkRecallLabel}:{' '}
+              <strong className="font-mono text-sky-400">
+                {Math.round(benchmark.discovery.endpoints.recall * 100)}%
+              </strong>
+            </span>
+            <span>
+              {copy.coverageModel.benchmarkFalsePositiveLabel}:{' '}
+              <strong className="font-mono text-zinc-200">
+                {benchmark.defects.cleanFixtureHighFindings}
+              </strong>
+            </span>
+            <span>
+              {copy.coverageModel.benchmarkFlakeLabel}:{' '}
+              <strong className="font-mono text-zinc-200">
+                {Math.round(benchmark.tests.flakeRate * 100)}%
+              </strong>
+            </span>
+            <span className="text-zinc-400">{copy.coverageModel.benchmarkScopeNote}</span>
+          </div>
+        ) : (
+          <span className="text-zinc-400">{copy.coverageModel.benchmarkNotRunLabel}</span>
+        )}
       </div>
 
       {summary.allMissingInputs.length > 0 && (

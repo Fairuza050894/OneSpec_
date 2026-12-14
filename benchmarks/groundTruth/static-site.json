@@ -1,0 +1,19 @@
+{
+  "fixture": "static-site",
+  "pages": ["/", "/about", "/contact"],
+  "controls": [
+    { "page": "/contact", "selector": "#contact-email", "category": "INPUT_FIELD" },
+    { "page": "/contact", "selector": "#contact-msg", "category": "INPUT_FIELD" },
+    { "page": "/contact", "selector": "button[type=\"submit\"]", "category": "SUBMIT" },
+    { "page": "/contact", "selector": "#help-trigger", "category": "BUTTON" }
+  ],
+  "widgets": ["form"],
+  "endpoints": [
+    { "method": "POST", "path": "/contact/submit", "requestKeys": ["email"], "responseKeys": ["ok"] }
+  ],
+  "tables": [],
+  "seededDefects": [
+    { "id": "DEF-01", "category": "DEAD_BUTTON", "description": "Help button #help-trigger produces no DOM or network state change" },
+    { "id": "DEF-10", "category": "MISSING_SECURITY_HEADERS", "description": "Missing X-Content-Type-Options, X-Frame-Options, and Content-Security-Policy headers" }
+  ]
+}

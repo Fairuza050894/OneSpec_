@@ -1,0 +1,120 @@
+{
+  "schemaVersion": "1.0.0",
+  "provenance": "EMPIRICAL_PLAYWRIGHT",
+  "measuredAt": "2026-12-14T09:03:00.778Z",
+  "targetType": "LOCAL_SYNTHETIC_FIXTURES",
+  "fixtures": [
+    "static-site",
+    "spa-crud",
+    "api-service"
+  ],
+  "minDetectionRateThreshold": 0.75,
+  "passedThreshold": true,
+  "discovery": {
+    "pages": {
+      "discovered": 7,
+      "groundTruth": 7,
+      "recall": 1
+    },
+    "endpoints": {
+      "discovered": 7,
+      "matched": 7,
+      "groundTruth": 7,
+      "recall": 1,
+      "precision": 1
+    },
+    "widgets": {
+      "discovered": 7,
+      "groundTruth": 7,
+      "recall": 1
+    }
+  },
+  "defects": {
+    "seededTotal": 12,
+    "detectedTotal": 12,
+    "detectionRate": 1,
+    "cleanFixtureTotalChecks": 20,
+    "cleanFixtureHighFindings": 0,
+    "falsePositiveRate": 0,
+    "perDefect": [
+      {
+        "id": "DEF-01",
+        "category": "DEAD_BUTTON",
+        "detected": true,
+        "detector": "playwrightControlProbe"
+      },
+      {
+        "id": "DEF-10",
+        "category": "MISSING_SECURITY_HEADERS",
+        "detected": true,
+        "detector": "owaspDastService"
+      },
+      {
+        "id": "DEF-02",
+        "category": "TABLE_SORT_BROKEN",
+        "detected": true,
+        "detector": "widgetBehaviorRunner"
+      },
+      {
+        "id": "DEF-03",
+        "category": "PAGINATION_OFF_BY_ONE",
+        "detected": true,
+        "detector": "widgetBehaviorRunner"
+      },
+      {
+        "id": "DEF-04",
+        "category": "MISSING_REQUIRED_VALIDATION",
+        "detected": true,
+        "detector": "widgetBehaviorRunner"
+      },
+      {
+        "id": "DEF-05",
+        "category": "USER_ENUMERATION",
+        "detected": true,
+        "detector": "authEnumerationProbe"
+      },
+      {
+        "id": "DEF-06",
+        "category": "CORS_REFLECTION",
+        "detected": true,
+        "detector": "owaspDastService"
+      },
+      {
+        "id": "DEF-07",
+        "category": "UNAUTHENTICATED_ENDPOINT",
+        "detected": true,
+        "detector": "owaspDastService"
+      },
+      {
+        "id": "DEF-08",
+        "category": "TRACE_ENABLED",
+        "detected": true,
+        "detector": "owaspDastService"
+      },
+      {
+        "id": "DEF-09",
+        "category": "COOKIE_NO_HTTPONLY",
+        "detected": true,
+        "detector": "owaspDastService"
+      },
+      {
+        "id": "DEF-11",
+        "category": "STACK_TRACE_LEAK",
+        "detected": true,
+        "detector": "owaspDastService"
+      },
+      {
+        "id": "DEF-12",
+        "category": "NO_RATE_LIMIT",
+        "detected": true,
+        "detector": "owaspDastService"
+      }
+    ]
+  },
+  "tests": {
+    "runs": 3,
+    "totalCases": 20,
+    "flakyCases": 0,
+    "flakeRate": 0
+  }
+}

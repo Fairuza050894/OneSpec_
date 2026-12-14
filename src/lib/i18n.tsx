@@ -437,6 +437,13 @@ export interface StudioCopy {
     pomTabLabel: string;
     breakdownFunctionalPassed: string;
     breakdownSmokePassed: string;
+    validationSyntaxOk: string;
+    validationSyntaxFailed: string;
+    validationTemplateUnvalidated: string;
+    validationExecutedOk: string;
+    validationExecutedFailed: string;
+    validationNotRun: string;
+    validationSyntaxWarning: string;
   };
   step08: {
     title: string;
@@ -548,6 +555,14 @@ export interface StudioCopy {
     basisTitle: string;
     expandLayers: string;
     collapseLayers: string;
+    estimatedSectionLabel: string;
+    benchmarkSectionLabel: string;
+    benchmarkDetectionLabel: string;
+    benchmarkRecallLabel: string;
+    benchmarkFalsePositiveLabel: string;
+    benchmarkFlakeLabel: string;
+    benchmarkNotRunLabel: string;
+    benchmarkScopeNote: string;
   };
   curatorStudio: {
     openBtn: string;
@@ -1074,6 +1089,13 @@ export const EN_COPY: StudioCopy = {
     pomTabLabel: 'Page Object Model (POM)',
     breakdownFunctionalPassed: 'Functional Passed',
     breakdownSmokePassed: 'Smoke Passed',
+    validationSyntaxOk: 'Syntax OK',
+    validationSyntaxFailed: 'Syntax Failed',
+    validationTemplateUnvalidated: 'Unvalidated Template',
+    validationExecutedOk: 'Executed OK',
+    validationExecutedFailed: 'Execution Failed',
+    validationNotRun: 'Not Checked',
+    validationSyntaxWarning: 'Syntax errors detected in generated script; review before running.',
   },
   step08: {
     title: '08. Enterprise GRC, Risk Register & Merkle Audit Vault',
@@ -1185,6 +1207,14 @@ export const EN_COPY: StudioCopy = {
     basisTitle: 'Measured Basis',
     expandLayers: 'Show 10-Layer Breakdown',
     collapseLayers: 'Hide 10-Layer Breakdown',
+    estimatedSectionLabel: 'Estimated (Input Model)',
+    benchmarkSectionLabel: 'Measured on benchmark',
+    benchmarkDetectionLabel: 'Defect Detection',
+    benchmarkRecallLabel: 'Discovery Recall',
+    benchmarkFalsePositiveLabel: 'Clean FP',
+    benchmarkFlakeLabel: 'Flake Rate',
+    benchmarkNotRunLabel: 'NOT_RUN — run pnpm benchmark to measure on local synthetic fixtures.',
+    benchmarkScopeNote: 'Local synthetic fixtures only (does not establish office target accuracy).',
   },
   curatorStudio: {
     openBtn: 'Technical Writer Studio',
@@ -1711,6 +1741,13 @@ export const ID_COPY: StudioCopy = {
     pomTabLabel: 'Page Object Model (POM)',
     breakdownFunctionalPassed: 'Lulus Fungsional',
     breakdownSmokePassed: 'Lulus Smoke',
+    validationSyntaxOk: 'Sintaks Valid',
+    validationSyntaxFailed: 'Sintaks Gagal',
+    validationTemplateUnvalidated: 'Templat Belum Divalidasi',
+    validationExecutedOk: 'Dieksekusi OK',
+    validationExecutedFailed: 'Eksekusi Gagal',
+    validationNotRun: 'Belum Diperiksa',
+    validationSyntaxWarning: 'Galat sintaks terdeteksi pada skrip yang dihasilkan; periksa sebelum dijalankan.',
   },
   step08: {
     title: '08. Tata Kelola Enterprise, Daftar Risiko & Brankas Merkle',
@@ -1822,6 +1859,14 @@ export const ID_COPY: StudioCopy = {
     basisTitle: 'Fakta Dasar Pengukuran',
     expandLayers: 'Lihat Rincian 10 Lapisan',
     collapseLayers: 'Tutup Rincian Lapisan',
+    estimatedSectionLabel: 'Estimasi (Model Input)',
+    benchmarkSectionLabel: 'Terukur pada benchmark',
+    benchmarkDetectionLabel: 'Deteksi Cacat',
+    benchmarkRecallLabel: 'Recall Discovery',
+    benchmarkFalsePositiveLabel: 'FP Bersih',
+    benchmarkFlakeLabel: 'Laju Flake',
+    benchmarkNotRunLabel: 'NOT_RUN — jalankan pnpm benchmark untuk mengukur pada fixture sintetis lokal.',
+    benchmarkScopeNote: 'Hanya fixture sintetis lokal (bukan bukti akurasi target kantor).',
   },
   curatorStudio: {
     openBtn: 'Studio Technical Writer',

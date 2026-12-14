@@ -75,5 +75,8 @@ jobs:
       - name: Verify Screenshot Guard & Anti-Blank Capture Integrity
         run: pnpm test:screenshot-guard
 
+      - name: Run W-06 Ground-Truth Benchmark Gate
+        run: pnpm benchmark
+
       - name: 5. Next.js Production Build Gate
         run: pnpm build

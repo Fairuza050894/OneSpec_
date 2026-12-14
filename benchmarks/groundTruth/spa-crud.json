@@ -1,0 +1,30 @@
+{
+  "fixture": "spa-crud",
+  "pages": ["/", "/orders", "/customers", "/settings"],
+  "controls": [
+    { "page": "/", "selector": "#sort-customer", "category": "BUTTON" },
+    { "page": "/", "selector": "#table-search", "category": "INPUT_FIELD" },
+    { "page": "/", "selector": "#reset-btn", "category": "BUTTON" },
+    { "page": "/", "selector": "#next-page-btn", "category": "BUTTON" },
+    { "page": "/", "selector": "#order-customer", "category": "INPUT_FIELD" },
+    { "page": "/", "selector": "#submit-order-btn", "category": "SUBMIT" },
+    { "page": "/", "selector": "#open-modal-btn", "category": "MODAL_TRIGGER" },
+    { "page": "/", "selector": "#status-filter", "category": "SELECT" },
+    { "page": "/", "selector": "#tab-orders", "category": "TAB" }
+  ],
+  "widgets": ["table", "search", "pagination", "form", "modal", "tab", "dropdown"],
+  "endpoints": [
+    { "method": "GET", "path": "/api/orders", "responseKeys": ["items"] },
+    { "method": "GET", "path": "/api/customers", "responseKeys": ["items"] },
+    { "method": "POST", "path": "/api/orders", "requestKeys": ["customer"], "responseKeys": ["created"] }
+  ],
+  "tables": [
+    { "name": "orders", "foreignKeys": [] },
+    { "name": "customers", "foreignKeys": [] }
+  ],
+  "seededDefects": [
+    { "id": "DEF-02", "category": "TABLE_SORT_BROKEN", "description": "Clicking sort header does not reorder visible table rows" },
+    { "id": "DEF-03", "category": "PAGINATION_OFF_BY_ONE", "description": "Clicking Next page leaves page 0 rows unchanged" },
+    { "id": "DEF-04", "category": "MISSING_REQUIRED_VALIDATION", "description": "Empty required customer form submission returns HTTP 201 without validation feedback" }
+  ]
+}

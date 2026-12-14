@@ -1,0 +1,28 @@
+{
+  "fixture": "api-service",
+  "pages": [],
+  "controls": [],
+  "widgets": [],
+  "endpoints": [
+    { "method": "GET", "path": "/api/health", "authRequired": false, "responseKeys": ["status", "service"] },
+    { "method": "POST", "path": "/api/auth/login", "authRequired": false, "requestKeys": ["email", "password"], "responseKeys": ["token"] },
+    { "method": "GET", "path": "/api/orders", "authRequired": true, "responseKeys": ["orders"] },
+    { "method": "POST", "path": "/api/orders", "authRequired": true, "responseKeys": ["id"] },
+    { "method": "GET", "path": "/api/admin/audit-logs", "authRequired": true, "responseKeys": ["logs"] },
+    { "method": "GET", "path": "/api/debug/crash", "authRequired": false, "responseKeys": ["error"] }
+  ],
+  "tables": [
+    { "name": "orders", "foreignKeys": [{ "column": "customer_id", "references": "customers.id" }] },
+    { "name": "customers", "foreignKeys": [] },
+    { "name": "audit_logs", "foreignKeys": [] }
+  ],
+  "seededDefects": [
+    { "id": "DEF-05", "category": "USER_ENUMERATION", "description": "Login returns 404 User not found vs 401 Incorrect password" },
+    { "id": "DEF-06", "category": "CORS_REFLECTION", "description": "Reflects untrusted Origin with Access-Control-Allow-Credentials: true" },
+    { "id": "DEF-07", "category": "UNAUTHENTICATED_ENDPOINT", "description": "Admin audit logs endpoint returns HTTP 200 without auth token" },
+    { "id": "DEF-08", "category": "TRACE_ENABLED", "description": "HTTP TRACE method returns 200 echoing request" },
+    { "id": "DEF-09", "category": "COOKIE_NO_HTTPONLY", "description": "Session cookie lacks HttpOnly and SameSite attributes" },
+    { "id": "DEF-11", "category": "STACK_TRACE_LEAK", "description": "Error response returns raw stack trace on HTTP 500" },
+    { "id": "DEF-12", "category": "NO_RATE_LIMIT", "description": "Rapid burst requests are never throttled with HTTP 429" }
+  ]
+}
