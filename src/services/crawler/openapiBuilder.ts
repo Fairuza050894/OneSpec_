@@ -25,6 +25,7 @@ import { composeLoginFeatureModule, type LoginSurfaceSnapshot } from './auth';
 import { formatHumanFieldLabel, type ScrapedButton, type ScrapedInput, type ScrapedTab, type ScrapedTableHeader } from './domHarvest';
 import { inferJsonSchema, type CapturedNetworkRequest } from './networkCapture';
 import { convertToSystemIr } from './systemIrConverter';
+import type { SystemIR } from '@/types/systemIr';
 
 const OPENAPI_META_KEYS = new Set(['type', 'properties', 'items', 'required', 'description', 'example', 'format', '$schema']);
 const PAYLOAD_WRAPPER_KEYS = ['data', 'items', 'results', 'result', 'payload', 'record', 'row', 'rows'];
@@ -1375,4 +1376,138 @@ Standards Alignment:
   }
 
   return crawlResult;
+}
+
+/**
+ * Builds a rich OpenAPI 3.1.0 specification from Canonical SystemIR,
+ * including path/query parameters, requestBody schemas, real response schemas, and securitySchemes.
+ */
+export function buildRichOpenApiSpecFromSystemIr(
+  ir: SystemIR,
+  options: { hasAuth?: boolean } = {}
+): Record<string, unknown> {
+  const paths: Record<string, Record<string, unknown>> = {};
+
+  for (const ep of ir.endpoints || []) {
+    const rawPath = ep.path || '/';
+    const [pathOnly, queryPart] = rawPath.split('?');
+    const openApiPath = pathOnly.replace(/:([a-zA-Z_][a-zA-Z0-9_]*)/g, '{$1}');
+    const methodKey = (ep.method || 'GET').toLowerCase();
+
+    const parameters: Array<Record<string, unknown>> = [];
+    const pathParamMatches = Array.from(openApiPath.matchAll(/\{([a-zA-Z_][a-zA-Z0-9_]*)\}/g));
+    for (const m of pathParamMatches) {
+      parameters.push({
+        name: m[1],
+        in: 'path',
+        required: true,
+        schema: { type: 'string' },
+      });
+    }
+    if (queryPart) {
+      for (const pair of queryPart.split('&')) {
+        const key = pair.split('=')[0]?.trim();
+        if (key) {
+          parameters.push({
+            name: key,
+            in: 'query',
+            required: false,
+            schema: { type: 'string' },
+          });
+        }
+      }
+    }
+
+    const epAny = ep as unknown as {
+      summary?: string;
+      requestSchema?: Record<string, unknown>;
+      responseSchema?: Record<string, unknown>;
+      requestBodyKeys?: string[];
+      responseKeys?: string[];
+      observedStatuses?: number[];
+    };
+
+    const op: Record<string, unknown> = {
+      operationId: `${methodKey}_${openApiPath.replace(/[^a-zA-Z0-9]+/g, '_')}`,
+      summary: epAny.summary || `${ep.method} ${pathOnly}`,
+    };
+    if (parameters.length > 0) {
+      op.parameters = parameters;
+    }
+
+    if (['post', 'put', 'patch'].includes(methodKey)) {
+      const reqSchema =
+        epAny.requestSchema && typeof epAny.requestSchema === 'object'
+          ? epAny.requestSchema
+          : {
+              type: 'object',
+              properties: Object.fromEntries(
+                (epAny.requestBodyKeys?.length ? epAny.requestBodyKeys : ['payload']).map((k) => [
+                  k,
+                  { type: 'string' },
+                ])
+              ),
+            };
+      op.requestBody = {
+        required: true,
+        content: {
+          'application/json': {
+            schema: reqSchema,
+          },
+        },
+      };
+    }
+
+    const respSchema =
+      epAny.responseSchema && typeof epAny.responseSchema === 'object'
+        ? epAny.responseSchema
+        : {
+            type: 'object',
+            properties: Object.fromEntries(
+              (epAny.responseKeys?.length ? epAny.responseKeys : ['data']).map((k) => [
+                k,
+                { type: 'string' },
+              ])
+            ),
+          };
+    const statusCode = String(epAny.observedStatuses?.[0] || 200);
+    op.responses = {
+      [statusCode]: {
+        description: `HTTP ${statusCode} schema from ${ep.provenance || 'SystemIR'}`,
+        content: {
+          'application/json': {
+            schema: respSchema,
+          },
+        },
+      },
+    };
+
+    if (options.hasAuth) {
+      op.security = [{ bearerAuth: [] }, { cookieAuth: [] }];
+    }
+
+    paths[openApiPath] = paths[openApiPath] || {};
+    paths[openApiPath][methodKey] = op;
+  }
+
+  const spec: Record<string, unknown> = {
+    openapi: '3.1.0',
+    info: {
+      title: ir.appName || 'OneSpec Target API',
+      version: '1.0.0',
+    },
+    servers: [{ url: ir.targetUrl || 'http://127.0.0.1:3000' }],
+    paths,
+  };
+
+  if (options.hasAuth) {
+    spec.components = {
+      securitySchemes: {
+        bearerAuth: { type: 'http', scheme: 'bearer' },
+        cookieAuth: { type: 'apiKey', in: 'cookie', name: 'session' },
+      },
+    };
+  }
+
+  return spec;
 }
