@@ -38,6 +38,15 @@ Use the owner's external audit in this document as the source of truth for W-01�
 - Office-network crawl, authentic target validation, User Guide parity review, and UAT remain blocked until access and owner review.
 - External audit's percentages are auditor estimates, not measured baselines; never present them as OneSpec benchmark results.
 
+## Post-V5 hardening — 2026-12-16
+
+- **E2E WCAG 2.2 AA remediation:** replaced sub-AA `text-zinc-500`/`text-zinc-600`/`text-zinc-700` text tokens in `EvidenceChip` (`NOT_RUN`) and `StageNav` (`NOT_RUN` badge, stage summary counts) with `text-zinc-400` (≥ 4.5:1 on all dark surfaces). Added unit guard `src/__tests__/wcagContrastGuard.test.ts`; `pnpm test:e2e` passes 8/8.
+- **E2E server readiness:** `playwright.config.ts` now declares a `webServer` array that waits for both Fastify (`127.0.0.1:8080/health`) and Next.js (`127.0.0.1:3000`) before tests, removing the startup 500-response race.
+- **W-03 open questions resolved:** explicit per-scan auth (`authHeaders` / `cookieHeader` / `bearerToken`) wired through `/api/security/dast-probe`, default allowlist is the exact `targetUrl` origin, and secrets are never echoed. See `docs/QUESTIONS.md` and `src/__tests__/zapAdapterW03.test.ts`.
+- **Dependency audit:** `next` upgraded to 16.5.2 and `pnpm.overrides` added for `cross-spawn`, `ws`, `isomorphic-git`, `semver`, `glob`, `minimatch`; `pnpm audit --prod --audit-level=high` reports zero vulnerabilities at all severities. See `docs/SECURITY_EXCEPTIONS.md`.
+- **Docs synced:** README badges/runtime prerequisites/verification commands updated (Next.js 16 Webpack mode, TypeScript 7, Node.js >= 22.19.0, E2E + audit gates).
+- **Still externally blocked:** office-network crawl, authentic target validation, User Guide parity review, and UAT require target access and owner sign-off. They are not claimed as executed.
+
 ## Per-ticket report
 
 ```text

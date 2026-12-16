@@ -5,10 +5,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { NextRequest } from 'next/server';
 import os from 'node:os';
 import path from 'node:path';
 import { buildRichOpenApiSpecFromSystemIr } from '../services/crawler/openapiBuilder';
 import { runZapOpenApi } from '../services/security/zapAdapter';
+import { POST as dastProbePost } from '../app/api/security/dast-probe/route';
 import type { SystemIR } from '../types/systemIr';
 
 function makeIr(targetUrl = 'http://127.0.0.1:3000'): SystemIR {
@@ -119,6 +121,39 @@ exit 2
       allowedHosts: ['127.0.0.1:3000'],
     });
     assert.equal(resBlocked.status, 'BLOCKED_ALLOWLIST');
+
+    // 5. Omitted/empty allowlist defaults to the exact target origin (never a blanket allow)
+    const resDefaultAllowlist = await runZapOpenApi(makeIr('http://127.0.0.1:3000'), {
+      binaryPath: fakeZapOk,
+      allowedHosts: [],
+    });
+    assert.equal(resDefaultAllowlist.status, 'COMPLETED');
+
+    // 6. /api/security/dast-probe wires allowlist + explicit auth options and never
+    //    echoes bearer tokens; missing SystemIR is rejected with 400.
+    const missingIrReq = new NextRequest('http://localhost:3000/api/security/dast-probe', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ adapter: 'zap' }),
+    });
+    const missingIrRes = await dastProbePost(missingIrReq);
+    assert.equal(missingIrRes.status, 400);
+
+    const blockedRouteReq = new NextRequest('http://localhost:3000/api/security/dast-probe', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        adapter: 'zap',
+        systemIr: makeIr('http://127.0.0.1:3000'),
+        allowedHosts: ['blocked.example.test'],
+        bearerToken: 'super-secret-token-value',
+      }),
+    });
+    const blockedRouteRes = await dastProbePost(blockedRouteReq);
+    assert.equal(blockedRouteRes.status, 200);
+    const blockedRouteJson = await blockedRouteRes.json();
+    assert.equal(blockedRouteJson.status, 'BLOCKED_ALLOWLIST');
+    assert.equal(JSON.stringify(blockedRouteJson).includes('super-secret-token-value'), false);
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

@@ -8,7 +8,7 @@
 - **STRICTLY FORBIDDEN:** NEVER overwrite `src/app/page.tsx` with legacy backup files showing `F1: Discovery & Harvest` or `01. Requirement & MoM Ingestion`.
 - **LOGIN FORM VISIBILITY:** NEVER hide the Username, Password, and Authorization Dropdown (`Pancaran / Eksternal`) fields behind a `Public page detected (no sign-in form required)` message when scanning enterprise targets.
 
-## 2. NEXT.JS 16 (TURBOPACK) & REACT 19 SYNTAX INTEGRITY (ZERO WHITE SCREEN)
+## 2. NEXT.JS 16 (WEBPACK MODE) & REACT 19 SYNTAX INTEGRITY (ZERO WHITE SCREEN)
 - In every Client Component (`.tsx`), `'use client';` MUST remain on **Line 1** before any `import` statement.
 - NEVER leave broken JSDoc comments at the top of any file (e.g., `* OneSpec` without an opening `/**`).
 - NEVER access properties on nullable React state (e.g., `loginDetection.requiresLogin`) without optional chaining (`loginDetection?.requiresLogin`).

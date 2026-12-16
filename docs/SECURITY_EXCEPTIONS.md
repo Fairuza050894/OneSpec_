@@ -1,27 +1,29 @@
 # OneSpec SDLC Studio — Security Exceptions & Dependency Audit Log
 
 > Standar Kepatuhan: ISO/IEC 27001:2022 (A.8.8 Management of Technical Vulnerabilities) & ISO/IEC 25010:2023 (Security Posture)  
-> Terakhir Diperbarui: 2026-11-25  
-> Status Audit: **0 CRITICAL / 0 HIGH VULNERABILITIES** (Lolos Gate CI `pnpm audit --prod --audit-level=high`)
+> Terakhir Diperbarui: 2026-12-16  
+> Status Audit: **0 CRITICAL / 0 HIGH / 0 MODERATE / 0 LOW** (`pnpm audit --prod --audit-level=high` → `No known vulnerabilities found`)
 
 ---
 
 ## 1. Ringkasan Status Kerentanan (`pnpm audit --prod`)
 
-Setelah penerapan resolusi versi eksplisit via `pnpm.overrides` pada `package.json`, status audit dependensi produksi OneSpec SDLC Studio adalah sebagai berikut:
+Status audit dependensi produksi OneSpec SDLC Studio per 2026-12-16 setelah pembaruan `next` dan penambahan `pnpm.overrides`:
 
-| Severity | Temuan Sebelum Override | Temuan Setelah Override | Status | Standar Audit |
+| Severity | Temuan Sebelum Override (2026-12-16) | Temuan Setelah Override | Status | Standar Audit |
 |---|---|---|---|---|
-| **Critical** | 0 | **0** | **BERSIH (100% Zero-Tolerance)** | ISO 27001 A.8.8 |
-| **High** | 3 | **0** | **BERSIH (100% Ditutup)** | ISO 27001 A.8.8 |
-| **Low** | 5 | **0** | **BERSIH (100% Ditutup)** | ISO 27001 A.8.8 |
-| **Moderate** | 9 | 9 | Terisolasi & Terdokumentasi | ISO 27001 Exception Form |
+| **Critical** | 1 | **0** | **BERSIH (100% Zero-Tolerance)** | ISO 27001 A.8.8 |
+| **High** | 5 | **0** | **BERSIH (100% Ditutup)** | ISO 27001 A.8.8 |
+| **Moderate** | 13 | **0** | **BERSIH (100% Ditutup)** | ISO 27001 A.8.8 |
+| **Low** | 0 | **0** | **BERSIH** | ISO 27001 A.8.8 |
+
+Advisory baru dari registry GitHub/NPM yang terdeteksi pada pemindaian 2026-12-16 (sebelum override) langsung ditutup pada tanggal yang sama melalui `pnpm.overrides` dan pembaruan dependensi langsung, tanpa pengecualian risiko yang masih aktif.
 
 ---
 
-## 2. Resolusi High & Low CVEs via `pnpm.overrides`
+## 2. Resolusi Dependensi via `pnpm.overrides`
 
-Berikut adalah 4 package transitif yang berhasil dipatch secara deterministik melalui `package.json`:
+Konfigurasi aktif pada `package.json`:
 
 ```json
 "pnpm": {
@@ -29,52 +31,74 @@ Berikut adalah 4 package transitif yang berhasil dipatch secara deterministik me
     "dompurify": ">=3.4.17",
     "zod": "4.6.7",
     "deepmerge-ts": ">=8.0.0",
-    "effect": "^3.22.5"
+    "effect": "^3.22.5",
+    "cross-spawn": "^7.1.2",
+    "ws": "^8.23.3",
+    "isomorphic-git": "^1.45.12",
+    "semver": "^7.8.6",
+    "glob": "^14.0.9",
+    "minimatch": "^11.0.13"
   }
 }
 ```
 
-### A. `deepmerge-ts` (<8.0.0 → 8.0.2)
-- **Advisory:** GHSA-ggr8-5vv4-36mx (Stack exhaustion during recursive object merging).
-- **Jalur:** `. > @prisma/client > prisma > @prisma/config > deepmerge-ts`
-- **Tindakan:** Dipaksa ke versi `>=8.0.0` (terinstal `8.0.2`).
-- **Verifikasi:** Skema Prisma `prisma generate` dan koneksi SQLite berjalan normal 100% tanpa breaking changes.
+### A. `cross-spawn` (`<7.1.1` → `7.1.2`)
+- **Advisory:** GHSA-ghv9-86vm-4v8m (*Critical*, command injection on Windows saat spawn batch file), GHSA-m6qr-m48x-3xhh (*High*, argument injection via backslash), GHSA-w3gc-668g-rf8f (*High*, command injection saat command bukan program name/path polos).
+- **Jalur:** `. > cross-env > cross-spawn` dan `. > rea-agents > cross-spawn`.
+- **Tindakan:** Dipaksa ke `^7.1.2` (kompatibel dengan rentang v7 yang dipakai kedua dependensi induk).
+- **Verifikasi:** `pnpm audit --prod` bersih; script `cross-env` dan CLI `rea-agents` tetap berjalan (diuji via `pnpm build` dan suite unit/E2E).
 
-### B. `zod` (<4.6.6 → 4.6.7)
-- **Advisory:** GHSA-mrhx-c7xc-m3w5 (Memory exhaustion on oversized constrained collections).
-- **Jalur:** `. > rea-agents > zod`
-- **Tindakan:** Diselaraskan ke versi `4.6.7` (versi yang sama dengan dependensi langsung proyek).
-- **Verifikasi:** Seluruh adapter parser REA lulus kompilasi TypeScript dan test runner.
+### B. `ws` (`<8.23.0` → `8.23.3`)
+- **Advisory:** GHSA-37g9-w4hg-h9qr (*High*, memory exhaustion DoS via unbounded automatic pong responses).
+- **Jalur:** `. > @fastify/websocket > ws` dan `. > rea-agents > ws`.
+- **Tindakan:** Dipaksa ke `^8.23.3` (minor patch kompatibel API v8).
+- **Verifikasi:** Fastify WebSocket runner dan kanal `rea-agents` lulus kompilasi serta suite unit/E2E.
 
-### C. `dompurify` (<=3.4.16 → 3.5.0)
-- **Advisory:** GHSA-cg2g-xh64-v4q7 & GHSA-mrv2-3pqr-j5jr (Shadow root & in-place event handler bypass).
-- **Jalur:** `. > @monaco-editor/react > monaco-editor > dompurify`
-- **Tindakan:** Dipaksa ke versi `>=3.4.17` (terinstal `3.5.0`).
-- **Verifikasi:** Monaco Editor DiffViewer pada Step 06 Gap Auditor berfungsi normal.
+### C. `isomorphic-git` (`<1.38.8` → `1.45.12`)
+- **Advisory:** GHSA-pvh8-4vwp-j58p (*High*, arbitrary file write via symlink).
+- **Jalur:** `. > rea-agents > isomorphic-git`.
+- **Tindakan:** Dipaksa ke `^1.45.12` (rilis patch upstream yang menutup advisory).
+- **Verifikasi:** `pnpm test:types`, `pnpm build`, dan suite unit lulus.
 
-### D. `effect` (<=3.22.0 → 3.22.5)
-- **Advisory:** GHSA-7589-6fvf-x4pw (ReDoS in Schema.TemplateLiteral compiled regex).
-- **Jalur:** `. > @prisma/client > prisma > @prisma/config > effect`
-- **Tindakan:** Dipaksa ke versi `^3.22.5` (terinstal `3.22.5`). Dipin pada cabang v3 untuk menjaga 100% kompatibilitas dengan `@prisma/config@6.19.3` (`Union.map` internal schema AST), sekaligus menutup CVE ReDoS.
-- **Verifikasi:** `prisma generate` dan `pnpm build` sukses 100% tanpa runtime error.
+### D. `next` (`16.4.4` → `16.5.2`, dependensi langsung)
+- **Advisory (7 Moderate, semuanya patched di `>=16.4.5`):** GHSA-mfr8-8qww-v76h, GHSA-vc7v-qv4w-wrv8, GHSA-7qx7-33qx-rqx2, GHSA-f3mh-rxg3-f5g2, GHSA-pc58-hwjq-p385, GHSA-rhh4-g77r-r9qj, GHSA-vvgp-ww4w-46vf.
+- **Jalur:** `. > next`.
+- **Tindakan:** Dependensi langsung dinaikkan dari `^16.4.4` ke `^16.5.2` dan lockfile diperbarui.
+- **Verifikasi:** `pnpm build` (Next.js production), `pnpm test:unit`, dan `pnpm test:e2e` (8/8 lulus) pada Next.js 16.5.2.
+
+### E. `semver` (`<7.8.6` → `7.8.6`)
+- **Advisory:** GHSA-rfgr-cjwv-66j6 (*Moderate*, ReDoS pada range parsing).
+- **Jalur:** `. > fastify > semver`.
+- **Tindakan:** Dipaksa ke `^7.8.6` (patch kompatibel v7).
+- **Verifikasi:** `pnpm test:types` dan suite unit lulus.
+
+### F. `glob` (`<=14.0.5` → `14.0.9`)
+- **Advisory:** GHSA-3g3m-2fjr-6pw4 (*Moderate*, AbortSignal cancellation bypass), GHSA-qxr8-q827-836c (*Moderate*, `ignore` lacks `braceExpandMax`), GHSA-c6wh-w8c3-cv3g (*Moderate*, absolute `ignore` bypass).
+- **Jalur:** `. > rea-agents > @electron/asar > glob`.
+- **Tindakan:** Dipaksa ke `^14.0.9` (masih dalam rentang `^14.0.2` yang disyaratkan `@electron/asar@4.2.0`).
+- **Verifikasi:** suite unit (`rea-agents` adapter) dan typecheck lulus.
+
+### G. `minimatch` (`<11.0.8` → `11.0.13`)
+- **Advisory:** GHSA-g3hv-75wg-m249 (*Moderate*, ReDoS via globparts amplification), GHSA-c859-jr93-m5j4 (*Moderate*, `escape()` output mismatch).
+- **Jalur:** `. > rea-agents > @electron/asar > minimatch`.
+- **Tindakan:** Dipaksa ke `^11.0.13` (masih dalam rentang `^11.0.1` yang disyaratkan `@electron/asar@4.2.0`).
+- **Verifikasi:** suite unit dan typecheck lulus.
+
+### H. Override sebelumnya yang tetap dipertahankan
+- `deepmerge-ts` (`>=8.0.0` → terinstal 8.0.2): GHSA-ggr8-5vv4-36mx (stack exhaustion saat merge rekursif).
+- `zod` (`4.6.7`): GHSA-mrhx-c7xc-m3w5 (memory exhaustion pada constrained collections).
+- `dompurify` (`>=3.4.17` → terinstal 3.5.0): GHSA-cg2g-xh64-v4q7 & GHSA-mrv2-3pqr-j5jr (shadow root & event handler bypass).
+- `effect` (`^3.22.5`): GHSA-7589-6fvf-x4pw (ReDoS pada Schema.TemplateLiteral).
 
 ---
 
 ## 3. Matriks Pengecualian Risiko Kategori Moderate (ISO 27001 Exception Matrix)
 
-Sesuai ketentuan ISO/IEC 27001:2022 Klausul A.8.8, seluruh kerentanan *moderate* yang bersumber dari modul transitif upstream wajib memiliki atribusi **Risk Owner**, **Mitigation Rationale** yang terverifikasi, dan **Next Review Date**:
+Tidak ada pengecualian risiko aktif. Seluruh advisory Critical, High, Moderate, dan Low yang terdeteksi pada `pnpm audit --prod` telah ditutup melalui patch/override di atas.
 
 | No | Komponen & Versi | Advisory / CVE | Severity | Risk Owner | Mitigation Rationale & Status Isolasi | Next Review Date | Kontrol ISO 27001 |
 |:---:|:---|:---|:---:|:---|:---|:---:|:---:|
-| 1 | `glob` (<10.2.0) | GHSA-5j98-2cq4-9755 (ReDoS on repetitive patterns) | Moderate | Lead Platform Architect | Sub-dependensi `@electron/asar` di dalam `rea-agents`. Hanya dieksekusi saat dekompresi bundle lokal offline di server/CLI; tidak menerima input regex bebas dari pengguna publik. | 2027-01-31 | A.8.8 / A.8.28 |
-| 2 | `minimatch` (<3.1.2) | GHSA-f8q6-p94x-h5v3 (Resource exhaustion via ReDoS) | Moderate | Lead Platform Architect | Bergandengan dengan `glob` di `@electron/asar`. Pola glob yang digunakan ter-hardcode untuk scanning ekstensi berkas (`.js`, `.json`); input path disanitasi ketat oleh `path.resolve()`. | 2027-01-31 | A.8.8 / A.8.28 |
-| 3 | `next` (16.4.4) | GHSA-rhh4-g77r-r9qj (Experimental cache poisoning advisory) | Moderate | Principal DevSecOps Engineer | Terkait fitur experimental `use cache`. OneSpec SDLC Studio tidak mengaktifkan experimental cache flags atau dynamic binary argument caching di `next.config.ts`. Menunggu rilis patch upstream stabil Next.js 16.4.5. | 2026-12-31 | A.8.8 / A.8.28 |
-| 4 | `next` (16.4.4) | GHSA-vvgp-ww4w-46vf (Server Action header deserialization advisory) | Moderate | Principal DevSecOps Engineer | OneSpec tidak mengekspos public server actions tanpa otentikasi. Semua endpoint mutasi dilindungi oleh middleware token internal dan SSRF proxy validator. | 2026-12-31 | A.8.8 / A.8.28 |
-| 5 | `cross-spawn` (<7.0.5) | GHSA-3xgq-45jj-v275 (Windows cmd.exe argument injection) | Moderate | Senior Security Engineer | Dependensi transitif CLI tooling. Server produksi OneSpec di-deploy di lingkungan Linux (containerized / serverless) dan macOS pengembang; tidak ada eksekusi subprocess di platform Windows cmd shell. | 2027-01-31 | A.8.8 / A.8.20 |
-| 6 | `path-to-regexp` (<0.1.10) | GHSA-9wv6-86v2-598j (ReDoS on crafted path pattern) | Moderate | Principal API Architect | Jalur rute Fastify & Next.js di-parameterize secara ketat oleh `parameterizeRoutePath` sebelum dievaluasi; panjang segmen URL dibatasi maksimal 255 karakter. | 2027-01-31 | A.8.8 / A.8.28 |
-| 7 | `micromatch` (<4.0.8) | GHSA-952p-6rrq-vqwh (Regex DoS on nested braces) | Moderate | Senior Security Engineer | Modul transitif Tailwind PostCSS compiler. Hanya berjalan saat build-time (`pnpm build`), tidak pernah berinteraksi dengan runtime request pengguna. | 2027-02-28 | A.8.8 / A.8.28 |
-| 8 | `brace-expansion` (<2.0.1) | GHSA-v62g-8q65-9m4f (Uncontrolled resource consumption) | Moderate | Lead Platform Architect | Sub-dependensi PostCSS build tool. Terisolasi 100% pada fase kompilasi CSS statis; diputus dari alur runtime API. | 2027-02-28 | A.8.8 / A.8.28 |
-| 9 | `cookie` (<0.7.0) | GHSA-pxg6-pf52-xh8x (Out-of-bounds cookie name parsing) | Moderate | Principal DevSecOps Engineer | Header `Cookie` dan `Set-Cookie` diredaksi dan disaring oleh `serverSecurity.ts` serta dihapus dari replay snapshot; verifikasi sesi menggunakan bearer header eksplisit. | 2026-12-31 | A.8.8 / A.8.24 |
+| — | — | Tidak ada pengecualian aktif | — | — | Semua advisory ditutup dengan versi terpatch | — | A.8.8 |
 
 ---
 

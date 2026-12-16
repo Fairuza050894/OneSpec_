@@ -1,5 +1,15 @@
 # OneSpec SDLC Studio — V5 Atomic Backlog (Fokus Technical Writer & QA)
 
+> **Status implementasi (2026-12-16):** Seluruh batch `P0-A..C`, `P1-01..04`, `P2-01..03`, dan `P3-01..03` telah diimplementasikan penuh (types → service → API route → UI → i18n → unit/integration test) dan diverifikasi oleh suite unit (`pnpm test:unit`), `pnpm build`, dan `pnpm test:e2e` 8/8.
+>
+> | Batch | Tiket | Bukti uji utama |
+> |---|---|---|
+> | Batch 0 | `P0-A`, `P0-B`, `P0-C` | `noFabrication.test.ts`, `e2e/onespec-enterprise-gate.spec.ts` (Test 6) |
+> | Batch 1A | `P1-01`, `P1-04` | `journeyRecorder.test.ts`, `gherkinToPlaywright.test.ts` |
+> | Batch 1B | `P1-02`, `P1-03` | `widgetBehaviorAndVisualW07.test.ts`, `visualBaselineApproval.test.ts` |
+> | Batch 2 | `P2-01`, `P2-02`, `P2-03` | `curationAndPinStudio.test.ts`, `dataDrivenMatrix.test.ts`, `schemathesisAdapter.test.ts` |
+> | Batch 3 | `P3-01`, `P3-02`, `P3-03` | `zapAdapterW03.test.ts`, `repoSecurityAdapters.test.ts`, `structurizrExporterW05.test.ts` |
+
 Dokumen ini berisi daftar tiket atomik pasca-commit `d964e33` (V4-P0), dirancang khusus untuk dieksekusi oleh **Antigravity — Gemini 4 Hydrogen (`xhigh`)**.
 
 Berbeda dari pemecahan mikro untuk model ringan, dengan kapasitas penalaran mendalam dan konteks luas pada **`xhigh`**, tiket-tiket yang saling terhubung dikelompokkan ke dalam **Execution Batches (*Vertical Slice*)** agar kontrak tipe, layanan backend, API route, UI, i18n, serta unit & E2E test langsung tersambung utuh dalam satu siklus tanpa terputus—namun tetap mempertahankan ID tiket atomik dan *atomic commit* per tiket agar mudah diaudit.

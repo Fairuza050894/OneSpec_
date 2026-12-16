@@ -574,10 +574,10 @@ export function StageNav({
           <span
             data-testid={`step-status-${step}`}
             data-status="NOT_RUN"
-            className="flex items-center gap-1 text-zinc-500 text-[10.5px] shrink-0"
+            className="flex items-center gap-1 text-zinc-400 text-[10.5px] shrink-0"
             title={isId ? 'Belum dijalankan' : 'Not run'}
           >
-            <CircleDashed className="w-3 h-3 text-zinc-500 shrink-0" />
+            <CircleDashed className="w-3 h-3 text-zinc-400 shrink-0" />
             <span>{isId ? 'Belum' : 'Not Run'}</span>
           </span>
         );
@@ -631,17 +631,17 @@ export function StageNav({
                       : `Completed: ${completedCount} · Partial: ${partialCount} · Blocked: ${blockedCount}`
                   }
                 >
-                  <span className={`inline-flex items-center gap-0.5 ${completedCount === 0 ? 'text-zinc-600' : 'text-emerald-400'}`}>
+                  <span className={`inline-flex items-center gap-0.5 ${completedCount === 0 ? 'text-zinc-400' : 'text-emerald-400'}`}>
                     <CheckCircle2 className="w-2.5 h-2.5 shrink-0" />
                     {completedCount}
                   </span>
-                  <span className="text-zinc-700">/</span>
-                  <span className={`inline-flex items-center gap-0.5 ${partialCount === 0 ? 'text-zinc-600' : 'text-amber-400'}`}>
+                  <span className="text-zinc-400">/</span>
+                  <span className={`inline-flex items-center gap-0.5 ${partialCount === 0 ? 'text-zinc-400' : 'text-amber-400'}`}>
                     <AlertCircle className="w-2.5 h-2.5 shrink-0" />
                     {partialCount}
                   </span>
-                  <span className="text-zinc-700">/</span>
-                  <span className={`inline-flex items-center gap-0.5 ${blockedCount === 0 ? 'text-zinc-600' : 'text-rose-400'}`}>
+                  <span className="text-zinc-400">/</span>
+                  <span className={`inline-flex items-center gap-0.5 ${blockedCount === 0 ? 'text-zinc-400' : 'text-rose-400'}`}>
                     <AlertOctagon className="w-2.5 h-2.5 shrink-0" />
                     {blockedCount}
                   </span>

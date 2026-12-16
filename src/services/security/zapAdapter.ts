@@ -148,7 +148,13 @@ export async function runZapOpenApi(
     };
   }
 
-  if (!isHostAllowed(url, options.allowedHosts)) {
+  // Default allowlist is the target's exact origin; explicit allowlists can pin
+  // additional or narrower hosts. Empty array falls back to the target origin.
+  const allowlist =
+    options.allowedHosts && options.allowedHosts.length > 0
+      ? options.allowedHosts
+      : [url.origin];
+  if (!isHostAllowed(url, allowlist)) {
     return {
       status: 'BLOCKED_ALLOWLIST',
       provenance: 'NOT_RUN',

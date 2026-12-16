@@ -58,3 +58,14 @@
 | **6. Autonomous Self-Healing Git Patch Generator & UI Button** | **PASS** | `selfHealingPatchService.ts`, `automation-bundle/route.ts` (`attachment; filename="${slug}-self-healing-remediation.patch"`), dan tombol unduh `🩹 Git Patch (.patch)` di `QuickExportToolbar.tsx` serta header Step 08 dan Step 09. |
 | **Full Typecheck (Zero Errors)** | **PASS** | `npx tsc --noEmit` keluar dengan kode 0 (0 error di seluruh repositori). |
 | **Knowledge Graph Synchronization** | **PASS** | `graphify update .` tersinkronisasi (1264 nodes, 3279 edges, 91 communities). |
+
+### Block 7 — Post-V5 Hardening, WCAG 2.2 AA & Dependency Remediation (2026-12-16)
+| Item | Status | Implementasi & Bukti Teknis |
+|---|---|---|
+| **E2E WCAG 2.2 AA Contrast (Step 01/04/07/12/Library)** | **PASS** | `EvidenceChip.tsx` (`NOT_RUN`) dan `StageNav.tsx` (`NOT_RUN` + ringkasan stage) dinaikkan dari `text-zinc-500/600/700` ke `text-zinc-400` (rasio ≥ 4.5:1 pada `#0B0D11`, `#101217`, `#131419`); guard unit baru `src/__tests__/wcagContrastGuard.test.ts`; `pnpm test:e2e` 8/8 lulus. |
+| **E2E Server Readiness Stability** | **PASS** | `playwright.config.ts` memakai array `webServer` yang menunggu Fastify `http://127.0.0.1:8080/health` dan Next.js `http://127.0.0.1:3000` sebelum test dimulai (menghilangkan race 500 saat startup). |
+| **W-03 ZAP Route & Contract Closure** | **PASS** | `/api/security/dast-probe` (`adapter: 'zap'`) meneruskan `allowedHosts`, `authHeaders`, `cookieHeader`, `bearerToken` ke `runZapOpenApi`; allowlist default = origin persis `targetUrl`; token tidak pernah dikembalikan di respons; `docs/QUESTIONS.md` ditutup; `zapAdapterW03.test.ts` diperluas. |
+| **Security Dependency Audit** | **PASS** | `next` 16.4.4 → 16.5.2; override `cross-spawn ^7.1.2`, `ws ^8.23.3`, `isomorphic-git ^1.45.12`, `semver ^7.8.6`, `glob ^14.0.9`, `minimatch ^11.0.13`; `pnpm audit --prod --audit-level=high` → `No known vulnerabilities found` (0 critical/high/moderate/low); `docs/SECURITY_EXCEPTIONS.md` diperbarui. |
+| **Documentation Synchronization** | **PASS** | `README.md` (Next.js 16 Webpack, TypeScript 7, Node.js ≥ 22.19.0, gate audit + E2E + `setup:browsers`), `docs/V5_AUDIT_WORK_GUIDE.md`, `docs/V5_TW_QA_ATOMIC_BACKLOG.md`, `docs/QUESTIONS.md`, `docs/SECURITY_EXCEPTIONS.md`, `AGENTS.md`/`CLAUDE.md`/`.cursorrules`/`.windsurfrules` disinkronkan. |
+| **Full Verification (2026-12-16)** | **PASS** | `test:types` 0 error · `tsx scripts/lint.ts` 270 file, font-mono 216/260 · `test:unit` 263/263 lulus (26 suite) · `check:i18n` lulus (55 file) · `test:workbook-sections`, `test:vault-diff`, `test:product-knowledge`, `test:screenshot-guard`, `benchmark` lulus · `build` sukses · `test:e2e` 8/8 lulus. |
+| **Externally Blocked Scope** | **NOT_RUN (honest)** | Office-network crawl, validasi target asli, review paritas User Guide, dan UAT tetap memerlukan akses target + sign-off pemilik; tidak diklaim telah dieksekusi. |

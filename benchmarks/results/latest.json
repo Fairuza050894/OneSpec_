@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1.0.0",
   "provenance": "EMPIRICAL_PLAYWRIGHT",
-  "measuredAt": "2026-12-14T19:36:27.123Z",
+  "measuredAt": "2026-12-16T16:38:11.276Z",
   "targetType": "LOCAL_SYNTHETIC_FIXTURES",
   "fixtures": [
     "static-site",

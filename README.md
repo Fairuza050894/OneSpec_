@@ -1,11 +1,11 @@
 # OneSpec SDLC Studio
 
 > **Autonomous Enterprise SDLC Engineering Workbench & ISO Compliance Platform**  
-> *Built with Next.js 16 (Turbopack), React 19, TypeScript, Playwright, and Fastify.*
+> *Built with Next.js 16 (Webpack bundler), React 19, TypeScript 7, Playwright, and Fastify.*
 
-[![Next.js 16](https://img.shields.io/badge/Next.js-16%20Turbopack-black?style=flat-square&logo=next.js)](https://nextjs.org/)
+[![Next.js 16](https://img.shields.io/badge/Next.js-16%20Webpack-black?style=flat-square&logo=next.js)](https://nextjs.org/)
 [![React 19](https://img.shields.io/badge/React-19-blue?style=flat-square&logo=react)](https://react.dev/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5-blue?style=flat-square&logo=typescript)](https://www.typescriptlang.org/)
+[![TypeScript 7](https://img.shields.io/badge/TypeScript-7-blue?style=flat-square&logo=typescript)](https://www.typescriptlang.org/)
 [![Playwright](https://img.shields.io/badge/Playwright-1.64-green?style=flat-square&logo=playwright)](https://playwright.dev/)
 [![Fastify](https://img.shields.io/badge/Fastify-5-black?style=flat-square&logo=fastify)](https://fastify.dev/)
 [![ISO 29148](https://img.shields.io/badge/ISO%2FIEC%2FIEEE-29148%3A2018-orange?style=flat-square)](https://www.iso.org/standard/45171.html)
@@ -198,9 +198,9 @@ The Studio exposes clean HTTP REST endpoints for automated headless execution:
 
 ### Prerequisites
 
-- **Node.js:** v20.x or higher
+- **Node.js:** >= 22.19.0 (sesuai `package.json#engines`; CI memakai 22.19.x)
 - **Package Manager:** `pnpm` v10.x (recommended) or `npm`
-- **Browsers:** Chromium installed via Playwright
+- **Browsers:** Chromium installed via Playwright (`pnpm setup:browsers`)
 
 ### Installation
 
@@ -218,7 +218,7 @@ npx playwright install chromium
 
 ### Development Mode
 
-Start both the Fastify backend server and Next.js Turbopack frontend concurrently:
+Start both the Fastify backend server and Next.js 16 (Webpack mode) frontend concurrently:
 
 ```bash
 pnpm dev
@@ -294,6 +294,12 @@ pnpm run check:i18n
 # Run full automated unit & component test suites (glob auto-discovery)
 pnpm test:unit
 
+# Verify production dependency security audit (zero critical/high/moderate/low)
+pnpm audit --prod --audit-level=high
+
+# Install Playwright Chromium (once per machine)
+pnpm setup:browsers
+
 # Verify 16-sheet Excel QA Workbook structure
 pnpm test:workbook-sections
 
@@ -308,10 +314,18 @@ pnpm test:screenshot-guard
 
 # Run W-06 ground-truth benchmark against local synthetic fixtures
 pnpm benchmark
+
+# Build production bundle, then run Playwright E2E + WCAG 2.2 AA gate
+pnpm build
+pnpm test:e2e
 ```
 
+> The E2E suite starts both servers via `playwright.config.ts` (`webServer` array: Fastify `/health` on `127.0.0.1:8080` and Next.js on `127.0.0.1:3000`) and runs axe-core WCAG 2.2 AA audits on Step 01, Step 04/07, Step 12, and the ISO Library.
+
 For detailed changelog of **V3 audit & integrity hardening** (`V3-01` through `V3-18`), see [`docs/V3_CHANGELOG.md`](./docs/V3_CHANGELOG.md) and [`docs/AUDIT_REVAMP_SPEC.md`](./docs/AUDIT_REVAMP_SPEC.md).  
-For **V5 Audit Hardening** (`W-01`–`W-13`, including grounded benchmark metrics in [`benchmarks/results/latest.json`](./benchmarks/results/latest.json)), see [`docs/V5_AUDIT_WORK_GUIDE.md`](./docs/V5_AUDIT_WORK_GUIDE.md).
+For **V5 Audit Hardening** (`W-01`–`W-13`, including grounded benchmark metrics in [`benchmarks/results/latest.json`](./benchmarks/results/latest.json)), see [`docs/V5_AUDIT_WORK_GUIDE.md`](./docs/V5_AUDIT_WORK_GUIDE.md).  
+For the **V5 Technical Writer & QA atomic backlog** (`P0`–`P3`), see [`docs/V5_TW_QA_ATOMIC_BACKLOG.md`](./docs/V5_TW_QA_ATOMIC_BACKLOG.md).  
+For resolved W-03 contract questions and the dependency audit log, see [`docs/QUESTIONS.md`](./docs/QUESTIONS.md) and [`docs/SECURITY_EXCEPTIONS.md`](./docs/SECURITY_EXCEPTIONS.md).
 
 ### Empirical Enterprise Capability Scorecard (Local Synthetic Fixtures)
 
