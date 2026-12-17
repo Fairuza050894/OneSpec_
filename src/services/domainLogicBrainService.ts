@@ -12,7 +12,7 @@ import type {
   UatAcceptanceCriterion,
   DatabaseErdTable,
 } from '@/types/sdlc';
-import type { Iso29119Technique, ManualTestStep } from './rtmSynthesizer';
+import type { Iso29119Technique, ManualTestStep } from '@/types/rtm';
 import {
   determineControlKind,
   getSampleValueForControl,

@@ -1,0 +1,47 @@
+services:
+  app:
+    build: .
+    image: onespec-sdlc-studio:local
+    ports:
+      - "3000:3000"
+      - "8080:8080"
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      FASTIFY_HOST: 0.0.0.0
+      FASTIFY_PORT: 8080
+      ONESPEC_MASTER_KEY: ${ONESPEC_MASTER_KEY:?Set ONESPEC_MASTER_KEY (32+ random bytes)}
+      ONESPEC_REQUIRE_PLATFORM_AUTH: ${ONESPEC_REQUIRE_PLATFORM_AUTH:-false}
+      ONESPEC_CORS_ORIGINS: ${ONESPEC_CORS_ORIGINS:-http://localhost:3000}
+      ONESPEC_BACKUP_ENCRYPTION_KEY: ${ONESPEC_BACKUP_ENCRYPTION_KEY:-}
+      ONESPEC_SESSION_TTL_SECONDS: ${ONESPEC_SESSION_TTL_SECONDS:-3600}
+      ONESPEC_OIDC_ISSUER: ${ONESPEC_OIDC_ISSUER:-}
+      ONESPEC_OIDC_AUDIENCE: ${ONESPEC_OIDC_AUDIENCE:-}
+      ONESPEC_OIDC_JWKS_URI: ${ONESPEC_OIDC_JWKS_URI:-}
+      ONESPEC_OIDC_JWKS_JSON: ${ONESPEC_OIDC_JWKS_JSON:-}
+      ONESPEC_SCIM_TOKEN: ${ONESPEC_SCIM_TOKEN:-}
+    volumes:
+      - onespec-vault:/app/.onespec-vault
+      - onespec-backups:/app/.onespec-backups
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/health/ready').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  backup:
+    build: .
+    image: onespec-sdlc-studio:local
+    profiles: ["backup"]
+    command: ["pnpm", "backup:vault", "--source", "/app/.onespec-vault", "--out", "/app/.onespec-backups", "--retention-days", "${ONESPEC_BACKUP_RETENTION_DAYS:-30}"]
+    environment:
+      ONESPEC_BACKUP_ENCRYPTION_KEY: ${ONESPEC_BACKUP_ENCRYPTION_KEY:-}
+    volumes:
+      - onespec-vault:/app/.onespec-vault:ro
+      - onespec-backups:/app/.onespec-backups
+
+volumes:
+  onespec-vault:
+  onespec-backups:

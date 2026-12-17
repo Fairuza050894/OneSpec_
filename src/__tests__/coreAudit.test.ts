@@ -9,7 +9,7 @@ import {
   isAllowedOrigin,
   allowedOriginSet,
 } from '../lib/serverSecurity';
-import { middleware } from '../middleware';
+import { proxy as middleware } from '../proxy';
 import { guardedFetch } from '../lib/guardedFetch';
 import { buildK6Script } from '../lib/k6ScriptBuilder';
 import { computeUnifiedQualityMetrics, isNoiseUiControlOrInternalId, cleanProjectDisplayName, type CompiledSdlcState } from '../services/sdlcCompiler';

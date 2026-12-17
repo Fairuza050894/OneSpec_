@@ -2,13 +2,20 @@ import { NextRequest, NextResponse } from 'next/server';
 import { workspaceVaultService, type VaultProjectType } from '@/services/workspaceVaultService';
 import type { CompiledSdlcState } from '@/services/sdlcCompiler';
 import type { ReleaseAuditSignatureRecord } from '@/types/sdlc';
+import { getRequestAuth, getTenantScopeOrgId } from '@/lib/requestAuth';
 
 export async function GET(req: NextRequest) {
   try {
+    const auth = getRequestAuth(req, { requiredPermission: 'READ_ARTIFACTS' });
+    if (!auth.ok) return NextResponse.json({ success: false, error: auth.error }, { status: auth.status });
+    const scopeOrgId = getTenantScopeOrgId(auth);
     const action = req.nextUrl.searchParams.get('action');
     const projectId = req.nextUrl.searchParams.get('projectId');
 
     if (action === 'execution-runs' && projectId) {
+      if (scopeOrgId && !workspaceVaultService.getProject(projectId, scopeOrgId)) {
+        return NextResponse.json({ success: false, error: 'Project not found in tenant scope' }, { status: 404 });
+      }
       const runs = workspaceVaultService.listExecutionRuns(projectId);
       const baseline = workspaceVaultService.getActiveBaselineRun(projectId);
       return NextResponse.json({
@@ -21,7 +28,7 @@ export async function GET(req: NextRequest) {
     }
 
     if (projectId) {
-      const record = workspaceVaultService.getProject(projectId);
+      const record = workspaceVaultService.getProject(projectId, scopeOrgId);
       if (!record) {
         return NextResponse.json(
           { success: false, error: `Project "${projectId}" not found in vault` },
@@ -31,7 +38,7 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ success: true, data: record });
     }
 
-    const projects = workspaceVaultService.listProjects();
+    const projects = workspaceVaultService.listProjects(scopeOrgId ? { orgId: scopeOrgId } : undefined);
     return NextResponse.json({ success: true, total: projects.length, data: projects });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Failed to read workspace vault';
@@ -41,6 +48,9 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
+    const auth = getRequestAuth(req, { requiredPermission: 'WRITE_WORKSPACE' });
+    if (!auth.ok) return NextResponse.json({ success: false, error: auth.error }, { status: auth.status });
+    const scopeOrgId = getTenantScopeOrgId(auth);
     const body = (await req.json()) as {
       action?:
         | 'SAVE_PROJECT'
@@ -65,6 +75,17 @@ export async function POST(req: NextRequest) {
       runId?: string;
       executionRun?: import('@/types/sdlc').ExecutionRunRecord;
     };
+
+    const requiresExistingProject =
+      body.action === 'set-regression-baseline' ||
+      body.action === 'approve-visual-baseline' ||
+      body.action === 'APPROVE_VISUAL_BASELINE' ||
+      body.action === 'APPEND_AUDIT_SIGNATURE';
+    if (scopeOrgId && requiresExistingProject && body.projectId) {
+      if (!workspaceVaultService.getProject(body.projectId, scopeOrgId)) {
+        return NextResponse.json({ success: false, error: 'Project not found in tenant scope' }, { status: 404 });
+      }
+    }
 
     if (body.action === 'set-regression-baseline') {
       if (!body.projectId || (!body.runId && !body.executionRun)) {
@@ -166,7 +187,7 @@ export async function POST(req: NextRequest) {
           success: true,
           data: signOffRes.record,
           certificate: signOffRes.certificate,
-          projects: workspaceVaultService.listProjects(),
+          projects: workspaceVaultService.listProjects(scopeOrgId ? { orgId: scopeOrgId } : undefined),
         });
       }
 
@@ -180,7 +201,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({
         success: true,
         data: saved,
-        projects: workspaceVaultService.listProjects(),
+        projects: workspaceVaultService.listProjects(scopeOrgId ? { orgId: scopeOrgId } : undefined),
       });
     }
 
@@ -193,6 +214,7 @@ export async function POST(req: NextRequest) {
 
     const saved = workspaceVaultService.saveProjectState({
       projectId: body.projectId,
+      orgId: scopeOrgId,
       projectName: body.projectName,
       targetUrl: body.targetUrl,
       projectType: body.projectType,
@@ -204,7 +226,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       success: true,
       data: saved,
-      projects: workspaceVaultService.listProjects(),
+      projects: workspaceVaultService.listProjects(scopeOrgId ? { orgId: scopeOrgId } : undefined),
     });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Failed to save workspace vault';
@@ -214,6 +236,9 @@ export async function POST(req: NextRequest) {
 
 export async function DELETE(req: NextRequest) {
   try {
+    const auth = getRequestAuth(req, { requiredPermission: 'WRITE_WORKSPACE' });
+    if (!auth.ok) return NextResponse.json({ success: false, error: auth.error }, { status: auth.status });
+    const scopeOrgId = getTenantScopeOrgId(auth);
     let projectId = req.nextUrl.searchParams.get('projectId') || '';
     if (!projectId) {
       try {
@@ -226,10 +251,10 @@ export async function DELETE(req: NextRequest) {
       return NextResponse.json({ success: false, error: 'projectId is required' }, { status: 400 });
     }
 
-    const deleted = workspaceVaultService.deleteProject(projectId);
+    const deleted = workspaceVaultService.deleteProject(projectId, scopeOrgId);
     return NextResponse.json({
       success: deleted,
-      projects: workspaceVaultService.listProjects(),
+      projects: workspaceVaultService.listProjects(scopeOrgId ? { orgId: scopeOrgId } : undefined),
     });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Failed to delete project from vault';

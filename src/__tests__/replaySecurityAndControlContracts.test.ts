@@ -47,7 +47,7 @@ import { GET as replayCatchAllGet } from '../app/api/replay/[projectSlug]/[...pa
 import { GET as replayRootGet } from '../app/api/replay/[projectSlug]/route';
 import { POST as sandboxMirrorPost } from '../app/api/sandbox/mirror/route';
 import { POST as runnerExecutePost } from '../app/api/runner/execute/route';
-import { middleware as apiMiddleware } from '../middleware';
+import { proxy as apiMiddleware } from '../proxy';
 import {
   SandboxMirrorManager,
   SandboxMirrorServer,
@@ -124,7 +124,7 @@ test('V3-10.2: Replay route & sandbox mirror reject path traversal (including %2
   assert.throws(() => getReplayFilePath('../etc'), /traversal rejected/i);
   assert.throws(() => assertSafeSandboxSlug('..%2f..%2fetc'), /traversal|Invalid/i);
 
-  const middlewareCode = fs.readFileSync(path.resolve(process.cwd(), 'src/middleware.ts'), 'utf-8');
+  const middlewareCode = fs.readFileSync(path.resolve(process.cwd(), 'src/proxy.ts'), 'utf-8');
   assert.ok(middlewareCode.includes("matcher: ['/api/:path*']"), 'Middleware must protect all mutating /api routes');
 
   const manager = SandboxMirrorManager.getInstance();

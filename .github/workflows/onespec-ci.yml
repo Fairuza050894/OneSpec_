@@ -14,7 +14,7 @@ jobs:
   audit-and-verify:
     name: ISO Standards Audit, Type Check & Regression Guards
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
 
     steps:
       - name: Checkout Source Code
@@ -57,16 +57,28 @@ jobs:
       - name: 2. Run Anti-Fabrication Regression Guard & Full Unit Suite
         run: pnpm test:unit
 
+      - name: 2A. Measured Node Test Coverage Gate
+        run: pnpm test:coverage
+
       - name: 2B. Verify Anti-Fabrication Gate Standalone
         run: pnpm exec tsx --test src/__tests__/noFabrication.test.ts
 
       - name: 3. Strict i18n & JSX Literal Audit
         run: pnpm run check:i18n
 
+      - name: 3B. Third-Party License Register & Policy Check
+        run: pnpm license:register
+
+      - name: 3C. Toolchain Capability Doctor (Non-Blocking Inventory)
+        run: pnpm onespec:doctor
+
       - name: 4. Production Dependency Security Audit (Zero High / Zero Critical)
         run: pnpm audit --prod --audit-level=high
 
-      - name: Verify ISO 29119 QA Workbook Sections (16 Sheets)
+      - name: 4B. Local Fastify Inject Performance Smoke
+        run: pnpm perf:smoke
+
+      - name: Verify ISO 29119 QA Workbook Sections (17 Sheets)
         run: pnpm test:workbook-sections
 
       - name: Verify Merkle Vault Snapshot Diffing (ISO 27001)

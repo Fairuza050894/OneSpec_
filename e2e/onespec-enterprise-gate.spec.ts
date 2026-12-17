@@ -371,10 +371,13 @@ test.describe('OneSpec SDLC Studio — E2E Enterprise Quality & Accessibility Ga
     });
 
     await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await page.waitForLoadState('networkidle');
+    await page.waitForTimeout(500);
     await expect(page.locator('[data-testid="stage-step-btn-3"]')).toBeVisible({ timeout: 15000 });
 
     // 1. Open Step 03 Technical Writer Curator Studio
     await page.locator('[data-testid="stage-step-btn-3"]').click();
+    await expect(page.getByRole('heading', { level: 1 })).toContainText(/03\.|Normative|Curator/i, { timeout: 15000 });
     const openCuratorBtn = page.locator('[data-testid="step03-open-curator-btn"]');
     await expect(openCuratorBtn).toBeVisible({ timeout: 10000 });
     await openCuratorBtn.click();
@@ -413,5 +416,68 @@ test.describe('OneSpec SDLC Studio — E2E Enterprise Quality & Accessibility Ga
     await expect(page.locator('text=17 Automation Tools').first()).toBeVisible();
 
     expect(consoleErrors, `Console errors detected in Test 8: ${consoleErrors.join('\n')}`).toEqual([]);
+  });
+
+  test('Test 9 — Enterprise Readiness & Integrations tab: live runtime checklist, QA Force export link, Testaccino artifact import, WCAG/overflow', async ({ page }) => {
+    const consoleErrors: string[] = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') {
+        const text = msg.text();
+        if (!text.includes('favicon.ico') && !text.includes('chrome-extension://')) {
+          consoleErrors.push(text);
+        }
+      }
+    });
+
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await page.waitForLoadState('networkidle');
+    await page.waitForTimeout(500);
+    await expect(page.locator('[data-testid="stage-step-btn-12"]')).toBeVisible({ timeout: 15000 });
+    await page.locator('[data-testid="stage-step-btn-12"]').click();
+    await expect(page.getByRole('heading', { level: 1 })).toContainText(/12\.|Executive|Ringkasan/i, { timeout: 15000 });
+
+    const readinessTab = page.locator('[data-testid="step12-view-readiness-btn"]');
+    await expect(readinessTab).toBeVisible({ timeout: 10000 });
+    await readinessTab.click();
+
+    const panel = page.locator('[data-testid="enterprise-readiness-workbench"]');
+    await expect(panel).toBeVisible({ timeout: 10000 });
+    const summaryCount = page.locator('[data-testid="readiness-summary-count"]');
+    await expect(summaryCount).toContainText(/\d+\/\d+/, { timeout: 20000 });
+    await expect(page.locator('[data-testid="readiness-cycle-count"]')).toHaveText('0');
+    await expect(page.locator('[data-testid="qaforce-export-link"]')).toHaveAttribute('href', /format=qaforce/);
+
+    // Import a user-exported Gherkin artifact through the actual API route.
+    const feature = 'Feature: Enterprise Smoke\n  Scenario: Sign-off readiness\n    Given the project is loaded\n    When the reviewer checks readiness\n    Then external evidence remains required\n';
+    const importResponsePromise = page.waitForResponse(
+      (res) => res.url().includes('/api/integrations/testaccino') && res.request().method() === 'POST'
+    );
+    await page.locator('[data-testid="testaccino-file-input"]').setInputFiles({
+      name: 'enterprise-smoke.feature',
+      mimeType: 'text/plain',
+      buffer: Buffer.from(feature, 'utf8'),
+    });
+    const importResponse = await importResponsePromise;
+    expect(importResponse.status()).toBe(200);
+    await expect(panel).toContainText(/(?:Berhasil mengimpor|Imported) 1 kasus|Imported 1 test cases|Berhasil mengimpor 1 kasus uji/i, { timeout: 10000 });
+
+    // No horizontal page overflow in the readiness workbench.
+    const overflow = await page.evaluate(() => ({
+      docScrollWidth: document.documentElement.scrollWidth,
+      panelScrollWidth: document.querySelector('[data-testid="enterprise-readiness-workbench"]')?.scrollWidth ?? 0,
+      panelClientWidth: document.querySelector('[data-testid="enterprise-readiness-workbench"]')?.clientWidth ?? 0,
+      viewport: window.innerWidth,
+    }));
+    expect(overflow.docScrollWidth).toBeLessThanOrEqual(overflow.viewport + 1);
+    expect(overflow.panelScrollWidth).toBeLessThanOrEqual(overflow.panelClientWidth + 1);
+
+    const axeResults = await new AxeBuilder({ page: page as any })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag22aa'])
+      .analyze();
+    const blockingViolations = axeResults.violations.filter(
+      (v) => v.impact === 'critical' || v.impact === 'serious'
+    );
+    expect(blockingViolations, `WCAG violations on Enterprise Readiness tab: ${JSON.stringify(blockingViolations)}`).toEqual([]);
+    expect(consoleErrors, `Console errors detected in Test 9: ${consoleErrors.join('\n')}`).toEqual([]);
   });
 });

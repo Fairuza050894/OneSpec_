@@ -30,7 +30,15 @@
     "setup:browsers": "playwright install chromium",
     "release:archive": "git archive --format=zip --output=onespec-clean-release.zip HEAD",
     "test:unit": "tsx --test \"src/__tests__/*.test.ts\"",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:coverage": "tsx scripts/coverage.ts",
+    "onespec:doctor": "tsx scripts/toolchain-doctor.ts",
+    "license:register": "tsx scripts/check-third-party-licenses.ts",
+    "backup:vault": "tsx scripts/backup-vault.ts",
+    "restore:vault": "tsx scripts/restore-vault.ts",
+    "perf:smoke": "tsx scripts/perf-smoke.ts",
+    "setup:browsers:all": "playwright install chromium firefox webkit",
+    "test:e2e:cross-browser": "PLAYWRIGHT_BROWSERS=chromium,firefox,webkit playwright test"
   },
   "keywords": [],
   "author": "Fairuza Restu Chabita",

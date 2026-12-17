@@ -1,4 +1,4 @@
-import type { LiveStreamLogEntry } from './LiveRunnerWorkbench';
+import type { LiveStreamLogEntry } from '@/types/runner';
 
 export const DEFAULT_STREAM_LOGS: LiveStreamLogEntry[] = [];
 

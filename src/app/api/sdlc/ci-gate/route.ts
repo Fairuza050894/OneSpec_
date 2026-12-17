@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { getRequestAuth, getTenantScopeOrgId } from '@/lib/requestAuth';
 import * as crypto from 'node:crypto';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -63,20 +64,21 @@ export interface CiGateEvaluationResult {
   };
 }
 
-function resolveTargetState(requestedProjectId?: string | null): { projectId: string; state: CompiledSdlcState } | null {
+function resolveTargetState(requestedProjectId?: string | null, scopeOrgId?: string): { projectId: string; state: CompiledSdlcState } | null {
   if (requestedProjectId) {
-    const proj = workspaceVaultService.getProject(requestedProjectId);
+    const proj = workspaceVaultService.getProject(requestedProjectId, scopeOrgId);
     if (proj?.latestState) {
       return { projectId: proj.projectId, state: proj.latestState };
     }
   }
-  const allProjects = workspaceVaultService.listProjects();
+  const allProjects = workspaceVaultService.listProjects(scopeOrgId ? { orgId: scopeOrgId } : undefined);
   if (allProjects.length > 0) {
-    const proj = workspaceVaultService.getProject(allProjects[0].projectId);
+    const proj = workspaceVaultService.getProject(allProjects[0].projectId, scopeOrgId);
     if (proj?.latestState) {
       return { projectId: proj.projectId, state: proj.latestState };
     }
   }
+  if (scopeOrgId) return null;
   const cacheFile = path.resolve(process.cwd(), '.onespec-workspace-cache.json');
   if (fs.existsSync(cacheFile)) {
     try {
@@ -272,10 +274,13 @@ function evaluateCiGates(
 }
 
 export async function GET(request: Request) {
+  const auth = getRequestAuth(request, { requiredPermission: 'READ_ARTIFACTS' });
+  if (!auth.ok) return NextResponse.json({ success: false, error: auth.error }, { status: auth.status });
+  const scopeOrgId = getTenantScopeOrgId(auth);
   try {
     const { searchParams } = new URL(request.url);
     const projectId = searchParams.get('projectId');
-    const target = resolveTargetState(projectId);
+    const target = resolveTargetState(projectId, scopeOrgId);
 
     if (!target) {
       return NextResponse.json(
@@ -305,6 +310,9 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  const auth = getRequestAuth(request, { requiredPermission: 'RUN_TESTS' });
+  if (!auth.ok) return NextResponse.json({ success: false, error: auth.error }, { status: auth.status });
+  const scopeOrgId = getTenantScopeOrgId(auth);
   try {
     let body: any = {};
     try {
@@ -314,7 +322,7 @@ export async function POST(request: Request) {
     const projectId = body?.projectId || null;
     const target = body?.compiledState
       ? { projectId: projectId || 'inline-eval', state: body.compiledState as CompiledSdlcState }
-      : resolveTargetState(projectId);
+      : resolveTargetState(projectId, scopeOrgId);
 
     if (!target) {
       return NextResponse.json(

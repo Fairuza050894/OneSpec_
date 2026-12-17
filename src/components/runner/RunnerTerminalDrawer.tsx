@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import type { LiveStreamLogEntry } from './LiveRunnerWorkbench';
+import type { LiveStreamLogEntry } from '@/types/runner';
 
 export interface RunnerTerminalDrawerProps {
   isStreamExpanded: boolean;

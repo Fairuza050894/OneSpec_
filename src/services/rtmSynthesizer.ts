@@ -22,68 +22,15 @@ import type {
 import type { Provenance } from '@/types/provenance';
 import { domainLogicBrainService } from './domainLogicBrainService';
 import { classifyDefaultSuiteType } from './testing/executionProfileService';
-export type Iso29119Technique =
-  | 'POSITIVE' // 1. POSITIVE (EP_VALID)
-  | 'BOUNDARY_3PT' // 2. BOUNDARY_3PT (BVA)
-  | 'NEGATIVE_INPUT' // 3. NEGATIVE_INPUT (EP_INVALID)
-  | 'STATE_TRANSITION' // 4. STATE_TRANSITION
-  | 'CONCURRENCY_RACE' // 5. CONCURRENCY_RACE
-  | 'SECURITY_INJECTION' // 6. SECURITY_INJECTION
-  | 'API_CONTRACT_FUZZ' // 7. API_CONTRACT_FUZZ
-  | 'RESILIENCE_TIMEOUT'; // 8. RESILIENCE_TIMEOUT
-
-export type AutomationParityStatus = 'READY_FOR_STAGE_2' | 'LINKED_TO_DOM_API';
-
-export interface Expected3LayerVerification {
-  uiResult: string; // Exact toast/banner message & DOM state
-  apiResponse: string; // Exact HTTP status code, headers & JSON body
-  databaseOutcome: string; // Exact row state / transaction rollback check
-}
-
-export interface ManualTestStep {
-  stepNumber: number;
-  action: string;
-  testData?: string;
-  expectedResult: string;
-}
-
-export type RtmScenarioType = Iso29119Technique;
-
-export interface SynthesizedRtmRow {
-  testId: string; // e.g. "TC-001"
-  moduleId?: string; // e.g. "MOD-01"
-  moduleName?: string;
-  pagePath?: string;
-  scenarioId?: string; // e.g. "TS-MOD01-01"
-  brdRef: string; // e.g. "BR-01"
-  prdRef: string; // e.g. "REQ-US-01"
-  validationRef: string; // e.g. "VR-01"
-  scenarioType: Iso29119Technique;
-  testTitle: string;
-  testObjective: string;
-  objective?: string;
-  preconditions: string;
-  testDataInput: string; // Key-value / JSON string
-  expectedOutcome: string;
-  actualObservedResult?: string;
-  executionVerdict?: 'PASSED' | 'FAILED' | 'WARNING' | 'BOTTLENECK' | 'NOT_RUN';
-  assertionLevel?: AssertionLevel;
-  provenance?: Provenance;
-  suiteType?: TestSuiteProfile;
-  durationMs?: number | null;
-  verificationLayers: Expected3LayerVerification;
-  expected3LayerVerification?: Expected3LayerVerification;
-  manualSteps: ManualTestStep[];
-  automationParityStatus: AutomationParityStatus;
-  gherkinSnippet: string;
-  domSelector?: string;
-  apiEndpoint?: string;
-  httpStatus?: number;
-  executionPriorityTier: 'P0_CRITICAL_SMOKE' | 'P1_CORE_REGRESSION' | 'P2_EDGE_AND_BVA';
-  mlRiskPriorityScore: number; // 0-100 — higher = more risky
-  locatorStabilityScore: number; // 0-100 — higher = more stable
-  selfHealingLocatorChain: string[]; // 3 CSS/ARIA/data-testid fallback selectors
-}
+export type {
+  Iso29119Technique,
+  AutomationParityStatus,
+  Expected3LayerVerification,
+  ManualTestStep,
+  RtmScenarioType,
+  SynthesizedRtmRow,
+} from '@/types/rtm';
+import type { Iso29119Technique, SynthesizedRtmRow, ManualTestStep, AutomationParityStatus, RtmScenarioType, Expected3LayerVerification } from '@/types/rtm';
 
 export interface SynthesizeTestCasesContext {
   targetUrl?: string;

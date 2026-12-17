@@ -4,19 +4,20 @@ import * as path from 'node:path';
 import { workspaceVaultService } from '@/services/workspaceVaultService';
 import { liveMultiToolExecutorService } from '@/services/liveMultiToolExecutorService';
 import type { CompiledSdlcState } from '@/services/sdlcCompiler';
+import { getRequestAuth, getTenantScopeOrgId } from '@/lib/requestAuth';
 
-function resolveActiveState(projectId?: string | null): CompiledSdlcState | null {
+function resolveActiveState(projectId?: string | null, scopeOrgId?: string): CompiledSdlcState | null {
   let state: CompiledSdlcState | null = null;
   if (projectId) {
-    state = (workspaceVaultService.getProject(projectId)?.latestState as CompiledSdlcState) || null;
+    state = (workspaceVaultService.getProject(projectId, scopeOrgId)?.latestState as CompiledSdlcState) || null;
   }
   if (!state) {
-    const all = workspaceVaultService.listProjects();
+    const all = workspaceVaultService.listProjects(scopeOrgId ? { orgId: scopeOrgId } : undefined);
     if (all[0]) {
-      state = (workspaceVaultService.getProject(all[0].projectId)?.latestState as CompiledSdlcState) || null;
+      state = (workspaceVaultService.getProject(all[0].projectId, scopeOrgId)?.latestState as CompiledSdlcState) || null;
     }
   }
-  if (!state) {
+  if (!state && !scopeOrgId) {
     const cacheFile = path.resolve(process.cwd(), '.onespec-workspace-cache.json');
     if (fs.existsSync(cacheFile)) {
       try {
@@ -29,6 +30,9 @@ function resolveActiveState(projectId?: string | null): CompiledSdlcState | null
 
 export async function POST(request: Request) {
   try {
+    const auth = getRequestAuth(request, { requiredPermission: 'RUN_TESTS' });
+    if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
+    const scopeOrgId = getTenantScopeOrgId(auth);
     let bodyState: CompiledSdlcState | null = null;
     let projectId: string | null = null;
     let toolId: string | null = null;
@@ -44,7 +48,7 @@ export async function POST(request: Request) {
       }
     } catch {}
 
-    const state = bodyState || resolveActiveState(projectId);
+    const state = bodyState || resolveActiveState(projectId, scopeOrgId);
     if (!state) {
       return NextResponse.json(
         { error: 'No active project state found in Vault or workspace cache.' },
@@ -81,6 +85,9 @@ export async function POST(request: Request) {
 
 export async function GET(request: Request) {
   try {
+    const auth = getRequestAuth(request, { requiredPermission: 'READ_ARTIFACTS' });
+    if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
+    const scopeOrgId = getTenantScopeOrgId(auth);
     const { searchParams } = new URL(request.url);
     const projectId = searchParams.get('projectId');
     const cachedOnly = searchParams.get('cachedOnly') === 'true';
@@ -94,7 +101,7 @@ export async function GET(request: Request) {
       return NextResponse.json({ summary: null }, { status: 200 });
     }
 
-    const state = resolveActiveState(projectId);
+    const state = resolveActiveState(projectId, scopeOrgId);
     if (!state) {
       return NextResponse.json(
         { error: 'No active project state available for live evaluation.' },

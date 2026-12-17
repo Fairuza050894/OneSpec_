@@ -16,7 +16,7 @@ import type {
   DiscoveredFeatureModule,
   GapAuditItem,
 } from '@/types/sdlc';
-import { isNoiseUiControlOrInternalId } from './sdlcCompiler';
+import { isNoiseUiControlOrInternalId } from '@/lib/noiseFilter';
 
 export type SmtLogicCategory =
   | 'BALANCE_NON_NEGATIVE'

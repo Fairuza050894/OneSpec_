@@ -21,22 +21,23 @@ import { createZip } from '@/lib/xlsxWriter';
 import { sanitizeFeatureModuleScreenshots } from '@/lib/featureModuleScreenshotSanitizer';
 import { isBlankRasterDataUrl } from '@/services/screenshotIntegrityService';
 import type { CompiledSdlcState } from '@/services/sdlcCompiler';
+import { getRequestAuth, getTenantScopeOrgId } from '@/lib/requestAuth';
 
 export const maxDuration = 300;
 export const dynamic = 'force-dynamic';
 
-function resolveStateAndProject(projectId?: string | null): { state: CompiledSdlcState | null; slug: string } {
+function resolveStateAndProject(projectId?: string | null, scopeOrgId?: string): { state: CompiledSdlcState | null; slug: string } {
   let state: CompiledSdlcState | null = null;
   if (projectId) {
-    state = (workspaceVaultService.getProject(projectId)?.latestState as CompiledSdlcState) || null;
+    state = (workspaceVaultService.getProject(projectId, scopeOrgId)?.latestState as CompiledSdlcState) || null;
   }
   if (!state) {
-    const all = workspaceVaultService.listProjects();
+    const all = workspaceVaultService.listProjects(scopeOrgId ? { orgId: scopeOrgId } : undefined);
     if (all[0]) {
-      state = (workspaceVaultService.getProject(all[0].projectId)?.latestState as CompiledSdlcState) || null;
+      state = (workspaceVaultService.getProject(all[0].projectId, scopeOrgId)?.latestState as CompiledSdlcState) || null;
     }
   }
-  if (!state) {
+  if (!state && !scopeOrgId) {
     const cacheFile = path.resolve(process.cwd(), '.onespec-workspace-cache.json');
     if (fs.existsSync(cacheFile)) {
       try {
@@ -58,6 +59,9 @@ export async function POST(req: NextRequest) {
 
 async function handleExportBundle(req: NextRequest) {
   try {
+    const auth = getRequestAuth(req, { requiredPermission: 'READ_ARTIFACTS' });
+    if (!auth.ok) return NextResponse.json({ success: false, error: auth.error }, { status: auth.status });
+    const scopeOrgId = getTenantScopeOrgId(auth);
     const { searchParams } = new URL(req.url);
     let projectId = searchParams.get('projectId');
     let format = (searchParams.get('format') || 'zip').toLowerCase();
@@ -76,7 +80,7 @@ async function handleExportBundle(req: NextRequest) {
 
     const { state: resolvedState, slug } = customCompiledState
       ? { state: customCompiledState, slug: customCompiledState.appName.toLowerCase().replace(/[^a-z0-9]+/g, '_') }
-      : resolveStateAndProject(projectId);
+      : resolveStateAndProject(projectId, scopeOrgId);
 
     if (!resolvedState || !resolvedState.appName) {
       return NextResponse.json(

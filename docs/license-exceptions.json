@@ -1,0 +1,18 @@
+[
+  {
+    "package": "elkjs",
+    "scope": "runtime",
+    "license": "EPL-2.0 OR GPL-3.0-or-later",
+    "decision": "ALLOW_WITH_OBLIGATIONS",
+    "obligations": "Elect EPL-2.0. Use unmodified elkjs as a separately installed dependency; retain its LICENSE and notices; any modifications to elkjs source must be shared under EPL-2.0. No GPL-3.0 election.",
+    "legalReviewStatus": "PENDING_COUNSEL"
+  },
+  {
+    "package": "@axe-core/playwright",
+    "scope": "development",
+    "license": "MPL-2.0",
+    "decision": "ALLOW_WITH_OBLIGATIONS",
+    "obligations": "Development/test-only dependency, not shipped in production UI bundles. If distributed in tooling, retain MPL-2.0 license and share modifications to MPL-covered files.",
+    "legalReviewStatus": "PENDING_COUNSEL"
+  }
+]

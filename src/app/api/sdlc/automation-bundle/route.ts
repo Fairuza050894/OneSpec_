@@ -7,24 +7,30 @@ import { rbacDifferentialMatrixService } from '@/services/rbacDifferentialMatrix
 import { selfHealingPatchService } from '@/services/selfHealingPatchService';
 import { automationSynthesizerService } from '@/services/automationSynthesizer';
 import { validateGeneratedScript } from '@/services/automationScriptValidation';
+import { exportQaForceYaml } from '@/services/integrations/qaForceIntegrationService';
+import { buildPerformanceTestPresets } from '@/services/integrations/performanceTestIntegrationService';
+import { getRequestAuth, getTenantScopeOrgId } from '@/lib/requestAuth';
 
 export async function GET(request: Request) {
   try {
+    const auth = getRequestAuth(request, { requiredPermission: 'READ_ARTIFACTS' });
+    if (!auth.ok) return NextResponse.json({ success: false, error: auth.error }, { status: auth.status });
+    const scopeOrgId = getTenantScopeOrgId(auth);
     const { searchParams } = new URL(request.url);
     const format = (searchParams.get('format') || 'playwright').toLowerCase();
     const projectId = searchParams.get('projectId') || '';
 
     let state = null;
     if (projectId) {
-      state = workspaceVaultService.getProject(projectId)?.latestState || null;
+      state = workspaceVaultService.getProject(projectId, scopeOrgId)?.latestState || null;
     }
     if (!state) {
-      const all = workspaceVaultService.listProjects();
+      const all = workspaceVaultService.listProjects(scopeOrgId ? { orgId: scopeOrgId } : undefined);
       if (all[0]) {
-        state = workspaceVaultService.getProject(all[0].projectId)?.latestState || null;
+        state = workspaceVaultService.getProject(all[0].projectId, scopeOrgId)?.latestState || null;
       }
     }
-    if (!state) {
+    if (!state && !scopeOrgId) {
       const cacheFile = path.resolve(process.cwd(), '.onespec-workspace-cache.json');
       if (fs.existsSync(cacheFile)) {
         state = JSON.parse(fs.readFileSync(cacheFile, 'utf8'));
@@ -215,6 +221,23 @@ export async function GET(request: Request) {
           'Content-Disposition': `attachment; filename="ISO_CONFORMANCE_STATEMENT.md"`,
         },
       });
+    }
+
+    if (format === 'qaforce' || format === 'qaforce-yaml') {
+      const yaml = exportQaForceYaml(state);
+      return new NextResponse(yaml, {
+        status: 200,
+        headers: {
+          'Content-Type': 'application/yaml; charset=utf-8',
+          'Content-Disposition': `attachment; filename="${slug}-qaforce-scenarios.yaml"`,
+          'X-OneSpec-Provenance': 'STATIC_SYNTHESIS_FROM_COMPILED_STATE',
+        },
+      });
+    }
+
+    if (format === 'performancetest' || format === 'performancetest-presets') {
+      const presets = buildPerformanceTestPresets({ targetUrl: state.targetUrl || 'http://localhost:3000' });
+      return NextResponse.json({ success: true, provenance: 'STATIC_SCENARIO_PRESET', presets }, { status: 200 });
     }
 
     if (format === 'data-matrix' || format === 'matrix-json') {

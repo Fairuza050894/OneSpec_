@@ -12,7 +12,7 @@
  * of a target application with strict Evidence Provenance.
  */
 
-import type { FeatureSurfaceAnomaly } from './sdlc';
+import type { FeatureSurfaceAnomaly } from './featureSurface';
 
 /**
  * High-integrity evidence provenance tags.

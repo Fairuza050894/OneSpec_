@@ -6,6 +6,8 @@
  * - ISO/IEC/IEEE 29119-3:2022 (Software and systems engineering — Software testing — Part 3: Test documentation)
  */
 
+import type { FeatureSurfaceAnomaly } from './featureSurface';
+
 export type ProjectMode = 'GREENFIELD' | 'BROWNFIELD' | 'BLIND_URL' | 'LIVE_URL' | 'GIT_REPO' | 'LOCAL_ZIP' | 'GREENFIELD_MOM';
 
 export * from './provenance';
@@ -524,15 +526,7 @@ export interface FeatureSurfaceInput {
   controlKind?: import('@/lib/controlClassifier').ControlKind;
 }
 
-export interface FeatureSurfaceAnomaly {
-  type: 'HTTP_ERROR' | 'CONSOLE_ERROR' | 'SLOW_RESPONSE' | 'MISSING_VALIDATION' | 'EMPTY_TABLE_ERROR';
-  title: string;
-  severity: 'CRITICAL' | 'MAJOR' | 'MINOR';
-  stepsToReproduce: string[];
-  expectedBehavior: string;
-  actualBehavior: string;
-  technicalEvidence: string;
-}
+export type { FeatureSurfaceAnomaly } from './featureSurface';
 export interface SubTabCatalogItem {
   tabName: string;
   description: string;

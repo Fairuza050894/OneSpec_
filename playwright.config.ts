@@ -1,5 +1,16 @@
 import { defineConfig, devices } from '@playwright/test';
 
+type SupportedBrowser = 'chromium' | 'firefox' | 'webkit';
+const browserDeviceMap: Record<SupportedBrowser, string> = {
+  chromium: 'Desktop Chrome',
+  firefox: 'Desktop Firefox',
+  webkit: 'Desktop Safari',
+};
+const requestedBrowsers = (process.env.PLAYWRIGHT_BROWSERS || 'chromium')
+  .split(',')
+  .map((b) => b.trim().toLowerCase())
+  .filter((b): b is SupportedBrowser => ['chromium', 'firefox', 'webkit'].includes(b));
+
 export default defineConfig({
   testDir: './e2e',
   fullyParallel: false,
@@ -27,15 +38,13 @@ export default defineConfig({
       timeout: 120 * 1000,
     },
   ],
-  projects: [
-    {
-      name: 'chromium',
-      use: {
-        ...devices['Desktop Chrome'],
-        launchOptions: {
-          args: ['--no-sandbox', '--disable-setuid-sandbox'],
-        },
-      },
+  projects: (requestedBrowsers.length > 0 ? requestedBrowsers : ['chromium' as SupportedBrowser]).map((browser) => ({
+    name: browser,
+    use: {
+      ...devices[browserDeviceMap[browser]],
+      ...(browser === 'chromium'
+        ? { launchOptions: { args: ['--no-sandbox', '--disable-setuid-sandbox'] } }
+        : {}),
     },
-  ],
+  })),
 });

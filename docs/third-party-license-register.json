@@ -1,0 +1,404 @@
+{
+  "generatedAt": "2026-12-17T02:44:46.236Z",
+  "entries": [
+    {
+      "name": "@fastify/cors",
+      "version": "11.4.0",
+      "scope": "runtime",
+      "declaredLicense": "MIT",
+      "resolvedLicense": "MIT",
+      "policyStatus": "ALLOWED",
+      "obligations": "Preserve copyright and permission notice in distributions.",
+      "licenseSource": "LICENSE"
+    },
+    {
+      "name": "@fastify/sensible",
+      "version": "6.0.7",
+      "scope": "runtime",
+      "declaredLicense": "MIT",
+      "resolvedLicense": "MIT",
+      "policyStatus": "ALLOWED",
+      "obligations": "Preserve copyright and permission notice in distributions.",
+      "licenseSource": "LICENSE"
+    },
+    {
+      "name": "@fastify/websocket",
+      "version": "11.3.6",
+      "scope": "runtime",
+      "declaredLicense": "MIT",
+      "resolvedLicense": "MIT",
+      "policyStatus": "ALLOWED",
+      "obligations": "Preserve copyright and permission notice in distributions.",
+      "licenseSource": "LICENSE"
+    },
+    {
+      "name": "@monaco-editor/react",
+      "version": "4.7.0",
+      "scope": "runtime",
+      "declaredLicense": "MIT",
+      "resolvedLicense": "MIT",
+      "policyStatus": "ALLOWED",
+      "obligations": "Preserve copyright and permission notice in distributions.",
+      "licenseSource": "LICENSE"
+    },
+    {
+      "name": "@prisma/client",
+      "version": "6.19.3",
+      "scope": "runtime",
+      "declaredLicense": "Apache-2.0",
+      "resolvedLicense": "Apache-2.0",
+      "policyStatus": "ALLOWED",
+      "obligations": "Preserve NOTICE/LICENSE; include patent grant terms; state changes if modified.",
+      "licenseSource": "LICENSE"
+    },
+    {
+      "name": "@scalar/api-reference-react",
+      "version": "0.9.87",
+      "scope": "runtime",
+      "declaredLicense": "MIT",
+      "resolvedLicense": "MIT",
+      "policyStatus": "ALLOWED",
+      "obligations": "Preserve copyright and permission notice in distributions.",
+      "licenseSource": "LICENSE"
+    },
+    {
+      "name": "@tanstack/react-table",
+      "version": "8.21.3",
+      "scope": "runtime",
+      "declaredLicense": "MIT",
+      "resolvedLicense": "MIT",
+      "policyStatus": "ALLOWED",
+      "obligations": "Preserve copyright and permission notice in distributions.",
+      "licenseSource": "LICENSE"
+    },
+    {
+      "name": "@xyflow/react",
+      "version": "12.12.1",
+      "scope": "runtime",
+      "declaredLicense": "MIT",
+      "resolvedLicense": "MIT",
+      "policyStatus": "ALLOWED",
+      "obligations": "Preserve copyright and permission notice in distributions.",
+      "licenseSource": "LICENSE"
+    },
+    {
+      "name": "bpmn-js",
+      "version": "18.31.1",
+      "scope": "runtime",
+      "declaredLicense": "SEE LICENSE IN LICENSE",
+      "resolvedLicense": "MIT",
+      "policyStatus": "ALLOWED",
+      "obligations": "Preserve copyright and permission notice in distributions.",
+      "licenseSource": "LICENSE"
+    },
+    {
+      "name": "clsx",
+      "version": "2.1.1",
+      "scope": "runtime",
+      "declaredLicense": "MIT",
+      "resolvedLicense": "MIT",
+      "policyStatus": "ALLOWED",
+      "obligations": "Preserve copyright and permission notice in distributions.",
+      "licenseSource": "LICENSE"
+    },
+    {
+      "name": "cmdk",
+      "version": "1.1.1",
+      "scope": "runtime",
+      "declaredLicense": "MIT",
+      "resolvedLicense": "MIT",
+      "policyStatus": "ALLOWED",
+      "obligations": "Preserve copyright and permission notice in distributions.",
+      "licenseSource": "LICENSE.md"
+    },
+    {
+      "name": "cross-env",
+      "version": "10.1.0",
+      "scope": "runtime",
+      "declaredLicense": "MIT",
+      "resolvedLicense": "MIT",
+      "policyStatus": "ALLOWED",
+      "obligations": "Preserve copyright and permission notice in distributions.",
+      "licenseSource": "LICENSE"
+    },
+    {
+      "name": "docx",
+      "version": "9.15.3",
+      "scope": "runtime",
+      "declaredLicense": "MIT",
+      "resolvedLicense": "MIT",
+      "policyStatus": "ALLOWED",
+      "obligations": "Preserve copyright and permission notice in distributions.",
+      "licenseSource": "LICENSE"
+    },
+    {
+      "name": "elkjs",
+      "version": "0.12.1",
+      "scope": "runtime",
+      "declaredLicense": "EPL-2.0 OR GPL-3.0-or-later",
+      "resolvedLicense": "EPL-2.0",
+      "policyStatus": "ALLOWED_WITH_DOCUMENTED_EXCEPTION",
+      "obligations": "Elect EPL-2.0. Use unmodified elkjs as a separately installed dependency; retain its LICENSE and notices; any modifications to elkjs source must be shared under EPL-2.0. No GPL-3.0 election.",
+      "licenseSource": "LICENSE.md"
+    },
+    {
+      "name": "fastify",
+      "version": "5.12.8",
+      "scope": "runtime",
+      "declaredLicense": "MIT",
+      "resolvedLicense": "MIT",
+      "policyStatus": "ALLOWED",
+      "obligations": "Preserve copyright and permission notice in distributions.",
+      "licenseSource": "LICENSE"
+    },
+    {
+      "name": "lucide-react",
+      "version": "1.66.0",
+      "scope": "runtime",
+      "declaredLicense": "ISC",
+      "resolvedLicense": "ISC",
+      "policyStatus": "ALLOWED",
+      "obligations": "Preserve copyright and permission notice in distributions.",
+      "licenseSource": "LICENSE"
+    },
+    {
+      "name": "next",
+      "version": "16.5.2",
+      "scope": "runtime",
+      "declaredLicense": "MIT",
+      "resolvedLicense": "MIT",
+      "policyStatus": "ALLOWED",
+      "obligations": "Preserve copyright and permission notice in distributions.",
+      "licenseSource": "LICENSE.md"
+    },
+    {
+      "name": "rea-agents",
+      "version": "6.8.0",
+      "scope": "runtime",
+      "declaredLicense": "MIT",
+      "resolvedLicense": "MIT",
+      "policyStatus": "ALLOWED",
+      "obligations": "Preserve copyright and permission notice in distributions.",
+      "licenseSource": "LICENSE"
+    },
+    {
+      "name": "react",
+      "version": "19.3.1",
+      "scope": "runtime",
+      "declaredLicense": "MIT",
+      "resolvedLicense": "MIT",
+      "policyStatus": "ALLOWED",
+      "obligations": "Preserve copyright and permission notice in distributions.",
+      "licenseSource": "LICENSE"
+    },
+    {
+      "name": "react-dom",
+      "version": "19.3.1",
+      "scope": "runtime",
+      "declaredLicense": "MIT",
+      "resolvedLicense": "MIT",
+      "policyStatus": "ALLOWED",
+      "obligations": "Preserve copyright and permission notice in distributions.",
+      "licenseSource": "LICENSE"
+    },
+    {
+      "name": "react-resizable-panels",
+      "version": "2.1.9",
+      "scope": "runtime",
+      "declaredLicense": "MIT",
+      "resolvedLicense": "MIT",
+      "policyStatus": "ALLOWED",
+      "obligations": "Preserve copyright and permission notice in distributions.",
+      "licenseSource": "LICENSE"
+    },
+    {
+      "name": "sharp",
+      "version": "0.35.5",
+      "scope": "runtime",
+      "declaredLicense": "Apache-2.0",
+      "resolvedLicense": "Apache-2.0",
+      "policyStatus": "ALLOWED",
+      "obligations": "Preserve NOTICE/LICENSE; include patent grant terms; state changes if modified.",
+      "licenseSource": "LICENSE"
+    },
+    {
+      "name": "tailwind-merge",
+      "version": "3.7.0",
+      "scope": "runtime",
+      "declaredLicense": "MIT",
+      "resolvedLicense": "MIT",
+      "policyStatus": "ALLOWED",
+      "obligations": "Preserve copyright and permission notice in distributions.",
+      "licenseSource": "LICENSE.md"
+    },
+    {
+      "name": "zod",
+      "version": "4.6.7",
+      "scope": "runtime",
+      "declaredLicense": "MIT",
+      "resolvedLicense": "MIT",
+      "policyStatus": "ALLOWED",
+      "obligations": "Preserve copyright and permission notice in distributions.",
+      "licenseSource": "LICENSE"
+    },
+    {
+      "name": "@axe-core/playwright",
+      "version": "4.14.1",
+      "scope": "development",
+      "declaredLicense": "MPL-2.0",
+      "resolvedLicense": "MPL-2.0",
+      "policyStatus": "ALLOWED_WITH_DOCUMENTED_EXCEPTION",
+      "obligations": "Development/test-only dependency, not shipped in production UI bundles. If distributed in tooling, retain MPL-2.0 license and share modifications to MPL-covered files.",
+      "licenseSource": "package.json"
+    },
+    {
+      "name": "@playwright/test",
+      "version": "1.64.1",
+      "scope": "development",
+      "declaredLicense": "Apache-2.0",
+      "resolvedLicense": "Apache-2.0",
+      "policyStatus": "ALLOWED",
+      "obligations": "Preserve NOTICE/LICENSE; include patent grant terms; state changes if modified.",
+      "licenseSource": "LICENSE"
+    },
+    {
+      "name": "@tailwindcss/postcss",
+      "version": "4.3.4",
+      "scope": "development",
+      "declaredLicense": "MIT",
+      "resolvedLicense": "MIT",
+      "policyStatus": "ALLOWED",
+      "obligations": "Preserve copyright and permission notice in distributions.",
+      "licenseSource": "LICENSE"
+    },
+    {
+      "name": "@types/node",
+      "version": "26.6.6",
+      "scope": "development",
+      "declaredLicense": "MIT",
+      "resolvedLicense": "MIT",
+      "policyStatus": "ALLOWED",
+      "obligations": "Preserve copyright and permission notice in distributions.",
+      "licenseSource": "LICENSE"
+    },
+    {
+      "name": "@types/react",
+      "version": "19.3.0",
+      "scope": "development",
+      "declaredLicense": "MIT",
+      "resolvedLicense": "MIT",
+      "policyStatus": "ALLOWED",
+      "obligations": "Preserve copyright and permission notice in distributions.",
+      "licenseSource": "LICENSE"
+    },
+    {
+      "name": "@types/react-dom",
+      "version": "19.3.0",
+      "scope": "development",
+      "declaredLicense": "MIT",
+      "resolvedLicense": "MIT",
+      "policyStatus": "ALLOWED",
+      "obligations": "Preserve copyright and permission notice in distributions.",
+      "licenseSource": "LICENSE"
+    },
+    {
+      "name": "autoprefixer",
+      "version": "10.6.2",
+      "scope": "development",
+      "declaredLicense": "MIT",
+      "resolvedLicense": "MIT",
+      "policyStatus": "ALLOWED",
+      "obligations": "Preserve copyright and permission notice in distributions.",
+      "licenseSource": "LICENSE"
+    },
+    {
+      "name": "concurrently",
+      "version": "10.0.6",
+      "scope": "development",
+      "declaredLicense": "MIT",
+      "resolvedLicense": "MIT",
+      "policyStatus": "ALLOWED",
+      "obligations": "Preserve copyright and permission notice in distributions.",
+      "licenseSource": "LICENSE"
+    },
+    {
+      "name": "playwright",
+      "version": "1.64.1",
+      "scope": "development",
+      "declaredLicense": "Apache-2.0",
+      "resolvedLicense": "Apache-2.0",
+      "policyStatus": "ALLOWED",
+      "obligations": "Preserve NOTICE/LICENSE; include patent grant terms; state changes if modified.",
+      "licenseSource": "LICENSE"
+    },
+    {
+      "name": "postcss",
+      "version": "8.5.32",
+      "scope": "development",
+      "declaredLicense": "MIT",
+      "resolvedLicense": "MIT",
+      "policyStatus": "ALLOWED",
+      "obligations": "Preserve copyright and permission notice in distributions.",
+      "licenseSource": "LICENSE"
+    },
+    {
+      "name": "prisma",
+      "version": "6.19.3",
+      "scope": "development",
+      "declaredLicense": "Apache-2.0",
+      "resolvedLicense": "Apache-2.0",
+      "policyStatus": "ALLOWED",
+      "obligations": "Preserve NOTICE/LICENSE; include patent grant terms; state changes if modified.",
+      "licenseSource": "LICENSE"
+    },
+    {
+      "name": "tailwindcss",
+      "version": "4.3.3",
+      "scope": "development",
+      "declaredLicense": "MIT",
+      "resolvedLicense": "MIT",
+      "policyStatus": "ALLOWED",
+      "obligations": "Preserve copyright and permission notice in distributions.",
+      "licenseSource": "LICENSE"
+    },
+    {
+      "name": "tsx",
+      "version": "4.23.15",
+      "scope": "development",
+      "declaredLicense": "MIT",
+      "resolvedLicense": "MIT",
+      "policyStatus": "ALLOWED",
+      "obligations": "Preserve copyright and permission notice in distributions.",
+      "licenseSource": "LICENSE"
+    },
+    {
+      "name": "typescript",
+      "version": "7.0.2",
+      "scope": "development",
+      "declaredLicense": "Apache-2.0",
+      "resolvedLicense": "Apache-2.0",
+      "policyStatus": "ALLOWED",
+      "obligations": "Preserve NOTICE/LICENSE; include patent grant terms; state changes if modified.",
+      "licenseSource": "LICENSE"
+    }
+  ],
+  "exceptions": [
+    {
+      "package": "elkjs",
+      "scope": "runtime",
+      "license": "EPL-2.0 OR GPL-3.0-or-later",
+      "decision": "ALLOW_WITH_OBLIGATIONS",
+      "obligations": "Elect EPL-2.0. Use unmodified elkjs as a separately installed dependency; retain its LICENSE and notices; any modifications to elkjs source must be shared under EPL-2.0. No GPL-3.0 election.",
+      "legalReviewStatus": "PENDING_COUNSEL"
+    },
+    {
+      "package": "@axe-core/playwright",
+      "scope": "development",
+      "license": "MPL-2.0",
+      "decision": "ALLOW_WITH_OBLIGATIONS",
+      "obligations": "Development/test-only dependency, not shipped in production UI bundles. If distributed in tooling, retain MPL-2.0 license and share modifications to MPL-covered files.",
+      "legalReviewStatus": "PENDING_COUNSEL"
+    }
+  ],
+  "violations": []
+}

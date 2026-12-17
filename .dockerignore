@@ -1,0 +1,12 @@
+node_modules
+.next
+.git
+.github
+.onespec-vault
+.onespec-backups
+.onespec-workspace-cache.json
+test-results
+playwright-report
+benchmarks/results/coverage-summary.json
+*.log
+.DS_Store

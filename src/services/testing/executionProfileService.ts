@@ -17,7 +17,7 @@ import type {
   RegressionDiffStatus,
   TestSuiteProfile,
 } from '@/types/sdlc';
-import type { SynthesizedRtmRow } from '../rtmSynthesizer';
+import type { SynthesizedRtmRow } from '@/types/rtm';
 
 export interface ProfileFilterableCase {
   testId: string;

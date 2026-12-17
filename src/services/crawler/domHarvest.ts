@@ -1,5 +1,5 @@
 import type { Page } from 'playwright';
-import { isNoiseUiControlOrInternalId } from '../sdlcCompiler';
+import { isNoiseUiControlOrInternalId } from '@/lib/noiseFilter';
 import type { BlindCrawlDiscoveredForm, CrawledModuleSummary } from '@/types/sdlc';
 
 export interface ScrapedInput {

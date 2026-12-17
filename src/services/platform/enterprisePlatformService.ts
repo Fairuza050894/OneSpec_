@@ -7,6 +7,7 @@ export type TenantRole = 'OWNER' | 'ADMIN' | 'QA_LEAD' | 'TECH_WRITER' | 'AUDITO
 
 export type PlatformPermission =
   | 'READ_ARTIFACTS'
+  | 'WRITE_WORKSPACE'
   | 'CURATE_DOCS'
   | 'RUN_TESTS'
   | 'MANAGE_SECRETS'
@@ -47,6 +48,24 @@ export interface SecretMetadata {
   updatedAt: string;
 }
 
+export interface TenantMemberSummary extends TenantMemberRecord {
+  active: boolean;
+}
+
+export interface EncryptedArtifactMetadata {
+  artifactId: string;
+  orgId: string;
+  artifactType: string;
+  sha256: string;
+  sizeBytes: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface DecryptedArtifact extends EncryptedArtifactMetadata {
+  contentBase64: string;
+}
+
 export interface ExecutionJobRecord {
   jobId: string;
   orgId: string;
@@ -71,10 +90,10 @@ export interface AuditChainVerification {
 }
 
 const ROLE_PERMISSIONS: Record<TenantRole, Set<PlatformPermission>> = {
-  OWNER: new Set(['READ_ARTIFACTS', 'CURATE_DOCS', 'RUN_TESTS', 'MANAGE_SECRETS', 'APPROVE_RELEASE', 'MANAGE_MEMBERS']),
-  ADMIN: new Set(['READ_ARTIFACTS', 'CURATE_DOCS', 'RUN_TESTS', 'MANAGE_SECRETS', 'APPROVE_RELEASE', 'MANAGE_MEMBERS']),
-  QA_LEAD: new Set(['READ_ARTIFACTS', 'RUN_TESTS', 'APPROVE_RELEASE']),
-  TECH_WRITER: new Set(['READ_ARTIFACTS', 'CURATE_DOCS']),
+  OWNER: new Set(['READ_ARTIFACTS', 'WRITE_WORKSPACE', 'CURATE_DOCS', 'RUN_TESTS', 'MANAGE_SECRETS', 'APPROVE_RELEASE', 'MANAGE_MEMBERS']),
+  ADMIN: new Set(['READ_ARTIFACTS', 'WRITE_WORKSPACE', 'CURATE_DOCS', 'RUN_TESTS', 'MANAGE_SECRETS', 'APPROVE_RELEASE', 'MANAGE_MEMBERS']),
+  QA_LEAD: new Set(['READ_ARTIFACTS', 'WRITE_WORKSPACE', 'RUN_TESTS', 'APPROVE_RELEASE']),
+  TECH_WRITER: new Set(['READ_ARTIFACTS', 'WRITE_WORKSPACE', 'CURATE_DOCS']),
   AUDITOR_READONLY: new Set(['READ_ARTIFACTS']),
 };
 
@@ -138,7 +157,21 @@ export class EnterprisePlatformService {
         role TEXT NOT NULL,
         api_key_hash TEXT UNIQUE NOT NULL,
         created_at TEXT NOT NULL,
+        active INTEGER NOT NULL DEFAULT 1,
         UNIQUE(org_id, email)
+      );
+
+      CREATE TABLE IF NOT EXISTS tenant_artifacts (
+        artifact_id TEXT PRIMARY KEY,
+        org_id TEXT NOT NULL REFERENCES organizations(org_id) ON DELETE CASCADE,
+        artifact_type TEXT NOT NULL,
+        ciphertext_b64 TEXT NOT NULL,
+        iv_b64 TEXT NOT NULL,
+        auth_tag_b64 TEXT NOT NULL,
+        sha256 TEXT NOT NULL,
+        size_bytes INTEGER NOT NULL,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
       );
 
       CREATE TABLE IF NOT EXISTS encrypted_secrets (
@@ -180,6 +213,11 @@ export class EnterprisePlatformService {
         created_at TEXT NOT NULL
       );
     `);
+
+    const memberColumns = this.db.prepare('PRAGMA table_info(tenant_members)').all() as Array<{ name?: string }>;
+    if (!memberColumns.some((c) => c.name === 'active')) {
+      this.db.exec('ALTER TABLE tenant_members ADD COLUMN active INTEGER NOT NULL DEFAULT 1');
+    }
   }
 
   public getDatabaseHandle(): DatabaseSync {
@@ -287,7 +325,7 @@ export class EnterprisePlatformService {
     if (trimmed.startsWith('ospk_')) {
       const keyHash = sha256Hex(trimmed);
       const row = this.db
-        .prepare('SELECT member_id, org_id, email, role FROM tenant_members WHERE api_key_hash = ?')
+        .prepare('SELECT member_id, org_id, email, role FROM tenant_members WHERE api_key_hash = ? AND active = 1')
         .get(keyHash) as { member_id: string; org_id: string; email: string; role: TenantRole } | undefined;
       if (!row) {
         return { ok: false, status: 401, error: 'Invalid API key.' };
@@ -320,6 +358,12 @@ export class EnterprisePlatformService {
         if (!claims.org_id || !claims.sub || !claims.email || !claims.role) {
           return { ok: false, status: 401, error: 'Malformed JWT claims.' };
         }
+        const activeMember = this.db
+          .prepare('SELECT member_id FROM tenant_members WHERE member_id = ? AND org_id = ? AND active = 1')
+          .get(claims.sub, claims.org_id) as { member_id: string } | undefined;
+        if (!activeMember) {
+          return { ok: false, status: 401, error: 'Member is not active in the organization.' };
+        }
         context = {
           orgId: claims.org_id,
           memberId: claims.sub,
@@ -347,6 +391,180 @@ export class EnterprisePlatformService {
     }
 
     return { ok: true, context };
+  }
+
+  public listMembers(orgId: string): TenantMemberSummary[] {
+    const rows = this.db
+      .prepare('SELECT member_id, org_id, email, role, active, created_at FROM tenant_members WHERE org_id = ? ORDER BY created_at ASC')
+      .all(orgId) as Array<{ member_id: string; org_id: string; email: string; role: TenantRole; active: number; created_at: string }>;
+    return rows.map((row) => ({
+      memberId: row.member_id,
+      orgId: row.org_id,
+      email: row.email,
+      role: row.role,
+      active: Boolean(row.active),
+      createdAt: row.created_at,
+    }));
+  }
+
+  public findMemberByEmail(orgId: string, email: string): TenantMemberSummary | null {
+    const row = this.db
+      .prepare('SELECT member_id, org_id, email, role, active, created_at FROM tenant_members WHERE org_id = ? AND email = ?')
+      .get(orgId, email.trim().toLowerCase()) as { member_id: string; org_id: string; email: string; role: TenantRole; active: number; created_at: string } | undefined;
+    if (!row) return null;
+    return {
+      memberId: row.member_id,
+      orgId: row.org_id,
+      email: row.email,
+      role: row.role,
+      active: Boolean(row.active),
+      createdAt: row.created_at,
+    };
+  }
+
+  public upsertFederatedMember(input: { orgId: string; email: string; role: TenantRole }): { member: TenantMemberSummary; created: boolean } {
+    const email = input.email.trim().toLowerCase();
+    if (!email.includes('@')) throw new Error('Valid email is required.');
+    const existing = this.findMemberByEmail(input.orgId, email);
+    const now = new Date().toISOString();
+    if (existing) {
+      this.db
+        .prepare('UPDATE tenant_members SET role = ?, active = 1 WHERE org_id = ? AND member_id = ?')
+        .run(input.role, input.orgId, existing.memberId);
+      this.appendAuditEvent({ orgId: input.orgId, actor: 'scim', role: 'ADMIN', action: 'MEMBER_UPDATED', resource: `member:${existing.memberId}` });
+      return {
+        member: { ...existing, role: input.role, active: true },
+        created: false,
+      };
+    }
+    const memberId = `mem_${crypto.randomBytes(6).toString('hex')}`;
+    const unusableApiKeyHash = sha256Hex(`scim_${crypto.randomBytes(24).toString('hex')}`);
+    this.db
+      .prepare('INSERT INTO tenant_members (member_id, org_id, email, role, api_key_hash, created_at, active) VALUES (?, ?, ?, ?, ?, ?, 1)')
+      .run(memberId, input.orgId, email, input.role, unusableApiKeyHash, now);
+    this.appendAuditEvent({ orgId: input.orgId, actor: 'scim', role: 'ADMIN', action: 'MEMBER_PROVISIONED', resource: `member:${memberId}` });
+    return {
+      member: { memberId, orgId: input.orgId, email, role: input.role, active: true, createdAt: now },
+      created: true,
+    };
+  }
+
+  public setMemberActive(orgId: string, memberId: string, active: boolean): TenantMemberSummary | null {
+    const row = this.db
+      .prepare('SELECT member_id, org_id, email, role, active, created_at FROM tenant_members WHERE org_id = ? AND member_id = ?')
+      .get(orgId, memberId) as { member_id: string; org_id: string; email: string; role: TenantRole; active: number; created_at: string } | undefined;
+    if (!row) return null;
+    this.db
+      .prepare('UPDATE tenant_members SET active = ? WHERE org_id = ? AND member_id = ?')
+      .run(active ? 1 : 0, orgId, memberId);
+    this.appendAuditEvent({
+      orgId,
+      actor: 'scim',
+      role: 'ADMIN',
+      action: active ? 'MEMBER_ACTIVATED' : 'MEMBER_DEACTIVATED',
+      resource: `member:${memberId}`,
+    });
+    return {
+      memberId: row.member_id,
+      orgId: row.org_id,
+      email: row.email,
+      role: row.role,
+      active,
+      createdAt: row.created_at,
+    };
+  }
+
+  public storeEncryptedArtifact(input: {
+    orgId: string;
+    artifactId?: string;
+    artifactType: string;
+    content: Buffer | string;
+    actor: string;
+    actorRole: TenantRole;
+  }): EncryptedArtifactMetadata {
+    const artifactType = input.artifactType.trim();
+    if (!artifactType) throw new Error('artifactType is required.');
+    const contentBuffer = typeof input.content === 'string' ? Buffer.from(input.content, 'utf8') : input.content;
+    if (!Buffer.isBuffer(contentBuffer) || contentBuffer.length === 0) throw new Error('Artifact content is required.');
+    const artifactId = input.artifactId?.trim() || `art_${crypto.randomBytes(8).toString('hex')}`;
+    const existing = this.db
+      .prepare('SELECT org_id, created_at FROM tenant_artifacts WHERE artifact_id = ?')
+      .get(artifactId) as { org_id: string; created_at: string } | undefined;
+    if (existing && existing.org_id !== input.orgId) {
+      throw new Error('FORBIDDEN_CROSS_TENANT: Artifact belongs to another organization.');
+    }
+    const dek = this.deriveTenantDataKey(input.orgId);
+    const iv = crypto.randomBytes(12);
+    const cipher = crypto.createCipheriv('aes-256-gcm', dek, iv);
+    cipher.setAAD(Buffer.from(`artifact:${input.orgId}:${artifactId}`, 'utf8'));
+    const encrypted = Buffer.concat([cipher.update(contentBuffer), cipher.final()]);
+    const authTag = cipher.getAuthTag();
+    const sha256 = crypto.createHash('sha256').update(contentBuffer).digest('hex');
+    const now = new Date().toISOString();
+    if (existing) {
+      this.db
+        .prepare('UPDATE tenant_artifacts SET artifact_type = ?, ciphertext_b64 = ?, iv_b64 = ?, auth_tag_b64 = ?, sha256 = ?, size_bytes = ?, updated_at = ? WHERE artifact_id = ? AND org_id = ?')
+        .run(artifactType, encrypted.toString('base64'), iv.toString('base64'), authTag.toString('base64'), sha256, contentBuffer.length, now, artifactId, input.orgId);
+    } else {
+      this.db
+        .prepare('INSERT INTO tenant_artifacts (artifact_id, org_id, artifact_type, ciphertext_b64, iv_b64, auth_tag_b64, sha256, size_bytes, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+        .run(artifactId, input.orgId, artifactType, encrypted.toString('base64'), iv.toString('base64'), authTag.toString('base64'), sha256, contentBuffer.length, now, now);
+    }
+    this.appendAuditEvent({
+      orgId: input.orgId,
+      actor: input.actor,
+      role: input.actorRole,
+      action: existing ? 'ARTIFACT_UPDATED' : 'ARTIFACT_STORED',
+      resource: `artifact:${artifactId}:${artifactType}`,
+    });
+    return {
+      artifactId,
+      orgId: input.orgId,
+      artifactType,
+      sha256,
+      sizeBytes: contentBuffer.length,
+      createdAt: existing?.created_at || now,
+      updatedAt: now,
+    };
+  }
+
+  public readEncryptedArtifact(orgId: string, artifactId: string): DecryptedArtifact | null {
+    const row = this.db
+      .prepare('SELECT artifact_id, org_id, artifact_type, ciphertext_b64, iv_b64, auth_tag_b64, sha256, size_bytes, created_at, updated_at FROM tenant_artifacts WHERE artifact_id = ? AND org_id = ?')
+      .get(artifactId, orgId) as { artifact_id: string; org_id: string; artifact_type: string; ciphertext_b64: string; iv_b64: string; auth_tag_b64: string; sha256: string; size_bytes: number; created_at: string; updated_at: string } | undefined;
+    if (!row) return null;
+    const dek = this.deriveTenantDataKey(orgId);
+    const decipher = crypto.createDecipheriv('aes-256-gcm', dek, Buffer.from(row.iv_b64, 'base64'));
+    decipher.setAAD(Buffer.from(`artifact:${orgId}:${row.artifact_id}`, 'utf8'));
+    decipher.setAuthTag(Buffer.from(row.auth_tag_b64, 'base64'));
+    const decrypted = Buffer.concat([decipher.update(Buffer.from(row.ciphertext_b64, 'base64')), decipher.final()]);
+    const sha256 = crypto.createHash('sha256').update(decrypted).digest('hex');
+    if (sha256 !== row.sha256) throw new Error('Artifact integrity check failed.');
+    return {
+      artifactId: row.artifact_id,
+      orgId: row.org_id,
+      artifactType: row.artifact_type,
+      sha256: row.sha256,
+      sizeBytes: row.size_bytes,
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+      contentBase64: decrypted.toString('base64'),
+    };
+  }
+
+  public listArtifacts(orgId: string): EncryptedArtifactMetadata[] {
+    const rows = this.db
+      .prepare('SELECT artifact_id, org_id, artifact_type, sha256, size_bytes, created_at, updated_at FROM tenant_artifacts WHERE org_id = ? ORDER BY updated_at DESC')
+      .all(orgId) as Array<{ artifact_id: string; org_id: string; artifact_type: string; sha256: string; size_bytes: number; created_at: string; updated_at: string }>;
+    return rows.map((row) => ({
+      artifactId: row.artifact_id,
+      orgId: row.org_id,
+      artifactType: row.artifact_type,
+      sha256: row.sha256,
+      sizeBytes: row.size_bytes,
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+    }));
   }
 
   public storeSecret(input: {

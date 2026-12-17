@@ -1,4 +1,5 @@
 import { filterSafeCookiesForTarget, validateUrlForSsrf } from '@/lib/serverSecurity';
+import { getRequestAuth, getTenantScopeOrgId } from '@/lib/requestAuth';
 import { guardedFetch } from '@/lib/guardedFetch';
 import { buildK6Script } from '@/lib/k6ScriptBuilder';
 
@@ -76,6 +77,9 @@ interface RunnerExecuteRequestBody {
 }
 
 export async function POST(req: NextRequest) {
+  const auth = getRequestAuth(req, { requiredPermission: 'RUN_TESTS' });
+  if (!auth.ok) return NextResponse.json({ success: false, error: auth.error }, { status: auth.status });
+  const scopeOrgId = getTenantScopeOrgId(auth);
   const startTime = Date.now();
   let body: RunnerExecuteRequestBody = {};
   try {
@@ -1052,6 +1056,10 @@ export async function POST(req: NextRequest) {
   const resolvedProjectId = body.projectId
     ? workspaceVaultService.slugifyProjectId(body.projectId)
     : null;
+
+  if (scopeOrgId && resolvedProjectId && !workspaceVaultService.getProject(resolvedProjectId, scopeOrgId)) {
+    return NextResponse.json({ success: false, error: 'Project not found in tenant scope' }, { status: 404 });
+  }
 
   const executionRun: ExecutionRunRecord = {
     runId,

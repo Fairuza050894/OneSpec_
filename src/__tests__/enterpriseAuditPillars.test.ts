@@ -4,6 +4,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { NextRequest } from 'next/server';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { runGroundTruthBenchmark } from '../services/benchmark/groundTruthBenchmarkService';
@@ -35,7 +36,7 @@ test('Enterprise ISO Pillars: empirical benchmark proves >80% automation, >70% d
   assert.equal(facadeSummary.provenance, 'EMPIRICAL_PLAYWRIGHT');
   assert.ok(facadeSummary.benchmark?.enterprisePillars);
 
-  const apiRes = await qualityAuditGet();
+  const apiRes = await qualityAuditGet(new NextRequest('http://localhost:3000/api/quality/audit'));
   assert.equal(apiRes.status, 200);
   const apiJson = (await apiRes.json()) as { success: boolean; enterprisePillars?: unknown };
   assert.equal(apiJson.success, true);

@@ -74,7 +74,8 @@ import { iso31000RiskService, type IsoRiskAssessmentSummary } from './iso31000Ri
 import { smtFormalVerifierService, type SmtFormalVerificationSummary } from './smtFormalVerifierService';
 import { delphiConsensusService, type DelphiConsensusSummary } from './delphiConsensusService';
 import { sdlcKnowledgeGraphService, type KnowledgeGraphSummary } from './sdlcKnowledgeGraphService';
-import type { RegressionDiffSummary } from './workspaceVaultService';
+import type { RegressionDiffSummary } from '@/types/regression';
+import { cleanProjectDisplayName } from '@/lib/projectDisplayName';
 import { domainLogicBrainService } from './domainLogicBrainService';
 import { determineControlKind } from '@/lib/controlClassifier';
 import { ensureCompleteFeatureModuleCoverage } from '@/lib/featureModuleCoverage';
@@ -184,58 +185,7 @@ export function isNoiseUiControlOrInternalId(
 
 export { sanitizeStatementText, detectGlobalChromeLabels, type NoiseRules };
 
-/**
- * Clean and resolve target project display name (pure client-safe string helper).
- * Guarantees zero substitution with studio brand 'OneSpec SDLC Studio'.
- */
-export function cleanProjectDisplayName(rawName?: string, targetUrl?: string): string {
-  let name = (rawName || '').trim();
-
-  // STRICT GUARD: Never substitute target project name with studio brand 'OneSpec SDLC Studio' or 'OneSpec'
-  if (name.toLowerCase().includes('onespec') || name === 'Default Architecture Workspace') {
-    name = '';
-  }
-
-  if (!name && targetUrl) {
-    try {
-      const u = new URL(targetUrl);
-      const host = u.hostname.replace(/^www\./, '');
-      const parts = host.split('.');
-      const isIpOrLocal = /^\d+\.\d+\.\d+\.\d+$/.test(host) || host === 'localhost' || host === '127.0.0.1';
-      if (!isIpOrLocal && parts[0] && parts[0].length > 1) {
-        name = parts[0].charAt(0).toUpperCase() + parts[0].slice(1);
-      } else {
-        name = 'Commercial Center | Pancaran';
-      }
-    } catch {
-      name = 'Commercial Center | Pancaran';
-    }
-  }
-
-  // Remove trailing page titles e.g. "Mobospace - Home", "ERP - Dashboard", "Mobospace | Beranda"
-  name = name.replace(/\s*[-–—|]\s*(home|dashboard|beranda|login|sign\s*in|masuk|index)\b/gi, '').trim();
-
-  // If name has hyphens or underscores (e.g. mobospace-sandbox or Mobospace-sandbox)
-  if (name.includes('-') || name.includes('_')) {
-    const parts = name.split(/[-_]+/).filter(Boolean);
-    const cleanedParts = parts.filter((p) => !/^(home|dashboard|beranda|index)$/i.test(p));
-    if (cleanedParts.length > 0) {
-      name = cleanedParts
-        .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
-        .join(' ');
-    }
-  } else if (/^[a-z0-9]+$/i.test(name) && name.length > 2) {
-    if (name === name.toLowerCase()) {
-      name = name.charAt(0).toUpperCase() + name.slice(1);
-    }
-  }
-
-  if (name.toLowerCase().includes('onespec') || !name) {
-    return 'Commercial Center | Pancaran';
-  }
-
-  return name;
-}
+export { cleanProjectDisplayName };
 
 export interface UnifiedQualityMetrics {
   totalCases: number;

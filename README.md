@@ -168,7 +168,7 @@ OneSpec generates industry-standard artifacts ready for immediate use in existin
 
 | Export Artifact | Standard / Specification | Output Format | Parity Details |
 | :--- | :--- | :--- | :--- |
-| **Excel QA Workbook** | ISO/IEC/IEEE 29119 | `.xlsx` & `.xls` (16 Sheets/Tables) | Complete traceability, test cases, data dictionary, bus factor, RBAC matrix, and CI/CD Automation bundle |
+| **Excel QA Workbook** | ISO/IEC/IEEE 29119 | `.xlsx` (17 Sheets) & `.xls` (15 Tables) | Complete traceability, test cases, data dictionary, bus factor, synthetic data factory, RBAC matrix, and CI/CD Automation bundle |
 | **User Manual** | ISO/IEC/IEEE 26514:2022 | `.docx` (9 Sections, Bilingual `EN`/`ID`) | Visual SOP with 1:1 callout pins, step-by-step procedures, glossary, and error recovery matrix |
 | **Playwright Suite** | Playwright Test Runner | `.spec.ts` | Executable E2E scenarios with self-healing locator chains & assertion gates |
 | **Postman Collection** | Postman v2.1 Schema | `.json` | Full API endpoint collection with environment variables & test scripts |
@@ -187,8 +187,14 @@ The Studio exposes clean HTTP REST endpoints for automated headless execution:
 - `POST /api/sdlc/crawl`: Executes the 7-Layer Deep SPA Harvester, synthesizes full SDLC artifacts, and persists snapshots to the Workspace Vault.
 - `POST /api/sdlc/discover`: Runs quad-modal discovery across Git repositories, local folders, or staging environments.
 - `GET /api/sdlc/export-all-bundle?format=zip|json`: 1-Click Master ISO Audit & Handover Bundle generator (packages .xlsx, .docx, .spec.ts, Postman .json, RBAC matrix, OpenAPI 3.1, and ISO compliance manifest).
-- `GET /api/sdlc/automation-bundle?format=playwright|postman|rbac`: Streams generated executable automation files.
-- `GET /api/sdlc/vault`: Lists saved project workspaces, metadata, and snapshot diffs.
+- `GET /api/sdlc/automation-bundle?format=playwright|postman|rbac|qaforce|qaforce-yaml|performancetest|performancetest-presets`: Streams generated executable automation files and ecosystem presets.
+- `POST /api/platform/auth/session`, `/api/platform/auth/oidc`, `/api/platform/scim/v2/{orgId}/Users`: Enterprise session exchange, OIDC federation, and SCIM 2.0 provisioning.
+- `GET /api/platform/readiness`, `/api/platform/observability`, `/api/health`: Runtime readiness checklist, metrics JSON/Prometheus, and Next.js health probe.
+- `POST /api/platform/validation-evidence` & `/api/platform/notifications`: External evidence gate registration and signed notification delivery.
+- `POST /api/integrations/qaforce`, `/api/integrations/testaccino`, `/api/integrations/performancetest`, `/api/integrations/security-lab`: Imported results/artifacts, k6 summaries, and policy-gated dry-run external lab planning.
+- `GET/POST /api/collaboration` & `POST /api/governance/decisions`: Comments, defect lifecycle, translation workflow, ADR/feasibility/benefits governance.
+- `POST /api/runner/cross-browser`: Cross-browser smoke runner (Chromium default; optional Firefox/WebKit when installed).
+- `GET/POST/DELETE /api/workspace/vault`: Lists saved project workspaces, metadata, snapshots, and regression baselines (tenant-scoped when enterprise auth is enforced).
 - `POST /api/export/document`: Generates `.xlsx`, `.docx`, or `.pdf` binary reports on demand.
 - `POST /api/discovery/blind-crawl`: Probes target URLs for login forms, access types (`Pancaran` / `Eksternal`), and security headers.
 
@@ -294,13 +300,21 @@ pnpm run check:i18n
 # Run full automated unit & component test suites (glob auto-discovery)
 pnpm test:unit
 
-# Verify production dependency security audit (zero critical/high/moderate/low)
+# Measured Node V8 test coverage (70% line threshold) and local Fastify inject perf smoke
+pnpm test:coverage
+pnpm perf:smoke
+
+# License register / policy exceptions and toolchain capability doctor
+pnpm license:register
+pnpm onespec:doctor
+
+# Production dependency security audit (zero high/critical)
 pnpm audit --prod --audit-level=high
 
 # Install Playwright Chromium (once per machine)
 pnpm setup:browsers
 
-# Verify 16-sheet Excel QA Workbook structure
+# Verify 17-sheet Excel QA Workbook structure
 pnpm test:workbook-sections
 
 # Verify Workspace Vault Merkle snapshot diffing
@@ -322,10 +336,29 @@ pnpm test:e2e
 
 > The E2E suite starts both servers via `playwright.config.ts` (`webServer` array: Fastify `/health` on `127.0.0.1:8080` and Next.js on `127.0.0.1:3000`) and runs axe-core WCAG 2.2 AA audits on Step 01, Step 04/07, Step 12, and the ISO Library.
 
-For detailed changelog of **V3 audit & integrity hardening** (`V3-01` through `V3-18`), see [`docs/V3_CHANGELOG.md`](./docs/V3_CHANGELOG.md) and [`docs/AUDIT_REVAMP_SPEC.md`](./docs/AUDIT_REVAMP_SPEC.md).  
-For **V5 Audit Hardening** (`W-01`–`W-13`, including grounded benchmark metrics in [`benchmarks/results/latest.json`](./benchmarks/results/latest.json)), see [`docs/V5_AUDIT_WORK_GUIDE.md`](./docs/V5_AUDIT_WORK_GUIDE.md).  
-For the **V5 Technical Writer & QA atomic backlog** (`P0`–`P3`), see [`docs/V5_TW_QA_ATOMIC_BACKLOG.md`](./docs/V5_TW_QA_ATOMIC_BACKLOG.md).  
+For detailed changelog of **V3 audit & integrity hardening** (`V3-01` through `V3-18`), see [`docs/V3_CHANGELOG.md`](./docs/V3_CHANGELOG.md) and [`docs/AUDIT_REVAMP_SPEC.md`](./docs/AUDIT_REVAMP_SPEC.md).
+
+For **V5 Audit Hardening** (`W-01`–`W-13`, including grounded benchmark metrics in [`benchmarks/results/latest.json`](./benchmarks/results/latest.json)), see [`docs/V5_AUDIT_WORK_GUIDE.md`](./docs/V5_AUDIT_WORK_GUIDE.md).
+
+For the **V5 Technical Writer & QA atomic backlog** (`P0`–`P3`), see [`docs/V5_TW_QA_ATOMIC_BACKLOG.md`](./docs/V5_TW_QA_ATOMIC_BACKLOG.md).
+
 For resolved W-03 contract questions and the dependency audit log, see [`docs/QUESTIONS.md`](./docs/QUESTIONS.md) and [`docs/SECURITY_EXCEPTIONS.md`](./docs/SECURITY_EXCEPTIONS.md).
+
+For enterprise authentication/SCIM boundaries, SLO, deployment/HA posture, license exceptions, and the complete hardening report, see [`docs/ENTERPRISE_AUTH.md`](./docs/ENTERPRISE_AUTH.md), [`docs/SLO.md`](./docs/SLO.md), [`docs/DEPLOYMENT_HA.md`](./docs/DEPLOYMENT_HA.md), [`docs/THIRD_PARTY_LICENSE_REGISTER.md`](./docs/THIRD_PARTY_LICENSE_REGISTER.md), and [`docs/ENTERPRISE_HARDENING.md`](./docs/ENTERPRISE_HARDENING.md).
+
+### Measured Hardening & Enterprise Readiness Gates (Local Runtime Evidence)
+
+| Gate | Measured Result | Honest Limit |
+| :--- | :--- | :--- |
+| TypeScript / Lint / i18n | 0 error, 313 files linted, 0 UI literal issues | Static/local checks only |
+| Unit suite | 282 tests pass (including new enterprise hardening + auth/SCIM/OIDC route tests) | Local fixtures and in-memory/temp SQLite; not production integration test |
+| Coverage | 79.9% line / 70.3% branch / 77.8% function; 70% line floor met (exact snapshot in `benchmarks/results/coverage-summary.json`) | Node V8 local suite coverage, not certification |
+| Performance smoke | Fastify inject 100 `/health` requests pass local threshold | Not load test or production SLO |
+| License register | 38 entries, 2 documented exceptions (`elkjs` EPL-2.0, `@axe-core/playwright` MPL-2.0), 0 policy violations | Exceptions await legal counsel review |
+| Dependency security | `pnpm audit --prod --audit-level=high` clean | Point-in-time registry result |
+| E2E Playwright | 9/9 including Enterprise Readiness tab, import/export, axe WCAG 2.2 AA, overflow | Chromium only by default; Firefox/WebKit optional and not installed here |
+| Deployment / HA | Dockerfile + Compose present; SQLite single-node architecture | Image/Compose not built in this environment; multi-node HA not delivered |
+| External production review | **BLOCKED** until real-target run, UAT sign-off, and pentest evidence registered | Deliberate gate; no synthetic evidence or bypass |
 
 ### Empirical Enterprise Capability Scorecard (Local Synthetic Fixtures)
 

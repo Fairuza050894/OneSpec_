@@ -9,6 +9,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as crypto from 'node:crypto';
 import type { CompiledSdlcState } from './sdlcCompiler';
+import type { ChangeClassification, ModifiedApiContractDiffItem, RegressionDiffSummary } from '@/types/regression';
 import type {
   ExecutionRunRecord,
   RegressionDiffReport,
@@ -117,12 +118,7 @@ export function validateReleaseSignOffPrerequisites(
 
 export type VaultProjectType = 'EXISTING_WEB' | 'GIT_REPO' | 'LOCAL_ZIP' | 'NEW_PROJECT_FROM_ZERO';
 
-export type ChangeClassification =
-  | 'INITIAL_BASELINE'
-  | 'MAJOR_BREAKING_UPDATE'
-  | 'MINOR_FEATURE_ENHANCEMENT'
-  | 'PATCH_DEFECT_FIX'
-  | 'NO_STRUCTURAL_CHANGE';
+export type { ChangeClassification, ModifiedApiContractDiffItem, RegressionDiffSummary } from '@/types/regression';
 
 export interface ProjectHistoricalSnapshot {
   snapshotId: string;
@@ -151,42 +147,6 @@ export interface ProjectHistoricalSnapshot {
   screenshotsByRoute?: Record<string, string>; // Per-route baseline screenshot references for active project visual pixel diff
 }
 
-export interface ModifiedApiContractDiffItem {
-  endpoint: string;
-  changeType: 'NEW_ENDPOINT' | 'SCHEMA_UPDATED' | 'REMOVED_ENDPOINT';
-  beforeSignature: string;
-  afterSignature: string;
-  impactNote: string;
-}
-
-export interface RegressionDiffSummary {
-  comparedAgainstSnapshotId: string;
-  comparedAgainstLabel: string;
-  comparedAgainstTimestamp: string;
-  previousVersion: string; // e.g. 'v1.0.0'
-  newVersion: string; // e.g. 'v1.1.0'
-  autoChangeRequestId: string; // e.g. 'CR-AUTO-002'
-  changeClassification: ChangeClassification;
-  newModulesAdded: string[];
-  removedModules: string[];
-  newApisAdded: string[];
-  removedApis: string[];
-  newBugsIntroduced: string[];
-  bugsResolved: string[];
-  passRateDelta: number;
-  addedButtonsAndActions: string[];
-  removedButtonsAndActions: string[];
-  addedSubTabs: string[];
-  addedOrModifiedFiltersAndInputs: string[];
-  modifiedApiContracts: ModifiedApiContractDiffItem[];
-  modifiedValidationAndErrorRules: string[];
-  modifiedUserManualSops: string[];
-  administrativeAuditNarrativeId: string;
-  administrativeAuditNarrativeEn: string;
-  plainDiffSummary: string;
-  plainDiffSummaryEn: string;
-}
-
 export interface VisualBaselineApprovalRecord {
   projectId: string;
   routePath: string;
@@ -201,6 +161,7 @@ export interface VisualBaselineApprovalRecord {
 
 export interface SavedProjectRecord {
   projectId: string;
+  orgId?: string;
   projectName: string;
   targetUrl: string;
   projectType: VaultProjectType;
@@ -216,6 +177,7 @@ export interface SavedProjectRecord {
 
 export interface ProjectIndexEntry {
   projectId: string;
+  orgId?: string;
   projectName: string;
   targetUrl: string;
   projectType: VaultProjectType;
@@ -261,7 +223,7 @@ export function computeNextSemanticVersion(
   return `v${major}.${minor}.${patch + 1}`;
 }
 
-import { cleanProjectDisplayName } from './sdlcCompiler';
+import { cleanProjectDisplayName } from '@/lib/projectDisplayName';
 export { cleanProjectDisplayName };
 
 export class WorkspaceVaultService {
@@ -861,17 +823,19 @@ export class WorkspaceVaultService {
     }
   }
 
-  public listProjects(options?: { includeFixtures?: boolean }): ProjectIndexEntry[] {
+  public listProjects(options?: { includeFixtures?: boolean; orgId?: string }): ProjectIndexEntry[] {
     this.bootstrapFromLegacyCacheIfEmpty();
     this.compactDuplicateEntries();
     const includeFixtures = options?.includeFixtures ?? true;
-    const entries = this.readIndexFile().filter((entry) => includeFixtures || !entry.isFixture);
+    const entries = this.readIndexFile().filter(
+      (entry) => (includeFixtures || !entry.isFixture) && (!options?.orgId || entry.orgId === options.orgId)
+    );
     return entries.sort(
       (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
     );
   }
 
-  public getProject(projectId: string): SavedProjectRecord | null {
+  public getProject(projectId: string, orgId?: string): SavedProjectRecord | null {
     this.ensureVaultDirectories();
     const safeId = this.slugifyProjectId(projectId);
     const filePath = path.join(PROJECTS_DIR, `${safeId}.json`);
@@ -879,6 +843,7 @@ export class WorkspaceVaultService {
     try {
       const raw = fs.readFileSync(filePath, 'utf8');
       const record = JSON.parse(raw) as SavedProjectRecord;
+      if (orgId && record.orgId !== orgId) return null;
       if (record?.latestState) {
         const is404Mod = (m: { routePath?: string; moduleName?: string; pageHeading?: string }) => {
           const r = (m.routePath || '').toLowerCase();
@@ -940,6 +905,7 @@ export class WorkspaceVaultService {
 
   public saveProjectState(params: {
     projectId?: string;
+    orgId?: string;
     projectName?: string;
     targetUrl?: string;
     projectType?: VaultProjectType;
@@ -965,11 +931,21 @@ export class WorkspaceVaultService {
         : 'EXISTING_WEB');
 
     const existingByUrl = this.readIndexFile().find(
-      (e) => this.getCanonicalTargetKey(e.targetUrl) === this.getCanonicalTargetKey(targetUrl)
+      (e) =>
+        this.getCanonicalTargetKey(e.targetUrl) === this.getCanonicalTargetKey(targetUrl) &&
+        (!params.orgId || e.orgId === params.orgId)
     );
-    const projectId = existingByUrl?.projectId || this.slugifyProjectId(params.projectId || projectName || targetUrl);
+    const baseProjectId = existingByUrl?.projectId || this.slugifyProjectId(params.projectId || projectName || targetUrl);
+    const orgSuffix = params.orgId ? `_${crypto.createHash('sha256').update(params.orgId).digest('hex').slice(0, 8)}` : '';
+    let projectId = existingByUrl ? baseProjectId : `${baseProjectId}${orgSuffix}`;
+    if (params.orgId && !existingByUrl) {
+      const rawCollision = this.getProject(projectId);
+      if (rawCollision && rawCollision.orgId !== params.orgId) {
+        projectId = `${baseProjectId}${orgSuffix}_${crypto.randomUUID().slice(0, 8)}`;
+      }
+    }
     const projectFilePath = path.join(PROJECTS_DIR, `${projectId}.json`);
-    const existingRecord = this.getProject(projectId);
+    const existingRecord = this.getProject(projectId, params.orgId);
 
     // Peta screenshot valid dari state sebelumnya berdasarkan rute ternormalisasi
     const prevShotsByRoute = new Map<string, string>();
@@ -1158,6 +1134,7 @@ export class WorkspaceVaultService {
     const isFixture = params.isFixture ?? existingRecord?.isFixture ?? false;
     const record: SavedProjectRecord = {
       projectId,
+      ...(params.orgId ? { orgId: params.orgId } : existingRecord?.orgId ? { orgId: existingRecord.orgId } : {}),
       projectName,
       targetUrl,
       projectType,
@@ -1183,6 +1160,7 @@ export class WorkspaceVaultService {
     const indexEntries = this.readIndexFile().filter((entry) => entry.projectId !== projectId);
     const newEntry: ProjectIndexEntry = {
       projectId,
+      ...(record.orgId ? { orgId: record.orgId } : {}),
       projectName,
       targetUrl,
       projectType,
@@ -1813,9 +1791,13 @@ export class WorkspaceVaultService {
     };
   }
 
-  public deleteProject(projectId: string): boolean {
+  public deleteProject(projectId: string, orgId?: string): boolean {
     this.ensureVaultDirectories();
     const safeId = this.slugifyProjectId(projectId);
+    if (orgId) {
+      const owned = this.getProject(safeId, orgId);
+      if (!owned) return false;
+    }
     const projectFilePath = path.join(PROJECTS_DIR, `${safeId}.json`);
     let removed = false;
     if (fs.existsSync(projectFilePath)) {

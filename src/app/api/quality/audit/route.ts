@@ -3,17 +3,18 @@ import path from 'node:path';
 import { NextRequest, NextResponse } from 'next/server';
 import { enterpriseQualityFacade } from '@/services/enterpriseQualityFacade';
 import { workspaceVaultService } from '@/services/workspaceVaultService';
+import { getRequestAuth, getTenantScopeOrgId } from '@/lib/requestAuth';
 
 export const dynamic = 'force-dynamic';
 
-function isPathAllowedForAudit(realTarget: string): boolean {
+function isPathAllowedForAudit(realTarget: string, scopeOrgId?: string): boolean {
   const workspaceRoot = fs.realpathSync(process.cwd());
   if (realTarget === workspaceRoot || realTarget.startsWith(workspaceRoot + path.sep)) {
     return true;
   }
-  const projects = workspaceVaultService.listProjects();
+  const projects = workspaceVaultService.listProjects(scopeOrgId ? { orgId: scopeOrgId } : undefined);
   for (const proj of projects) {
-    const rec = workspaceVaultService.getProject(proj.projectId);
+    const rec = workspaceVaultService.getProject(proj.projectId, scopeOrgId);
     const candidatePath = (rec?.latestState as { localRepoPath?: string } | undefined)?.localRepoPath;
     if (candidatePath && fs.existsSync(candidatePath)) {
       try {
@@ -29,7 +30,9 @@ function isPathAllowedForAudit(realTarget: string): boolean {
   return false;
 }
 
-export async function GET() {
+export async function GET(req: NextRequest) {
+  const auth = getRequestAuth(req, { requiredPermission: 'READ_ARTIFACTS' });
+  if (!auth.ok) return NextResponse.json({ success: false, error: auth.error }, { status: auth.status });
   const summary = enterpriseQualityFacade.readLatestBenchmarkReport();
   return NextResponse.json({
     success: true,
@@ -41,6 +44,9 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
+  const auth = getRequestAuth(req, { requiredPermission: 'RUN_TESTS' });
+  if (!auth.ok) return NextResponse.json({ success: false, error: auth.error }, { status: auth.status });
+  const scopeOrgId = getTenantScopeOrgId(auth);
   let body: {
     repoDir?: string;
     semgrepConfig?: string;
@@ -63,7 +69,7 @@ export async function POST(req: NextRequest) {
   }
 
   const realTarget = fs.realpathSync(resolvedTarget);
-  if (!isPathAllowedForAudit(realTarget)) {
+  if (!isPathAllowedForAudit(realTarget, scopeOrgId)) {
     return NextResponse.json(
       { success: false, error: 'Repository path outside allowed workspace boundary.' },
       { status: 403 }

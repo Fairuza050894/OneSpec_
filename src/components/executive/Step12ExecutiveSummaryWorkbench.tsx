@@ -8,11 +8,12 @@ import {
   type UniversalKnowledgeGraphWorkbenchProps,
 } from '@/components/ontology/UniversalKnowledgeGraphWorkbench';
 import { ExecutiveOverviewCanvas } from './ExecutiveOverviewCanvas';
+import { EnterpriseReadinessWorkbench } from './EnterpriseReadinessWorkbench';
 
 export interface Step12ExecutiveSummaryWorkbenchProps extends UniversalKnowledgeGraphWorkbenchProps {
   locale: 'en' | 'id';
   displayMode?: 'EXECUTIVE' | 'TECHNICAL';
-  initialView?: 'KNOWLEDGE_GRAPH' | 'PRODUCT_KNOWLEDGE' | 'EXECUTIVE_SUMMARY';
+  initialView?: 'KNOWLEDGE_GRAPH' | 'PRODUCT_KNOWLEDGE' | 'EXECUTIVE_SUMMARY' | 'ENTERPRISE_READINESS';
   activeVaultProjectId?: string;
   isStale?: boolean;
   onRecaptureScreenshots?: () => void;
@@ -29,7 +30,7 @@ export function Step12ExecutiveSummaryWorkbench({
   isRecapturingScreenshots = false,
   ...graphProps
 }: Step12ExecutiveSummaryWorkbenchProps) {
-  const [step12View, setStep12View] = useState<'KNOWLEDGE_GRAPH' | 'PRODUCT_KNOWLEDGE' | 'EXECUTIVE_SUMMARY'>(
+  const [step12View, setStep12View] = useState<'KNOWLEDGE_GRAPH' | 'PRODUCT_KNOWLEDGE' | 'EXECUTIVE_SUMMARY' | 'ENTERPRISE_READINESS'>(
     displayMode === 'EXECUTIVE' ? 'EXECUTIVE_SUMMARY' : initialView
   );
 
@@ -84,14 +85,39 @@ export function Step12ExecutiveSummaryWorkbench({
               : 'Executive Quick View & Sign-Off'}
           </span>
         </button>
-        <span className="ml-auto text-xs text-[#8D94A5] hidden xl:inline whitespace-nowrap shrink-0">
+        <button
+          type="button"
+          onClick={() => setStep12View('ENTERPRISE_READINESS')}
+          data-testid="step12-view-readiness-btn"
+          className={`h-7 px-3 rounded-md flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+            step12View === 'ENTERPRISE_READINESS'
+              ? 'bg-blue-600 text-white font-semibold'
+              : 'text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04]'
+          }`}
+        >
+          <ShieldCheck className="h-3.5 w-3.5 text-emerald-400 shrink-0" aria-hidden="true" />
+          <span>
+            {locale === 'id'
+              ? 'Kesiapan Enterprise & Integrasi'
+              : 'Enterprise Readiness & Integrations'}
+          </span>
+        </button>
+        <span className="ml-auto text-xs text-zinc-400 hidden xl:inline whitespace-nowrap shrink-0">
           {locale === 'id'
             ? 'Alur kerja end-to-end · CRUD Modul × DB · Lineage UI → API → DB'
             : 'End-to-end workflow · Module × DB CRUD · UI → API → DB lineage'}
         </span>
       </div>
 
-      {step12View === 'EXECUTIVE_SUMMARY' ? (
+      {step12View === 'ENTERPRISE_READINESS' ? (
+        <div className="flex-1 min-h-0">
+          <EnterpriseReadinessWorkbench
+            locale={locale}
+            appName={graphProps.appName}
+            projectId={activeVaultProjectId}
+          />
+        </div>
+      ) : step12View === 'EXECUTIVE_SUMMARY' ? (
         <div className="flex-1 min-h-0 overflow-y-auto">
           <ExecutiveOverviewCanvas
             compiledState={graphProps.compiledState || null}

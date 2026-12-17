@@ -14,7 +14,7 @@ import type {
   CrawledModuleSummary,
   FeatureModuleSurface,
 } from '@/types/sdlc';
-import { isNoiseUiControlOrInternalId } from './sdlcCompiler';
+import { isNoiseUiControlOrInternalId } from '@/lib/noiseFilter';
 
 export class GapAuditorService {
   private static instance: GapAuditorService;

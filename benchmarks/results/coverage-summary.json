@@ -1,0 +1,14 @@
+{
+  "provenance": "MEASURED_NODE_TEST_COVERAGE",
+  "generatedAt": "2026-12-17T02:56:46.501Z",
+  "command": "node --experimental-test-coverage --import tsx --test src/__tests__/*.test.ts",
+  "exitCode": 0,
+  "testsPassed": true,
+  "linePercent": 79.91,
+  "branchPercent": 70.34,
+  "functionPercent": 77.78,
+  "summaryLine": "all files                                        |  79.91 |    70.34 |   77.78 |",
+  "thresholdLinePercent": 70,
+  "thresholdMet": true,
+  "note": "Line/branch/function coverage measured by Node.js built-in V8 test coverage over the local test suite. Threshold reflects the configured floor, not certification."
+}

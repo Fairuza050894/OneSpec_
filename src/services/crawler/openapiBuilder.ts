@@ -20,7 +20,7 @@ import {
   redactSensitiveSample,
 } from '@/lib/apiDiscoveryMetadata';
 import { generateCanonicalBpmn2Xml } from '../bpmnXmlGenerator';
-import { isNoiseUiControlOrInternalId } from '../sdlcCompiler';
+import { isNoiseUiControlOrInternalId } from '@/lib/noiseFilter';
 import { composeLoginFeatureModule, type LoginSurfaceSnapshot } from './auth';
 import { formatHumanFieldLabel, type ScrapedButton, type ScrapedInput, type ScrapedTab, type ScrapedTableHeader } from './domHarvest';
 import { inferJsonSchema, type CapturedNetworkRequest } from './networkCapture';

@@ -9,6 +9,7 @@ import {
 } from '@/services/deepSpaHarvester';
 import { sdlcKnowledgeGraphService } from '@/services/sdlcKnowledgeGraphService';
 import { launchResilientChromium, sanitizeRuntimeErrorMessage } from '@/services/crawler';
+import { getRequestAuth, getTenantScopeOrgId } from '@/lib/requestAuth';
 
 export const maxDuration = 300;
 
@@ -18,14 +19,17 @@ const SESSION_STATE_PATH = path.resolve(process.cwd(), '.onespec-session-storage
 export async function POST(req: NextRequest) {
   let browser: any = null;
   try {
+    const auth = getRequestAuth(req, { requiredPermission: 'WRITE_WORKSPACE' });
+    if (!auth.ok) return NextResponse.json({ success: false, error: auth.error }, { status: auth.status });
+    const scopeOrgId = getTenantScopeOrgId(auth);
     const body = (await req.json().catch(() => ({}))) as { projectId?: string; targetUrl?: string };
-    const allProjects = workspaceVaultService.listProjects();
+    const allProjects = workspaceVaultService.listProjects(scopeOrgId ? { orgId: scopeOrgId } : undefined);
     const projectId =
       body.projectId ||
       allProjects[0]?.projectId ||
       '';
 
-    const record = projectId ? workspaceVaultService.getProject(projectId) : null;
+    const record = projectId ? workspaceVaultService.getProject(projectId, scopeOrgId) : null;
     if (!record?.latestState) {
       return NextResponse.json(
         { success: false, error: 'Project record not found in vault' },
@@ -129,6 +133,7 @@ export async function POST(req: NextRequest) {
     // Save updated state into permanent workspace vault
     const saved = workspaceVaultService.saveProjectState({
       projectId: record.projectId,
+      orgId: scopeOrgId,
       projectName: record.projectName,
       targetUrl: record.targetUrl,
       compiledState: state,

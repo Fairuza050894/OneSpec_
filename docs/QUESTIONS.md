@@ -28,3 +28,19 @@ Kedua pertanyaan di bawah sebelumnya berstatus terbuka. Kontrak final telah dite
 - Guard non-produksi tetap berlaku setelah allowlist: hanya host `localhost`/`127.0.0.1`/`::1` atau hostname yang mengandung `staging`/`sandbox`/`test`/`dev` yang boleh dipindai aktif (`BLOCKED_PRODUCTION_GUARD`).
 
 **Bukti uji:** `src/__tests__/zapAdapterW03.test.ts` (allowlist cocok, allowlist ditolak → `BLOCKED_ALLOWLIST`, default/empty allowlist → origin target, rute menolak `systemIr` kosong dengan HTTP 400, token tidak bocor di respons).
+
+
+---
+
+## Pertanyaan Terbuka Pengerasan Enterprise (2026-12-17)
+
+Pertanyaan berikut sengaja dicatat sebagai **blocker/decision record**, bukan dijawab dengan asumsi:
+
+1. **Testaccino**: sumber dan lisensi belum dapat diverifikasi dari repositori ini. Keputusan saat ini: hanya menerima artefak `.spec.ts`, `.feature`, dan `.csv` yang diekspor pengguna; tidak ada embed kode, biner, atau arsip sumber. Pemilik lisensi perlu mengonfirmasi izin sebelum integrasi lebih dalam.
+2. **PerformanceTest**: metadata paket/artefak sebelumnya menunjukkan kemungkinan ketidaksesuaian MIT vs GPL. Keputusan saat ini: hanya ekspor preset k6 dan impor ringkasan metrik; belum ada redistribusi atau embed. Perlu review lisensi sebelum penggunaan lebih lanjut.
+3. **Pengecualian weak-copyleft**: `elkjs` memilih EPL-2.0 dan `@axe-core/playwright` (dev/test) MPL-2.0 tercatat di `docs/license-exceptions.json`. Keduanya **belum** disetujui legal counsel; jangan mengklaim kepatuhan lisensi final sebelum review selesai.
+4. **Bukti validasi produksi**: siapa pemilik target uji nyata, penanda tangan UAT, dan vendor pentest? Sampai bukti terdaftar lewat `/api/platform/validation-evidence`, status produksi tetap `BLOCKED_EXTERNAL_EVIDENCE`.
+5. **Eksekusi scanner/SOC eksternal**: perlu allowlist host, otorisasi tertulis, dan keputusan operator untuk mengaktifkan `ONESPEC_ENABLE_EXTERNAL_LAB=true`. Default tetap dry-run/diblokir.
+6. **HA multi-node**: arsitektur saat ini SQLite single-writer + volume lokal. Keputusan migration ke PostgreSQL/object storage/KMS dan target RPO/RTO belum ditetapkan; lihat `docs/DEPLOYMENT_HA.md`.
+7. **Docker/Compose**: aset deployment sudah tersedia tetapi belum di-build/diuji pada lingkungan ini; verifikasi image dan restore drill perlu dilakukan di CI/staging sebelum klaim deployment siap produksi.
+8. **OIDC/SCIM**: issuer, audience, JWKS, role mapping, dan token SCIM harus diisi operator; tanpa itu adapter hanya berstatus siap-konfigurasi.

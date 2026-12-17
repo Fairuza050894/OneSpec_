@@ -15,8 +15,12 @@ export async function GET() {
       multiTenantIsolation: true,
       rbacRoles: ['OWNER', 'ADMIN', 'QA_LEAD', 'TECH_WRITER', 'AUDITOR_READONLY'],
       secretsEncryption: 'AES-256-GCM + HKDF-SHA256',
+      artifactEncryptionAtRest: 'AES-256-GCM + HKDF-SHA256 per-tenant DEK + SHA-256 integrity',
       persistentJobQueue: true,
       immutableAuditChain: 'SHA-256 hash-chained ledger',
+      authEnforcementMode: process.env.ONESPEC_REQUIRE_PLATFORM_AUTH === 'true' ? 'GLOBAL_PROXY_ENFORCED' : 'LOCAL_ORIGIN_GUARD_ONLY',
+      oidcFederationConfigured: Boolean(process.env.ONESPEC_OIDC_ISSUER && process.env.ONESPEC_OIDC_AUDIENCE),
+      scimProvisioningConfigured: (process.env.ONESPEC_SCIM_TOKEN || '').length >= 16,
     },
   });
 }
@@ -66,6 +70,46 @@ export async function POST(req: NextRequest) {
         role: (String(body.role || 'AUDITOR_READONLY') as TenantRole),
       });
       return NextResponse.json({ success: true, ...provisioned });
+    }
+
+    if (action === 'STORE_ARTIFACT') {
+      const auth = platform.verifyJwtOrApiKey(authHeader, {
+        requiredOrgId: orgId || undefined,
+        requiredPermission: 'CURATE_DOCS',
+      });
+      if (!auth.ok) return NextResponse.json({ success: false, error: auth.error }, { status: auth.status });
+      const content = typeof body.contentBase64 === 'string'
+        ? Buffer.from(body.contentBase64, 'base64')
+        : String(body.content || '');
+      const metadata = platform.storeEncryptedArtifact({
+        orgId: auth.context.orgId,
+        artifactId: typeof body.artifactId === 'string' ? body.artifactId : undefined,
+        artifactType: String(body.artifactType || 'DOCUMENT'),
+        content,
+        actor: auth.context.email,
+        actorRole: auth.context.role,
+      });
+      return NextResponse.json({ success: true, artifact: metadata });
+    }
+
+    if (action === 'READ_ARTIFACT') {
+      const auth = platform.verifyJwtOrApiKey(authHeader, {
+        requiredOrgId: orgId || undefined,
+        requiredPermission: 'READ_ARTIFACTS',
+      });
+      if (!auth.ok) return NextResponse.json({ success: false, error: auth.error }, { status: auth.status });
+      const artifact = platform.readEncryptedArtifact(auth.context.orgId, String(body.artifactId || ''));
+      if (!artifact) return NextResponse.json({ success: false, error: 'Artifact not found in tenant scope.' }, { status: 404 });
+      return NextResponse.json({ success: true, artifact });
+    }
+
+    if (action === 'LIST_ARTIFACTS') {
+      const auth = platform.verifyJwtOrApiKey(authHeader, {
+        requiredOrgId: orgId || undefined,
+        requiredPermission: 'READ_ARTIFACTS',
+      });
+      if (!auth.ok) return NextResponse.json({ success: false, error: auth.error }, { status: auth.status });
+      return NextResponse.json({ success: true, artifacts: platform.listArtifacts(auth.context.orgId) });
     }
 
     if (action === 'STORE_SECRET') {

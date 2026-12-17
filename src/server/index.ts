@@ -6,6 +6,10 @@ import { reaRoutes } from './routes/reaRoutes';
 import { workspaceRoutes } from './routes/workspaceRoutes';
 import { discoveryRoutes } from './routes/discoveryRoutes';
 import { isAllowedOrigin } from '../lib/serverSecurity';
+import { createTraceContext, observability } from '../lib/observability';
+import { extractCookieValue } from '../lib/platformJwt';
+import { getEnterprisePlatformService } from '../services/platform/enterprisePlatformService';
+import fs from 'node:fs';
 
 export async function createApp(): Promise<FastifyInstance> {
   const app = Fastify({
@@ -25,6 +29,42 @@ export async function createApp(): Promise<FastifyInstance> {
 
   await app.register(sensible);
   await app.register(websocket);
+
+  app.addHook('onRequest', async (request, reply) => {
+    const headerBag = new Headers();
+    for (const [key, value] of Object.entries(request.headers)) {
+      if (typeof value === 'string') headerBag.set(key, value);
+    }
+    const trace = createTraceContext(headerBag);
+    (request as unknown as { onespecTrace: ReturnType<typeof createTraceContext>; onespecStartMs: number }).onespecTrace = trace;
+    (request as unknown as { onespecStartMs: number }).onespecStartMs = performance.now();
+    reply.header('x-request-id', trace.requestId);
+    reply.header('traceparent', trace.traceparent);
+  });
+
+  app.addHook('onResponse', async (request, reply) => {
+    const startMs = (request as unknown as { onespecStartMs?: number }).onespecStartMs ?? performance.now();
+    const route = request.routeOptions?.url || request.url.split('?')[0];
+    observability.recordHttpRequest(request.method, route, reply.statusCode, performance.now() - startMs);
+  });
+
+  app.addHook('preHandler', async (request, reply) => {
+    if (process.env.ONESPEC_REQUIRE_PLATFORM_AUTH !== 'true') return;
+    const pathname = request.url.split('?')[0];
+    if (pathname === '/health' || pathname === '/health/ready' || pathname === '/metrics' || pathname === '/') return;
+    const authHeader = request.headers.authorization || '';
+    const cookieToken = extractCookieValue(String(request.headers.cookie || ''), 'onespec_session') || '';
+    const credential = authHeader || cookieToken;
+    if (!credential) {
+      return reply.status(401).send({ success: false, error: 'AUTH_REQUIRED: Platform JWT required.' });
+    }
+    const result = getEnterprisePlatformService().verifyJwtOrApiKey(credential);
+    if (!result.ok) return reply.status(result.status).send({ success: false, error: result.error });
+    const claimedOrg = request.headers['x-onespec-org-id'];
+    if (typeof claimedOrg === 'string' && claimedOrg && claimedOrg !== result.context.orgId) {
+      return reply.status(403).send({ success: false, error: 'FORBIDDEN_CROSS_TENANT: Tenant boundary violation.' });
+    }
+  });
 
   // Root Index Handler
   app.get('/', async () => ({
@@ -60,6 +100,22 @@ export async function createApp(): Promise<FastifyInstance> {
     ],
     timestamp: new Date().toISOString(),
   }));
+
+  app.get('/metrics', async (_request, reply) => {
+    return reply.header('Content-Type', 'text/plain; version=0.0.4; charset=utf-8').send(observability.renderPrometheus());
+  });
+
+  app.get('/health/ready', async (_request, reply) => {
+    try {
+      fs.accessSync(process.cwd(), fs.constants.W_OK);
+      const summary = getEnterprisePlatformService().getPlatformHealthSummary();
+      observability.setGauge('onespec_platform_organizations', summary.organizationsCount);
+      observability.setGauge('onespec_platform_jobs_queued', summary.queuedJobs);
+      return reply.send({ status: 'READY', checks: { filesystemWritable: true, platformDatabase: 'OK' }, platform: summary, timestamp: new Date().toISOString() });
+    } catch (err) {
+      return reply.status(503).send({ status: 'NOT_READY', error: err instanceof Error ? err.message : String(err), timestamp: new Date().toISOString() });
+    }
+  });
 
   // API Routes
   await app.register(reaRoutes, { prefix: '/api/rea' });

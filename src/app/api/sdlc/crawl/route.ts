@@ -5,11 +5,15 @@ import { workspaceVaultService } from '@/services/workspaceVaultService';
 import { owaspDastService } from '@/services/owaspDastService';
 import { sanitizeRuntimeErrorMessage, recordReplayBundle } from '@/services/crawler';
 import type { BlindCrawlConfig } from '@/types/sdlc';
+import { getRequestAuth, getTenantScopeOrgId } from '@/lib/requestAuth';
 
 export const maxDuration = 300;
 
 export async function POST(req: NextRequest) {
   try {
+    const auth = getRequestAuth(req, { requiredPermission: 'RUN_TESTS' });
+    if (!auth.ok) return NextResponse.json({ success: false, error: auth.error }, { status: auth.status });
+    const scopeOrgId = getTenantScopeOrgId(auth);
     const body = (await req.json()) as Record<string, unknown>;
     const targetUrl = typeof body.targetUrl === 'string' ? body.targetUrl.trim() : '';
 
@@ -76,6 +80,7 @@ export async function POST(req: NextRequest) {
       const slug = compiledState.appName.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'onespec-project';
       workspaceVaultService.saveProjectState({
         projectId: slug,
+        orgId: scopeOrgId,
         projectName: compiledState.appName,
         targetUrl,
         compiledState,

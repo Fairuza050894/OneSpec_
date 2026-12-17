@@ -7,6 +7,7 @@ import { sdlcKnowledgeGraphService } from '@/services/sdlcKnowledgeGraphService'
 import { resolveAssetToBase64 } from '@/services/assetStoreService';
 import type { CompiledSdlcState } from '@/services/sdlcCompiler';
 import type { RegressionDiffSummary } from '@/services/workspaceVaultService';
+import { auditPdfSourceHtml, taggedPdfOptions } from '@/services/docs/pdfAccessibilityService';
 import { sanitizeFeatureModuleScreenshots } from '@/lib/featureModuleScreenshotSanitizer';
 import { isBlankRasterDataUrl } from '@/services/screenshotIntegrityService';
 import {
@@ -113,15 +114,16 @@ export async function POST(req: NextRequest) {
     try {
       const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
       await page.setContent(html, { waitUntil: 'load' });
+      const pdfAudit = auditPdfSourceHtml(html);
       const pdfBytes = await page.pdf({
         format: 'A4',
-        printBackground: true,
         margin: {
           top: '14mm',
           right: '12mm',
           bottom: '14mm',
           left: '12mm',
         },
+        ...taggedPdfOptions(),
       });
       return new NextResponse(new Uint8Array(pdfBytes), {
         status: 200,
@@ -129,6 +131,9 @@ export async function POST(req: NextRequest) {
           'Content-Type': 'application/pdf',
           'Content-Disposition': `attachment; filename="OneSpec_AZ_Documentation_${slug}.pdf"`,
           'Content-Length': String(pdfBytes.byteLength),
+          'X-OneSpec-PDF-Accessibility': pdfAudit.passed ? 'PREFLIGHT_PASSED' : 'PREFLIGHT_REVIEW_REQUIRED',
+          'X-OneSpec-PDF-A11y-Findings': String(pdfAudit.findings.length),
+          'X-OneSpec-PDF-A-Conformance': 'NOT_CERTIFIED',
         },
       });
     } finally {

@@ -1,0 +1,45 @@
+{
+  "provenance": "MEASURED_LOCAL_FASTIFY_INJECT",
+  "generatedAt": "2026-12-17T02:36:33.953Z",
+  "note": "Local Fastify app.inject smoke benchmark. Not a production load test or SLO certification.",
+  "environment": {
+    "node": "v22.17.1",
+    "platform": "darwin",
+    "arch": "arm64"
+  },
+  "thresholdMs": 100,
+  "passed": true,
+  "measurements": {
+    "health": {
+      "count": 100,
+      "minMs": 0.077,
+      "p50Ms": 0.09,
+      "p95Ms": 0.463,
+      "p99Ms": 2.922,
+      "maxMs": 30.227,
+      "meanMs": 0.461,
+      "unit": "ms"
+    },
+    "healthReady": {
+      "count": 25,
+      "minMs": 0.105,
+      "p50Ms": 0.127,
+      "p95Ms": 0.317,
+      "p99Ms": 1.791,
+      "maxMs": 1.791,
+      "meanMs": 0.206,
+      "unit": "ms"
+    },
+    "repositoryDependencyGraph": {
+      "count": 3,
+      "minMs": 66.756,
+      "p50Ms": 73.649,
+      "p95Ms": 176.315,
+      "p99Ms": 176.315,
+      "maxMs": 176.315,
+      "meanMs": 105.574,
+      "unit": "ms",
+      "nodes": 428
+    }
+  }
+}
