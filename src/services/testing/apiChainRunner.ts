@@ -16,6 +16,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { detectEnvironment } from '@/lib/environmentDetector';
 import { guardedFetch } from '@/lib/guardedFetch';
+import { redactUrlSecrets, redactSensitiveText } from '@/lib/presentationSanitizer';
 import type { SystemIrEndpoint, SystemIrValidationRule, EvidenceProvenance } from '@/types/systemIr';
 import {
   validateResponseContract,
@@ -243,14 +244,14 @@ export class ApiChainRunner {
       }
     } catch (err: unknown) {
       actualStatus = 504;
-      resBody = { error: err instanceof Error ? err.message : String(err) };
+      resBody = { error: redactSensitiveText(err instanceof Error ? err.message : String(err)) };
     }
 
     const latencyMs = Math.max(1, Math.round(performance.now() - t0));
 
     const evidence: EmpiricalApiEvidence = {
       request: {
-        url: fullUrl,
+        url: redactUrlSecrets(fullUrl),
         method,
         headers: redactHeaders(reqHeaders),
         body: redactPayload(body),
@@ -302,7 +303,7 @@ export class ApiChainRunner {
         actualStatus: 0,
         latencyMs: 0,
         evidence: {
-          request: { url: fullUrl, method, headers: {} },
+          request: { url: redactUrlSecrets(fullUrl), method, headers: {} },
           response: { status: 0, headers: {}, latencyMs: 0 },
           provenance: 'EMPIRICAL_API_EXECUTION',
         },
@@ -325,7 +326,7 @@ export class ApiChainRunner {
         method,
         status: passed ? 'PASS' : 'FAIL',
         verdictReason: passed
-          ? `HTTP ${res.status} OK with 100% schema contract conformance.`
+          ? `HTTP ${res.status} passed status/content-type checks${contract.schemaEvaluated ? ' and response schema validation' : '; no response body schema was available to validate'}.`
           : `Contract or status failure: ${contract.violations[0]?.message || `HTTP ${res.status} unexpected`}`,
         expectedStatusCondition: 'HTTP 200 / 201 / 204',
         actualStatus: res.status,
@@ -351,7 +352,7 @@ export class ApiChainRunner {
           actualStatus: 0,
           latencyMs: 0,
           evidence: {
-            request: { url: fullUrl, method, headers: {} },
+            request: { url: redactUrlSecrets(fullUrl), method, headers: {} },
             response: { status: 0, headers: {}, latencyMs: 0 },
             provenance: 'EMPIRICAL_API_EXECUTION',
           },
@@ -400,7 +401,7 @@ export class ApiChainRunner {
           actualStatus: 0,
           latencyMs: 0,
           evidence: {
-            request: { url: fullUrl, method, headers: {} },
+            request: { url: redactUrlSecrets(fullUrl), method, headers: {} },
             response: { status: 0, headers: {}, latencyMs: 0 },
             provenance: 'EMPIRICAL_API_EXECUTION',
           },
@@ -463,12 +464,15 @@ export class ApiChainRunner {
         executedAt: new Date().toISOString(),
       });
     } else {
+      const publiclyReachable = unauthRes.status < 500;
       results.push({
         vectorId: 'V4_UNAUTHENTICATED',
         endpoint: cleanPath,
         method,
-        status: 'PASS',
-        verdictReason: `Public endpoint accessible without authentication (HTTP ${unauthRes.status}).`,
+        status: publiclyReachable ? 'PASS' : 'FAIL',
+        verdictReason: publiclyReachable
+          ? `Unauthenticated request reached public endpoint (HTTP ${unauthRes.status}); expected auth policy was not inferred as protected.`
+          : `Public endpoint probe returned server error HTTP ${unauthRes.status}.`,
         expectedStatusCondition: 'HTTP 200 / Any',
         actualStatus: unauthRes.status,
         latencyMs: unauthRes.latencyMs,
@@ -491,12 +495,12 @@ export class ApiChainRunner {
       vectorId: 'V5_NOT_FOUND',
       endpoint: notFoundUrl.replace(baseUrl, ''),
       method: 'GET',
-      status: isHandled404 ? 'PASS' : notFoundRes.status === 500 ? 'FAIL' : 'PASS',
+      status: isHandled404 ? 'PASS' : 'FAIL',
       verdictReason: isHandled404
         ? `Correctly returned HTTP ${notFoundRes.status} on non-existent resource.`
         : notFoundRes.status === 500
         ? 'FAILED: Server threw unhandled 500 error when querying non-existent identifier.'
-        : `Handled with HTTP ${notFoundRes.status}.`,
+        : `FAILED: Non-existent resource probe returned HTTP ${notFoundRes.status} instead of 404/400/422.`,
       expectedStatusCondition: 'HTTP 404 (Never 500)',
       actualStatus: notFoundRes.status,
       latencyMs: notFoundRes.latencyMs,
@@ -536,7 +540,7 @@ export class ApiChainRunner {
             latencyMs: 0,
             details: 'Skipped: Production Read-Only Guard active. Stateful mutation chains are restricted to Sandbox/Staging.',
             evidence: {
-              request: { url: collectionUrl, method: 'POST', headers: {} },
+              request: { url: redactUrlSecrets(collectionUrl), method: 'POST', headers: {} },
               response: { status: 0, headers: {}, latencyMs: 0 },
               provenance: 'EMPIRICAL_API_EXECUTION',
             },
@@ -597,7 +601,7 @@ export class ApiChainRunner {
       httpStatus: readRes.status,
       latencyMs: readRes.latencyMs,
       evidence: readRes.evidence,
-      details: readPassed ? 'Confirmed state persistence in data store.' : `Read failed with HTTP ${readRes.status}`,
+      details: readPassed ? 'GET returned HTTP 200 after create; storage internals were not inspected.' : `Read failed with HTTP ${readRes.status}`,
     });
 
     // STEP 3: UPDATE (PUT /:id)
@@ -612,7 +616,7 @@ export class ApiChainRunner {
       httpStatus: updateRes.status,
       latencyMs: updateRes.latencyMs,
       evidence: updateRes.evidence,
-      details: updatePassed ? 'Mutation verified without state conflict.' : `Update returned HTTP ${updateRes.status}`,
+      details: updatePassed ? 'Update request returned HTTP 200/204; field-level persistence was not asserted.' : `Update returned HTTP ${updateRes.status}`,
     });
 
     // STEP 4: DELETE (DELETE /:id) - Mandatory Automatic Cleanup
@@ -640,7 +644,7 @@ export class ApiChainRunner {
       httpStatus: confirmRes.status,
       latencyMs: confirmRes.latencyMs,
       evidence: confirmRes.evidence,
-      details: confirmPassed ? 'Confirmed record purged from database (HTTP 404).' : `Record still accessible: HTTP ${confirmRes.status}`,
+      details: confirmPassed ? 'Post-delete GET returned HTTP 404; physical deletion is not independently verified.' : `Post-delete GET returned HTTP ${confirmRes.status}`,
     });
 
     const chainPassed = steps.every((s) => s.status === 'PASS');

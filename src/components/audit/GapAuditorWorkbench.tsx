@@ -107,6 +107,8 @@ export function GapAuditorWorkbench({
       case 'COMPLIANT':
       case 'VERIFIED_MATCH':
         return 'bg-[#059669]/15 text-[#059669] border-[#059669]/40';
+      case 'CANDIDATE_MATCH':
+        return 'bg-[#D97706]/15 text-[#D97706] border-[#D97706]/40';
       case 'MISSING_IN_BACKEND':
       case 'MISSING_IMPLEMENTATION':
         return 'bg-[#DC2626]/15 text-[#DC2626] border-[#DC2626]/40';
@@ -170,6 +172,7 @@ export function GapAuditorWorkbench({
           ) : (
             <span className="text-xs px-2 py-0.5 rounded-[2px] bg-[#059669]/15 text-[#059669] border border-[#059669]/40 font-bold">
               {summary.compliantCount} COMPLIANT ({summary.complianceRatePercent}%)
+              {summary.candidateMatchCount ? ` · ${summary.candidateMatchCount} CANDIDATE` : ''}
             </span>
           )}
         </div>
@@ -236,7 +239,8 @@ export function GapAuditorWorkbench({
                   ]
                 : [
                     { id: 'ALL', label: 'ALL' },
-                    { id: 'VERIFIED', label: 'MATCH / COMPLIANT' },
+                    { id: 'VERIFIED', label: 'VERIFIED MATCH' },
+                    { id: 'CANDIDATE_MATCH', label: 'CANDIDATE MATCH' },
                     { id: 'MISSING', label: 'MISSING' },
                     { id: 'SHADOW', label: 'SHADOW FEATURE' },
                     { id: 'SCHEMA_TYPE_MISMATCH', label: 'SCHEMA MISMATCH' },

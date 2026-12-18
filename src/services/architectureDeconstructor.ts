@@ -3,7 +3,7 @@
  * Generates Real High-Level Architecture (HLA) and Low-Level Architecture (LLA)
  * Standards: ISO/IEC/IEEE 42010:2011 (Systems and software engineering — Architecture description),
  * IEEE Std 1016-2009 (Software Design Description), and C4 Model Level 1 & Level 2.
- * STRICT POLICY: 100% Fact-Grounded from Discovered Code, AST, Schemas, & MoM. ZERO Hallucinated Layers.
+ * STRICT POLICY: Evidence-based from Discovered Code, AST, Schemas, & MoM; inferred items are labeled and unverified claims are omitted.
  */
 
 import type {
@@ -15,6 +15,7 @@ import type {
   CrawledModuleSummary,
 } from '@/types/sdlc';
 import { projectC4FromSystemIr } from './architecture/irProjector';
+import { isSensitiveFieldName } from '@/lib/presentationSanitizer';
 
 export interface ArchitectureDeconstructionInput {
   appName: string;
@@ -261,7 +262,7 @@ export class ArchitectureDeconstructorService {
     const endpoint = raw.endpoint || '/api';
     const moduleName = raw.moduleName || 'Core Module';
     const isWrite = method === 'POST' || method === 'PUT' || method === 'DELETE' || method === 'PATCH';
-    const authMethod = raw.authMethod || 'Bearer Session Token';
+    const authMethod = raw.authMethod || 'NOT_VERIFIED';
 
     const headersContract: IntegrationContractHeader[] =
       Array.isArray(raw.headersContract) && raw.headersContract.length > 0
@@ -270,30 +271,8 @@ export class ArchitectureDeconstructorService {
             {
               name: 'Accept',
               valueExample: 'application/json',
-              required: true,
-              description: 'Client accepts structured JSON response encoding',
-            },
-            ...(isWrite
-              ? [
-                  {
-                    name: 'Content-Type',
-                    valueExample: 'application/json',
-                    required: true,
-                    description: 'Request payload media type',
-                  },
-                ]
-              : []),
-            {
-              name: 'Authorization',
-              valueExample: 'Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...',
-              required: !authMethod.includes('None'),
-              description: 'Cryptographically signed Bearer JWT token or session cookie',
-            },
-            {
-              name: 'X-Request-ID',
-              valueExample: `req-${contractId.toLowerCase()}`,
               required: false,
-              description: 'Correlation UUID for distributed tracing and idempotency deduplication',
+              description: 'Recommended integration header; not observed in target traffic.',
             },
           ];
 
@@ -305,103 +284,24 @@ export class ArchitectureDeconstructorService {
             location: (endpoint.includes(`:${p}`) || endpoint.includes(`{${p}}`) ? 'path' : 'query') as 'path' | 'query',
             type: 'string',
             required: true,
-            example: 'val_123',
-            description: `Required parameter ${p}`,
+            example: `<${p}>`,
+            description: `Parameter recorded in endpoint metadata; validation is not verified.`,
           }));
 
     const responseFields =
       Array.isArray(raw.responseFields) && raw.responseFields.length > 0
         ? raw.responseFields
-        : ['id', 'status', 'updatedAt'];
+        : [];
 
-    const successStatus = (method === 'POST' ? 201 : 200) as 200 | 201;
     const successResponses: IntegrationContractSuccessResponse[] =
       Array.isArray(raw.successResponses) && raw.successResponses.length > 0
         ? raw.successResponses
-        : [
-            {
-              statusCode: successStatus,
-              statusLabel: successStatus === 201 ? '201 Created' : '200 OK',
-              description: `Success contract response for ${endpoint}`,
-              schemaFields: [
-                { field: 'success', type: 'boolean', description: 'Execution truth flag (always true on success)' },
-                { field: 'statusCode', type: 'number', description: `HTTP status numeric code (${successStatus})` },
-                ...responseFields.map((f) => ({ field: f, type: 'string', description: `Value of ${f}` })),
-              ],
-              jsonExample: JSON.stringify(
-                {
-                  success: true,
-                  statusCode: successStatus,
-                  data: Object.fromEntries(responseFields.map((f, i) => [f, i === 0 ? 'cuid_89f1a23b' : 'active'])),
-                  meta: { latencyMs: 28, timestamp: new Date().toISOString() },
-                },
-                null,
-                2
-              ),
-            },
-          ];
+        : [];
 
     const errorResponses: IntegrationContractErrorResponse[] =
       Array.isArray(raw.errorResponses) && raw.errorResponses.length > 0
         ? raw.errorResponses
-        : [
-            {
-              statusCode: 400,
-              statusLabel: '400 Bad Request',
-              errorCode: 'ERR_MALFORMED_PAYLOAD',
-              triggerCondition: 'JSON payload syntax invalid or malformed parameter encoding',
-              uiBehavior: 'Inline validation error notification banner',
-              jsonExample: JSON.stringify({ success: false, statusCode: 400, errorCode: 'ERR_MALFORMED_PAYLOAD', message: 'Invalid payload syntax' }, null, 2),
-            },
-            {
-              statusCode: 401,
-              statusLabel: '401 Unauthorized',
-              errorCode: 'ERR_SESSION_EXPIRED_OR_MISSING_TOKEN',
-              triggerCondition: 'Bearer authorization token is missing, expired, or invalid',
-              uiBehavior: 'Redirect operator to login screen with session timeout notice',
-              jsonExample: JSON.stringify({ success: false, statusCode: 401, errorCode: 'ERR_SESSION_EXPIRED_OR_MISSING_TOKEN', message: 'Authentication required' }, null, 2),
-            },
-            {
-              statusCode: 403,
-              statusLabel: '403 Forbidden',
-              errorCode: 'ERR_RBAC_TENANT_FORBIDDEN',
-              triggerCondition: 'User role lacks privilege or violates tenant isolation boundaries',
-              uiBehavior: 'Permission denied toast notification',
-              jsonExample: JSON.stringify({ success: false, statusCode: 403, errorCode: 'ERR_RBAC_TENANT_FORBIDDEN', message: 'Access forbidden' }, null, 2),
-            },
-            {
-              statusCode: 404,
-              statusLabel: '404 Not Found',
-              errorCode: 'ERR_RESOURCE_NOT_FOUND',
-              triggerCondition: 'Target resource ID does not exist or was deleted',
-              uiBehavior: 'Entity not found warning badge',
-              jsonExample: JSON.stringify({ success: false, statusCode: 404, errorCode: 'ERR_RESOURCE_NOT_FOUND', message: 'Resource not found' }, null, 2),
-            },
-            {
-              statusCode: 409,
-              statusLabel: '409 Conflict',
-              errorCode: 'ERR_DUPLICATE_OR_STATE_CONFLICT',
-              triggerCondition: 'Duplicate unique constraint or concurrent write lock collision',
-              uiBehavior: 'Conflict resolution dialog or retry toast',
-              jsonExample: JSON.stringify({ success: false, statusCode: 409, errorCode: 'ERR_DUPLICATE_OR_STATE_CONFLICT', message: 'Entity already exists or concurrent edit detected' }, null, 2),
-            },
-            {
-              statusCode: 422,
-              statusLabel: '422 Unprocessable Entity',
-              errorCode: 'ERR_VALIDATION_CONTRACT_BREACH',
-              triggerCondition: 'Mandatory fields missing or domain validation constraints violated',
-              uiBehavior: 'Inline red validation error markers on input controls',
-              jsonExample: JSON.stringify({ success: false, statusCode: 422, errorCode: 'ERR_VALIDATION_CONTRACT_BREACH', message: 'Validation failed', fieldErrors: [{ field: 'name', message: 'Field is required' }] }, null, 2),
-            },
-            {
-              statusCode: 500,
-              statusLabel: '500 Internal Server Error',
-              errorCode: 'ERR_UPSTREAM_OR_DB_TIMEOUT',
-              triggerCondition: 'Database connectivity failure or unhandled exception',
-              uiBehavior: 'System failure modal dialog with support reference ID',
-              jsonExample: JSON.stringify({ success: false, statusCode: 500, errorCode: 'ERR_UPSTREAM_OR_DB_TIMEOUT', message: 'An internal error occurred. Please try again later.' }, null, 2),
-            },
-          ];
+        : [];
 
     let requestBodyContract = raw.requestBodyContract;
     if (!requestBodyContract && isWrite) {
@@ -445,10 +345,10 @@ export class ArchitectureDeconstructorService {
     if (!arch) return arch;
     if (!arch.integrationHandoffKit) {
       arch.integrationHandoffKit = {
-        summary: 'Cross-Project Integration Handoff Kit dengan kontrak OpenAPI 3.1 terverifikasi.',
-        summaryEn: 'Cross-Project Integration Handoff Kit with verified OpenAPI 3.1 contracts.',
-        authFlowGuide: 'Standard session validation and bearer token authorization.',
-        authFlowGuideEn: 'Standard session validation and bearer token authorization.',
+        summary: 'Cross-Project Integration Handoff Kit dari kontrak endpoint yang teramati (skema belum diverifikasi).',
+        summaryEn: 'Cross-Project Integration Handoff Kit from observed endpoint contracts (schema not verified).',
+        authFlowGuide: 'No authentication scheme was verified. Inspect source and runtime traffic before integration.',
+        authFlowGuideEn: 'No authentication scheme was verified. Inspect source and runtime traffic before integration.',
         integrationContracts: [],
       };
     }
@@ -474,13 +374,15 @@ export class ArchitectureDeconstructorService {
       discoveredJsChunks = [],
     } = input;
     const safeTargetUrl = targetUrl || '';
-    // Detect protocols
-    const protocols: string[] = ['HTTPS / HTTP 1.1'];
+    // Detect only protocol hints; handshake/version details are not asserted.
+    const protocols: string[] = [
+      safeTargetUrl.startsWith('https://') ? 'HTTPS (TLS version not inspected)' : 'HTTP',
+    ];
     if (apiEndpoints.some((e) => e.path.includes('stream') || e.path.includes('ws'))) {
-      protocols.push('WebSocket (RFC 6455)');
+      protocols.push('WebSocket path pattern observed (handshake not verified)');
     }
     if (safeTargetUrl.includes('grpc') || apiEndpoints.some((e) => e.path.includes('grpc'))) {
-      protocols.push('gRPC / HTTP/2');
+      protocols.push('gRPC path pattern observed (protocol not verified)');
     }
 
     // Detect framework & database (including client bundle chunk fingerprinting)
@@ -498,17 +400,28 @@ export class ArchitectureDeconstructorService {
       ? 'Next.js React SPA/SSR Bundle (/_next/)'
       : 'Web Browser DOM (HTML5, Modern JS/TS)';
 
-    const gatewayFramework = hasOAuth2
-      ? 'API Gateway + OAuth2 / Session Auth Guard'
-      : isNext
-      ? 'Next.js App Router (React Server Components)'
+    const authEndpointsObserved = apiEndpoints.filter((e) =>
+      /auth|login|oauth|token|session|userinfo/i.test(e.path)
+    );
+    const gatewayFramework = isNext
+      ? 'Next.js bundle path observed (/_next/)'
       : isFastify
-      ? 'Fastify High-Throughput Node Daemon'
+      ? 'Fastify controller path metadata observed'
       : isExpress
-      ? 'Express.js REST Gateway'
-      : 'Modern REST Gateway';
+      ? 'Express router path metadata observed'
+      : hasOAuth2
+      ? 'Auth-related endpoint path observed (gateway framework not verified)'
+      : 'Ingress framework not observed (route inventory only)';
 
-    const dbEngine = databaseTables.length > 0 ? 'Relational SQL (Prisma ORM / ACID Engine)' : 'Relational Persistence Layer';
+    const hasLiveDbTables = databaseTables.some((t) => t.provenance === 'DB_CATALOG_LIVE');
+    const payloadOnlyTables = databaseTables.length > 0 && databaseTables.every((t) => t.kind === 'API_PAYLOAD_MODEL');
+    const dbEngine = hasLiveDbTables
+      ? 'Physical database schema observed (engine vendor not identified)'
+      : payloadOnlyTables
+      ? 'API payload/UI models inferred (physical database engine not verified)'
+      : databaseTables.length > 0
+      ? 'Database schema provided (engine not verified)'
+      : 'Persistence layer not observed';
 
     // 1. Construct High-Level Architecture (HLA) Tiers
     const presentationComponents =
@@ -516,15 +429,15 @@ export class ArchitectureDeconstructorService {
         ? domBindings.map((d) => ({
             name: d.componentName || 'UI Element',
             identifier: d.domSelector,
-            sourcePath: 'Client DOM / Reactive VDOM',
-            responsibility: `Captures user input and dispatches interaction to ${d.apiEndpoint}`,
+            sourcePath: d.domSelector ? `Observed DOM selector ${d.domSelector}` : 'Observed client DOM',
+            responsibility: `Captured interaction candidate linked to ${d.apiEndpoint}`,
           }))
         : [
             {
-              name: 'Ingress Interface',
+              name: 'Client Surface (no DOM binding captured)',
               identifier: 'Client Surface',
-              sourcePath: 'Client Presentation Layer',
-              responsibility: 'Renders application surface and captures interaction payload',
+              sourcePath: 'Not observed',
+              responsibility: 'Client surface was not observed in detail during this scan',
             },
           ];
 
@@ -533,32 +446,32 @@ export class ArchitectureDeconstructorService {
         ? apiEndpoints.map((ep, idx) => ({
             name: `${ep.method} ${ep.path}`,
             identifier: ep.handlerName || `${ep.method.toLowerCase()}_route_${idx + 1}`,
-            sourcePath: `${ep.controllerPath || 'routes.ts'}:${ep.lineNumber || 1}`,
-            responsibility: ep.summary || `Accepts ${ep.method} request and validates payload schema`,
+            sourcePath: ep.controllerPath ? `${ep.controllerPath}:${ep.lineNumber || 1}` : 'Controller not observed (black-box)',
+            responsibility: ep.summary || `Observed ${ep.method} route; handler behavior not verified`,
           }))
         : [
             {
-              name: 'Root Gateway Router',
-              identifier: 'httpHandler',
-              sourcePath: 'routes.ts:1',
-              responsibility: 'Routes incoming HTTP requests to internal controllers',
+              name: 'No API endpoint observed',
+              identifier: 'NOT_OBSERVED',
+              sourcePath: 'Not observed',
+              responsibility: 'No API routes were captured during this scan',
             },
           ];
 
     const domainComponents =
       validationRules.length > 0
         ? validationRules.map((vr) => ({
-            name: `Validator [${vr.ruleId}] ${vr.fieldName}`,
+            name: `Validation candidate [${vr.ruleId}] ${vr.fieldName}`,
             identifier: vr.errorCode,
-            sourcePath: vr.moduleName ? `Module: ${vr.moduleName}` : 'Domain Logic Layer',
-            responsibility: `Enforces constraint "${vr.constraintExpression}", returns HTTP ${vr.httpStatus} on breach`,
+            sourcePath: vr.provenance ? `Provenance: ${vr.provenance}` : 'Validation rule metadata',
+            responsibility: `Observed/inferred validation contract candidate "${vr.constraintExpression}" (enforcement not verified)`,
           }))
         : [
             {
-              name: 'Contract Invariant Engine',
-              identifier: 'InvariantEvaluator',
-              sourcePath: 'Domain Logic Layer',
-              responsibility: 'Enforces business rules and data integrity checks',
+              name: 'Domain behavior not observed',
+              identifier: 'NOT_OBSERVED',
+              sourcePath: 'Not observed',
+              responsibility: 'Internal domain logic and validation enforcement are not asserted without source/runtime evidence',
             },
           ];
 
@@ -567,33 +480,39 @@ export class ArchitectureDeconstructorService {
         ? databaseTables.map((tbl) => ({
             name: `Table: ${tbl.tableName}`,
             identifier: `${tbl.tableName}_PK(${tbl.primaryKeys.join(', ') || 'id'})`,
-            sourcePath: tbl.kind === 'API_PAYLOAD_MODEL' ? 'Inferred from API Payload / UI Table' : 'schema.prisma / Database',
-            responsibility: `Stores entity state across ${tbl.columns.length} columns (${tbl.columns.map((c) => c.name).join(', ')})`,
+            sourcePath: tbl.kind === 'API_PAYLOAD_MODEL' ? 'Inferred from API Payload / UI Table' : `Provenance: ${tbl.provenance || 'not recorded'}`,
+            responsibility: `Entity model with ${tbl.columns.length} field(s) (${tbl.columns.map((c) => c.name).join(', ')}); physical persistence ${tbl.kind === 'API_PAYLOAD_MODEL' ? 'not verified' : 'metadata provided'}`,
           }))
         : [];
     const tiers: ArchitectureTier[] = [
       {
         tierName: 'Tier 1: Client Presentation Layer',
         role: 'User Interface & Input Capture',
-        technologies: ['TypeScript / TSX', 'DOM HTML5 Forms', 'Aria Accessibility'],
+        technologies: [
+          hasNuxtChunk ? 'Nuxt/Vue bundle observed (/_nuxt/)' : hasNextChunk ? 'Next.js bundle observed (/_next/)' : 'Browser DOM observed',
+          'Client framework internals not verified',
+        ],
         components: presentationComponents,
       },
       {
-        tierName: 'Tier 2: API Gateway & Security Ingress',
-        role: 'Route Dispatch & Protocol Ingress',
-        technologies: [gatewayFramework, 'HTTP / REST', 'JSON Schema DTO'],
+        tierName: 'Tier 2: API Ingress & Route Boundary',
+        role: 'Route Dispatch & Contract Ingress',
+        technologies: [gatewayFramework, 'HTTP route inventory (observed/inferred)'],
         components: gatewayComponents,
       },
       {
-        tierName: 'Tier 3: Domain Service & Invariant Engine',
-        role: 'Business Logic & Rule Evaluation',
-        technologies: ['TypeScript Domain Service', 'RFC-2119 Normative Rules', 'Zod / Validation DTO'],
+        tierName: 'Tier 3: Domain & Validation Boundary',
+        role: 'Business Logic & Rule Evaluation (evidence-limited)',
+        technologies: [
+          'Internal implementation not observed',
+          'Validation contracts from observed/inferred metadata',
+        ],
         components: domainComponents,
       },
       {
-        tierName: 'Tier 4: Persistence & ACID Data Layer',
-        role: 'Data Storage & Concurrency Serialization',
-        technologies: [dbEngine, 'ACID Transactions', 'B-Tree Indexing'],
+        tierName: 'Tier 4: Persistence & Storage Boundary',
+        role: 'Data Storage & Consistency (evidence-limited)',
+        technologies: [dbEngine],
         components: persistenceComponents,
       },
     ];
@@ -601,34 +520,16 @@ export class ArchitectureDeconstructorService {
     // Clean identifiers for Mermaid
     const cleanApp = appName.replace(/[^a-zA-Z0-9]/g, '_') || 'Application';
     const primaryRoute = apiEndpoints[0]?.path || '/api';
-    const primaryMethod = apiEndpoints[0]?.method || 'POST';
+    const primaryMethod = apiEndpoints[0]?.method || 'GET';
     const primaryTable = databaseTables[0]?.tableName || '';
 
     // C4 Level 1: System Context Diagram (Mermaid)
     const c4ContextMermaid = `graph TD
-  User([Authenticated Client / User]) -->|HTTP / Web Ingress| System[${appName} System]
-${primaryTable ? `  System -->|Persistence / Entity Model| DB[(Database: ${primaryTable})]` : '  System -.->|Persistence Not Introspected| DB[(NOT_AVAILABLE)]'}
-  System -.->|Telemetry / Health| Monitoring[OneSpec Quality Monitor]
+  User([Observed Client Surface]) -->|HTTP(S) Ingress| System[${appName} System]
+${primaryTable ? `  System -->|Entity model: ${primaryTable} (persistence not verified)| DB[(Model: ${primaryTable})]` : '  System -.->|Persistence Not Observed| DB[(NOT_OBSERVED)]'}
   style System fill:#111317,stroke:#3B82F6,stroke-width:2px,color:#EDEDED
   style DB fill:#111317,stroke:#F59E0B,stroke-width:2px,color:#EDEDED
-  style User fill:#16191F,stroke:#2563EB,stroke-width:2px,color:#EDEDED
-  style Monitoring fill:#0E1015,stroke:#10B981,stroke-width:1.5px,color:#EDEDED`;
-
-    // C4 Level 2: Multi-Module Container / Component Architecture Diagram (Mermaid)
-    const sanitizeMermaidId = (s: string) => s.replace(/[^a-zA-Z0-9]/g, '_') || 'Node';
-    const moduleNodesMermaid =
-      discoveredModules.length > 1
-        ? discoveredModules
-            .map((mod, idx) => {
-              const ep = (mod.apis || [])[0];
-              const epText = ep ? `${ep.method} ${ep.path}` : mod.pagePath || '/';
-              const tblText = (mod.tables || [])[0]?.tableName || primaryTable;
-              return tblText
-                ? `  UI_M${idx}[UI: ${(mod.moduleName || 'Module').replace(/[\[\]"]/g, '')}] --> API_M${idx}[${epText.replace(/[\[\]"]/g, '')}]\n  API_M${idx} --> Service\n  Service --> DB_M${idx}[(${tblText.replace(/[\[\]"]/g, '')})]`
-                : `  UI_M${idx}[UI: ${(mod.moduleName || 'Module').replace(/[\[\]"]/g, '')}] --> API_M${idx}[${epText.replace(/[\[\]"]/g, '')}]\n  API_M${idx} --> Service`;
-            })
-            .join('\n')
-        : `  UI[Web / Mobile UI: ${domBindings[0]?.componentName || 'Surface'}] -->|Dispatch Action| Gateway\n  Gateway[${primaryMethod} ${primaryRoute}] -->|Check Signature| Auth\n  Auth[Auth & Token Guard] -->|Forward Validated Payload| Service\n  Service -->|Evaluate Constraints| Validator${primaryTable ? '\n  Service -->|Acquire Lock & Commit| Idempotency\n  Idempotency -->|ACID Write| Database' : ''}`;
+  style User fill:#16191F,stroke:#2563EB,stroke-width:2px,color:#EDEDED`;
 
     const uniqueModuleTables = Array.from(
       new Set(discoveredModules.map((m) => (m.tables || [])[0]?.tableName || primaryTable).filter(Boolean))
@@ -637,23 +538,22 @@ ${primaryTable ? `  System -->|Persistence / Entity Model| DB[(Database: ${prima
     const c4ContainerMermaid = input.systemIr
       ? projectC4FromSystemIr(input.systemIr).mermaid
       : `graph TD
-  subgraph Client_Tier[Tier 1: Client Presentation Layer]
-    ${discoveredModules.length > 1 ? discoveredModules.map((m, i) => `UI_M${i}[UI: ${(m.moduleName || 'Module').replace(/[\[\]"]/g, '')}]`).join('\n    ') : `UI[Web / Mobile UI: ${domBindings[0]?.componentName || 'Surface'}]`}
+  subgraph Client_Tier[Tier 1: Observed Client Surface]
+    ${discoveredModules.length > 1 ? discoveredModules.map((m, i) => `UI_M${i}[UI: ${(m.moduleName || 'Module').replace(/[\[\]"]/g, '')}]`).join('\n    ') : `UI[Observed UI: ${domBindings[0]?.componentName || 'Surface'}]`}
   end
 
-  subgraph Gateway_Tier[Tier 2: API Gateway & Security Layer]
-    ${discoveredModules.length > 1 ? discoveredModules.map((m, i) => `API_M${i}[${((m.apis || [])[0] ? `${m.apis[0].method} ${m.apis[0].path}` : (m.pagePath || '/')).replace(/[\[\]"]/g, '')}]`).join('\n    ') : `Gateway[${primaryMethod} ${primaryRoute}]`}
-    Auth[Auth & Token Guard]
+  subgraph Ingress_Tier[Tier 2: Observed/Inferred Ingress Contracts]
+    ${discoveredModules.length > 1 ? discoveredModules.map((m, i) => `API_M${i}[${((m.apis || [])[0] ? `${m.apis[0].method} ${m.apis[0].path}` : (m.pagePath || '/')).replace(/[\[\]"]/g, '')}]`).join('\n    ') : `Gateway[${apiEndpoints.length > 0 ? `${primaryMethod} ${primaryRoute}` : 'No API endpoint observed'}]`}
+    Auth[Auth boundary: ${authEndpointsObserved.length > 0 ? `${authEndpointsObserved.length} auth-related route(s) observed` : 'not observed'}]
   end
 
-  subgraph Domain_Tier[Tier 3: Domain Service Engine]
-    Service[${cleanApp} Domain Service]
-    Validator[ISO 29148 Invariant Validator]
+  subgraph Domain_Tier[Tier 3: Domain Logic (not directly observed)]
+    Service[${cleanApp} domain behavior: NOT_OBSERVED]
+    Validator[Validation contracts: ${validationRules.length} observed/inferred]
   end
 
-  subgraph Persistence_Tier[Tier 4: Data Storage Layer]
-    ${discoveredModules.length > 1 ? (uniqueModuleTables.length > 0 ? uniqueModuleTables.map((t, i) => `DB_T${i}[(${t.replace(/[\[\]"]/g, '')})]`).join('\n    ') : 'DB_NA[(Schema NOT_AVAILABLE)]') : primaryTable ? `Database[(${primaryTable} Entity Store)]` : 'Database[(Schema NOT_AVAILABLE)]'}
-    Idempotency[Row Lock & Concurrency Guard]
+  subgraph Persistence_Tier[Tier 4: Persistence Models]
+    ${discoveredModules.length > 1 ? (uniqueModuleTables.length > 0 ? uniqueModuleTables.map((t, i) => `DB_T${i}[(${t.replace(/[\[\]"]/g, '')})]`).join('\n    ') : 'DB_NA[(Schema NOT_OBSERVED)]') : primaryTable ? `Database[(${primaryTable} model; persistence not verified)]` : 'Database[(Schema NOT_OBSERVED)]'}
   end
 
 ${discoveredModules.length > 1
@@ -661,21 +561,19 @@ ${discoveredModules.length > 1
       const tblName = (m.tables || [])[0]?.tableName || primaryTable;
       const tblIdx = tblName ? uniqueModuleTables.indexOf(tblName) : -1;
       const dbTargetNode = tblIdx >= 0 ? `DB_T${tblIdx}` : 'DB_NA';
-      return `  UI_M${i} -->|HTTPS| API_M${i}\n  API_M${i} --> Auth\n  Auth --> Service\n  Service --> Validator\n  Service --> Idempotency\n  Idempotency -.->|Persistence| ${dbTargetNode}`;
+      return `  UI_M${i} -->|Observed request| API_M${i}\n  API_M${i} -.->|Inferred boundary| Auth\n  Auth -.-> Service\n  Service -.-> Validator\n  Service -.->|Inferred linkage| ${dbTargetNode}`;
     }).join('\n')
-  : `  UI -->|Dispatch Action| Gateway\n  Gateway -->|Check Signature| Auth\n  Auth -->|Forward Validated Payload| Service\n  Service -->|Evaluate Constraints| Validator\n  Service --> Idempotency\n  Idempotency -.->|Persistence| Database`}
+  : `  UI -->|Observed request| Gateway\n  Gateway -.->|Inferred boundary| Auth\n  Auth -.-> Service\n  Service -.-> Validator\n  Service -.->|Inferred linkage| Database`}
 
   style Client_Tier fill:#0B0C0E,stroke:#22262E,color:#A1A1A1
-  style Gateway_Tier fill:#0B0C0E,stroke:#22262E,color:#A1A1A1
+  style Ingress_Tier fill:#0B0C0E,stroke:#22262E,color:#A1A1A1
   style Domain_Tier fill:#0B0C0E,stroke:#22262E,color:#A1A1A1
   style Persistence_Tier fill:#0B0C0E,stroke:#22262E,color:#A1A1A1
   style Service fill:#111317,stroke:#3B82F6,stroke-width:2px,color:#EDEDED`;
-    void sanitizeMermaidId;
-    void moduleNodesMermaid;
 
     const hla: HighLevelArchitecture = {
       systemName: appName,
-      architecturePattern: 'Multi-Tier Service-Oriented Architecture (SOA / Clean Architecture)',
+      architecturePattern: 'Inferred 4-layer architecture (client, ingress, validation/domain, persistence models)',
       targetEnvironment: targetUrl,
       ingressHost: targetUrl,
       tiers,
@@ -684,7 +582,7 @@ ${discoveredModules.length > 1
       techStackSummary: {
         clientRuntime: clientRuntimeDetected,
         gatewayFramework,
-        serviceLanguage: 'TypeScript / Node.js Engine',
+        serviceLanguage: 'Server implementation language not observed (black-box)',
         databaseEngine: dbEngine,
         protocols,
       },
@@ -700,29 +598,29 @@ ${discoveredModules.length > 1
       const dom = domBindings[i] || domBindings[i % Math.max(domBindings.length, 1)];
       const tbl = databaseTables[i % Math.max(databaseTables.length, 1)] || databaseTables[0];
 
-      const cleanField = vr?.fieldName || 'payload';
-      const httpStatus = vr?.httpStatus || 422;
-      const errorCode = vr?.errorCode || 'ERR_INVALID_INPUT';
-      const uiMsg = vr?.exactUiErrorString || 'Field validation contract violation';
+      const cleanField = vr?.fieldName || 'NOT_OBSERVED';
+      const httpStatus = vr?.httpStatus ?? 0;
+      const errorCode = vr?.errorCode || 'NOT_OBSERVED';
+      const uiMsg = vr?.exactUiErrorString || 'NOT_OBSERVED';
 
       componentTraces.push({
         traceId: `TRACE-${String(i + 1).padStart(3, '0')}`,
         uiSurface: {
-          selector: dom?.domSelector || `input[name="${cleanField}"]`,
-          componentName: dom?.componentName || `${cleanField}Field`,
-          role: dom?.ariaRole || 'textbox',
+          selector: dom?.domSelector || 'NOT_OBSERVED',
+          componentName: dom?.componentName || 'NOT_OBSERVED',
+          role: dom?.ariaRole || 'NOT_OBSERVED',
         },
         apiGateway: {
-          route: ep ? `${ep.method} ${ep.path}` : `${primaryMethod} ${primaryRoute}`,
-          method: ep?.method || primaryMethod,
-          controllerFile: ep?.controllerPath || 'routes.ts',
+          route: ep ? `${ep.method} ${ep.path}` : 'NOT_OBSERVED',
+          method: ep?.method || 'GET',
+          controllerFile: ep?.controllerPath || 'NOT_OBSERVED',
           lineNumber: ep?.lineNumber || 1,
-          handlerSymbol: ep?.handlerName || 'handleRequest',
+          handlerSymbol: ep?.handlerName || 'NOT_OBSERVED',
         },
         domainLogic: {
-          ruleId: vr?.ruleId || `VR-${String(i + 1).padStart(2, '0')}`,
-          invariants: businessRules[i % Math.max(businessRules.length, 1)]?.statement || 'Validate data invariants',
-          constraintExpr: vr?.constraintExpression || 'nonEmpty()',
+          ruleId: vr?.ruleId || 'NOT_OBSERVED',
+          invariants: businessRules[i % Math.max(businessRules.length, 1)]?.statement || 'NOT_OBSERVED',
+          constraintExpr: vr?.constraintExpression || 'NOT_OBSERVED',
           errorContract: {
             httpStatus,
             errorCode,
@@ -732,7 +630,7 @@ ${discoveredModules.length > 1
         persistenceLayer: {
           targetTable: tbl?.tableName || primaryTable || '—',
           columns: tbl?.columns?.map((c) => c.name) || [],
-          indexStrategy: tbl?.primaryKeys?.length ? `B-Tree on (${tbl.primaryKeys.join(', ')})` : 'Not introspected',
+          indexStrategy: 'Indexes not verified',
         },
       });
     }
@@ -744,32 +642,32 @@ ${discoveredModules.length > 1
         ? componentTraces
             .map(
               (tr, idx) => `  Note over User,DB: Flow ${idx + 1}: ${tr.apiGateway.route} (${tr.domainLogic.ruleId})
-  User->>UI: Interact with ${tr.uiSurface.componentName} (${tr.uiSurface.selector})
+  User->>UI: Observed interaction candidate (${tr.uiSurface.componentName})
   UI->>Gateway: ${tr.apiGateway.route}
-  Gateway->>Logic: Validate ${tr.domainLogic.ruleId} [${tr.domainLogic.constraintExpr}]
-  alt Contract Violation
-    Logic-->>UI: HTTP ${tr.domainLogic.errorContract.httpStatus} (${tr.domainLogic.errorContract.errorCode})
-  else Valid Request
-    Logic->>DB: Query/Lock ${tr.persistenceLayer.targetTable} (${tr.persistenceLayer.columns.join(', ')})
-    DB-->>Logic: ACID Commit OK
-    Logic-->>UI: HTTP 200 OK
+  Gateway->>Logic: Constraint candidate ${tr.domainLogic.ruleId} [${tr.domainLogic.constraintExpr}]
+  alt Contract rejection candidate
+    Logic-->>UI: HTTP ${tr.domainLogic.errorContract.httpStatus || 'NOT_OBSERVED'} (${tr.domainLogic.errorContract.errorCode})
+  else Persistence candidate (not executed)
+    Logic->>DB: Entity model ${tr.persistenceLayer.targetTable} (${tr.persistenceLayer.columns.join(', ') || 'fields not observed'})
+    DB-->>Logic: Persistence result NOT_OBSERVED
+    Logic-->>UI: Response contract not executed
   end`
             )
             .join('\n')
-        : `  User->>UI: Input Interaction / Form Fill
-  UI->>Gateway: HTTP Request (JSON Payload)
-  Gateway->>Gateway: Parse DTO & Validate Signature
-  alt Invalid Schema / Malformed Parameter
-    Gateway-->>UI: HTTP ${firstTrace?.domainLogic?.errorContract?.httpStatus || 422} Rejection (${firstTrace?.domainLogic?.errorContract?.errorCode || 'ERR_INVALID'})
-    UI-->>User: Display Error Banner
-  else Valid Payload
-    Gateway->>Logic: Invoke ${firstTrace?.apiGateway?.handlerSymbol || 'execute'}()
-    Logic->>Logic: Evaluate ${firstTrace?.domainLogic?.ruleId || 'VR-01'} [${firstTrace?.domainLogic?.constraintExpr || 'constraint'}]
-    Logic->>DB: ACID Transaction / Acquire Row Lock
-    DB-->>Logic: Transaction Committed (0.42ms)
-    Logic-->>Gateway: Execution Success Result
-    Gateway-->>UI: HTTP 200 OK (Response Payload)
-    UI-->>User: Render Success Confirmation
+        : `  User->>UI: Observed interaction candidate
+  UI->>Gateway: ${firstTrace?.apiGateway?.route || 'No API endpoint observed'}
+  Gateway->>Gateway: Auth/validation enforcement NOT_OBSERVED
+  alt Validation rejection (contract candidate)
+    Gateway-->>UI: HTTP ${firstTrace?.domainLogic?.errorContract?.httpStatus || 'NOT_OBSERVED'} (${firstTrace?.domainLogic?.errorContract?.errorCode || 'NOT_OBSERVED'})
+    UI-->>User: Error UI not verified
+  else Valid request (not executed)
+    Gateway->>Logic: Handler ${firstTrace?.apiGateway?.handlerSymbol || 'NOT_OBSERVED'}
+    Logic->>Logic: Rule ${firstTrace?.domainLogic?.ruleId || 'NOT_OBSERVED'} [${firstTrace?.domainLogic?.constraintExpr || 'NOT_OBSERVED'}]
+    Logic->>DB: Entity model access candidate (not executed)
+    DB-->>Logic: Persistence result NOT_OBSERVED
+    Logic-->>Gateway: Execution result NOT_OBSERVED
+    Gateway-->>UI: HTTP response contract not executed
+    UI-->>User: Presentation behavior not verified
   end`;
 
     const sequenceDiagramMermaid = `sequenceDiagram
@@ -778,7 +676,7 @@ ${discoveredModules.length > 1
   participant UI as Client Presentation Surface
   participant Gateway as API Gateway (${firstTrace?.apiGateway?.route || 'POST /api'})
   participant Logic as Domain Service Engine
-  participant DB as Database (${firstTrace?.persistenceLayer?.targetTable && firstTrace.persistenceLayer.targetTable !== '—' ? firstTrace.persistenceLayer.targetTable : 'NOT_AVAILABLE'})
+  participant DB as Persistence model (${firstTrace?.persistenceLayer?.targetTable && firstTrace.persistenceLayer.targetTable !== '—' ? firstTrace.persistenceLayer.targetTable : 'NOT_OBSERVED'})
 
 ${sequenceBlocks}`;
 
@@ -803,10 +701,12 @@ ${sequenceBlocks}`;
       sequenceDiagramMermaid,
       dataModelMermaid,
       securityTopology: {
-        authProtocol: apiEndpoints.some((e) => e.authRequired) ? 'Bearer JWT (RFC 7519) / HMAC-SHA256' : 'Standard Bearer / Session Gate',
-        tokenLifecycle: '30-minute idle sliding expiration with instant revocation on logout',
-        concurrencyIsolation: 'SERIALIZABLE / READ COMMITTED with pessimistic row-level lock on collisions',
-        rateLimitingPolicy: 'Token bucket clamp: 100 req/min per IP to mitigate DoS / brute-force',
+        authProtocol: authEndpointsObserved.length > 0
+          ? `Auth-related route(s) observed (${authEndpointsObserved.slice(0, 3).map((e) => e.path).join(', ')}); token/session scheme not verified`
+          : 'NOT_OBSERVED (no authentication route or header requirement observed)',
+        tokenLifecycle: 'NOT_OBSERVED (expiry, refresh, and revocation policies were not inspected)',
+        concurrencyIsolation: 'NOT_OBSERVED (transaction isolation and locking policies were not inspected)',
+        rateLimitingPolicy: 'NOT_OBSERVED (rate-limit thresholds were not inspected)',
       },
       storageArchitecture: {
         totalEntities: databaseTables.length,
@@ -821,7 +721,7 @@ ${sequenceBlocks}`;
                   isNullable: c.isNullable,
                   isForeignKey: c.isForeignKey,
                 })),
-                indexes: t.primaryKeys.map((pk) => `idx_${t.tableName.toLowerCase()}_${pk}`),
+                indexes: [],
               }))
             : [],
       },
@@ -851,82 +751,69 @@ ${sequenceBlocks}`;
       {
         layerName: '2. Lapisan Gerbang Keamanan (Auth & Session Gateway)',
         layerNameEn: '2. Security & Auth Gateway Layer',
-        techDetected: hasOAuth2 ? 'OAuth2 / OIDC + Session Cookie/Bearer' : lla.securityTopology.authProtocol,
+        techDetected: lla.securityTopology.authProtocol,
         plainSummary: authEndpointsList.length > 0
-          ? `Seluruh akses ke modul internal dijaga gerbang autentikasi melalui ${authEndpointsList.map((a) => `${a.method} ${a.path}`).join(', ')} sebelum meneruskan permintaan ke layanan data.`
-          : `Gerbang masuk memvalidasi sesi pengguna dan batas laju request (${lla.securityTopology.rateLimitingPolicy}) sebelum memproses permintaan.`,
+          ? `Terdeteksi ${authEndpointsList.length} rute terkait autentikasi (${authEndpointsList.map((a) => `${a.method} ${a.path}`).join(', ')}). Mekanisme token/sesi dan otorisasi belum diverifikasi dari rute saja.`
+          : `Tidak ada rute autentikasi atau mekanisme sesi yang teramati; kebijakan autentikasi dan rate limit belum dapat diklaim.`,
         plainSummaryEn: authEndpointsList.length > 0
-          ? `Protected access is enforced via ${authEndpointsList.map((a) => `${a.method} ${a.path}`).join(', ')} using token/session validation prior to service dispatch.`
-          : `Ingress gateway enforces session validation and rate limiting (${lla.securityTopology.rateLimitingPolicy}) before routing payloads.`,
+          ? `${authEndpointsList.length} authentication-related route(s) observed (${authEndpointsList.map((a) => `${a.method} ${a.path}`).join(', ')}). Token/session scheme and authorization enforcement are not verified by route discovery alone.`
+          : `No authentication route or session mechanism was observed; auth and rate-limit policies cannot be claimed.`,
         keyComponents: authEndpointsList.length > 0
           ? authEndpointsList.map((a) => `${a.method} ${a.path}`)
-          : ['Session / Bearer Guard', 'Rate Limiter'],
+          : ['NOT_OBSERVED'],
       },
       {
         layerName: '3. Lapisan Layanan API & Aturan Bisnis',
         layerNameEn: '3. Service API & Business Logic Layer',
         techDetected: `${gatewayFramework} · ${apiEndpoints.length} Endpoint(s)`,
-        plainSummary: `Menyediakan ${apiEndpoints.length} jalur pertukaran data API dan menegakkan ${businessRules.length} aturan bisnis serta ${validationRules.length} kontrak validasi input sebelum menyentuh database.`,
-        plainSummaryEn: `Exposes ${apiEndpoints.length} API endpoint(s) enforcing ${businessRules.length} business rules and ${validationRules.length} input validation contracts prior to persistence.`,
+        plainSummary: `Terdeteksi ${apiEndpoints.length} endpoint API dan ${validationRules.length} kontrak validasi kandidat. Implementasi internal handler dan penegakan aturan belum diverifikasi.`,
+        plainSummaryEn: `${apiEndpoints.length} API endpoint(s) and ${validationRules.length} candidate validation contract(s) were observed/inferred. Internal handler implementation and enforcement are not verified.`,
         keyComponents: (nonAuthApis.length > 0 ? nonAuthApis : apiEndpoints).slice(0, 6).map((a) => `${a.method} ${a.path}`),
       },
       {
         layerName: '4. Lapisan Basis Data (Persistence & Tabel)',
         layerNameEn: '4. Database Persistence Layer',
-        techDetected: `${dbEngine} · ${databaseTables.length} Table(s)`,
+        techDetected: `${dbEngine} · ${databaseTables.length} Model(s)`,
         plainSummary: databaseTables.length > 0
-          ? `Menyimpan dan menjaga konsistensi data lintas ${databaseTables.length} tabel utama (${databaseTables.slice(0, 5).map((t) => t.tableName).join(', ')}) dengan penguncian transaksi ACID.`
-          : `Menyimpan state aplikasi dan jejak audit transaksi pada penyimpanan relasional ACID.`,
+          ? `Terdapat ${databaseTables.length} model data (${databaseTables.slice(0, 5).map((t) => t.tableName).join(', ')}). ${payloadOnlyTables ? 'Model berasal dari payload/UI; persistensi fisik belum terverifikasi.' : 'Provenance skema tercatat; isolasi transaksi belum diverifikasi.'}`
+          : `Tidak ada tabel atau model data yang teramati; lapisan persistensi tidak diklaim.`,
         plainSummaryEn: databaseTables.length > 0
-          ? `Persists operational records across ${databaseTables.length} relational table(s) (${databaseTables.slice(0, 5).map((t) => t.tableName).join(', ')}) with ACID isolation.`
-          : `Persists transactional state and audit logs in a relational ACID data store.`,
+          ? `${databaseTables.length} data model(s) observed/provided (${databaseTables.slice(0, 5).map((t) => t.tableName).join(', ')}). ${payloadOnlyTables ? 'Models originate from API/UI payloads; physical persistence is not verified.' : 'Schema provenance is recorded; transaction isolation is not verified.'}`
+          : `No table or data model was observed; persistence is not asserted.`,
         keyComponents: databaseTables.slice(0, 6).map((t) => `${t.tableName} (${t.columns.length} cols)`),
       },
     ];
 
     const executiveOverview =
-      `Secara arsitektur, ${appName} menggunakan pola 4-Lapisan (${detectedFrameworks.join(' + ')}): ` +
-      `pengguna berinteraksi lewat ${Math.max(discoveredModules.length, 1)} modul UI, lalu melewati gerbang autentikasi ` +
-      `${authEndpointsList[0] ? `(${authEndpointsList[0].path})` : ''}, memanggil ${apiEndpoints.length} endpoint API ` +
-      `yang dikawal ${validationRules.length} aturan validasi, hingga tersimpan di ${databaseTables.length} tabel database.`;
+      `Berdasarkan bukti pemindaian, ${appName} memperlihatkan ${Math.max(discoveredModules.length, 0)} modul UI, ` +
+      `${apiEndpoints.length} endpoint API, ${validationRules.length} kontrak validasi kandidat, ` +
+      `${authEndpointsList.length} rute terkait autentikasi, dan ${databaseTables.length} model/tabel data ` +
+      `(runtime terdeteksi: ${detectedFrameworks.length > 0 ? detectedFrameworks.join(' + ') : 'tidak teridentifikasi'}). ` +
+      `Detail internal seperti token lifecycle, isolasi transaksi, dan rate limit tidak diklaim tanpa bukti tambahan.`;
 
     const executiveOverviewEn =
-      `Architecturally, ${appName} follows a 4-tier ${hla.architecturePattern} stack (${detectedFrameworks.join(' + ')}): ` +
-      `client users interact across ${Math.max(discoveredModules.length, 1)} UI module(s), pass through ` +
-      `${authEndpointsList[0] ? `auth gateway (${authEndpointsList[0].path})` : 'session & token validation'}, invoke ${apiEndpoints.length} API endpoint(s) ` +
-      `governed by ${validationRules.length} validation rules, and persist state to ${databaseTables.length} relational table(s).`;
+      `Based on scan evidence, ${appName} exposes ${Math.max(discoveredModules.length, 0)} UI module(s), ` +
+      `${apiEndpoints.length} API endpoint(s), ${validationRules.length} candidate validation contract(s), ` +
+      `${authEndpointsList.length} auth-related route(s), and ${databaseTables.length} data model/table(s) ` +
+      `(detected runtime: ${detectedFrameworks.length > 0 ? detectedFrameworks.join(' + ') : 'not identified'}). ` +
+      `Internal details such as token lifecycle, transaction isolation, and rate limits are not claimed without further evidence.`;
 
     // 4. Cross-Project Integration Handoff Kit
     const cleanBaseHost = targetUrl.replace(/\/$/, '');
-    const effectiveEndpoints: DiscoveredApiEndpoint[] =
-      apiEndpoints.length > 0
-        ? apiEndpoints
-        : [
-            {
-              id: 'EP-001',
-              method: 'GET',
-              path: '/api/v1/health',
-              controllerPath: 'gateway/health',
-              lineNumber: 1,
-              summary: 'System Health & Connectivity Check',
-              linkedTestCaseIds: ['TC-001'],
-              linkedRequirementId: 'REQ-US-01',
-              authRequired: false,
-            },
-          ];
+    const effectiveEndpoints: DiscoveredApiEndpoint[] = apiEndpoints;
 
     const integrationContracts: IntegrationContractItem[] = effectiveEndpoints.map((ep, idx) => {
       const contractId = `INT-${String(idx + 1).padStart(2, '0')}`;
-      const moduleName = ep.featureModule || discoveredModules.find((m) => (m.apis || []).some((a) => a.path === ep.path))?.moduleName || 'Core Service';
+      const moduleName = ep.featureModule || discoveredModules.find((m) => (m.apis || []).some((a) => a.path === ep.path))?.moduleName || 'Unassigned Module';
       const isAuthRoute = /auth|login|token|oauth/i.test(ep.path);
       const authMethod =
         /oauth2|token/i.test(ep.path)
-          ? 'OAuth2 Client Credentials / Form Token'
+          ? 'Auth-related token route observed; exact scheme not verified'
           : /_auth|session|login/i.test(ep.path)
-          ? 'Session Cookie / Login Credentials'
-          : ep.authRequired || hasOAuth2
-          ? 'Bearer JWT Token + Session Cookie'
-          : 'Session / Public Read';
+          ? 'Login/session route observed; scheme not verified'
+          : ep.authRequired
+          ? 'Authorization required (inferred from discovery metadata; scheme not verified)'
+          : 'Auth requirement not observed (verify before integration)';
 
       const bodyProps = ep.requestBodySchema && typeof ep.requestBodySchema === 'object' && 'properties' in ep.requestBodySchema
         ? Object.keys((ep.requestBodySchema as { properties?: Record<string, unknown> }).properties || {})
@@ -940,7 +827,7 @@ ${sequenceBlocks}`;
       const responseProps =
         ep.responseSchemas && typeof ep.responseSchemas === 'object'
           ? Object.keys(ep.responseSchemas)
-          : ['status', 'data', 'message'];
+          : [];
 
       const matchingTables = databaseTables
         .filter((t) =>
@@ -948,7 +835,7 @@ ${sequenceBlocks}`;
           ep.path.toLowerCase().includes(t.tableName.toLowerCase())
         )
         .map((t) => t.tableName);
-      const impactedTables = matchingTables.length > 0 ? matchingTables : databaseTables[0]?.tableName ? [databaseTables[0].tableName] : [];
+      const impactedTables = matchingTables;
 
       const isWrite = ep.method === 'POST' || ep.method === 'PUT' || ep.method === 'PATCH' || ep.method === 'DELETE';
       const impactedSummary = impactedTables.length > 0 ? impactedTables.join(', ') : 'NOT_AVAILABLE';
@@ -956,39 +843,33 @@ ${sequenceBlocks}`;
         ? `HIGH WRITE IMPACT: Mengubah state pada modul "${moduleName}" (${impactedSummary}). Wajib uji regresi UAT & idempotency.`
         : `LOW-MEDIUM READ IMPACT: Mengambil data "${moduleName}" (${impactedSummary}). Perubahan field response memengaruhi UI/consumer yang mem-parsing JSON.`;
 
-      // 1. Headers Contract
+      // 1. Headers Contract (only evidence-backed or explicitly marked recommendations)
       const headersContract: IntegrationContractHeader[] = [
         {
           name: 'Accept',
           valueExample: 'application/json',
-          required: true,
-          description: 'Client accepts structured JSON response encoding',
+          required: false,
+          description: 'Recommended integration header; not observed in target traffic.',
         },
       ];
-      if (isWrite) {
+      if (isWrite && bodyProps.length > 0) {
         headersContract.push({
           name: 'Content-Type',
           valueExample: 'application/json',
           required: true,
-          description: 'Request payload media type',
+          description: 'Inferred from the discovered request body schema; not verified by execution.',
         });
       }
-      if (authMethod.includes('Bearer') || ep.authRequired) {
+      if (ep.authRequired || isAuthRoute) {
         headersContract.push({
           name: 'Authorization',
-          valueExample: 'Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...',
-          required: true,
-          description: 'RFC 7519 Cryptographically signed Bearer JWT token',
+          valueExample: '<AUTH_HEADER_NOT_OBSERVED>',
+          required: ep.authRequired === true,
+          description: 'Authorization placeholder; observed scheme and token format are not verified.',
         });
       }
-      headersContract.push({
-        name: 'X-Request-ID',
-        valueExample: 'req-c83f12a9-89b1',
-        required: false,
-        description: 'Correlation UUID for distributed tracing and idempotency deduplication',
-      });
 
-      // 2. Query & Path Parameters
+      // 2. Query & Path Parameters (only parameters present in observed route metadata)
       const queryAndPathParams: IntegrationContractParam[] = [];
       const pathParamMatches = ep.path.match(/:[a-zA-Z0-9_]+|\{[a-zA-Z0-9_]+\}/g);
       if (pathParamMatches) {
@@ -997,344 +878,113 @@ ${sequenceBlocks}`;
           queryAndPathParams.push({
             name: cleanName,
             location: 'path',
-            type: 'string (UUID/CUID)',
+            type: 'string',
             required: true,
-            example: 'cuid_98f12a88',
-            description: `Unique resource path identifier for ${cleanName}`,
+            example: `<${cleanName}>`,
+            description: `Path parameter observed in route pattern; value type is not verified.`,
           });
         });
       }
-      if (ep.method === 'GET') {
-        queryAndPathParams.push(
-          {
-            name: 'page',
-            location: 'query',
-            type: 'number',
-            required: false,
-            example: '1',
-            description: '1-based page index for pagination window (default: 1)',
-          },
-          {
-            name: 'limit',
-            location: 'query',
-            type: 'number',
-            required: false,
-            example: '20',
-            description: 'Maximum item count per page (max: 100, default: 20)',
-          },
-          {
-            name: 'search',
-            location: 'query',
-            type: 'string',
-            required: false,
-            example: 'BOGOR',
-            description: 'Case-insensitive search query keyword matching primary identifiers',
-          }
-        );
+      for (const [qName, qMeta] of Object.entries(ep.queryParameters || {})) {
+        queryAndPathParams.push({
+          name: qName,
+          location: 'query',
+          type: qMeta?.type || 'string',
+          required: qMeta?.required === true,
+          example: isSensitiveFieldName(qName) ? '[REDACTED]' : qMeta?.example || `<${qName}>`,
+          description: `Query parameter observed in route metadata; validation is not verified.`,
+        });
       }
 
-      // 3. Request Body Contract (OpenAPI 3.1)
+      // 3. Request Body Contract (derived strictly from the discovered schema)
       let requestBodyContract: IntegrationContractItem['requestBodyContract'];
-      const isLogisticsEp = /route|tariff|pricing|rate|logistic/i.test(ep.path) || /pricing|logistic/i.test(moduleName);
-
-      if (isWrite) {
-        let schemaFields: IntegrationContractSchemaField[] = [];
-        let jsonExampleObj: Record<string, unknown> = {};
-
-        if (isAuthRoute) {
-          schemaFields = [
-            { field: 'username', type: 'string', required: true, constraint: 'min: 3 chars', description: 'Registered operator username or email' },
-            { field: 'password', type: 'string', required: true, constraint: 'min: 6 chars, case-sensitive', description: 'Masked user security password' },
-            { field: 'rememberMe', type: 'boolean', required: false, constraint: 'default: false', description: 'Persistent session cookie grant flag' },
-          ];
-          jsonExampleObj = {
-            username: 'operator_lead',
-            password: 'Password#2026',
-            rememberMe: true,
+      const bodySchema = ep.requestBodySchema && typeof ep.requestBodySchema === 'object'
+        ? (ep.requestBodySchema as Record<string, unknown>)
+        : null;
+      const bodyRequired = Array.isArray(bodySchema?.required)
+        ? (bodySchema?.required as unknown[]).map((v) => String(v))
+        : [];
+      if (isWrite && bodyProps.length > 0) {
+        const schemaFields: IntegrationContractSchemaField[] = bodyProps.map((field) => {
+          const prop = bodySchema && typeof bodySchema === 'object' && 'properties' in bodySchema
+            ? ((bodySchema as { properties?: Record<string, unknown> }).properties?.[field] as Record<string, unknown> | undefined)
+            : undefined;
+          const constraints: string[] = [];
+          if (prop?.pattern) constraints.push(`pattern: ${String(prop.pattern)}`);
+          if (prop?.minLength !== undefined) constraints.push(`minLength: ${String(prop.minLength)}`);
+          if (prop?.maxLength !== undefined) constraints.push(`maxLength: ${String(prop.maxLength)}`);
+          return {
+            field,
+            type: typeof prop?.type === 'string' ? prop.type : 'unknown',
+            required: bodyRequired.includes(field),
+            constraint: constraints.length > 0 ? constraints.join(', ') : 'NOT_OBSERVED',
+            description: `Request field "${field}" recorded in the discovered schema; enforcement is not verified.`,
           };
-        } else if (isLogisticsEp) {
-          schemaFields = [
-            { field: 'routeCode', type: 'string', required: true, constraint: 'regex: ^[A-Z0-9-]{3,12}$', description: 'Unique operational route identifier' },
-            { field: 'origin', type: 'string', required: true, constraint: 'uppercase, min: 2 chars', description: 'Origin shipping port or departure city' },
-            { field: 'destination', type: 'string', required: true, constraint: 'must not equal origin', description: 'Destination shipping port or arrival city' },
-            { field: 'tariffAmount', type: 'number', required: true, constraint: 'strictly > 0', description: 'Base route commercial tariff rate' },
-            { field: 'unitType', type: 'string', required: true, constraint: 'enum: 40ft | 20ft | FTR', description: 'Fleet container or vehicle dimension' },
-            { field: 'sat', type: 'string', required: true, constraint: 'enum: CONTRACTUAL | SPOT | DEDICATED', description: 'Service Agreement Type classification' },
-          ];
-          jsonExampleObj = {
-            routeCode: 'RTE-JKT-SBY-01',
-            origin: 'TANJUNG PRIOK',
-            destination: 'TANJUNG PERAK',
-            tariffAmount: 4850000,
-            unitType: '40ft',
-            sat: 'CONTRACTUAL',
-            status: 'ACTIVE',
-          };
-        } else {
-          // General entity write fields
-          schemaFields = [
-            { field: 'name', type: 'string', required: true, constraint: 'min: 2 chars', description: `Human readable name of ${moduleName} entity` },
-            { field: 'code', type: 'string', required: true, constraint: 'alphanumeric, unique', description: 'Tenant-unique entity code' },
-            { field: 'status', type: 'string', required: false, constraint: 'enum: ACTIVE | DRAFT | ARCHIVED', description: 'Lifecycle state of the record' },
-          ];
-          jsonExampleObj = {
-            name: `${moduleName} Sample Record`,
-            code: `REC-${String(idx + 1).padStart(3, '0')}`,
-            status: 'ACTIVE',
-          };
-        }
-
+        });
+        const jsonExample = Object.fromEntries(bodyProps.map((field) => [field, `<${field}>`]));
         requestBodyContract = {
-          contentType: 'application/json',
+          contentType: 'application/json (inferred from schema)',
           schemaFields,
-          jsonExample: JSON.stringify(jsonExampleObj, null, 2),
+          jsonExample: JSON.stringify(jsonExample, null, 2),
         };
       }
 
-      // 4. Success Responses (200 OK / 201 Created)
-      const successStatus = isWrite ? 201 : 200;
-      const successLabel = isWrite ? '201 Created' : '200 OK';
-      const successDesc = isWrite
-        ? `Operasi mutasi data pada modul "${moduleName}" berhasil divalidasi dan disimpan ke basis data relasional.`
-        : `Pengambilan data modul "${moduleName}" berhasil; mengembalikan daftar rekaman atau rincian entitas.`;
+      // 4. Success Responses (only statuses present in discovered response schemas)
+      const responseEntries = Object.entries(ep.responseSchemas || {});
+      const successResponses: IntegrationContractSuccessResponse[] = responseEntries
+        .map(([statusKey, rawSchema]) => ({ statusKey, rawSchema }))
+        .filter(({ statusKey }) => {
+          const code = Number(statusKey);
+          return code === 200 || code === 201;
+        })
+        .map(({ statusKey, rawSchema }) => {
+          const statusCode = Number(statusKey) as 200 | 201;
+          const props =
+            rawSchema && typeof rawSchema === 'object' && 'properties' in (rawSchema as Record<string, unknown>)
+              ? Object.keys(((rawSchema as { properties?: Record<string, unknown> }).properties) || {})
+              : [];
+          return {
+            statusCode,
+            statusLabel: `Observed status ${statusCode}`,
+            description: props.length > 0
+              ? `HTTP ${statusCode} is listed in the discovered response schema. Body shape is recorded but not verified by execution.`
+              : `HTTP ${statusCode} is listed in the discovered response schema. No response body shape was captured.`,
+            schemaFields: props.map((field) => ({
+              field,
+              type: 'unknown',
+              description: `Field "${field}" listed in the discovered response schema; value semantics are not verified.`,
+            })),
+            jsonExample: '{}',
+          };
+        });
 
-      const realisticDataObj = isAuthRoute
-        ? {
-            accessToken: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ1c3JfMDEiLCJyb2xlIjoiQURNSU4ifQ...',
-            tokenType: 'Bearer',
-            expiresInSeconds: 1800,
-            user: { id: 'usr_01', username: 'operator_lead', role: 'ADMIN', tenantId: 'TENANT-001' },
-          }
-        : isLogisticsEp
-        ? isWrite
-          ? {
-              id: 'rte_98f12a01',
-              routeCode: 'RTE-JKT-SBY-01',
-              origin: 'TANJUNG PRIOK',
-              destination: 'TANJUNG PERAK',
-              tariffAmount: 4850000,
-              currency: 'IDR',
-              unitType: '40ft',
-              sat: 'CONTRACTUAL',
-              status: 'ACTIVE',
-              createdAt: '2026-11-10T14:30:00.000Z',
-            }
-          : [
-              {
-                id: 'rte_98f12a01',
-                routeCode: 'RTE-JKT-SBY-01',
-                origin: 'TANJUNG PRIOK',
-                destination: 'TANJUNG PERAK',
-                tariffAmount: 4850000,
-                currency: 'IDR',
-                unitType: '40ft',
-                sat: 'CONTRACTUAL',
-                status: 'ACTIVE',
-              },
-              {
-                id: 'rte_98f12a02',
-                routeCode: 'RTE-BGR-JKT-02',
-                origin: 'BOGOR',
-                destination: 'TANJUNG PRIOK',
-                tariffAmount: 2450000,
-                currency: 'IDR',
-                unitType: '40ft',
-                sat: 'CONTRACTUAL',
-                status: 'ACTIVE',
-              },
-            ]
-        : isWrite
-        ? {
-            id: `ent_${String(idx + 1).padStart(3, '0')}`,
-            module: moduleName,
-            status: 'ACTIVE',
-            createdAt: '2026-11-10T14:30:00.000Z',
-          }
-        : [
-            { id: 'rec_001', title: `${moduleName} Item 1`, status: 'ACTIVE' },
-            { id: 'rec_002', title: `${moduleName} Item 2`, status: 'ACTIVE' },
-          ];
+      // 5. Error Responses (only statuses present in discovered response schemas)
+      const errorResponses: IntegrationContractErrorResponse[] = responseEntries
+        .map(([statusKey]) => Number(statusKey))
+        .filter((code): code is 400 | 401 | 403 | 404 | 409 | 422 | 500 =>
+          [400, 401, 403, 404, 409, 422, 500].includes(code)
+        )
+        .map((statusCode) => ({
+          statusCode,
+          statusLabel: `Observed status ${statusCode}`,
+          errorCode: 'NOT_OBSERVED',
+          triggerCondition: `HTTP ${statusCode} is listed in the discovered response schema; trigger condition and error semantics are not verified.`,
+          uiBehavior: 'NOT_OBSERVED',
+          jsonExample: '{}',
+        }));
 
-      const successResponseObj = {
-        success: true,
-        statusCode: successStatus,
-        message: isWrite ? 'Resource persisted successfully' : 'Query executed successfully',
-        data: realisticDataObj,
-        pagination: !isWrite ? { page: 1, limit: 20, totalRecords: 2, totalPages: 1 } : undefined,
-        meta: {
-          timestamp: '2026-11-10T14:30:00.000Z',
-          executionTimeMs: 38,
-          requestId: `req-ok-${contractId.toLowerCase()}`,
-        },
-      };
-
-      const successResponses: IntegrationContractSuccessResponse[] = [
-        {
-          statusCode: successStatus,
-          statusLabel: successLabel,
-          description: successDesc,
-          schemaFields: [
-            { field: 'success', type: 'boolean', description: 'Execution truth flag (always true on success)' },
-            { field: 'statusCode', type: 'number', description: `HTTP status numeric code (${successStatus})` },
-            { field: 'data', type: isWrite ? 'object' : 'array | object', description: 'Persisted entity payload or array of queried records' },
-            { field: 'meta', type: 'object', description: 'Telemetry metadata with latencyMs and requestId' },
-          ],
-          jsonExample: JSON.stringify(successResponseObj, null, 2),
-        },
-      ];
-
-      // 5. Complete Error Responses (400, 401, 403, 404, 409, 422, 500)
-      const errorResponses: IntegrationContractErrorResponse[] = [
-        {
-          statusCode: 400,
-          statusLabel: '400 Bad Request',
-          errorCode: 'ERR_MALFORMED_PAYLOAD',
-          triggerCondition: 'Sintaks JSON tidak valid, tipe data menyimpang dari skema, atau parameter hilang',
-          uiBehavior: 'Menampilkan banner peringatan: "Format data tidak valid. Silakan periksa kembali isian formulir"',
-          jsonExample: JSON.stringify(
-            {
-              success: false,
-              statusCode: 400,
-              errorCode: 'ERR_MALFORMED_PAYLOAD',
-              message: 'Invalid request body syntax or malformed query parameter encoding',
-              meta: { timestamp: '2026-11-10T14:30:00.000Z', requestId: `err-400-${contractId.toLowerCase()}` },
-            },
-            null,
-            2
-          ),
-        },
-        {
-          statusCode: 401,
-          statusLabel: '401 Unauthorized',
-          errorCode: 'ERR_SESSION_EXPIRED_OR_MISSING_TOKEN',
-          triggerCondition: 'Header Authorization Bearer tidak disertakan, token palsu, atau masa berlaku sesi telah habis',
-          uiBehavior: 'Menghapus token sesi lokal dan mengalihkan layar operator ke halaman login dengan notifikasi sesi habis',
-          jsonExample: JSON.stringify(
-            {
-              success: false,
-              statusCode: 401,
-              errorCode: 'ERR_SESSION_EXPIRED_OR_MISSING_TOKEN',
-              message: 'Authentication required. Bearer session token is missing, invalid, or expired',
-              meta: { timestamp: '2026-11-10T14:30:00.000Z', requestId: `err-401-${contractId.toLowerCase()}` },
-            },
-            null,
-            2
-          ),
-        },
-        {
-          statusCode: 403,
-          statusLabel: '403 Forbidden',
-          errorCode: 'ERR_RBAC_TENANT_FORBIDDEN',
-          triggerCondition: 'Peran pengguna tidak memiliki hak akses mutasi atau mencoba mengakses data di luar tenant aktif',
-          uiBehavior: 'Menampilkan dialog blokir: "Akses Ditolak: Anda tidak memiliki izin untuk melakukan aksi ini"',
-          jsonExample: JSON.stringify(
-            {
-              success: false,
-              statusCode: 403,
-              errorCode: 'ERR_RBAC_TENANT_FORBIDDEN',
-              message: `User lacks required write permission for module "${moduleName}" in active tenant boundary`,
-              meta: { timestamp: '2026-11-10T14:30:00.000Z', requestId: `err-403-${contractId.toLowerCase()}` },
-            },
-            null,
-            2
-          ),
-        },
-        {
-          statusCode: 404,
-          statusLabel: '404 Not Found',
-          errorCode: 'ERR_RESOURCE_NOT_FOUND',
-          triggerCondition: 'Identifier ID yang diminta tidak ditemukan di database atau telah dihapus',
-          uiBehavior: 'Menampilkan state kosong: "Data tidak ditemukan atau tautan rujukan telah kedaluwarsa"',
-          jsonExample: JSON.stringify(
-            {
-              success: false,
-              statusCode: 404,
-              errorCode: 'ERR_RESOURCE_NOT_FOUND',
-              message: `Requested entity on endpoint "${ep.path}" was not found in active catalog`,
-              meta: { timestamp: '2026-11-10T14:30:00.000Z', requestId: `err-404-${contractId.toLowerCase()}` },
-            },
-            null,
-            2
-          ),
-        },
-        {
-          statusCode: 409,
-          statusLabel: '409 Conflict',
-          errorCode: 'ERR_DUPLICATE_OR_STATE_CONFLICT',
-          triggerCondition: 'Duplikasi kode unik pada tenant atau tabrakan penguncian versi konkurensi (optimistic lock collision)',
-          uiBehavior: 'Menandai kolom kode dengan garis merah dan alert: "Kode unik sudah pernah terdaftar, gunakan kode lain"',
-          jsonExample: JSON.stringify(
-            {
-              success: false,
-              statusCode: 409,
-              errorCode: 'ERR_DUPLICATE_OR_STATE_CONFLICT',
-              message: `Duplicate record conflict detected in module "${moduleName}": unique constraint breached`,
-              conflictingKey: isLogisticsEp ? 'routeCode' : 'code',
-              meta: { timestamp: '2026-11-10T14:30:00.000Z', requestId: `err-409-${contractId.toLowerCase()}` },
-            },
-            null,
-            2
-          ),
-        },
-        {
-          statusCode: 422,
-          statusLabel: '422 Unprocessable Entity',
-          errorCode: 'ERR_VALIDATION_CONTRACT_BREACH',
-          triggerCondition: 'Pelanggaran aturan bisnis domain (kolom wajib kosong, rumus tidak terpenuhi, atau nilai negatif)',
-          uiBehavior: 'Menampilkan pesan galat inline merah tepat di bawah masing-masing kolom formulir yang melanggar',
-          jsonExample: JSON.stringify(
-            {
-              success: false,
-              statusCode: 422,
-              errorCode: 'ERR_VALIDATION_CONTRACT_BREACH',
-              message: 'Semantic validation contract breach: request payload violated domain invariants',
-              fieldErrors: isLogisticsEp
-                ? [
-                    { field: 'destination', message: 'Destination cannot be identical to Origin', ruleCode: 'VR-01' },
-                    { field: 'tariffAmount', message: 'Tariff amount must be strictly greater than 0', ruleCode: 'VR-02' },
-                  ]
-                : isAuthRoute
-                ? [
-                    { field: 'password', message: 'Password must be at least 6 characters in length', ruleCode: 'VR-02' },
-                  ]
-                : [
-                    { field: 'name', message: 'Field name is mandatory and cannot be blank', ruleCode: 'VR-01' },
-                  ],
-              meta: { timestamp: '2026-11-10T14:30:00.000Z', requestId: `err-422-${contractId.toLowerCase()}` },
-            },
-            null,
-            2
-          ),
-        },
-        {
-          statusCode: 500,
-          statusLabel: '500 Internal Server Error',
-          errorCode: 'ERR_UPSTREAM_OR_DB_TIMEOUT',
-          triggerCondition: 'Database pool exhaustion, query lock timeout, atau unhandled exception pada server backend',
-          uiBehavior: 'Menampilkan banner merah aman: "Terjadi gangguan server internal. Permintaan sedang ditinjau"',
-          jsonExample: JSON.stringify(
-            {
-              success: false,
-              statusCode: 500,
-              errorCode: 'ERR_UPSTREAM_OR_DB_TIMEOUT',
-              message: 'An unexpected internal server error occurred while processing transaction',
-              meta: { timestamp: '2026-11-10T14:30:00.000Z', requestId: `err-500-${contractId.toLowerCase()}` },
-            },
-            null,
-            2
-          ),
-        },
-      ];
-
-      const samplePayloadObj: Record<string, string> = {};
-      for (const p of requiredParams.slice(0, 4)) {
-        const key = p.split(' ')[0];
-        samplePayloadObj[key] = key.toLowerCase().includes('pass') ? '******' : `<${key}>`;
-      }
+      const observedQueryKeys = Object.keys(ep.queryParameters || {});
+      const queryString = observedQueryKeys
+        .map((q) => `${q}=${isSensitiveFieldName(q) ? '[REDACTED]' : `<${q}>`}`)
+        .join('&');
+      const authHeaderLine =
+        ep.authRequired || isAuthRoute
+          ? ` \\\n  -H "Authorization: <AUTH_HEADER_NOT_OBSERVED>"`
+          : '';
       const sampleCurl =
         ep.method === 'GET'
-          ? `curl -s -X GET "${cleanBaseHost}${ep.path}${queryKeys.length > 0 ? `?${queryKeys.map((q) => `${q}=sample`).join('&')}` : ''}" \\\n  -H "Accept: application/json"${authMethod.includes('Bearer') ? ` \\\n  -H "Authorization: Bearer <ACCESS_TOKEN>"` : ''}`
-          : `curl -s -X ${ep.method} "${cleanBaseHost}${ep.path}" \\\n  -H "Content-Type: application/json"${authMethod.includes('Bearer') ? ` \\\n  -H "Authorization: Bearer <ACCESS_TOKEN>"` : ''} \\\n  -d '${requestBodyContract?.jsonExample || JSON.stringify(Object.keys(samplePayloadObj).length > 0 ? samplePayloadObj : { payload: 'value' })}'`;
+          ? `curl -s -X GET "${cleanBaseHost}${ep.path}${queryString ? `?${queryString}` : ''}"${authHeaderLine}`
+          : `curl -s -X ${ep.method} "${cleanBaseHost}${ep.path}" \\\n  -H "Content-Type: application/json"${authHeaderLine} \\\n  -d '${requestBodyContract?.jsonExample || '{}'}'`;
 
       return {
         contractId,
@@ -1370,14 +1020,14 @@ ${sequenceBlocks}`;
     };
 
     const integrationHandoffKit: IntegrationHandoffKit = {
-      summary: `Panduan kontrak integrasi resmi untuk proyek baru yang terhubung ke ${appName} (${targetUrl}). Mencakup ${integrationContracts.length} endpoint terdeteksi beserta metode autentikasi dan analisis dampak perubahan.`,
-      summaryEn: `Official integration handoff contracts for new projects connecting to ${appName} (${targetUrl}), covering ${integrationContracts.length} endpoint(s), auth requirements, and blast-radius impact.`,
+      summary: `Panduan kontrak integrasi untuk ${appName} (${targetUrl}) berdasarkan ${integrationContracts.length} endpoint yang teramati. Skema autentikasi dan perilaku runtime belum diverifikasi.`,
+      summaryEn: `Integration handoff guidance for ${appName} (${targetUrl}) based on ${integrationContracts.length} observed endpoint(s). Auth scheme and runtime behavior are not verified.`,
       authFlowGuide: authEndpointsList.length > 0
-        ? `Lakukan autentikasi terlebih dahulu melalui ${authEndpointsList.map((a) => `${a.method} ${a.path}`).join(' / ')} untuk memperoleh Bearer token atau session cookie sebelum memanggil endpoint bisnis.`
-        : `Gunakan header Authorization Bearer atau session cookie aktif saat memanggil endpoint layanan.`,
+        ? `Rute terkait autentikasi teramati: ${authEndpointsList.map((a) => `${a.method} ${a.path}`).join(' / ')}. Mekanisme token/sesi harus diverifikasi secara manual sebelum integrasi.`
+        : `Tidak ada rute autentikasi yang teramati. Verifikasi apakah endpoint memerlukan autentikasi sebelum integrasi.`,
       authFlowGuideEn: authEndpointsList.length > 0
-        ? `Authenticate first via ${authEndpointsList.map((a) => `${a.method} ${a.path}`).join(' / ')} to obtain a Bearer token or active session cookie before invoking downstream endpoints.`
-        : `Pass an active Bearer token or session cookie when calling service endpoints.`,
+        ? `Auth-related routes observed: ${authEndpointsList.map((a) => `${a.method} ${a.path}`).join(' / ')}. Verify token/session mechanics manually before integration.`
+        : `No authentication route was observed. Verify whether endpoints require authentication before integration.`,
       integrationContracts,
     };
 
@@ -1644,7 +1294,7 @@ ${c.sampleCurl}
       { fill: '#1E293B', stroke: '#3B82F6', label: 'Tier 1: Client UI Presentation' },
       { fill: '#1E293B', stroke: '#F59E0B', label: 'Tier 2: API Gateway & Auth Guard' },
       { fill: '#1E293B', stroke: '#10B981', label: 'Tier 3: Domain Service & Rules' },
-      { fill: '#1E293B', stroke: '#8B5CF6', label: 'Tier 4: ACID Database Storage' },
+      { fill: '#1E293B', stroke: '#8B5CF6', label: 'Tier 4: Persistence & Storage Models' },
     ];
     const tierIds: string[] = [];
 

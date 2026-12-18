@@ -48,3 +48,12 @@ Angka final dihasilkan ulang sebelum commit terakhir; lihat `benchmarks/results/
 - **Technical Writer**: impor artefak Testaccino hasil ekspor, PDF tagged/outline + preflight aksesibilitas, komentar/resolusi dan alur terjemahan, backup vault, serta checklist kesiapan di Step 12.
 - **QA Automation Tester**: ekspor QA Force YAML, impor hasil JSON/JUnit, preset/summary PerformanceTest, cross-browser runner opsional, toolchain doctor, bukti run target nyata di gerbang validasi.
 - **Business Analyst / Systems Analyst**: ADR + skor kelayakan + rencana manfaat, definisi persyaratan dan RTM tetap terhubung ke bukti eksekusi, gerbang keputusan berbasis bukti, dan scoping tenant untuk kolaborasi lintas peran.
+
+
+## 5. Pembaruan 18 Desember 2026 — Kejujuran Bukti & Integrasi Burp Bergerbang
+
+- **Burp/pentest**: ditambahkan layanan `src/services/security/burpPentestService.ts` dan rute terautentikasi `/api/integrations/pentest-burp` untuk impor laporan `BURP_XML`/`BURP_JSON`, ekspor draf pekerjaan (`executionStatus: NOT_RUN_BY_ONESPEC`), dan rencana eksekusi eksternal yang default-nya `BLOCKED_BY_POLICY`. Eksekusi hanya direncanakan bila `ONESPEC_ENABLE_BURP_EXTERNAL=true`, host ada di allowlist, otorisasi tertulis dicatat, dan operator memberi persetujuan; tidak ada biner/source Burp yang dibundel. Lihat `docs/QUESTIONS.md` bagian Keputusan 18 Desember 2026.
+- **Evidence honesty P0**: menghapus fallback metrik/status/latency/demo yang tidak terukur pada layanan QA, discovery, compiler, report, OpenAPI/BPMN, sandbox mirror, dan UI terkait; menambahkan provenance/nullable handling pada scorecard SRE/CTO serta laporan terpadu.
+- **Gap auditor**: `CANDIDATE_MATCH` tidak lagi dihitung sebagai compliant dan dikeluarkan dari penyebut compliance rate; StageNav Step 4/8 mengikuti status bukti nyata (`PARTIAL`/`BLOCKED`).
+- **Verifikasi lokal**: `pnpm test:types` lulus; `pnpm test:unit` 297 test lulus; `scripts/check-i18n.ts` 0 literal UI tak ter-internasionalisasi.
+- **Batasan tetap**: seluruh butir blocker eksternal di Bagian 3 dan `docs/QUESTIONS.md` masih berlaku; tidak ada klaim validasi eksternal, sign-off UAT, sertifikasi, atau eksekusi Burp/scanner yang telah dilakukan.

@@ -1,4 +1,5 @@
 import type { DiscoveredApiEndpoint, ExecutedEngineRecord } from '@/types/sdlc';
+import { redactSensitiveText } from '@/lib/presentationSanitizer';
 
 export interface ApiOwnershipSummary {
   firstPartyCount: number;
@@ -20,8 +21,7 @@ export function redactSensitiveSample(value: unknown, depth = 0): unknown {
   if (depth > 6) return '[TRUNCATED]';
   if (value === null || value === undefined) return '—';
   if (typeof value === 'string') {
-    let sanitized = value
-      .replace(/Bearer\s+[A-Za-z0-9._\-~+/]+=*/gi, 'Bearer [REDACTED]')
+    let sanitized = redactSensitiveText(value)
       .replace(/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{6,}\b/g, '[REDACTED_JWT]');
     if (sanitized.length > 600) {
       sanitized = `${sanitized.slice(0, 600)}…`;

@@ -287,7 +287,7 @@ export class DeepBundleUnpackerService {
               type: 'HIGH_ENTROPY_TOKEN',
               title: `High-Entropy Token in Endpoint Query String (${ep.path})`,
               severity: 'HIGH',
-              entropyScore: 4.8,
+              entropyScore: this.calculateShannonEntropy(match[2] || ep.path),
               maskedValue: `${match[1]}****`,
               rawSnippet: `Endpoint path: ${ep.path}`,
               sourceChunkUrl: sampleChunk,
@@ -315,7 +315,8 @@ export class DeepBundleUnpackerService {
       }
     }
 
-    // Reconstruct Virtual Source Tree dynamically from real discovered APIs and Pages
+    // Generate clearly labeled inferred summary stubs from discovered catalog metadata.
+    // These are NOT decompiled/recovered source files or source-map output.
     const primaryEp = extractedApis[0]?.path || '/';
     const primaryMethod = extractedApis[0]?.method || 'GET';
     const cleanPages = discoveredPages.length > 0 ? discoveredPages : ['/'];
@@ -327,7 +328,7 @@ export class DeepBundleUnpackerService {
         sizeBytes: 860,
         extractedApisCount: 1,
         content: `/**
- * Reconstructed from target host configuration
+ * Inferred summary stub from catalog metadata (NOT decompiled source)
  * Host: ${targetUrl}
  */
 export const AppConfig = {
@@ -346,7 +347,7 @@ export const AppConfig = {
         sizeBytes: 1840,
         extractedApisCount: extractedApis.length,
         content: `/**
- * Reconstructed API Client for ${appName}
+ * Inferred API catalog summary stub (NOT decompiled source)
  */
 import axios from 'axios';
 
@@ -370,7 +371,7 @@ ${extractedApis.map((ep) => `  ${ep.handlerName || ep.path.replace(/[^a-zA-Z0-9]
         sizeBytes: 1120,
         extractedApisCount: 0,
         content: `/**
- * Reconstructed Page Routes
+ * Inferred route catalog stub (NOT decompiled source)
  */
 export const DiscoveredAppRoutes = [
   ${cleanPages.map((p) => `"${p}"`).join(',\n  ')}
@@ -383,7 +384,7 @@ export const DiscoveredAppRoutes = [
         sizeBytes: 780,
         extractedApisCount: allShadows.length,
         content: `/**
- * Reconstructed Privileged / Shadow Route Registry
+ * Inferred shadow-route catalog stub (NOT decompiled source)
  */
 export const InternalRoutes = [
   ${allShadows.length > 0 ? allShadows.map((s) => `"${s.path}"`).join(',\n  ') : '// Zero unauthenticated shadow endpoints discovered (CLEAN)'}
@@ -400,7 +401,7 @@ export const InternalRoutes = [
 **Target System:** \`${targetUrl}\`
 **Scanned At:** ${scannedAt}
 **Highest Threat Level:** **\`${highestSeverity}\`**
-**Source Maps Recovered:** Yes (Virtual Source Tree Reconstructed)
+**Source Maps Recovered:** NOT_OBSERVED (generated summary stubs only; no source maps inspected)
 
 ---
 
@@ -428,7 +429,7 @@ ${allShadows
 
 ---
 
-## 3. Reconstructed Source Tree Files (${reconstructedFiles.length})
+## 3. Inferred Summary Stubs (${reconstructedFiles.length}) — NOT decompiled source
 ${reconstructedFiles
   .map(
     (f) => `### \`${f.filePath}\` (${(f.sizeBytes / 1024).toFixed(1)} KB)
@@ -445,7 +446,7 @@ ${f.content}
 
     return {
       totalChunksScanned: discoveredJsChunks.length || 1,
-      sourceMapsRecovered: true,
+      sourceMapsRecovered: false,
       reconstructedFiles,
       leakedSecrets: allSecrets,
       shadowEndpoints: allShadows,

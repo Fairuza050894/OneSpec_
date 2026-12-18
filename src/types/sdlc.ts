@@ -889,6 +889,9 @@ export interface DiscoveredApiEndpoint {
   confidence?: number;
   triggerPhase?: 'INITIAL_LOAD' | 'SUB_TAB_SWITCH' | 'ACTION_BUTTON_CLICK';
   triggerAction?: string;
+  observedStatus?: number;
+  observedLatencyMs?: number;
+  observedResponseSample?: unknown;
 }
 
 export interface DatabaseErdColumn {
@@ -968,7 +971,8 @@ export type GapAuditVerdict =
   | 'SCHEMA_TYPE_MISMATCH'
   | 'MISSING_IMPLEMENTATION'
   | 'UNDOCUMENTED_SHADOW_FEATURE'
-  | 'VERIFIED_MATCH';
+  | 'VERIFIED_MATCH'
+  | 'CANDIDATE_MATCH';
 
 export interface DefectTicketPayload {
   ticketId: string;
@@ -1012,6 +1016,7 @@ export interface GapAuditSummary {
   missingImplementationCount?: number;
   undocumentedShadowCount?: number;
   verifiedMatchCount?: number;
+  candidateMatchCount?: number;
   complianceRatePercent: number | null;
   auditTimestamp: string;
   isZeroDocMode?: boolean;

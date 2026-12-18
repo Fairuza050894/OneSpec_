@@ -29,6 +29,14 @@ export function DomTraceabilityMap({
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
+  const verifiedCount = useMemo(
+    () => bindings.filter((b) => b.parityStatus === 'BOUND_AND_VERIFIED').length,
+    [bindings]
+  );
+  const candidateCount = bindings.length - verifiedCount;
+  const verifiedCoveragePercent =
+    bindings.length > 0 ? Math.round((verifiedCount / bindings.length) * 100) : 0;
+
   const filteredBindings = useMemo(() => {
     return bindings.filter((b) => {
       const matchStatus = statusFilter === 'ALL' || b.parityStatus === statusFilter;
@@ -92,9 +100,9 @@ export function DomTraceabilityMap({
           </span>
         </div>
 
-        <div className="flex items-center gap-1.5 text-xs text-[#059669]">
+        <div className="flex items-center gap-1.5 text-xs text-[#94A3B8]">
           <CheckCircle2 className="h-3.5 w-3.5" />
-          <span>Stage 2 Playwright Automation Link Ready</span>
+          <span>{verifiedCount} verified · {candidateCount} candidate bindings</span>
         </div>
       </div>
 
@@ -213,10 +221,10 @@ export function DomTraceabilityMap({
       <div className="h-[24px] bg-[#16191F] border-t border-[#22262E] px-3 flex items-center justify-between text-xs font-sans text-[#707070] shrink-0">
         <div className="flex items-center gap-3">
           <span>Standards: <strong className="text-[#EDEDED]">ISO/IEC/IEEE 29119-3 Clause 7 (Automation Parity)</strong></span>
-          <span>Coverage: <strong className="text-[#059669]">100% Core DOM Elements Mapped</strong></span>
+          <span>Verified coverage: <strong className={verifiedCoveragePercent > 0 ? 'text-[#059669]' : 'text-[#D97706]'}>{verifiedCoveragePercent}% ({verifiedCount}/{bindings.length})</strong></span>
         </div>
         <div className="flex items-center gap-2">
-          <span>Target Runner: <code>Playwright + Cucumber-JS Engine</code></span>
+          <span>Bindings are candidates until a live automation run confirms them.</span>
         </div>
       </div>
     </div>

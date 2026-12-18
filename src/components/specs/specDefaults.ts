@@ -189,7 +189,7 @@ export const DEFAULT_DOM_TRACEABILITY: DomTraceabilityBinding[] = [
     targetElement: "<input name='username' placeholder='Enter username' />",
     apiEndpoint: 'POST /api/v1/auth/login',
     dbTarget: 'SystemUser.email',
-    parityStatus: 'BOUND_AND_VERIFIED',
+    parityStatus: 'SYNTHETIC_CANDIDATE',
   },
   {
     bindingId: 'DOM-02',
@@ -202,7 +202,7 @@ export const DEFAULT_DOM_TRACEABILITY: DomTraceabilityBinding[] = [
     targetElement: '<button type="submit">Submit</button>',
     apiEndpoint: 'POST /api/v1/auth/login',
     dbTarget: 'AuditEvent.id',
-    parityStatus: 'BOUND_AND_VERIFIED',
+    parityStatus: 'SYNTHETIC_CANDIDATE',
   },
   {
     bindingId: 'DOM-03',

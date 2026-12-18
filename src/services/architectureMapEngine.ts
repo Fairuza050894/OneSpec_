@@ -146,15 +146,15 @@ export class ArchitectureMapEngineService {
       sequenceDiagramMermaid: '',
       dataModelMermaid: '',
       securityTopology: {
-        authProtocol: 'Bearer JWT / Session',
-        tokenLifecycle: 'Short-lived',
-        concurrencyIsolation: 'Read Committed',
-        rateLimitingPolicy: 'Standard',
+        authProtocol: 'NOT_OBSERVED',
+        tokenLifecycle: 'NOT_OBSERVED',
+        concurrencyIsolation: 'NOT_OBSERVED',
+        rateLimitingPolicy: 'NOT_OBSERVED',
       },
       dataPipeline: {
         writePath: 'Direct',
         readPath: 'Direct',
-        consistencyGuarantee: 'ACID Strong',
+        consistencyGuarantee: 'NOT_OBSERVED',
         transactionBoundary: 'Per-Request',
       },
       storageArchitecture: {
@@ -194,13 +194,16 @@ export class ArchitectureMapEngineService {
       size: [164, 76],
     });
 
+    const authObserved =
+      Boolean(lla.securityTopology.authProtocol) &&
+      !/^not_observed/i.test(lla.securityTopology.authProtocol);
     nodes.push({
       id: 'auth-provider',
       role: 'SECURITY',
-      label: 'Auth & RBAC Guard',
+      label: authObserved ? 'Auth-Related Surface (inferred)' : 'Auth Boundary (not observed)',
       sublabel: lla.securityTopology.authProtocol,
-      tag: 'JWT / SESSION',
-      evidenceRef: 'Security Perimeter',
+      tag: authObserved ? 'INFERRED' : 'NOT_OBSERVED',
+      evidenceRef: authObserved ? 'Auth-related routes from route inventory' : 'No auth evidence captured',
       details: [
         `Token Lifecycle: ${lla.securityTopology.tokenLifecycle}`,
         `Rate Policy: ${lla.securityTopology.rateLimitingPolicy}`,
@@ -255,7 +258,7 @@ export class ArchitectureMapEngineService {
           role: 'SERVICE',
           label: comp.name.slice(0, 50),
           sublabel: comp.identifier || 'Business Invariant Engine',
-          tag: 'ISO 29148',
+          tag: 'INFERRED',
           evidenceRef: comp.sourcePath || 'Domain Service',
           details: [comp.responsibility],
           pos: [812, 104 + idx * 104],
@@ -273,7 +276,7 @@ export class ArchitectureMapEngineService {
           id: `edge-${nodeId}-db`,
           from: nodeId,
           to: 'persistence-db',
-          label: 'ACID Tx',
+          label: 'Persistence (inferred)',
           variant: 'DATA',
           isPrimaryPath: idx === 0,
         });
@@ -306,7 +309,7 @@ export class ArchitectureMapEngineService {
         id: 'edge-domain-svc-1-db',
         from: 'domain-svc-1',
         to: 'persistence-db',
-        label: 'SQL / ORM',
+        label: 'Persistence access (inferred)',
         variant: 'DATA',
         isPrimaryPath: true,
       });
@@ -317,11 +320,11 @@ export class ArchitectureMapEngineService {
     nodes.push({
       id: 'persistence-db',
       role: 'DATABASE',
-      label: 'Relational Database',
-      sublabel: hla.techStackSummary?.databaseEngine || 'Relational DB',
-      tag: `${lla.storageArchitecture?.totalEntities || 0} TABLES`,
-      evidenceRef: dbTables[0] ? `Table: ${dbTables[0]}` : 'Schema Store',
-      details: dbTables.length > 0 ? dbTables.map((t) => `Entity: ${t}`) : ['ACID Transactional Persistence'],
+      label: dbTables.length > 0 ? 'Persistence Models (inferred)' : 'Persistence (not observed)',
+      sublabel: hla.techStackSummary?.databaseEngine || 'NOT_OBSERVED',
+      tag: `${lla.storageArchitecture?.totalEntities || 0} MODELS`,
+      evidenceRef: dbTables[0] ? `Model: ${dbTables[0]}` : 'No schema evidence observed',
+      details: dbTables.length > 0 ? dbTables.map((t) => `Model: ${t}`) : ['Persistence is not asserted without schema evidence'],
       pos: [812, dbY],
       size: [264, 80],
     });
@@ -362,14 +365,14 @@ export class ArchitectureMapEngineService {
         id: 'edge-auth-client',
         from: 'auth-provider',
         to: 'client-surface',
-        label: 'OAuth2 / Token',
+        label: authObserved ? 'Auth boundary (inferred)' : 'Auth not observed',
         variant: 'SECURITY',
       },
       {
         id: 'edge-auth-gw',
         from: 'auth-provider',
         to: 'api-gateway',
-        label: 'Verify Bearer',
+        label: authObserved ? 'Policy check not verified' : 'Not observed',
         variant: 'SECURITY',
       },
       {
@@ -403,7 +406,7 @@ export class ArchitectureMapEngineService {
       {
         id: 'bound-data',
         kind: 'DATA_PERIMETER',
-        label: 'ENCRYPTED PERSISTENCE & VAULT STORAGE',
+        label: 'PERSISTENCE MODELS (INFERRED)',
         accentColor: '#F59E0B',
         bounds: { x: 784, y: dbY - 32, w: 308, h: 132 },
         wrappedNodeIds: ['persistence-db'],
@@ -570,7 +573,7 @@ export class ArchitectureMapEngineService {
         ruleCode: 'G08_EVIDENCE_GROUNDING',
         ruleName: 'AST / DOM / Schema Evidence Provenance',
         passed: ir.nodes.every((n) => Boolean(n.evidenceRef)),
-        evidence: `100% nodes pinned to verified AST/DOM/Schema provenance`,
+        evidence: `All nodes carry source reference metadata (observed or inferred)`,
       },
       {
         ruleCode: 'G09_PRIMARY_PATH_CONTINUITY',
@@ -780,8 +783,8 @@ export class ArchitectureMapEngineService {
       </defs>
       <rect x="0" y="0" width="${ir.viewBox.width}" height="${ir.viewBox.height}" fill="#0B0C0E" />
       <rect x="0" y="0" width="${ir.viewBox.width}" height="${ir.viewBox.height}" fill="url(#exp-arch-grid)" />
-      <text x="20" y="24" fill="#EDEDED" font-size="11.5" font-weight="700" font-family="ui-monospace, Menlo, monospace">${esc(sysTitle)} · VERIFIED SYSTEM ARCHITECTURE</text>
-      <text x="${ir.viewBox.width - 20}" y="24" text-anchor="end" fill="#10B981" font-size="10.5" font-weight="700" font-family="ui-monospace, Menlo, monospace">✓ ${ir.validation.passedCount}/${ir.validation.totalGates} LAYOUT GATES VERIFIED</text>
+      <text x="20" y="24" fill="#EDEDED" font-size="11.5" font-weight="700" font-family="ui-monospace, Menlo, monospace">${esc(sysTitle)} · ARCHITECTURE MAP (OBSERVED / INFERRED)</text>
+      <text x="${ir.viewBox.width - 20}" y="24" text-anchor="end" fill="#10B981" font-size="10.5" font-weight="700" font-family="ui-monospace, Menlo, monospace">✓ ${ir.validation.passedCount}/${ir.validation.totalGates} LAYOUT GATES PASSED</text>
       ${boundariesSvg}
       ${edgesSvg}
       ${nodesSvg}

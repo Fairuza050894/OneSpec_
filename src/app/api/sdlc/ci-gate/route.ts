@@ -196,7 +196,7 @@ function evaluateCiGates(
   const gate5 = {
     status: srePass ? ('PASS' as const) : ('FAIL' as const),
     score: sreScore,
-    evidence: `Skor kesiapan produksi internal OneSpec: ${sreScore}% (Ambang batas internal: >= 80%, Bus-Factor Index: ${sreScorecard.busFactorEliminationPercent}%).`,
+    evidence: `Heuristic internal score (not verified production readiness): ${sreScore}% (internal threshold >= 80%, Bus-Factor Index: ${sreScorecard.busFactorEliminationPercent === null ? 'NOT_MEASURED' : `${sreScorecard.busFactorEliminationPercent}%`}, provenance: ${sreScorecard.overallSreProvenance}). External validation evidence is tracked separately.`,
   };
 
   const allPassed =

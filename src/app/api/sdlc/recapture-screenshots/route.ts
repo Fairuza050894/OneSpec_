@@ -68,15 +68,13 @@ export async function POST(req: NextRequest) {
         const rawSession = fs.readFileSync(SESSION_STATE_PATH, 'utf8');
         const parsedSession = JSON.parse(rawSession);
         if (parsedSession && typeof parsedSession === 'object' && Object.keys(parsedSession).length > 0) {
-          const serializedPayload = JSON.stringify(parsedSession);
-          await context.addInitScript(`(() => {
+          await context.addInitScript((dump: Record<string, unknown>) => {
             try {
-              const dump = ${serializedPayload};
-              for (const [k, v] of Object.entries(dump)) {
+              for (const [k, v] of Object.entries(dump || {})) {
                 if (typeof v === 'string') window.sessionStorage.setItem(k, v);
               }
             } catch {}
-          })()`);
+          }, parsedSession);
         }
       } catch {}
     }

@@ -103,10 +103,10 @@ export class DfdReverseService {
     const {
       appName = 'Active Application',
       targetUrl,
-      apiEndpoints,
-      databaseTables,
-      validationRules,
-      businessRules,
+      apiEndpoints = [],
+      databaseTables = [],
+      validationRules = [],
+      businessRules = [],
       discoveredModules = [],
     } = params;
     if (params.systemIr) {
@@ -115,20 +115,39 @@ export class DfdReverseService {
       return projectDfdFromSystemIr(params.systemIr);
     }
 
-    const isHttps = targetUrl.startsWith('https://') || targetUrl.includes('localhost');
-    const inputFields = validationRules.map((v) => v.fieldName);
-    const primaryTable = databaseTables[0]?.tableName || '';
-    const primaryEp = apiEndpoints[0]?.path || '/api/v1/transaction';
-
-    // Collect all table columns to identify PII data stores
-    const piiColumns = databaseTables.flatMap((t) =>
-      t.columns
-        .filter((c) => /nik|ktp|email|phone|password|secret|credit/i.test(c.name))
-        .map((c) => ({ table: t.tableName, col: c.name }))
+    const isHttps = targetUrl.startsWith('https://');
+    const ingressProtocol = isHttps ? 'HTTPS (TLS version not inspected)' : 'HTTP (not encrypted)';
+    const inputFields = validationRules.map((v) => v.fieldName).filter(Boolean);
+    const responseFields = Array.from(
+      new Set(
+        apiEndpoints.flatMap((ep) =>
+          ep.responseSchemas && typeof ep.responseSchemas === 'object'
+            ? Object.keys(ep.responseSchemas)
+            : []
+        )
+      )
     );
 
+    let targetHost = '';
+    try {
+      targetHost = new URL(targetUrl).hostname.toLowerCase();
+    } catch {}
+    const thirdPartyGroups = new Map<string, DiscoveredApiEndpoint[]>();
+    for (const ep of apiEndpoints) {
+      let host = '';
+      try {
+        host = ep.hostOrigin ? new URL(ep.hostOrigin).hostname.toLowerCase() : '';
+      } catch {}
+      const isExternal = Boolean(ep.isThirdParty || (host && targetHost && host !== targetHost));
+      if (!isExternal) continue;
+      const key = host || 'unknown-external-host';
+      const list = thirdPartyGroups.get(key) || [];
+      list.push(ep);
+      thirdPartyGroups.set(key, list);
+    }
+
     // =========================================================================
-    // 1. DFD LEVEL 0: CONTEXT DIAGRAM (Single Black-Box Bubble)
+    // 1. DFD LEVEL 0: CONTEXT DIAGRAM (Observed boundary only)
     // =========================================================================
     const l0Nodes: DfdNode[] = [
       {
@@ -136,22 +155,14 @@ export class DfdReverseService {
         name: 'Client / End User',
         type: 'EXTERNAL_ENTITY',
         level: 'LEVEL_0',
-        description: 'Authorized client browser, mobile app, or external tenant actor.',
+        description: 'Client surface inferred from observed UI routes and controls.',
       },
       {
         id: 'PROC-0.0',
-        name: `${appName} System (Black-Box)`,
+        name: `${appName} System (Observed Boundary)`,
         type: 'PROCESS',
         level: 'LEVEL_0',
-        description: `Complete monolithic or microservice boundary hosted on ${targetUrl} (Ingress: ${primaryEp}).`,
-        systemOwner: 'Core Platform Engineering',
-      },
-      {
-        id: 'ENT-GATEWAY',
-        name: 'Third-Party Egress Gateway',
-        type: 'EXTERNAL_ENTITY',
-        level: 'LEVEL_0',
-        description: 'External payment processor, SMS gateway, or regulatory reporting endpoint.',
+        description: `Observed target scope at ${targetUrl}. Internal implementation details are not asserted without source or live schema evidence.`,
       },
     ];
 
@@ -160,36 +171,61 @@ export class DfdReverseService {
         id: 'FLOW-L0-1',
         fromNodeId: 'ENT-USER',
         toNodeId: 'PROC-0.0',
-        dataLabel: 'User Credentials & Ingress Payload',
-        dataAttributes: inputFields.length > 0 ? inputFields : ['username', 'payload'],
-        piiClassification: this.classifyPii(inputFields),
+        dataLabel: 'Observed client input fields',
+        dataAttributes: inputFields.length > 0 ? inputFields : ['NOT_OBSERVED'],
+        piiClassification: classifyPii(inputFields),
         isEncrypted: isHttps,
-        protocol: isHttps ? 'HTTPS/REST (TLS 1.3)' : 'HTTP/1.1 (Unencrypted)',
+        protocol: ingressProtocol,
       },
       {
         id: 'FLOW-L0-2',
         fromNodeId: 'PROC-0.0',
         toNodeId: 'ENT-USER',
-        dataLabel: 'Transaction Status & Presentation View',
-        dataAttributes: ['status', 'message', 'token', 'timestamp'],
-        piiClassification: 'OPERATIONAL',
+        dataLabel: 'HTTP response payload',
+        dataAttributes: responseFields.length > 0 ? responseFields : ['NOT_OBSERVED'],
+        piiClassification: classifyPii(responseFields),
         isEncrypted: isHttps,
-        protocol: isHttps ? 'HTTPS/JSON' : 'HTTP/JSON',
-      },
-      {
-        id: 'FLOW-L0-3',
-        fromNodeId: 'PROC-0.0',
-        toNodeId: 'ENT-GATEWAY',
-        dataLabel: 'Dispatched Settlement & Audit Event',
-        dataAttributes: ['transactionId', 'amount', 'auditDigest'],
-        piiClassification: 'OPERATIONAL',
-        isEncrypted: true,
-        protocol: 'HTTPS/mTLS',
+        protocol: ingressProtocol,
       },
     ];
 
+    let gatewayIdx = 0;
+    for (const [host, eps] of thirdPartyGroups.entries()) {
+      gatewayIdx += 1;
+      const gwId = `ENT-EXT-${gatewayIdx}`;
+      l0Nodes.push({
+        id: gwId,
+        name: `External system: ${host}`,
+        type: 'EXTERNAL_ENTITY',
+        level: 'LEVEL_0',
+        description: `Observed third-party API target(s): ${eps.map((e) => `${e.method} ${e.path}`).join(', ')}. Business role is not inferred.`,
+      });
+      l0Flows.push({
+        id: `FLOW-L0-EXT-${gatewayIdx}`,
+        fromNodeId: 'PROC-0.0',
+        toNodeId: gwId,
+        dataLabel: `Observed third-party request to ${host}`,
+        dataAttributes: Array.from(
+          new Set(
+            eps.flatMap((e) => [
+              ...Object.keys(e.queryParameters || {}),
+              ...Object.keys((e.requestBodySchema as any)?.properties || {}),
+            ])
+          )
+        ).slice(0, 20) || ['NOT_OBSERVED'],
+        piiClassification: classifyPii(
+          eps.flatMap((e) => [
+            ...Object.keys(e.queryParameters || {}),
+            ...Object.keys((e.requestBodySchema as any)?.properties || {}),
+          ])
+        ),
+        isEncrypted: Boolean(eps.every((e) => (e.hostOrigin || '').startsWith('https://'))),
+        protocol: 'Outbound HTTP(S) target observed; transport details not verified',
+      });
+    }
+
     // =========================================================================
-    // 2. DFD LEVEL 1: PROCESS DECOMPOSITION
+    // 2. DFD LEVEL 1: PROCESS DECOMPOSITION (from observed modules/APIs)
     // =========================================================================
     const l1Nodes: DfdNode[] = [
       {
@@ -197,267 +233,134 @@ export class DfdReverseService {
         name: 'End User / Ingress Agent',
         type: 'EXTERNAL_ENTITY',
         level: 'LEVEL_1',
-        description: 'Client issuing commands and data requests.',
-      },
-      {
-        id: 'ENT-EXT-L1',
-        name: 'External Settlement / Audit Partner',
-        type: 'EXTERNAL_ENTITY',
-        level: 'LEVEL_1',
-        description: 'External downstream clearing or telemetry authority.',
+        description: 'Client issuing requests to the observed application surface.',
       },
     ];
     const l1Flows: DfdDataFlow[] = [];
 
-    if (discoveredModules.length > 1) {
+    interface ProcessBucket {
+      id: string;
+      name: string;
+      description: string;
+      inputNames: string[];
+      apiPaths: string[];
+      tables: string[];
+    }
+    const processes: ProcessBucket[] = [];
+
+    if (discoveredModules.length > 0) {
       discoveredModules.forEach((mod, idx) => {
-        const procId = `PROC-${idx + 1}.0`;
-        const modFields = mod.inputs.map((i) => i.name).filter(Boolean);
-        const modEp = mod.apis[0] ? `${mod.apis[0].method} ${mod.apis[0].path}` : mod.pagePath;
-        l1Nodes.push({
-          id: procId,
+        processes.push({
+          id: `PROC-${idx + 1}.0`,
           name: `${idx + 1}.0: ${mod.moduleName}`,
-          type: 'PROCESS',
-          level: 'LEVEL_1',
-          description: `Handles ${mod.pagePath} across ${mod.inputs.length} inputs and ${mod.apis.length} APIs (${modEp}).`,
-          systemOwner: 'Module Controller',
-        });
-        l1Flows.push({
-          id: `FLOW-L1-${l1Flows.length + 1}`,
-          fromNodeId: 'ENT-USER-L1',
-          toNodeId: procId,
-          dataLabel: `${mod.moduleName} Input Payload`,
-          dataAttributes: modFields.length > 0 ? modFields : ['sessionToken', 'queryParams'],
-          piiClassification: this.classifyPii(modFields),
-          isEncrypted: isHttps,
-          protocol: isHttps ? 'HTTPS/REST' : 'HTTP/REST',
+          description: `Observed route ${mod.pagePath} with ${mod.inputs.length} input(s) and ${mod.apis.length} API interaction(s).`,
+          inputNames: mod.inputs.map((i) => i.name).filter(Boolean),
+          apiPaths: mod.apis.map((a) => a.path),
+          tables: (mod.tables || []).map((t) => t.tableName),
         });
       });
-
-      databaseTables.forEach((tbl, tIdx) => {
-        const dsId = `DS-${String(tIdx + 1).padStart(2, '0')}`;
-        const colNames = tbl.columns.map((c) => c.name);
-        l1Nodes.push({
-          id: dsId,
-          name: `D${tIdx + 1}: ${tbl.tableName}`,
-          type: 'DATA_STORE',
-          level: 'LEVEL_1',
-          description: `Relational store with ${tbl.columns.length} columns (${colNames.join(', ')}).`,
-          piiFlag: piiColumns.some((p) => p.table === tbl.tableName) || this.classifyPii(colNames) !== 'OPERATIONAL',
-        });
-        const targetProcId = `PROC-${(tIdx % discoveredModules.length) + 1}.0`;
-        l1Flows.push({
-          id: `FLOW-L1-${l1Flows.length + 1}`,
-          fromNodeId: targetProcId,
-          toNodeId: dsId,
-          dataLabel: `ACID Persistence (${tbl.tableName})`,
-          dataAttributes: colNames,
-          piiClassification: this.classifyPii(colNames),
-          isEncrypted: true,
-          protocol: 'PostgreSQL/TCP',
+    } else if (apiEndpoints.length > 0) {
+      const grouped = new Map<string, DiscoveredApiEndpoint[]>();
+      for (const ep of apiEndpoints) {
+        const segments = ep.path.split('/').filter(Boolean);
+        const key = segments[0] === 'api' ? segments[2] || segments[1] || 'root' : segments[0] || 'root';
+        const list = grouped.get(key) || [];
+        list.push(ep);
+        grouped.set(key, list);
+      }
+      Array.from(grouped.entries()).forEach(([key, eps], idx) => {
+        const fields = Array.from(
+          new Set(
+            eps.flatMap((e) => [
+              ...Object.keys(e.queryParameters || {}),
+              ...Object.keys((e.requestBodySchema as any)?.properties || {}),
+            ])
+          )
+        );
+        processes.push({
+          id: `PROC-${idx + 1}.0`,
+          name: `${idx + 1}.0: ${key} API group`,
+          description: `Observed API group inferred from route prefix "${key}" (${eps.map((e) => `${e.method} ${e.path}`).join(', ')}). Internal ownership is not inferred.`,
+          inputNames: fields,
+          apiPaths: eps.map((e) => e.path),
+          tables: [],
         });
       });
     } else {
-      l1Nodes.push(
-        {
-          id: 'PROC-1.0',
-          name: '1.0: Ingress Authentication & Schema Validation',
-          type: 'PROCESS',
-          level: 'LEVEL_1',
-          description: 'Verifies session tokens, validates input boundary constraints, and parses DTOs.',
-          systemOwner: 'API Gateway Layer',
-        },
-        {
-          id: 'PROC-2.0',
-          name: '2.0: Core Business Logic & State Transition Engine',
-          type: 'PROCESS',
-          level: 'LEVEL_1',
-          description: `Enforces business rules (${businessRules[0]?.ruleId || 'BR-01'}), calculations, and transaction invariants.`,
-          systemOwner: 'Backend Application Service',
-        },
-        {
-          id: 'PROC-3.0',
-          name: '3.0: Outbound Settlement & Third-Party Egress',
-          type: 'PROCESS',
-          level: 'LEVEL_1',
-          description: 'Dispatches finalized events, webhook notifications, and downstream payments.',
-          systemOwner: 'Integration Worker',
-        }
-      );
-      databaseTables.forEach((tbl, tIdx) => {
-        const dsId = `DS-${String(tIdx + 1).padStart(2, '0')}`;
-        l1Nodes.push({
-          id: dsId,
-          name: `D${tIdx + 1}: ${tbl.tableName} (Relational Storage)`,
-          type: 'DATA_STORE',
-          level: 'LEVEL_1',
-          description: `Persistent relational database (${tbl.columns.map((c) => c.name).join(', ')}).`,
-          piiFlag: piiColumns.some((p) => p.table === tbl.tableName),
-        });
+      processes.push({
+        id: 'PROC-1.0',
+        name: `1.0: ${appName} System Scope (not decomposed)`,
+        description: 'No module or API evidence was discovered, so internal processes are not asserted.',
+        inputNames: inputFields,
+        apiPaths: [],
+        tables: [],
       });
-      l1Flows.push(
-        {
-          id: 'FLOW-L1-1',
-          fromNodeId: 'ENT-USER-L1',
-          toNodeId: 'PROC-1.0',
-          dataLabel: 'Raw Ingress Request',
-          dataAttributes: inputFields,
-          piiClassification: this.classifyPii(inputFields),
-          isEncrypted: isHttps,
-          protocol: 'HTTPS/REST',
-        },
-        {
-          id: 'FLOW-L1-2',
-          fromNodeId: 'PROC-1.0',
-          toNodeId: 'PROC-2.0',
-          dataLabel: 'Validated DTO Contract',
-          dataAttributes: inputFields,
-          piiClassification: this.classifyPii(inputFields),
-          isEncrypted: true,
-          protocol: 'In-Memory RPC',
-        },
-        ...(databaseTables.length > 0
-          ? [
-              {
-                id: 'FLOW-L1-3',
-                fromNodeId: 'PROC-2.0',
-                toNodeId: 'DS-01',
-                dataLabel: 'ACID State Mutation (INSERT/UPDATE)',
-                dataAttributes: databaseTables[0]?.columns.map((c) => c.name) || ['id', 'status'],
-                piiClassification: this.classifyPii(databaseTables[0]?.columns.map((c) => c.name) || []),
-                isEncrypted: true,
-                protocol: 'PostgreSQL/TCP',
-              },
-            ]
-          : []),
-        {
-          id: 'FLOW-L1-4',
-          fromNodeId: 'PROC-2.0',
-          toNodeId: 'PROC-3.0',
-          dataLabel: 'Settlement Command Trigger',
-          dataAttributes: ['transactionId', 'amount', 'recipient'],
-          piiClassification: 'OPERATIONAL',
-          isEncrypted: true,
-          protocol: 'Internal Bus / Event',
-        },
-        {
-          id: 'FLOW-L1-5',
-          fromNodeId: 'PROC-3.0',
-          toNodeId: 'ENT-EXT-L1',
-          dataLabel: 'External Clearing Egress',
-          dataAttributes: ['transactionRef', 'amount', 'signature'],
-          piiClassification: 'OPERATIONAL',
-          isEncrypted: true,
-          protocol: 'HTTPS/mTLS',
-        }
-      );
     }
-    // =========================================================================
-    // 3. DFD LEVEL 2: DEEP STORAGE & PROCESS DECOMPOSITION
-    // =========================================================================
-    const l2Nodes: DfdNode[] = [
-      {
-        id: 'PROC-2.1',
-        name: '2.1: Transaction Invariant Validation',
-        type: 'PROCESS',
-        level: 'LEVEL_2',
-        description: 'Evaluates balance constraints, rate limits, and zero-exhaustion checks.',
-        systemOwner: 'Core Logic Module',
-      },
-      {
-        id: 'PROC-2.2',
-        name: '2.2: Concurrency Lock & ACID Execution',
-        type: 'PROCESS',
-        level: 'LEVEL_2',
-        description: 'Acquires row-level lock (SELECT FOR UPDATE) to prevent double-spending.',
-        systemOwner: 'Database Transaction Manager',
-      },
-      {
-        id: 'PROC-2.3',
-        name: '2.3: PII Masking & Cryptographic Seal Generator',
-        type: 'PROCESS',
-        level: 'LEVEL_2',
-        description: 'Encrypts NIK/Card columns before disk write per UU PDP Pasal 35.',
-        systemOwner: 'Security Crypto Service',
-      },
-      ...(primaryTable
-        ? [
-            {
-              id: 'DS-TBL-MAIN',
-              name: `D1.1: ${primaryTable} Table`,
-              type: 'DATA_STORE' as const,
-              level: 'LEVEL_2' as const,
-              description: `Schema entity with primary keys: ${databaseTables[0]?.primaryKeys.join(', ') || 'id'}.`,
-              piiFlag: true,
-            },
-          ]
-        : []),
-      ...(databaseTables[1]
-        ? [
-            {
-              id: 'DS-TBL-SEC',
-              name: `D1.2: ${databaseTables[1].tableName} Table`,
-              type: 'DATA_STORE' as const,
-              level: 'LEVEL_2' as const,
-              description: 'Secondary relation storing related entity references.',
-              piiFlag: false,
-            },
-          ]
-        : []),
-    ];
 
-    const l2Flows: DfdDataFlow[] = [
-      {
-        id: 'FLOW-L2-1',
-        fromNodeId: 'PROC-2.1',
-        toNodeId: 'PROC-2.2',
-        dataLabel: 'Validated Operation Parameters',
-        dataAttributes: ['userId', 'amount', 'timestamp'],
-        piiClassification: 'OPERATIONAL',
-        isEncrypted: true,
-        protocol: 'In-Memory Call',
-      },
-      {
-        id: 'FLOW-L2-2',
-        fromNodeId: 'PROC-2.2',
-        toNodeId: 'PROC-2.3',
-        dataLabel: 'Raw Sensitive Payload',
-        dataAttributes: inputFields.filter((f) => /nik|email|phone|card/i.test(f)).length > 0
-          ? inputFields.filter((f) => /nik|email|phone|card/i.test(f))
-          : ['userEmail', 'secretCode'],
-        piiClassification: 'PII_CRITICAL',
-        isEncrypted: true,
-        protocol: 'Internal Pipe',
-      },
-      ...(primaryTable
-        ? [
-            {
-              id: 'FLOW-L2-3',
-              fromNodeId: 'PROC-2.3',
-              toNodeId: 'DS-TBL-MAIN',
-              dataLabel: 'Encrypted Field Write (AES-256-GCM)',
-              dataAttributes: ['cipherText', 'ivNonce', 'authTag'],
-              piiClassification: 'PII_CRITICAL' as const,
-              isEncrypted: true,
-              protocol: 'PostgreSQL Storage Engine',
-            },
-          ]
-        : []),
-      ...(databaseTables[1]
-        ? [
-            {
-              id: 'FLOW-L2-4',
-              fromNodeId: 'PROC-2.2',
-              toNodeId: 'DS-TBL-SEC',
-              dataLabel: 'Secondary Entity Write',
-              dataAttributes: ['auditId', 'recordHash', 'createdAt'],
-              piiClassification: 'OPERATIONAL' as const,
-              isEncrypted: true,
-              protocol: 'PostgreSQL Storage Engine',
-            },
-          ]
-        : []),
-    ];
+    for (const proc of processes) {
+      l1Nodes.push({
+        id: proc.id,
+        name: proc.name,
+        type: 'PROCESS',
+        level: 'LEVEL_1',
+        description: proc.description,
+      });
+      l1Flows.push({
+        id: `FLOW-L1-${l1Flows.length + 1}`,
+        fromNodeId: 'ENT-USER-L1',
+        toNodeId: proc.id,
+        dataLabel: `${proc.name} observed input`,
+        dataAttributes: proc.inputNames.length > 0 ? proc.inputNames : ['NOT_OBSERVED'],
+        piiClassification: classifyPii(proc.inputNames),
+        isEncrypted: isHttps,
+        protocol: ingressProtocol,
+      });
+    }
+
+    databaseTables.forEach((tbl, tIdx) => {
+      const dsId = `DS-${String(tIdx + 1).padStart(2, '0')}`;
+      const colNames = tbl.columns.map((c) => c.name);
+      const isPayloadModel = tbl.kind === 'API_PAYLOAD_MODEL';
+      l1Nodes.push({
+        id: dsId,
+        name: `${isPayloadModel ? 'Payload model' : 'Data store'} ${tIdx + 1}: ${tbl.tableName}`,
+        type: 'DATA_STORE',
+        level: 'LEVEL_1',
+        description: isPayloadModel
+          ? `Inferred API payload/UI model with ${tbl.columns.length} field(s) (${colNames.join(', ')}). Physical database persistence is not verified.`
+          : `Observed schema table with ${tbl.columns.length} column(s) (${colNames.join(', ')}); provenance: ${tbl.provenance || 'not recorded'}.`,
+        piiFlag: classifyPii(colNames) !== 'OPERATIONAL',
+      });
+
+      const tableWords = tbl.tableName
+        .replace(/([a-z])([A-Z])/g, '$1 $2')
+        .toLowerCase()
+        .split(/[^a-z0-9]+/)
+        .filter((w) => w.length >= 3);
+      const linkedProcesses = processes.filter((proc) => {
+        if (proc.tables.some((t) => t.toLowerCase() === tbl.tableName.toLowerCase())) return true;
+        const haystack = `${proc.name} ${proc.apiPaths.join(' ')}`.toLowerCase();
+        return tableWords.some((w) => haystack.includes(w));
+      });
+      for (const proc of linkedProcesses) {
+        l1Flows.push({
+          id: `FLOW-L1-${l1Flows.length + 1}`,
+          fromNodeId: proc.id,
+          toNodeId: dsId,
+          dataLabel: `Observed/inferred field set for ${tbl.tableName}`,
+          dataAttributes: colNames,
+          piiClassification: classifyPii(colNames),
+          isEncrypted: isHttps,
+          protocol: isPayloadModel ? 'Schema inferred from API/UI payload (transport not verified)' : 'Database protocol not observed',
+        });
+      }
+    });
+
+    // =========================================================================
+    // 3. DFD LEVEL 2: Not asserted without sub-process evidence
+    // =========================================================================
+    const l2Nodes: DfdNode[] = [];
+    const l2Flows: DfdDataFlow[] = [];
 
     const allFlows = [...l0Flows, ...l1Flows, ...l2Flows];
     const piiFlowsCount = allFlows.filter((f) => f.piiClassification === 'PII_CRITICAL' || f.piiClassification === 'PII_STANDARD').length;
@@ -465,22 +368,22 @@ export class DfdReverseService {
     return {
       level0: {
         level: 'LEVEL_0',
-        title: 'DFD Level 0: Global Context Diagram (IEEE 1016)',
-        description: 'Macroscopic boundary representation between external actors and the black-box system boundary.',
+        title: 'DFD Level 0: Observed Context Diagram',
+        description: 'Observed external actor and system boundary. Third-party entities appear only when an external target is observed.',
         nodes: l0Nodes,
         flows: l0Flows,
       },
       level1: {
         level: 'LEVEL_1',
-        title: 'DFD Level 1: Subsystem Process Decomposition (Gane-Sarson)',
-        description: 'Breakdown into core functional processes, physical data stores, and external settlement egress.',
+        title: 'DFD Level 1: Evidence-Based Process & Data Store Map',
+        description: 'Processes and data stores derived from discovered modules, APIs, and schema models; relationships are marked observed or inferred.',
         nodes: l1Nodes,
         flows: l1Flows,
       },
       level2: {
         level: 'LEVEL_2',
-        title: 'DFD Level 2: Sub-Process Storage & Cryptographic Flow',
-        description: 'Granular data transformation, concurrency lock acquisition, and column-level encryption flows.',
+        title: 'DFD Level 2: Not Asserted (Evidence Unavailable)',
+        description: 'No sub-process decomposition is asserted because no verified internal control-flow or storage-lock evidence was collected.',
         nodes: l2Nodes,
         flows: l2Flows,
       },
@@ -534,7 +437,7 @@ ${result.level1.flows.map((f) => `| \`${f.id}\` | \`${f.fromNodeId}\` $\\to$ \`$
 
 ---
 
-## 3. DFD Level 2: Sub-Process Storage & Cryptographic Invariance
+## 3. DFD Level 2: Sub-Process Detail (Asserted Only When Evidence Exists)
 ${result.level2.description}
 
 ### Granular Process Nodes

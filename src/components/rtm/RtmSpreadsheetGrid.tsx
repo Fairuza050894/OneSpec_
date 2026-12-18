@@ -234,7 +234,7 @@ export function RtmSpreadsheetGrid({
       acceptanceCriteria: [
         {
           criterion: `${modName} satisfies ${items.length} synthesized contract checks`,
-          expected: items[0]?.expectedOutcome || 'HTTP 200 OK',
+          expected: items[0]?.expectedOutcome || '—',
           actual: items[0]?.actualObservedResult || 'Not executed',
           passed: items.some((i) => i.executionVerdict === 'FAILED') ? false : items.every((i) => i.executionVerdict === 'PASSED') ? true : null,
         },

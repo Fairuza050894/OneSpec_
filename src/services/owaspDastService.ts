@@ -173,6 +173,7 @@ export interface GenerateDastAuditParams {
   databaseTables: DatabaseErdTable[];
   validationRules: ValidationRuleContract[];
   liveHeaders?: Record<string, string>;
+  headStatus?: number;
   discoveredFeatureModules?: DiscoveredFeatureModule[] | FeatureModuleSurface[];
   gapAuditItems?: GapAuditItem[] | AuditDiscrepancyItem[];
 }
@@ -644,6 +645,7 @@ export class OwaspDastService {
     const summary = this.generateDastAudit({
       ...params,
       liveHeaders,
+      headStatus,
     });
 
     // 5. Enrich API2 finding with active unauthenticated probe evidence
@@ -721,7 +723,7 @@ export class OwaspDastService {
               headersHash: simpleHash('OneSpec-DAST-Lite/2.0'),
             },
             response: {
-              status: corsReflectStatus || verboseErrorStatus || headStatus || 200,
+              status: corsReflectStatus ?? verboseErrorStatus ?? headStatus ?? 0,
               headersSubset: liveHeaders,
               bodyHash: simpleHash(verboseErrorSnippet),
             },
@@ -853,7 +855,7 @@ export class OwaspDastService {
    * If liveHeaders are omitted or empty, findings default to NOT_TESTED and grade is N/A.
    */
   public generateDastAudit(params: GenerateDastAuditParams): OwaspDastAssessmentSummary {
-    const { targetUrl, appName, apiEndpoints, databaseTables, validationRules, liveHeaders } = params;
+    const { targetUrl, appName, apiEndpoints, databaseTables, validationRules, liveHeaders, headStatus } = params;
     const cleanAppName = appName || 'Target API';
     const testedAt = new Date().toISOString();
     const hasLiveHeaders = Boolean(liveHeaders && Object.keys(liveHeaders).length > 0);
@@ -1126,7 +1128,7 @@ export class OwaspDastService {
           headersHash: simpleHash('OneSpec-LiveDast-Probe/2.0'),
         },
         response: {
-          status: 200,
+          status: headStatus ?? 0,
           headersSubset: Object.fromEntries(
             Object.entries(liveHeaders!).filter(([k]) =>
               [

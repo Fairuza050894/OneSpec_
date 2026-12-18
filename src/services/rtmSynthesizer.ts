@@ -246,8 +246,8 @@ export function synthesizeFourQaDeliverables(
           triggeredApis: mod.apis.map((a) => ({
             method: a.method,
             path: a.path,
-            status: a.status || 200,
-            latencyMs: 45,
+            status: a.status ?? 0,
+            latencyMs: 0,
           })),
           observedAnomalies: [],
         }))

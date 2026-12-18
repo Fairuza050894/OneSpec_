@@ -214,7 +214,7 @@ export class EnterpriseLibraryPortalService {
         revisionHistoryLedger.push({
           version: `v1.${idx}.0`,
           date: snap.timestamp,
-          author: state.releaseSignOff?.approvedBy || 'OneSpec Autonomous SDLC Engine',
+          author: state.releaseSignOff?.approvedBy || 'GENERATED_ARTIFACT',
           modulesAndApisCount: `${snap.modulesCount} Modules · ${snap.apisCount} APIs`,
           qaPassRate: `${snap.passedTests}/${snap.totalTests} (${snap.passRatePercent}%)`,
           changeSummary,
@@ -226,13 +226,13 @@ export class EnterpriseLibraryPortalService {
       const totTests = state.rtmRows?.length || 0;
       const failedTests = (state.rtmRows || []).filter((r) => r.executionVerdict === 'FAILED').length;
       const passedTests = Math.max(0, totTests - failedTests);
-      const passRate = totTests > 0 ? Math.round((passedTests / totTests) * 100) : 100;
+      const passRate = totTests > 0 ? Math.round((passedTests / totTests) * 100) : 0;
       revisionHistoryLedger.push({
         version: 'v1.0.0',
         date: effectiveDate,
-        author: state.releaseSignOff?.approvedBy || 'OneSpec Autonomous SDLC Engine',
+        author: state.releaseSignOff?.approvedBy || 'GENERATED_ARTIFACT',
         modulesAndApisCount: `${modCnt} Modules · ${apiCnt} APIs`,
-        qaPassRate: `${passedTests}/${totTests} (${passRate}%)`,
+        qaPassRate: totTests > 0 ? `${passedTests}/${totTests} (${passRate}%)` : 'NOT_RUN (0/0)',
         changeSummary: 'Baseline Living Documentation Compilation (Mengacu pada ISO 9001 / 29148 / 29119 / 26514)',
       });
     }
@@ -248,8 +248,8 @@ export class EnterpriseLibraryPortalService {
       standardReference: 'Mengacu pada prinsip pengendalian informasi terdokumentasi ISO 9001:2015 Klausul 7.5',
       effectiveDate,
       nextReviewDate,
-      preparedBy: 'OneSpec Autonomous SDLC Engine & Lead BA/QA/Tech Writer',
-      approvedBy: state.releaseSignOff?.approvedBy || 'Architecture & QA Review Board',
+      preparedBy: 'Generated artifact — no human preparer recorded',
+      approvedBy: state.releaseSignOff?.approvedBy || 'NOT_APPROVED',
       revisionHistoryLedger,
     };
   }
@@ -556,7 +556,7 @@ export class EnterpriseLibraryPortalService {
         openBugsCount,
         manHoursSaved,
         ctoGovernanceScorecard: {
-          busFactorEliminationPercent: Math.min(100, Math.round(compliancePct * 0.5 + (documentedUnits > 0 ? 50 : 0))),
+          busFactorEliminationPercent: complianceIsMeasured ? Math.min(100, Math.round(compliancePct * 0.5 + (documentedUnits > 0 ? 50 : 0))) : 0,
           busFactorProvenance: 'ESTIMATED',
           busFactorFormula,
           documentationFreshnessSla:

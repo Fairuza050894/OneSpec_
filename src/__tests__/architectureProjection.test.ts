@@ -373,7 +373,7 @@ test('Sprint 3: Deterministic Architecture Projection Suite', async (t) => {
     assert.strictEqual(bpmn.swimlanes.length, 3);
     assert.ok(bpmn.xml.includes('name="Actor / UI (Presentation Layer)"'));
     assert.ok(bpmn.xml.includes('name="API &amp; Validation Gate (Contract Guard)"'));
-    assert.ok(bpmn.xml.includes('name="Service &amp; Data Store (ACID Persistence)"'));
+    assert.ok(bpmn.xml.includes('name="Service &amp; Data Store (Persistence)"'));
 
     // 2. data-ref-id traceability on task elements
     assert.ok(
@@ -407,8 +407,8 @@ test('Sprint 3: Deterministic Architecture Projection Suite', async (t) => {
   await t.test('4. DFD Level 0 & 1: Fact-Grounded Data Flows & Strict Relationship Mapping', () => {
     const dfd = projectDfdFromSystemIr(fixtureSystemIr);
 
-    // Level 0 Context Diagram
-    assert.strictEqual(dfd.level0.nodes.length, 3);
+    // Level 0 Context Diagram: only observed actor + observed system boundary (no inferred external gateway)
+    assert.strictEqual(dfd.level0.nodes.length, 2);
     const proc0 = dfd.level0.nodes.find((n) => n.id === 'PROC-0.0');
     assert.ok(proc0, 'Level 0 must contain central PROC-0.0 black-box process');
     assert.ok(proc0?.name.includes('SalesQuotationStudio'));

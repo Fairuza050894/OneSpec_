@@ -94,13 +94,16 @@ export async function POST(req: NextRequest) {
     // 4. Record sanitized Replay Fixture Bundle for legal offline remote testing
     try {
       const slug = compiledState.appName.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'onespec-project';
-      const replayItems = (compiledState.discoveryResult?.apiEndpoints || crawlResult.extractedApis || []).map((ep) => ({
-        method: ep.method,
-        path: ep.path,
-        responseJson: ep.responseSchema || { status: 'success', endpoint: ep.path, data: [] },
-        contentType: 'application/json; charset=utf-8',
-        latencyMs: 32,
-      }));
+      const replayItems = (compiledState.discoveryResult?.apiEndpoints || crawlResult.extractedApis || [])
+        .filter((ep) => typeof ep.observedStatus === 'number' && ep.observedStatus > 0)
+        .map((ep) => ({
+          method: ep.method,
+          path: ep.path,
+          status: ep.observedStatus as number,
+          responseJson: ep.observedResponseSample ?? ep.responseSchema,
+          contentType: 'application/json; charset=utf-8',
+          latencyMs: ep.observedLatencyMs ?? 0,
+        }));
       recordReplayBundle({
         projectSlug: slug,
         targetUrl,

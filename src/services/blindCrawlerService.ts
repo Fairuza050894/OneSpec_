@@ -4,7 +4,7 @@ import { launchResilientChromium, sanitizeRuntimeErrorMessage } from './crawler'
  * OneSpec SDLC Workbench - Blind URL / Zero-Doc Reverse-Engineering Engine
  * Capabilities:
  * - Autonomous Live Playwright DOM, HTML5 Constraint & JS Client-Bundle AST Harvester
- * - 100% Factual Specification Builder (Zero Fabricated Endpoints)
+ * - Evidence-based Specification Builder (Zero Fabricated Endpoints)
  * - Back-generates full SDLC Specs (Steps 01–07) from bare URL / IP:Port with ZERO documentation
  */
 
@@ -1222,8 +1222,8 @@ export class BlindCrawlerService {
       triggeredApis.push({
         method: api.method,
         path: api.path,
-        status: api.status || 200,
-        latencyMs: api.latencyMs || 45,
+        status: typeof api.status === 'number' ? api.status : 0,
+        latencyMs: typeof api.latencyMs === 'number' ? api.latencyMs : 0,
         requestSample: api.requestBody || undefined,
         responseSample: api.responseSnippet || undefined,
       });
@@ -1272,15 +1272,18 @@ export class BlindCrawlerService {
         })
       : [];
     for (const errItem of recentErrors) {
+      const isUncaughtPageError = errItem.source === 'pageerror';
       observedAnomalies.push({
         type: 'CONSOLE_ERROR',
-        title: `Runtime ${errItem.source === 'pageerror' ? 'Uncaught JS Exception' : 'Console Error'} on ${resolvedModuleName}`,
-        severity: 'MAJOR',
+        title: `${isUncaughtPageError ? 'Uncaught JS Exception' : 'Non-Fatal Console Error'} on ${resolvedModuleName}`,
+        severity: isUncaughtPageError ? 'MAJOR' : 'MINOR',
         stepsToReproduce: [
           `Open module "${resolvedModuleName}" (${currentRoutePath}).`,
           `Execute table load, search probe, or modal interaction.`,
         ],
-        expectedBehavior: 'Zero uncaught JavaScript exceptions or console errors during interaction.',
+        expectedBehavior: isUncaughtPageError
+          ? 'Zero uncaught JavaScript exceptions during interaction.'
+          : 'Clean browser console without console.error output during interaction.',
         actualBehavior: `Browser emitted ${errItem.source}: "${errItem.message.slice(0, 220)}"`,
         technicalEvidence: `[${errItem.source}] ${errItem.message}`,
       });
@@ -2111,8 +2114,8 @@ export class BlindCrawlerService {
             .map((n) => ({
               method: n.method,
               path: n.path,
-              status: n.status || 200,
-              latencyMs: n.latencyMs || 45,
+              status: n.status ?? 0,
+              latencyMs: n.latencyMs ?? 0,
               requestSample: n.requestBody || undefined,
               responseSample: n.responseSnippet || undefined,
             })),
@@ -2148,17 +2151,17 @@ export class BlindCrawlerService {
                 authMod.triggeredApis.push({
                   method: api.method,
                   path: api.path,
-                  status: api.status || 200,
-                  latencyMs: api.latencyMs || 45,
+                  status: api.status ?? 0,
+                  latencyMs: api.latencyMs ?? 0,
                   requestSample: api.requestBody || undefined,
                   responseSample: api.responseSnippet || undefined,
                 });
               }
-              if ((api.status || 200) >= 400) {
+              if ((api.status ?? 0) >= 400) {
                 authMod.observedAnomalies.push({
                   type: 'HTTP_ERROR',
                   title: `Authentication API returned HTTP ${api.status}`,
-                  severity: (api.status || 200) >= 500 ? 'CRITICAL' : 'MAJOR',
+                  severity: (api.status ?? 0) >= 500 ? 'CRITICAL' : 'MAJOR',
                   stepsToReproduce: ['Enter credentials on Login page', `Click "${authMod.formsAndModals[0]?.submitButtonText || 'Submit'}"`],
                   expectedBehavior: 'Login endpoint returns HTTP 200 OK with valid session token.',
                   actualBehavior: `Login endpoint ${api.method} ${api.path} returned HTTP ${api.status}.`,

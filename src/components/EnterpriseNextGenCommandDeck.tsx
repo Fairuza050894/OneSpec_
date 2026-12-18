@@ -161,12 +161,12 @@ export function EnterpriseNextGenCommandDeck({
         <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5">
           <div className="p-2.5 rounded-[3px] bg-[#16191F] border border-[#22262E]">
             <div className="text-xs text-[#A1A1A1]">{isId ? 'Eliminasi Ketergantungan Developer (Bus-Factor)' : 'Bus-Factor Elimination'}</div>
-            <div className="text-base font-bold text-emerald-400 tabular-nums mt-0.5">{sreCard.busFactorEliminationPercent}% TERDOKUMENTASI</div>
+            <div className="text-base font-bold text-emerald-400 tabular-nums mt-0.5">{sreCard.busFactorEliminationPercent === null ? 'NOT_MEASURED' : `${sreCard.busFactorEliminationPercent}%`} ESTIMATED</div>
             <div className="text-xs text-[#707070]">{featureModules.length} Modul, {compiledState.discoveryResult?.apiEndpoints?.length || 0} API, {compiledState.discoveryResult?.databaseTables?.length || 0} Tabel DB</div>
           </div>
           <div className="p-2.5 rounded-[3px] bg-[#16191F] border border-[#22262E]">
             <div className="text-xs text-[#A1A1A1]">{isId ? 'Skor Kesiapan Produksi SRE (6 Gate)' : 'SRE Production Readiness'}</div>
-            <div className="text-base font-bold text-blue-400 tabular-nums mt-0.5">{sreCard.overallSreScore}% READY</div>
+            <div className="text-base font-bold text-blue-400 tabular-nums mt-0.5">{sreCard.overallSreScore}% HEURISTIC</div>
             <div className="text-xs text-[#707070]">ISO/IEC 25010 & OpenAPI 3.1</div>
           </div>
           <div className="p-2.5 rounded-[3px] bg-[#16191F] border border-[#22262E]">
@@ -178,7 +178,7 @@ export function EnterpriseNextGenCommandDeck({
           </div>
           <div className="p-2.5 rounded-[3px] bg-[#16191F] border border-[#22262E]">
             <div className="text-xs text-[#A1A1A1]">{isId ? 'Penghematan Jam Kerja (BA/SA/QA/Doc)' : 'Engineering Hours Saved'}</div>
-            <div className="text-base font-bold text-emerald-300 tabular-nums mt-0.5">{sreCard.manHoursSavedTotal} Jam Kerja</div>
+            <div className="text-base font-bold text-emerald-300 tabular-nums mt-0.5">{sreCard.manHoursSavedTotal} Jam Kerja (ESTIMATED)</div>
             <div className="text-xs text-[#707070]">BA:{sreCard.roleHoursSaved.baAndPmHours}j | SA:{sreCard.roleHoursSaved.systemAnalystAndArchHours}j | QA:{sreCard.roleHoursSaved.qaAndSdetHours}j</div>
           </div>
         </div>

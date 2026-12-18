@@ -29,6 +29,7 @@ export interface ApiContractValidationResult {
   expectedStatus: number[];
   actualStatus: number;
   actualContentType: string;
+  schemaEvaluated: boolean;
   evaluatedAt: string;
 }
 
@@ -267,12 +268,14 @@ export function validateResponseContract(
   }
 
   // 3. Recursive JSON Schema Validation (if body exists and schema is provided)
-  if (response.body !== undefined && response.body !== null && responseSchema) {
+  const schemaEvaluated = Boolean(responseSchema && response.body !== undefined && response.body !== null);
+  if (schemaEvaluated) {
     validateJsonPathRecursively(response.body, responseSchema, '$', violations);
   }
 
   return {
     valid: violations.length === 0,
+    schemaEvaluated,
     statusMatch,
     contentTypeMatch,
     violations,

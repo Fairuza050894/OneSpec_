@@ -207,7 +207,7 @@ export async function executeDataDrivenDataset(
           }
 
           const submitBtn = page.locator('button[type="submit"], input[type="submit"]').first();
-          let lastStatus = resp?.status() ?? 200;
+          let lastStatus = resp?.status() ?? 0;
           if ((await submitBtn.count()) > 0) {
             const waitBudget = Math.min(timeoutMs, 3500);
             const [actionResp] = await Promise.all([

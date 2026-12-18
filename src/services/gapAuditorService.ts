@@ -108,28 +108,28 @@ export class GapAuditorService {
 
           items.push({
             id: `GAP-${String(items.length + 1).padStart(3, '0')}`,
-            verdict: 'VERIFIED_MATCH',
+            verdict: 'CANDIDATE_MATCH',
             ruleRef: rule.ruleId,
             userStoryRef: rule.moduleName ? `MOD-${rule.moduleName}` : 'STAKEHOLDER-REQ',
             targetEntity: target,
-            discrepancyTitle: `Verified Match: ${rule.ruleId} (${rule.statement.slice(0, 48)}...)`,
-            discrepancyDescription: `Business requirement ${rule.ruleId} from Stakeholder MoM/PRD verified against discovered runtime entity (${target}).`,
+            discrepancyTitle: `Candidate Match: ${rule.ruleId} (${rule.statement.slice(0, 48)}...)`,
+            discrepancyDescription: `Business requirement ${rule.ruleId} shares keywords with discovered entity (${target}). This is a lexical candidate only; behavior and enforcement were not verified.`,
             severity: 'LOW',
             diffLanguage: 'markdown',
             expectedSpec: `// Stakeholder MoM Requirement (${rule.ruleId})\n${rule.statement}\nTarget KPI: ${rule.targetKpi}`,
-            actualImplementation: `// Verified Discovered Entity\nTarget: ${target}\nCategory: ${rule.category}`,
+            actualImplementation: `// Candidate Discovered Entity\nTarget: ${target}\nCategory: ${rule.category}\nVerification: NOT_PERFORMED`,
             defectTicket: {
-              ticketId: `SDLC-DEFECT-${String(items.length + 1).padStart(3, '0')}`,
-              issueKey: `VERIFIED-${rule.ruleId}`,
-              title: `${rule.ruleId} implementation verified in application`,
+              ticketId: `SDLC-CANDIDATE-${String(items.length + 1).padStart(3, '0')}`,
+              issueKey: `CANDIDATE-${rule.ruleId}`,
+              title: `Verify candidate mapping for ${rule.ruleId}`,
               severity: 'LOW',
               component: target,
               expectedBehavior: rule.statement,
-              actualBehavior: 'Implemented and functional in discovered surface',
-              suggestedRemediation: 'None required (1:1 Verification match confirmed).',
-              markdownPayload: `### Parity Verified: ${rule.ruleId} implemented in ${target}`,
+              actualBehavior: 'Entity name or path shares keywords with the requirement; behavior not verified',
+              suggestedRemediation: 'Manually verify that the candidate entity implements the requirement, then record execution evidence.',
+              markdownPayload: `### Candidate Mapping Requires Verification: ${rule.ruleId} → ${target}`,
             },
-            remediationAction: 'None (Verified Match)',
+            remediationAction: `Manually verify candidate mapping for ${rule.ruleId}; no compliance claim is made.`,
           });
         } else {
           // MISSING_IMPLEMENTATION!
@@ -179,54 +179,54 @@ export class GapAuditorService {
         if (isEnumConstraint && matchingTable) {
           items.push({
             id: `GAP-${String(items.length + 1).padStart(3, '0')}`,
-            verdict: 'SCHEMA_TYPE_MISMATCH',
+            verdict: 'CANDIDATE_MATCH',
             ruleRef: rule.ruleId,
             userStoryRef: rule.userStoryId,
             targetEntity: `Database Column: ${matchingTable.tableName}.${rule.fieldName}`,
-            discrepancyTitle: `Enum Constraint Not Enforced at Database Layer for ${rule.fieldName}`,
-            discrepancyDescription: `The SyRS specification (${rule.ruleId}) defines ${rule.fieldName} with constraint ${rule.constraintExpression}, but the database column uses VARCHAR without CHECK constraint.`,
-            severity: 'MAJOR',
+            discrepancyTitle: `Enum Constraint Verification Required for ${rule.fieldName}`,
+            discrepancyDescription: `The specification defines ${rule.fieldName} with constraint ${rule.constraintExpression}. The column exists in discovered metadata, but database CHECK/ENUM constraint state was not observed; a mismatch is not asserted.`,
+            severity: 'MODERATE',
             diffLanguage: 'sql',
-            expectedSpec: `-- Expected ISO SyRS Constraint (${rule.ruleId})\nALTER TABLE "${matchingTable.tableName}" \n  ADD CONSTRAINT chk_${matchingTable.tableName.toLowerCase()}_${rule.fieldName.toLowerCase()} \n  CHECK (${rule.constraintExpression});`,
-            actualImplementation: `-- Discovered Database Column\nCREATE TABLE "${matchingTable.tableName}" (\n  "id" UUID PRIMARY KEY,\n  "${rule.fieldName}" VARCHAR(255) NOT NULL\n);`,
+            expectedSpec: `-- Expected ISO SyRS Constraint (${rule.ruleId})\n-- ${rule.constraintExpression}\n-- Migration state: NOT_VERIFIED`,
+            actualImplementation: `-- Discovered Column Metadata\nTable: ${matchingTable.tableName}\nColumn: ${rule.fieldName}\nType: ${matchingTable.columns.find((c) => c.name.toLowerCase() === rule.fieldName.toLowerCase())?.type || 'NOT_OBSERVED'}\nCHECK/ENUM state: NOT_OBSERVED`,
             defectTicket: {
-              ticketId: `SDLC-DEFECT-${String(items.length + 1).padStart(3, '0')}`,
-              issueKey: `DEFECT-${rule.ruleId}`,
-              title: `Add CHECK constraint on ${matchingTable.tableName}.${rule.fieldName}`,
-              severity: 'MAJOR',
+              ticketId: `SDLC-CANDIDATE-${String(items.length + 1).padStart(3, '0')}`,
+              issueKey: `CANDIDATE-${rule.ruleId}`,
+              title: `Verify enum constraint on ${matchingTable.tableName}.${rule.fieldName}`,
+              severity: 'MODERATE',
               component: `Database Schema: ${matchingTable.tableName}.${rule.fieldName}`,
               expectedBehavior: `Enforce ${rule.constraintExpression}`,
-              actualBehavior: 'Unrestricted VARCHAR permits arbitrary string insertion without DB check',
-              suggestedRemediation: `Apply migration: ALTER TABLE "${matchingTable.tableName}" ADD CONSTRAINT chk_${matchingTable.tableName.toLowerCase()}_${rule.fieldName.toLowerCase()} CHECK (${rule.constraintExpression});`,
-              markdownPayload: `### SDLC Defect: ${matchingTable.tableName}.${rule.fieldName} missing CHECK constraint`,
+              actualBehavior: 'Database constraint state not observed; mismatch not asserted',
+              suggestedRemediation: 'Inspect the live database schema and migrations, then record the observed constraint before claiming a defect.',
+              markdownPayload: `### Candidate Constraint Verification: ${matchingTable.tableName}.${rule.fieldName}`,
             },
-            remediationAction: `Apply SQL migration adding CHECK constraint to ${matchingTable.tableName}.${rule.fieldName}.`,
+            remediationAction: `Inspect and record the database constraint for ${matchingTable.tableName}.${rule.fieldName}.`,
           });
         } else if (matchingApi || matchingTable) {
           items.push({
             id: `GAP-${String(items.length + 1).padStart(3, '0')}`,
-            verdict: 'VERIFIED_MATCH',
+            verdict: 'CANDIDATE_MATCH',
             ruleRef: rule.ruleId,
             userStoryRef: rule.userStoryId,
             targetEntity: matchingApi ? `${matchingApi.method} ${matchingApi.path}` : `DB: ${matchingTable?.tableName}`,
-            discrepancyTitle: `Field "${rule.fieldName}" Validation Invariant Enforced`,
-            discrepancyDescription: `The validation rule ${rule.ruleId} (${rule.constraintExpression}) is satisfied by active API/DB schema.`,
+            discrepancyTitle: `Candidate Field Match: "${rule.fieldName}"`,
+            discrepancyDescription: `Field name "${rule.fieldName}" appears in discovered API/DB metadata for rule ${rule.ruleId}. Constraint enforcement was not verified.`,
             severity: 'LOW',
             diffLanguage: 'typescript',
-            expectedSpec: `// ISO 29148 SyRS Contract (${rule.ruleId})\nexport const ${rule.fieldName}Schema = z.${rule.dataType === 'number' ? 'number()' : 'string()'};\n// Constraint: ${rule.constraintExpression}`,
-            actualImplementation: `// Discovered Contract (${matchingApi?.path || 'Schema'})\nConstraint: ${rule.constraintExpression} verified with status ${rule.httpStatus}.`,
+            expectedSpec: `// ISO 29148 SyRS Contract (${rule.ruleId})\n// Constraint: ${rule.constraintExpression}`,
+            actualImplementation: `// Candidate surface: ${matchingApi?.path || matchingTable?.tableName || 'NOT_OBSERVED'}\n// Field name matched in discovered metadata.\n// Enforcement: NOT_VERIFIED`,
             defectTicket: {
-              ticketId: `SDLC-DEFECT-${String(items.length + 1).padStart(3, '0')}`,
-              issueKey: `VERIFIED-${rule.ruleId}`,
-              title: `${rule.fieldName} validation verified`,
+              ticketId: `SDLC-CANDIDATE-${String(items.length + 1).padStart(3, '0')}`,
+              issueKey: `CANDIDATE-${rule.ruleId}`,
+              title: `Verify ${rule.fieldName} validation enforcement`,
               severity: 'LOW',
-              component: matchingApi?.path || 'API/DB',
+              component: matchingApi?.path || matchingTable?.tableName || 'API/DB',
               expectedBehavior: `Enforce ${rule.constraintExpression}`,
-              actualBehavior: 'Enforced in application',
-              suggestedRemediation: 'None required.',
-              markdownPayload: `### Parity Verified: ${rule.ruleId} enforced`,
+              actualBehavior: 'Field name matched in discovered metadata; enforcement not verified',
+              suggestedRemediation: 'Run a negative-input test or inspect the implementation before claiming enforcement.',
+              markdownPayload: `### Candidate Validation Match: ${rule.ruleId}`,
             },
-            remediationAction: 'None (Compliant)',
+            remediationAction: `Verify enforcement of ${rule.ruleId} with runtime or source evidence.`,
           });
         } else {
           items.push({
@@ -323,11 +323,11 @@ export class GapAuditorService {
           userStoryRef: rule.userStoryId,
           targetEntity: matchingApi ? `${matchingApi.method} ${matchingApi.path}` : 'API Controller',
           discrepancyTitle: `Field "${rule.fieldName}" Invariant Recorded in Baseline`,
-          discrepancyDescription: `As-built baseline specification derived from runtime surface: ${rule.constraintExpression} (HTTP ${rule.httpStatus}).`,
+          discrepancyDescription: `As-built baseline candidate derived from discovery metadata: ${rule.constraintExpression} (HTTP ${rule.httpStatus}). Enforcement is not verified.`,
           severity: 'LOW',
           diffLanguage: 'typescript',
           expectedSpec: `// As-Built Baseline Contract (${rule.ruleId})\nexport const ${rule.fieldName}Schema = z.${rule.dataType === 'number' ? 'number()' : 'string()'};\n// Constraint: ${rule.constraintExpression}`,
-          actualImplementation: `// Discovered Implementation (${matchingApi?.path || '/api'})\nif (!payload.${rule.fieldName}) {\n  throw createError({ statusCode: ${rule.httpStatus}, message: "${rule.exactUiErrorString || 'Validation error'}" });\n}`,
+          actualImplementation: `// Recorded baseline metadata only\nSurface: ${matchingApi?.path || '/api'}\nField: ${rule.fieldName}\nConstraint: ${rule.constraintExpression}\nHTTP status: ${rule.httpStatus}\nEnforcement: NOT_VERIFIED`,
           defectTicket: {
             ticketId: `SDLC-BASELINE-${String(items.length + 1).padStart(3, '0')}`,
             issueKey: `BASELINE-${rule.ruleId}`,
@@ -336,7 +336,7 @@ export class GapAuditorService {
             component: matchingApi?.path || 'controller',
             expectedBehavior: `Enforce ${rule.constraintExpression}`,
             actualBehavior: 'Recorded in as-built baseline',
-            suggestedRemediation: 'None required (As-built baseline reference).',
+            suggestedRemediation: 'No defect claimed; verify enforcement separately if compliance is required.',
             markdownPayload: `### Baseline Invariant: ${rule.ruleId} recorded`,
           },
           remediationAction: 'None (As-Built Baseline Reference)',
@@ -362,6 +362,7 @@ export class GapAuditorService {
     let missingImplementationCount = 0;
     let undocumentedShadowCount = 0;
     let verifiedMatchCount = 0;
+    let candidateMatchCount = 0;
     let complianceRatePercent: number | null = null;
 
     if (hasSource) {
@@ -372,7 +373,9 @@ export class GapAuditorService {
       missingImplementationCount = cleanItems.filter((i) => i.verdict === 'MISSING_IMPLEMENTATION').length;
       undocumentedShadowCount = cleanItems.filter((i) => i.verdict === 'UNDOCUMENTED_SHADOW_FEATURE' || i.verdict === 'UNDOCUMENTED_SHADOW_API').length;
       verifiedMatchCount = compliantCount;
-      complianceRatePercent = totalAudited > 0 ? Math.round((compliantCount / totalAudited) * 1000) / 10 : 100;
+      candidateMatchCount = cleanItems.filter((i) => i.verdict === 'CANDIDATE_MATCH').length;
+      const evaluatedCount = Math.max(0, totalAudited - candidateMatchCount);
+      complianceRatePercent = evaluatedCount > 0 ? Math.round((compliantCount / evaluatedCount) * 1000) / 10 : 0;
     } else {
       baselineMatchCount = cleanItems.filter((i) => i.verdict === 'BASELINE_MATCH').length;
       complianceRatePercent = null; // N/A — tidak ada baseline requirement pembanding
@@ -392,6 +395,7 @@ export class GapAuditorService {
         missingImplementationCount,
         undocumentedShadowCount,
         verifiedMatchCount,
+        candidateMatchCount,
         isZeroDocMode: !hasSource,
         hasSourceRequirements: hasSource,
       },
@@ -436,7 +440,8 @@ ${
 - **Compliance Rate:** N/A (tidak ada baseline requirement pembanding)`
     : `- **Mode:** DUAL-TRACK (Stakeholder MoM/PRD vs Discovered Surface)
 - **Total Invariants Audited:** ${summary.totalAudited}
-- **Compliant Contracts:** ${summary.compliantCount} (${summary.complianceRatePercent}%)
+- **Verified Compliant Contracts:** ${summary.compliantCount} (${summary.complianceRatePercent}% of evaluated non-candidate items)
+- **Candidate Matches Requiring Verification (excluded from compliance rate):** ${summary.candidateMatchCount ?? 0}
 - **Missing Backend Handlers:** ${summary.missingInBackendCount}
 - **Schema Type Mismatches:** ${summary.schemaMismatchCount}
 - **Undocumented Shadow APIs:** ${summary.shadowApiCount}`

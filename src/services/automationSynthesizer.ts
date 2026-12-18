@@ -536,21 +536,31 @@ playwright_iso29119_suite:
         : this.getFunctionalTestAssertions({ appName: projectName });
 
     const failures = list.filter((r) => r.verdict === 'FAILED' || r.verdict === 'BOTTLENECK').length;
-    const totalTime = (list.reduce((acc, cur) => acc + (cur.durationMs || 45), 0) / 1000).toFixed(3);
+    const skipped = list.filter((r) => r.verdict === 'NOT_RUN').length;
+    const measuredDurationMs = (tc: FunctionalTestCaseResult): number =>
+      typeof tc.durationMs === 'number' && Number.isFinite(tc.durationMs) && tc.durationMs > 0 ? tc.durationMs : 0;
+    const totalTime = (list.reduce((acc, cur) => acc + measuredDurationMs(cur), 0) / 1000).toFixed(3);
 
     return `<?xml version="1.0" encoding="UTF-8"?>
-<testsuites name="${projectName}" tests="${list.length}" failures="${failures}" errors="0" time="${totalTime}">
-  <testsuite name="${projectName}" tests="${list.length}" failures="${failures}" errors="0" time="${totalTime}" timestamp="${new Date().toISOString()}">
+<testsuites name="${projectName}" tests="${list.length}" failures="${failures}" skipped="${skipped}" errors="0" time="${totalTime}">
+  <testsuite name="${projectName}" tests="${list.length}" failures="${failures}" skipped="${skipped}" errors="0" time="${totalTime}" timestamp="${new Date().toISOString()}">
 ${list
   .map((tc) => {
-    const duration = ((tc.durationMs || 45) / 1000).toFixed(3);
+    const duration = (measuredDurationMs(tc) / 1000).toFixed(3);
+    if (tc.verdict === 'NOT_RUN') {
+      return `    <testcase classname="${tc.testId}" name="${tc.title}" time="${duration}">
+      <skipped message="NOT_RUN: scenario has not been executed; no runtime evidence recorded." />
+    </testcase>`;
+    }
     if (tc.verdict === 'FAILED' || tc.verdict === 'BOTTLENECK') {
       const err = tc.errorPayload && typeof tc.errorPayload === 'object' && 'errorMessage' in tc.errorPayload
         ? String(tc.errorPayload.errorMessage)
         : 'Contract assertion or latency SLA breach';
+      const observedStatus = tc.httpStatus !== undefined && tc.httpStatus !== null ? String(tc.httpStatus) : 'NOT_OBSERVED';
+      const expectedStatus = tc.expectedHttpStatus !== undefined && tc.expectedHttpStatus !== null ? String(tc.expectedHttpStatus) : 'NOT_SPECIFIED';
       return `    <testcase classname="${tc.testId}" name="${tc.title}" time="${duration}">
       <failure message="${err}" type="AssertionFailure">
-        Observed HTTP ${tc.httpStatus || 500} (expected ${tc.expectedHttpStatus || 200})
+        Observed HTTP ${observedStatus} (expected ${expectedStatus})
         ${tc.diagnostics || ''}
       </failure>
     </testcase>`;

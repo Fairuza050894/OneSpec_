@@ -240,7 +240,9 @@ export function RunnerIntegrationsTab({
                           {isToolRunning
                             ? 'RUNNING...'
                             : stat?.status === 'VERIFIED'
-                            ? `VERIFIED • ${stat?.latencyMs || 14}ms`
+                            ? stat?.latencyMs && stat.latencyMs > 0
+                          ? `VERIFIED • ${stat.latencyMs}ms`
+                          : 'VERIFIED'
                             : copy.step07.notRunLabel}
                         </span>
                       )}
@@ -370,7 +372,9 @@ export function RunnerIntegrationsTab({
                           {isToolRunning
                             ? 'RUNNING...'
                             : stat?.status === 'VERIFIED'
-                            ? `VERIFIED • ${stat?.latencyMs || 18}ms`
+                            ? stat?.latencyMs && stat.latencyMs > 0
+                            ? `VERIFIED • ${stat.latencyMs}ms`
+                            : 'VERIFIED'
                             : copy.step07.notRunLabel}
                         </span>
                       )}

@@ -50,8 +50,50 @@ export function getEnvironmentLabel(targetUrl: string): EnvironmentLabel {
   }
 }
 
+const SENSITIVE_QUERY_KEY =
+  /^(?:access_?token|refresh_?token|id_?token|token|auth|authorization|code|client_?secret|secret|api_?key|apikey|key|password|passcode|session|session_?id|sig|signature|bearer|credential|jwt|state|assertion|samlresponse)$/i;
+const SENSITIVE_QUERY_SUBSTRING =
+  /token|secret|password|passcode|api_?key|authorization|session|signature|credential|jwt|oauth/i;
+
+function isSensitiveQueryKey(key: string): boolean {
+  let decoded = key;
+  try {
+    decoded = decodeURIComponent(key);
+  } catch {}
+  return SENSITIVE_QUERY_KEY.test(decoded) || SENSITIVE_QUERY_SUBSTRING.test(decoded);
+}
+
+function redactUrlPairString(input: string): string {
+  return input.replace(/([?&#])([^=&#?]+)=([^&#]*)/g, (match, sep: string, rawKey: string) =>
+    isSensitiveQueryKey(rawKey) ? `${sep}${rawKey}=[REDACTED]` : match
+  );
+}
+
 /**
- * Masks internal hostnames while preserving the route path for technical context.
+ * Redacts OAuth / session / API secrets from URL query strings and hash fragments
+ * while leaving ordinary route and filter parameters intact.
+ */
+export function redactUrlSecrets(rawUrl: string): string {
+  const raw = String(rawUrl || '').trim();
+  if (!raw) return raw;
+  if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(raw) && (raw.startsWith('/') || raw.startsWith('?') || raw.startsWith('#'))) {
+    return redactUrlPairString(raw);
+  }
+  try {
+    const url = new URL(raw.startsWith('http') ? raw : `http://${raw}`);
+    const safeSearch = url.search ? redactUrlPairString(url.search) : '';
+    const safeHash = url.hash ? redactUrlPairString(url.hash) : '';
+    const hasScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(raw);
+    const path = url.pathname === '/' && !hasScheme ? '' : url.pathname;
+    return `${hasScheme ? url.origin : ''}${path}${safeSearch}${safeHash}`;
+  } catch {
+    return redactUrlPairString(raw);
+  }
+}
+
+/**
+ * Masks internal hostnames while preserving the route path for technical context,
+ * and redacts OAuth / session / credential query or fragment values.
  * `http://10.10.15.79:3000/commercial/catalog` → `https://internal-host:3000/commercial/catalog`
  */
 export function maskTargetUrl(targetUrl: string, locale: PresentationLocale = 'id'): string {
@@ -59,12 +101,14 @@ export function maskTargetUrl(targetUrl: string, locale: PresentationLocale = 'i
   if (!raw) return locale === 'id' ? 'Tidak ada URL target' : 'No target URL';
   try {
     const url = new URL(raw.startsWith('http') ? raw : `http://${raw}`);
+    const safeSearch = url.search ? redactUrlPairString(url.search) : '';
+    const safeHash = url.hash ? redactUrlPairString(url.hash) : '';
     if (isPrivateHost(url.hostname)) {
       const port = url.port ? `:${url.port}` : '';
-      const path = `${url.pathname === '/' ? '' : url.pathname}${url.search}`;
+      const path = `${url.pathname === '/' ? '' : url.pathname}${safeSearch}${safeHash}`;
       return `https://internal-host${port}${path}`;
     }
-    return url.toString();
+    return `${url.origin}${url.pathname}${safeSearch}${safeHash}`;
   } catch {
     return redactSensitiveText(raw);
   }
@@ -73,13 +117,47 @@ export function maskTargetUrl(targetUrl: string, locale: PresentationLocale = 'i
 /**
  * Redacts PII / infrastructure identifiers from any free-form text.
  */
+/**
+ * Sensitive field identifier pattern used for masking sensitive form/table
+ * values in screenshots and exports. Personal names are intentionally not
+ * included: only credential, financial, identity-document, and contact fields
+ * are masked.
+ */
+export const SENSITIVE_FIELD_PATTERN =
+  /(?:pass(?:word|code|wd)?|secret|token|api[-_\s]?key|auth(?:orization)?|bearer|session[-_\s]?id|cookie|credit[-_\s]?card|card[-_\s]?number|cvv|cvc|nik|ktp|npwp|ssn|pin|otp|mfa|iban|rekening|account[-_\s]?number|phone|mobile|telepon|telp|whatsapp|email|surel)/i;
+
+export function isSensitiveFieldName(value: string | null | undefined): boolean {
+  return SENSITIVE_FIELD_PATTERN.test(String(value || '').trim());
+}
+
+/**
+ * Removes personalized greeting prefixes from harvested page headings so a
+ * greeting such as "Halo, Budi" does not become a module or document name.
+ * Other personal names are preserved.
+ */
+export function sanitizeHarvestedHeading(input: string | null | undefined): string {
+  const raw = String(input || '').replace(/\s+/g, ' ').trim();
+  if (!raw) return '';
+  const cleaned = raw.replace(
+    /^(halo|hai|hello|hi|hey|selamat\s+(?:pagi|siang|sore|malam)|welcome(?:\s+back)?|good\s+(?:morning|afternoon|evening))\s*[,:!\-–—]?\s*[^|•\-–—]{0,60}?(?=\s*(?:[|•]|$))/i,
+    ''
+  ).trim();
+  return cleaned.replace(/^[,:;|•\-–—]+\s*/, '').trim();
+}
+
 export function redactSensitiveText(input: string): string {
   return String(input ?? '')
     .replace(EMAIL, '[redacted-email]')
     .replace(IPV4, '[redacted-ip]')
     .replace(WINDOWS_USER_PATH, '[redacted-local-path]')
     .replace(UNIX_HOME_PATH, '[redacted-local-path]')
-    .replace(/https?:\/\/[^\s)]+/gi, (match) => maskTargetUrl(match, 'en'));
+    .replace(/https?:\/\/[^\s)]+/gi, (match) => maskTargetUrl(match, 'en'))
+    .replace(/\b(Bearer|Basic)\s+[A-Za-z0-9._~+\/-]+=*/gi, '$1 [REDACTED]')
+    // Inline JSON / form / log secret assignments (e.g. "access_token":"...")
+    .replace(
+      /((?:"|')?(?:access_?token|refresh_?token|id_?token|token|client_?secret|secret|password|passcode|api_?key|authorization|session_?id|cookie|otp|pin)(?:"|')?\s*[:=]\s*)(?:"[^"]*"|'[^']*'|(?!(?:Bearer|Basic)\s+\[REDACTED\])[^\s,&}\]]+)/gi,
+      '$1[REDACTED]'
+    );
 }
 
 /**

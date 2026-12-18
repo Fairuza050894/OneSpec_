@@ -201,7 +201,7 @@ export function VerifiedArchitectureMapCanvas({
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `OneSpec_Verified_Architecture_${slug}.svg`;
+    link.download = `OneSpec_Architecture_${slug}.svg`;
     link.click();
     URL.revokeObjectURL(url);
   };
@@ -228,7 +228,7 @@ export function VerifiedArchitectureMapCanvas({
           const slug = (ir.systemName || 'architecture').toLowerCase().replace(/[^a-z0-9]/g, '_');
           const link = document.createElement('a');
           link.href = pngUrl;
-          link.download = `OneSpec_Verified_Architecture_${slug}.png`;
+          link.download = `OneSpec_Architecture_${slug}.png`;
           link.click();
           URL.revokeObjectURL(pngUrl);
         }, 'image/png');
@@ -394,7 +394,7 @@ export function VerifiedArchitectureMapCanvas({
           viewBox={`0 0 ${ir.viewBox.width} ${ir.viewBox.height}`}
           className="w-full h-auto min-w-[780px] block select-none"
           role="img"
-          aria-label={`${ir.systemName} Verified System Architecture Diagram`}
+          aria-label={`${ir.systemName} Architecture Map (Observed and Inferred Evidence)`}
         >
           <defs>
             <pattern id="onespec-arch-grid" width="24" height="24" patternUnits="userSpaceOnUse">
@@ -422,7 +422,7 @@ export function VerifiedArchitectureMapCanvas({
 
           {/* Header Caption inside SVG */}
           <text x="20" y="24" fill="#EDEDED" fontSize="11.5" fontWeight="700" fontFamily="ui-monospace, Menlo, monospace">
-            {(ir.systemName.length > 30 ? `${ir.systemName.slice(0, 29)}…` : ir.systemName).toUpperCase()} · VERIFIED SYSTEM ARCHITECTURE
+            {(ir.systemName.length > 30 ? `${ir.systemName.slice(0, 29)}…` : ir.systemName).toUpperCase()} · ARCHITECTURE MAP (OBSERVED / INFERRED)
           </text>
           <text
             x={ir.viewBox.width - 20}
@@ -433,7 +433,7 @@ export function VerifiedArchitectureMapCanvas({
             fontWeight="700"
             fontFamily="ui-monospace, Menlo, monospace"
           >
-            ✓ {ir.validation.passedCount}/{ir.validation.totalGates} LAYOUT GATES VERIFIED · CLICK NODE TO TRACE REACHABILITY
+            ✓ {ir.validation.passedCount}/{ir.validation.totalGates} LAYOUT GATES PASSED · CLICK NODE TO TRACE REACHABILITY
           </text>
 
           {/* Trust & Runtime Boundaries */}
@@ -635,7 +635,7 @@ export function VerifiedArchitectureMapCanvas({
             </text>
             <circle cx="348" cy="6" r="4" fill="#F59E0B" />
             <text x="358" y="9.5" fill="#94A3B8" fontSize="9.5" fontFamily="ui-monospace, Menlo, monospace">
-              ACID Persistence
+              Persistence models (inferred)
             </text>
             <circle cx="484" cy="6" r="4" fill="#22D3EE" />
             <text x="494" y="9.5" fill="#94A3B8" fontSize="9.5" fontFamily="ui-monospace, Menlo, monospace">

@@ -23,7 +23,7 @@ export interface ReplayEntry {
   status: number;            // e.g. 200
   contentType: string;       // e.g. application/json; charset=utf-8
   responseBody: unknown;     // Redacted JSON payload or string
-  latencyMs?: number;        // realistic simulated latency e.g. 35
+  latencyMs?: number;        // observed latency when recorded; omitted/0 when unmeasured
   headers?: Record<string, string>; // Strictly redacted headers
 }
 
@@ -326,7 +326,9 @@ export function recordReplayBundle(params: {
       ? item.responseBody
       : item.responseJson !== undefined
       ? item.responseJson
-      : item.responseSnippet || { status: 'success', message: 'Replay fixture response' };
+      : item.responseSnippet !== undefined
+      ? item.responseSnippet
+      : null;
 
     const sanitizedBody = redactSensitiveBody(rawBody);
     const sanitizedHeaders = redactSensitiveHeaders(item.headers);
@@ -335,10 +337,10 @@ export function recordReplayBundle(params: {
       method: rawMethod,
       parameterizedPath: cleanParamPath,
       concretePath: cleanConcretePath,
-      status: item.status || 200,
+      status: item.status ?? 0,
       contentType: item.contentType || 'application/json; charset=utf-8',
       responseBody: sanitizedBody,
-      latencyMs: item.latencyMs || 25,
+      latencyMs: item.latencyMs ?? 0,
       headers: sanitizedHeaders,
     });
   }

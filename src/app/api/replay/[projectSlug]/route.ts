@@ -79,7 +79,7 @@ async function handleRootReplay(
     const bodyText = typeof rawBody === 'string' ? rawBody : JSON.stringify(rawBody);
 
     return new NextResponse(bodyText, {
-      status: matched.status || 200,
+      status: matched.status > 0 ? matched.status : 502,
       headers: {
         'Content-Type': matched.contentType || 'application/json; charset=utf-8',
         'X-OneSpec-Replay': 'true',

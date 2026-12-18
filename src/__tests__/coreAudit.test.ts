@@ -1224,7 +1224,9 @@ test('Test 19: Gap Auditor as-built baseline match semantics and n/a compliance 
   assert.notEqual(dualTrackAudit.summary.complianceRatePercent, null, 'Dual-track mode must compute a numeric compliance rate');
   assert.ok(typeof dualTrackAudit.summary.complianceRatePercent === 'number');
   assert.ok(dualTrackAudit.summary.totalAudited > 0);
-  assert.ok(dualTrackAudit.items.some((i) => i.verdict === 'COMPLIANT' || i.verdict === 'VERIFIED_MATCH'));
+  assert.ok(dualTrackAudit.items.some((i) => i.verdict === 'CANDIDATE_MATCH'));
+  assert.ok(dualTrackAudit.summary.candidateMatchCount && dualTrackAudit.summary.candidateMatchCount > 0);
+  assert.equal(dualTrackAudit.summary.compliantCount, 0, 'Lexical candidate matches must never count as verified compliant');
   assert.ok(dualTrackAudit.items.some((i) => i.verdict === 'MISSING_IMPLEMENTATION' || i.verdict === 'MISSING_IN_BACKEND'));
 
   const dualTrackDoc = gapAuditorService.generateUnifiedTechDoc(dualTrackAudit.items, dualTrackAudit.summary);

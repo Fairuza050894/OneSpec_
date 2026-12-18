@@ -457,7 +457,7 @@ export function synthesizeFullSdlcFromCrawl(
               `- **Headings:** ${m.headings.join(' · ') || m.moduleName}\n` +
               `- **UI Controls (${m.inputs.length} inputs, ${m.buttons.length} buttons, ${m.tabs.length} sub-tabs):** ${m.inputs.map((inp) => `${inp.name} [${inp.type}${inp.required ? ', required' : ''}]`).join(', ') || 'Navigation only'}\n` +
               `- **Data Tables (${m.tables.length}):** ${m.tables.map((t) => `${t.tableName} (${t.columns.join(', ')})`).join('; ') || 'None'}\n` +
-              `- **Linked Backend APIs (${m.apis.length}):** ${m.apis.map((a) => `${a.method} ${a.path} [HTTP ${a.status || 200}]`).join(', ') || 'Page Route Only'}`
+              `- **Linked Backend APIs (${m.apis.length}):** ${m.apis.map((a) => `${a.method} ${a.path} [${a.status ? `HTTP ${a.status}` : 'status NOT_OBSERVED'}]`).join(', ') || 'Page Route Only'}`
           )
           .join('\n\n')
       : `- Primary Ingress Route: ${apis[0] ? `${apis[0].method} ${apis[0].path}` : 'GET /'}`;
@@ -670,9 +670,10 @@ export function synthesizeFullSdlcFromCrawl(
       (f) => f.inputs?.some((i) => Boolean(i.selector)) || Boolean(f.submitSelector)
     );
     if (modSelector || modApi) {
-      const statusNum = modApi?.responseSchemas
-        ? Number(Object.keys(modApi.responseSchemas).find((k) => /^\d+$/.test(k)) || 200)
+      const firstSchemaStatus = modApi?.responseSchemas
+        ? Object.keys(modApi.responseSchemas).find((k) => /^\d+$/.test(k))
         : undefined;
+      const statusNum = firstSchemaStatus ? Number(firstSchemaStatus) : undefined;
       return {
         url: matchingMod?.fullUrl || modApi?.observedUrl || (modApi?.controllerPath && /^https?:\/\//i.test(modApi.controllerPath) ? modApi.controllerPath : targetUrl),
         selector: modSelector || matchingForm?.inputs?.[0]?.selector || matchingForm?.submitSelector,
@@ -753,17 +754,23 @@ export function synthesizeFullSdlcFromCrawl(
               url: targetUrl,
               selector: firstObservedForm?.inputs?.[0]?.selector || firstObservedForm?.submitSelector,
               harId: firstObservedApi?.id,
-              responseStatus: firstObservedApi?.responseSchemas
-                ? Number(Object.keys(firstObservedApi.responseSchemas).find((k) => /^\d+$/.test(k)) || 200)
-                : undefined,
+              responseStatus: (() => {
+                const statusKey = firstObservedApi?.responseSchemas
+                  ? Object.keys(firstObservedApi.responseSchemas).find((k) => /^\d+$/.test(k))
+                  : undefined;
+                return statusKey ? Number(statusKey) : undefined;
+              })(),
             }),
             evidenceRef: {
               url: targetUrl,
               selector: firstObservedForm?.inputs?.[0]?.selector || firstObservedForm?.submitSelector,
               harId: firstObservedApi?.id,
-              responseStatus: firstObservedApi?.responseSchemas
-                ? Number(Object.keys(firstObservedApi.responseSchemas).find((k) => /^\d+$/.test(k)) || 200)
-                : undefined,
+              responseStatus: (() => {
+                const statusKey = firstObservedApi?.responseSchemas
+                  ? Object.keys(firstObservedApi.responseSchemas).find((k) => /^\d+$/.test(k))
+                  : undefined;
+                return statusKey ? Number(statusKey) : undefined;
+              })(),
             },
             priority: 'HIGH',
             provenance: 'OBSERVED',
@@ -999,8 +1006,8 @@ export function synthesizeFullSdlcFromCrawl(
       dbTaskName: tables[0] ? `Persist: ${tables[0].tableName}` : '',
       includePersistenceStep: tables.length > 0 && hasMutatingApi,
       gatewayName: 'Contract Valid?',
-      endSuccessName: 'HTTP 200 OK',
-      endErrorName: 'HTTP 422 Rejection',
+      endSuccessName: 'Success Response (inferred)',
+      endErrorName: 'Rejection Response (inferred)',
       discoveredModules: discoveredModules.map((mod) => {
         const mutatingApi = mod.apis.find((a) => /^(POST|PUT|PATCH|DELETE)$/i.test(a.method));
         const selectedApi = mutatingApi || mod.apis[0];
@@ -1032,7 +1039,6 @@ export function synthesizeFullSdlcFromCrawl(
             lineNumber: 1,
             summary: `Root ingress on ${appName}`,
             description: `Discovered from live navigation on ${targetUrl}`,
-            responseSchemas: { 200: { description: 'HTML document rendered', example: '—' } },
             linkedTestCaseIds: ['TC-001'],
             linkedRequirementId: 'REQ-US-01',
             authRequired: false,
@@ -1105,7 +1111,7 @@ export function synthesizeFullSdlcFromCrawl(
     targetIdentifier: targetUrl,
     branchOrDatabase: 'crawled:har',
     discoveredAt: crawlResult.crawledAt || new Date().toISOString(),
-    durationMs: crawlResult.durationMs || 420,
+    durationMs: crawlResult.durationMs ?? 0,
     framework: hasExecutedAst
       ? 'Playwright HAR & Static AST Engine'
       : 'Playwright Live HAR & DOM Crawler',
@@ -1131,7 +1137,7 @@ export function synthesizeFullSdlcFromCrawl(
         targetElement: '<button type="submit">Submit</button>',
         apiEndpoint: `${primaryMethod} ${primaryApi}`,
         dbTarget: tables[0] ? `${tables[0].tableName}.id` : '—',
-        parityStatus: 'BOUND_AND_VERIFIED',
+        parityStatus: 'SYNTHETIC_CANDIDATE',
       },
     ],
   };
@@ -1757,8 +1763,8 @@ export function compileGreenfieldFromMoM(projectName: string, rawMoMText: string
       tabs: [],
       tables: isAuthFeat ? [] : [{ tableName: `${feat.moduleName} Table`, columns: ['ID', ...colNames, 'Created At'] }],
       apis: [
-        { method: 'GET', path: getEndpointPath, status: 200 },
-        { method: 'POST', path: postEndpointPath, status: 201 },
+        { method: 'GET', path: getEndpointPath, status: 0 },
+        { method: 'POST', path: postEndpointPath, status: 0 },
       ],
     });
 
@@ -1772,7 +1778,7 @@ export function compileGreenfieldFromMoM(projectName: string, rawMoMText: string
       searchFilterSelectors: !isAuthFeat ? [`input[name="search_${resourceSlug}"]`] : [],
       hasDataTable: !isAuthFeat,
       tableColumns: isAuthFeat ? [] : ['ID', ...colNames, 'Created At'],
-      sampleRowData: isAuthFeat ? [] : ['001', ...featFields.map((f) => `sample_${f.name}`), new Date().toISOString().slice(0, 50)],
+      sampleRowData: [],
       formsAndModals: [
         {
           formTitle: `${feat.moduleName} Form`,
@@ -1792,8 +1798,8 @@ export function compileGreenfieldFromMoM(projectName: string, rawMoMText: string
       toolbarButtons: isAuthFeat ? ['Sign In'] : ['Create New', 'Export'],
       datePickers: [],
       triggeredApis: [
-        { method: 'GET', path: getEndpointPath, status: 200, latencyMs: 42 },
-        { method: 'POST', path: postEndpointPath, status: 201, latencyMs: 65 },
+        { method: 'GET', path: getEndpointPath, status: 0, latencyMs: 0 },
+        { method: 'POST', path: postEndpointPath, status: 0, latencyMs: 0 },
       ],
       observedAnomalies: [],
     });

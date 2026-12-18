@@ -5,6 +5,7 @@
  * masked inputs, UAT evidence rows, and Playwright Page Object Model artifacts.
  */
 
+import { redactSensitiveText, redactUrlSecrets } from '@/lib/presentationSanitizer';
 import sharp from 'sharp';
 import type { BrowserContext, Page } from 'playwright';
 import {
@@ -237,13 +238,13 @@ export function correlateApisWithinWindow(
 
     matched.push({
       method,
-      url: ev.url,
+      url: redactUrlSecrets(ev.url),
       path: resolvedPath,
       status: ev.status,
       latencyMs: Math.max(0, Math.round(ev.latencyMs ?? ev.timestamp - actionTimestampMs)),
       timestamp: ev.timestamp,
       headersRedacted: redactSensitiveHeaders(ev.headers),
-      responseSample: ev.responseSample ? ev.responseSample.slice(0, 400) : undefined,
+      responseSample: ev.responseSample ? redactSensitiveText(ev.responseSample).slice(0, 400) : undefined,
     });
   }
 
@@ -447,7 +448,7 @@ export class JourneyRecorder {
     this.journeyId = options.journeyId || `JRN-${Date.now().toString(36).toUpperCase()}`;
     this.projectId = options.projectId;
     this.projectSlug = sanitizeProjectSlug(options.projectSlug || options.projectId);
-    this.startUrl = options.startUrl || 'http://localhost:3000/';
+    this.startUrl = redactUrlSecrets(options.startUrl || 'http://localhost:3000/');
     this.finalUrl = this.startUrl;
     this.startedAt = new Date().toISOString();
     this.title = options.title || 'Interactive User Journey';
@@ -465,9 +466,9 @@ export class JourneyRecorder {
   public async recordStep(input: RecordJourneyStepInput): Promise<JourneyStep> {
     const timestamp = input.timestamp ?? Date.now();
     const stepIndex = this.steps.length + 1;
-    const routePath = resolveRoutePath(input.url);
+    const routePath = resolveRoutePath(redactUrlSecrets(input.url));
     const modName = input.moduleName || inferModuleNameFromRoute(routePath);
-    this.finalUrl = input.url || this.finalUrl;
+    this.finalUrl = redactUrlSecrets(input.url || this.finalUrl);
     if (this.steps.length === 0 && modName) {
       this.moduleName = modName;
       this.title = `${modName} Recorded Journey`;
@@ -504,7 +505,7 @@ export class JourneyRecorder {
     const step: JourneyStep = {
       stepIndex,
       action: input.action,
-      url: input.url,
+      url: redactUrlSecrets(input.url),
       routePath,
       moduleName: modName,
       timestamp,
@@ -601,7 +602,7 @@ export class JourneyRecorder {
         }
         await this.recordStep({
           action: payload.action,
-          url: payload.url || page.url(),
+          url: redactUrlSecrets(payload.url || page.url()),
           timestamp: payload.timestamp || Date.now(),
           target: payload.target || {},
           rawInputValue: payload.rawInputValue,

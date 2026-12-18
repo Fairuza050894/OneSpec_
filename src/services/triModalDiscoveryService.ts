@@ -1221,7 +1221,7 @@ export class TriModalDiscoveryService {
           targetElement: `<${sel.tagName} ${sel.testId ? `data-testid="${sel.testId}"` : ''} />`,
           apiEndpoint: resolvedApi,
           dbTarget: resolvedDb,
-          parityStatus: 'BOUND_AND_VERIFIED',
+          parityStatus: 'SYNTHETIC_CANDIDATE',
         });
       });
     }
@@ -1237,7 +1237,7 @@ export class TriModalDiscoveryService {
         targetElement: '<button type="submit">Submit</button>',
         apiEndpoint: primaryEp,
         dbTarget: primaryTable ? `${primaryTable}.id` : '—',
-        parityStatus: 'BOUND_AND_VERIFIED',
+        parityStatus: 'SYNTHETIC_CANDIDATE',
       });
     }
 
@@ -1363,8 +1363,8 @@ export class TriModalDiscoveryService {
       const apis = s.triggeredApis.map((epPath) => ({
         method: 'GET',
         path: epPath,
-        status: 200,
-        latencyMs: 35,
+        status: 0,
+        latencyMs: 0,
       }));
 
       modules.push({
@@ -1375,11 +1375,8 @@ export class TriModalDiscoveryService {
         pageHeading: s.headings[0] || s.moduleName,
         hasDataTable: hasTable,
         tableColumns: sampleCols,
-        sampleRowData: sampleCols.map((c, i) => i === 0 ? 'ITEM-001' : i === sampleCols.length - 1 ? 'AKTIF' : `${c} Sample`),
-        sampleRows: [
-          sampleCols.map((c, i) => i === 0 ? 'ITEM-001' : i === sampleCols.length - 1 ? 'AKTIF' : `${c} Data 1`),
-          sampleCols.map((c, i) => i === 0 ? 'ITEM-002' : i === sampleCols.length - 1 ? 'AKTIF' : `${c} Data 2`),
-        ],
+        sampleRowData: [],
+        sampleRows: [],
         toolbarButtons: s.buttons.length > 0 ? s.buttons : ['Tambah', 'Filter', 'Ekspor'],
         screenControlsCatalog: controls,
         formsAndModals: forms,
@@ -1420,39 +1417,30 @@ export class TriModalDiscoveryService {
         pageHeading: modName,
         hasDataTable: true,
         tableColumns: realCols,
-        sampleRowData: realCols.map((c, i) => i === 0 ? '01' : i === 1 ? 'REC-001' : `${modName} Sample`),
-        sampleRows: [
-          realCols.map((c, i) => i === 0 ? '01' : i === 1 ? 'REC-001' : `${modName} Data 1`),
-          realCols.map((c, i) => i === 0 ? '02' : i === 1 ? 'REC-002' : `${modName} Data 2`),
-        ],
-        toolbarButtons: ['Tambah', 'Filter', 'Ekspor'],
-        screenControlsCatalog: [
-          { controlId: `BTN-${modId}-1`, controlName: 'Tambah Data', controlType: 'PRIMARY_ACTION_BUTTON', screenLocation: 'Toolbar Pencarian & Filter', availableOptionsOrSample: 'Tambah', xPercent: 20, yPercent: 20 },
-          { controlId: `INP-${modId}-1`, controlName: 'Pencarian', controlType: 'FILTER_CONTROL', screenLocation: 'Toolbar Pencarian & Filter', availableOptionsOrSample: 'Cari data...', xPercent: 50, yPercent: 20 },
-        ],
-        formsAndModals: [
-          {
-            formTitle: `Formulir ${modName}`,
-            triggerButtonText: 'Tambah Data',
-            inputs: formCols.length > 0
-              ? formCols.slice(0, 8).map((col) => ({
+        sampleRowData: [],
+        sampleRows: [],
+        toolbarButtons: [],
+        screenControlsCatalog: [],
+        formsAndModals: formCols.length > 0
+          ? [
+              {
+                formTitle: `Formulir ${modName}`,
+                triggerButtonText: 'Submit',
+                inputs: formCols.slice(0, 8).map((col) => ({
                   name: col.name,
                   labelText: col.name.replace(/[-_]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()),
                   type: col.type.toLowerCase().includes('int') || col.type.toLowerCase().includes('number') ? 'number' : col.type.toLowerCase().includes('date') ? 'date' : 'text',
-                  placeholder: `Masukkan ${col.name}...`,
+                  placeholder: '',
                   required: !col.isNullable,
                   selector: `input[name="${col.name}"]`,
-                }))
-              : [
-                  { name: 'kode', labelText: 'Kode / Identifier', type: 'text', placeholder: 'KOD-001', required: true, selector: 'input[name="kode"]' },
-                  { name: 'nama', labelText: 'Nama / Deskripsi', type: 'text', placeholder: 'Nama Data', required: true, selector: 'input[name="nama"]' },
-                ],
-            submitButtonText: 'Simpan',
-          },
-        ],
-        searchFilterSelectors: ['input[type="search"]', 'input'],
-        paginationControls: ['10', '25', '50'],
-        triggeredApis: [{ method: 'GET', path: cleanRoute === '/' ? '/api/overview' : `/api${cleanRoute}`, status: 200, latencyMs: 25 }],
+                })),
+                submitButtonText: 'Submit',
+              },
+            ]
+          : [],
+        searchFilterSelectors: [],
+        paginationControls: [],
+        triggeredApis: [{ method: 'GET', path: cleanRoute === '/' ? '/api/overview' : `/api${cleanRoute}`, status: 0, latencyMs: 0 }],
         observedAnomalies: [],
         capturedAt: new Date().toISOString(),
       });

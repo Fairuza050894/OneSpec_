@@ -77,15 +77,20 @@ function hasLiveDbOrStaticSource(state: CompiledSdlcState): boolean {
   }
   const endpoints = state.discoveryResult?.apiEndpoints || [];
   if (
-    endpoints.some(
-      (ep) =>
-        Boolean(ep.controllerPath) &&
-        !/^https?:\/\//i.test(ep.controllerPath) &&
-        !/black-box|tidak tersedia|not available|^form:/i.test(ep.controllerPath) &&
-        ep.controllerPath !== 'routes.ts' &&
-        ep.controllerPath !== 'client-bundle-ast' &&
-        ep.controllerPath !== 'crawler-inference'
-    )
+    endpoints.some((ep) => {
+      const cp = (ep.controllerPath || '').trim();
+      if (!cp || /^https?:\/\//i.test(cp)) return false;
+      if (
+        /black-box|tidak tersedia|not available|^form:|live-network|network-xhr|client-bundle|crawler|browser-inferred/i.test(
+          cp
+        )
+      ) {
+        return false;
+      }
+      if (cp === 'routes.ts') return false;
+      // Require a real file path or source extension rather than an inferred label.
+      return /[\\/]/.test(cp) && /\.(ts|tsx|js|jsx|mjs|cjs|py|go|java|php|rb|cs|kt)$/i.test(cp);
+    })
   ) {
     return true;
   }
@@ -134,14 +139,23 @@ function evaluateBaseStepStatus(step: number, state: CompiledSdlcState): StepSta
     }
 
     case 4: {
-      // 4 RTM: PARTIAL bila ada traceFindings; COMPLETED bila 0 traceFindings
+      // 4 RTM: COMPLETED only when rows exist, no trace findings are present,
+      // and every RTM row is explicitly LINKED (or has both BRD + validation refs).
       const rtm = state.rtmRows || [];
       if (rtm.length === 0) return 'NOT_RUN';
       const findings = state.traceFindings;
-      const hasTraceFindings =
-        (Array.isArray(findings) && findings.length > 0) ||
-        rtm.some((r) => (r as { traceStatus?: string }).traceStatus === 'UNLINKED');
-      return hasTraceFindings ? 'PARTIAL' : 'COMPLETED';
+      const hasTraceFindings = Array.isArray(findings) && findings.length > 0;
+      const hasUnlinkedRow = rtm.some((r) => {
+        const row = r as {
+          traceStatus?: string;
+          brdRef?: string;
+          validationRef?: string;
+        };
+        if (row.traceStatus === 'LINKED') return false;
+        if (row.traceStatus !== undefined) return true;
+        return !(row.brdRef && row.validationRef);
+      });
+      return hasTraceFindings || hasUnlinkedRow ? 'PARTIAL' : 'COMPLETED';
     }
 
     case 5: {
@@ -226,14 +240,21 @@ function evaluateBaseStepStatus(step: number, state: CompiledSdlcState): StepSta
       }
       const controls = comp.controls || [];
       if (controls.length > 0) {
-        const unassessedOrPartial = controls.some((c) => {
-          const st = c.evidenceStatus as string;
-          return st === 'PARTIALLY_SATISFIED' || st === 'NOT_TESTED';
-        });
-        return unassessedOrPartial ? 'PARTIAL' : 'COMPLETED';
+        const statuses = controls.map((c) => c.evidenceStatus as string);
+        if (statuses.some((st) => st === 'NON_COMPLIANT' || st === 'ACTION_REQUIRED')) {
+          return 'BLOCKED';
+        }
+        if (statuses.some((st) => st !== 'VERIFIED_COMPLIANT')) return 'PARTIAL';
+        return 'COMPLETED';
       }
-      const partialCount = comp.scorecard?.partiallySatisfiedCount ?? 0;
-      return comp.scorecard && partialCount === 0 ? 'COMPLETED' : 'PARTIAL';
+      const scorecard = comp.scorecard;
+      if (!scorecard) return 'PARTIAL';
+      if ((scorecard.nonCompliantCount ?? 0) > 0) return 'BLOCKED';
+      const total = scorecard.totalControlsAudited ?? 0;
+      const compliant = scorecard.compliantCount ?? 0;
+      const partial = scorecard.partiallySatisfiedCount ?? 0;
+      if (total > 0 && compliant + partial < total) return 'PARTIAL';
+      return total > 0 && compliant >= total && partial === 0 ? 'COMPLETED' : 'PARTIAL';
     }
 
     case 9: {

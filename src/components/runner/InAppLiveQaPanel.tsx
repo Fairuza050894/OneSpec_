@@ -424,7 +424,7 @@ export function InAppLiveQaPanel({
                         : 'bg-rose-950/80 text-rose-300 border border-rose-700/60'
                     }`}
                   >
-                    MATURITY: {g5?.maturityRating || 'BEST'}
+                    MATURITY: {g5?.maturityRating || 'NOT_MEASURED'}
                   </span>
                 </div>
                 <div className="flex flex-col gap-1 text-xs">

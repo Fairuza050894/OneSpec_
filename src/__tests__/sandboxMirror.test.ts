@@ -306,19 +306,20 @@ describe('Offline Web Sandbox Mirror & Multi-Origin Interception Suite', () => {
       assert.equal(json.price, 150000);
     });
 
-    it('handles offline auth login pass-through and issues local session cookie', async () => {
+    it('does not fabricate offline auth success when no login fixture was recorded', async () => {
       const res = await dispatch(TEST_SLUG_1, '/api/v1/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ username: 'testuser', password: 'secretpassword' }),
       });
 
-      assert.equal(res.status, 200);
-      const cookie = res.headers.get('set-cookie');
-      assert.ok(cookie?.includes('onespec_sandbox_session=ONESPEC_OFFLINE_SANDBOX_TOKEN'), 'Must set local session cookie');
-
+      assert.equal(res.status, 404);
+      assert.equal(res.headers.get('x-onespec-mirror-fallback'), 'not-recorded');
+      assert.equal(res.headers.get('set-cookie'), null);
       const json = await res.json();
-      assert.ok(json.access_token || json.user, 'Must return offline session payload');
+      assert.equal(json._onespecFallback, true);
+      assert.equal(json.access_token, undefined);
+      assert.match(String(json.error), /mock authentication is not fabricated/i);
     });
 
     it('serves SPA fallback HTML shell for client-side routing', async () => {

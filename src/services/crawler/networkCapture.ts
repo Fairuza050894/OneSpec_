@@ -1,4 +1,5 @@
 import type { Page, Response as PlaywrightResponse } from 'playwright';
+import { isSensitiveFieldName, redactSensitiveText, redactUrlSecrets } from '@/lib/presentationSanitizer';
 
 export type CausalActionType =
   | 'INITIAL_LOAD'
@@ -39,7 +40,11 @@ export interface ModuleRuntimeError {
 /**
  * Recursively infers JSON Schema from arbitrary data structures, strictly capping depth at 4.
  */
-export function inferJsonSchema(value: unknown, depth = 0): Record<string, unknown> {
+export function inferJsonSchema(
+  value: unknown,
+  depth = 0,
+  fieldName = ''
+): Record<string, unknown> {
   if (value === null) return { type: 'string', nullable: true };
   if (depth >= 4) {
     if (Array.isArray(value)) return { type: 'array', items: { type: 'object' } };
@@ -48,11 +53,11 @@ export function inferJsonSchema(value: unknown, depth = 0): Record<string, unkno
   }
 
   if (Array.isArray(value)) {
-    const sampleItem = value[0];
+    const sampleItem = value[1] !== undefined ? value[1] : value[0];
+    // Arrays can contain records with PII/secrets; infer shape without copying raw examples.
     return {
       type: 'array',
-      items: sampleItem !== undefined ? inferJsonSchema(sampleItem, depth + 1) : { type: 'object' },
-      example: value.slice(0, 2),
+      items: sampleItem !== undefined ? inferJsonSchema(sampleItem, depth + 1, fieldName) : { type: 'object' },
     };
   }
 
@@ -61,7 +66,7 @@ export function inferJsonSchema(value: unknown, depth = 0): Record<string, unkno
     const properties: Record<string, unknown> = {};
     const required: string[] = [];
     for (const [k, v] of Object.entries(obj)) {
-      properties[k] = inferJsonSchema(v, depth + 1);
+      properties[k] = inferJsonSchema(v, depth + 1, k);
       if (v !== null && v !== undefined) {
         required.push(k);
       }
@@ -73,18 +78,46 @@ export function inferJsonSchema(value: unknown, depth = 0): Record<string, unkno
     };
   }
 
+  const sensitive = isSensitiveFieldName(fieldName);
   if (typeof value === 'number') {
-    return { type: Number.isInteger(value) ? 'integer' : 'number', example: value };
+    return { type: Number.isInteger(value) ? 'integer' : 'number', ...(sensitive ? {} : { example: value }) };
   }
   if (typeof value === 'boolean') {
-    return { type: 'boolean', example: value };
+    return { type: 'boolean', ...(sensitive ? {} : { example: value }) };
   }
   const str = String(value);
-  const schema: Record<string, unknown> = { type: 'string', example: str.length > 120 ? str.slice(0, 120) : str };
+  const schema: Record<string, unknown> = { type: 'string' };
   if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(str)) schema.format = 'date-time';
   else if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(str)) schema.format = 'uuid';
   else if (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(str)) schema.format = 'email';
+  const looksSecret =
+    /^ey[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(str) ||
+    /^(?:Bearer|Basic)\s+/i.test(str) ||
+    /^[A-Za-z0-9_\-]{32,}$/.test(str) ||
+    str.includes('@');
+  if (!sensitive && !looksSecret && !schema.format) {
+    const safeExample = /^https?:\/\//i.test(str) ? redactUrlSecrets(str) : redactSensitiveText(str);
+    schema.example = safeExample.length > 120 ? safeExample.slice(0, 120) : safeExample;
+  }
   return schema;
+}
+
+function maskSensitiveNetworkValues(value: unknown, depth = 0): unknown {
+  if (depth > 6 || value === null || value === undefined) return value;
+  if (Array.isArray(value)) return value.map((item) => maskSensitiveNetworkValues(item, depth + 1));
+  if (typeof value === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [key, item] of Object.entries(value as Record<string, unknown>)) {
+      out[key] = isSensitiveFieldName(key)
+        ? '[REDACTED]'
+        : maskSensitiveNetworkValues(item, depth + 1);
+    }
+    return out;
+  }
+  if (typeof value === 'string') {
+    return /^https?:\/\//i.test(value) ? redactUrlSecrets(value) : redactSensitiveText(value);
+  }
+  return value;
 }
 
 export function parseQueryParamsFromUrl(urlStr: string): Record<string, string> {
@@ -92,7 +125,7 @@ export function parseQueryParamsFromUrl(urlStr: string): Record<string, string> 
     const u = new URL(urlStr);
     const result: Record<string, string> = {};
     u.searchParams.forEach((val, key) => {
-      result[key] = val;
+      result[key] = isSensitiveFieldName(key) ? '[REDACTED]' : val;
     });
     return result;
   } catch {
@@ -260,17 +293,23 @@ export function setupCausalNetworkCapture(
         } catch {}
       }
 
+      const safeReqJson = reqBodyJson !== undefined ? maskSensitiveNetworkValues(reqBodyJson) : undefined;
+      const safeRespJson = respJson !== undefined ? maskSensitiveNetworkValues(respJson) : undefined;
+      const safeUrl = redactUrlSecrets(url);
+      const safeSnippet = safeRespJson !== undefined
+        ? JSON.stringify(safeRespJson).slice(0, 500)
+        : redactSensitiveText(respSnippet).slice(0, 500);
       const captured: CapturedNetworkRequest = {
         method,
-        url,
+        url: safeUrl,
         path: pathName,
         status,
         contentType,
-        queryParams: parseQueryParamsFromUrl(url),
-        requestBody: rawReqPostData || undefined,
-        requestBodyJson: reqBodyJson,
-        responseSnippet: respSnippet || undefined,
-        responseJson: respJson,
+        queryParams: parseQueryParamsFromUrl(safeUrl),
+        requestBody: rawReqPostData ? redactSensitiveText(rawReqPostData) : undefined,
+        requestBodyJson: safeReqJson,
+        responseSnippet: safeSnippet || undefined,
+        responseJson: safeRespJson,
         authRequired,
       };
 

@@ -312,10 +312,10 @@ export function ContractWireframePreview({
             <div className="p-2.5 bg-[#059669]/10 border border-[#059669] text-[#059669] text-[11px] font-sans rounded-[2px] flex items-start gap-2">
               <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" />
               <div>
-                <div className="font-bold">Workflow Contract Validation Succeeded</div>
+                <div className="font-bold">Simulated Contract Validation (client-side only)</div>
                 <div className="text-xs text-[#A1A1A1] mt-0.5">
-                  All {effectiveRules.length} invariants satisfied · HTTP 200 OK Response Dispatched{' '}
-                  {measuredLatency && `(${measuredLatency}ms TTFB)`}
+                  {`${effectiveRules.length} invariant(s) evaluated locally · no server request dispatched`}
+                  {measuredLatency ? ` (${measuredLatency}ms client timer)` : ''}
                 </div>
               </div>
             </div>

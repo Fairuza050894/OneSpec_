@@ -62,7 +62,7 @@ export class ToolProbeService {
         if (executedRows.length > 0 && passedRows.length > 0) {
           const passCount = passedRows.length;
           const execCount = executedRows.length;
-          const lat = traces[0]?.totalDurationMs || 14;
+          const lat = traces[0]?.totalDurationMs ?? 0;
           return {
             toolId: 'playwright',
             name: 'Playwright',
@@ -143,7 +143,7 @@ export class ToolProbeService {
             toolId: 'postman',
             name: 'Postman v2.1',
             status: 'VERIFIED',
-            latencyMs: 16,
+            latencyMs: traces[0]?.totalDurationMs ?? 0,
             liveEvidence: isId
               ? `${apis.length} endpoint terverifikasi via probe HTTP`
               : `${apis.length} endpoints verified via live HTTP probe`,
@@ -187,7 +187,7 @@ export class ToolProbeService {
             toolId: 'owasp-zap',
             name: 'OWASP ZAP DAST',
             status: 'VERIFIED',
-            latencyMs: 31,
+            latencyMs: 0,
             liveEvidence: isId
               ? `Active HTTP security probe • ${testedCount} vektor keamanan diuji secara empiris`
               : `Active HTTP security probe • ${testedCount} security vectors tested empirically`,
@@ -217,8 +217,8 @@ export class ToolProbeService {
             toolId: 'k6',
             name: 'k6 Load Testing',
             status: 'VERIFIED',
-            latencyMs: k6.latency?.p95 ?? 42,
-            liveEvidence: `${k6.effective?.vus ?? k6.vus} VUs • ${k6.throughputRps} req/s • p95: ${k6.latency?.p95}ms (k6)`,
+            latencyMs: k6.latency?.p95 ?? 0,
+            liveEvidence: `${k6.effective?.vus ?? k6.vus} VUs • ${k6.throughputRps} req/s • p95: ${k6.latency?.p95 ?? 0}ms (k6)`,
             provenance: 'MEASURED_K6',
             connectionMode: 'LOCAL_BINARY',
           };
@@ -228,10 +228,10 @@ export class ToolProbeService {
             toolId: 'k6',
             name: 'k6 Load Testing',
             status: 'VERIFIED',
-            latencyMs: k6.latency?.p95 ?? 42,
+            latencyMs: k6.latency?.p95 ?? 0,
             liveEvidence: isId
-              ? `Probe Konkurensi HTTP (bukan beban k6) • ${k6.throughputRps} req/s • p95: ${k6.latency?.p95}ms`
-              : `HTTP Concurrency Probe (not k6 load) • ${k6.throughputRps} req/s • p95: ${k6.latency?.p95}ms`,
+              ? `Probe Konkurensi HTTP (bukan beban k6) • ${k6.throughputRps} req/s • p95: ${k6.latency?.p95 ?? 0}ms`
+              : `HTTP Concurrency Probe (not k6 load) • ${k6.throughputRps} req/s • p95: ${k6.latency?.p95 ?? 0}ms`,
             provenance: 'MEASURED_HTTP_PROBE',
             connectionMode: 'LIVE_PROBE',
           };

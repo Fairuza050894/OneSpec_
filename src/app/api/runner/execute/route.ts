@@ -45,6 +45,7 @@ import {
   type ApiVectorExecutionResult,
 } from '@/services/testing/apiChainRunner';
 import { executeDataDrivenDataset } from '@/services/testing/dataDrivenRunner';
+import { redactUrlSecrets, redactSensitiveText } from '@/lib/presentationSanitizer';
 import type { DataDrivenDataset } from '@/types/testing';
 
 interface RunnerExecuteRequestBody {
@@ -177,9 +178,9 @@ export async function POST(req: NextRequest) {
   } catch (probeErr: unknown) {
     const msg = probeErr instanceof Error ? probeErr.message : String(probeErr);
     targetReachable = false;
-    primaryStatus = 504;
+    primaryStatus = 0;
     primaryLatencyMs = Math.max(1, Math.round(performance.now() - primaryT0));
-    primarySnippet = `Gateway unreachable: ${msg}`;
+    primarySnippet = `Gateway unreachable: ${redactSensitiveText(msg)}`;
   }
 
   // 3. Execute Real HTTP Probes for Distinct Endpoints
@@ -350,11 +351,11 @@ export async function POST(req: NextRequest) {
             latencyMs: lat,
             httpStatus: navStatus,
             screenshotDataUrl,
-            errorReason: hasServerErr ? `HTTP ${navStatus}` : hasRuntimeErr ? pageErrors[0] : undefined,
+            errorReason: hasServerErr ? `HTTP ${navStatus}` : hasRuntimeErr ? redactSensitiveText(pageErrors[0]) : undefined,
             steps: stepList,
             httpProbe: {
               method: 'GET',
-              url: fullNavUrl,
+              url: redactUrlSecrets(fullNavUrl),
               status: navStatus ?? 0,
               durationMs: lat,
             },
@@ -387,7 +388,7 @@ export async function POST(req: NextRequest) {
             steps: stepList,
             httpProbe: {
               method: 'GET',
-              url: fullNavUrl,
+              url: redactUrlSecrets(fullNavUrl),
               status: navStatus ?? 0,
               durationMs: lat,
             },
@@ -573,9 +574,18 @@ export async function POST(req: NextRequest) {
     }
 
     const duration = pwCheck?.latencyMs ?? Math.max(1, matchedApiVec?.latencyMs ?? 1);
-    const apiFailed = matchedApiVec ? matchedApiVec.status === 'FAIL' : false;
-    const isBrowserFail = pwCheck ? !pwCheck.passed : apiFailed;
+    const apiFailed = matchedApiVec ? matchedApiVec.status !== 'PASS' : false;
+    const browserFailed = pwCheck ? !pwCheck.passed : false;
+    const isBrowserFail = browserFailed || apiFailed;
     const isSlow = !isBrowserFail && duration > 1500;
+    const observedActual = isBrowserFail
+      ? browserFailed
+        ? (pwCheck?.actual || 'Playwright assertion failed')
+        : (matchedApiVec?.verdictReason || 'API contract assertion failed')
+      : (pwCheck?.actual || matchedApiVec?.verdictReason || 'Observed assertion passed');
+    const grantedHttpStatus = isBrowserFail && !browserFailed
+      ? (matchedApiVec?.actualStatus ?? null)
+      : (pwCheck?.httpStatus ?? matchedApiVec?.actualStatus ?? null);
     const verdict: FunctionalTestCaseResult['verdict'] = isBrowserFail
       ? 'FAILED'
       : isSlow
@@ -604,9 +614,11 @@ export async function POST(req: NextRequest) {
         status: 'OPEN',
         stepsToReproduce: (tc.manualSteps || []).map((s) => s.action),
         expectedResult: tc.expectedOutcome,
-        actualResult: pwCheck?.actual || matchedApiVec?.verdictReason || 'Assertion failed',
-        recommendedFix: `Inspect controller/UI handler for ${epPath} and resolve ${pwCheck?.errorReason || 'runtime assertion failure'}.`,
-        technicalEvidence: `[Playwright Runner] TestCase=${tc.testId}, Route=${epPath}, Error=${pwCheck?.errorReason || 'Assertion failed'}`,
+        actualResult: browserFailed
+          ? (pwCheck?.actual || 'Playwright assertion failed')
+          : (matchedApiVec?.verdictReason || 'API contract assertion failed'),
+        recommendedFix: `Inspect controller/UI handler for ${epPath} and resolve ${browserFailed ? (pwCheck?.errorReason || 'browser assertion failure') : 'API contract failure'}.`,
+        technicalEvidence: redactSensitiveText(`[Runner] TestCase=${tc.testId}, Route=${epPath}, Browser=${pwCheck ? (pwCheck.passed ? 'PASS' : 'FAIL') : 'NOT_RUN'}, API=${matchedApiVec ? matchedApiVec.status : 'NOT_RUN'}`),
       });
     }
 
@@ -650,27 +662,27 @@ export async function POST(req: NextRequest) {
       assertionLevel: resolvedAssertionLevel,
       provenance: resolvedProvenance,
       durationMs: Math.max(1, duration),
-      httpStatus: pwCheck?.httpStatus ?? matchedApiVec?.actualStatus ?? null,
+      httpStatus: grantedHttpStatus,
       expectedHttpStatus: tc.httpStatus || 200,
       steps: tc.manualSteps?.map((s) => ({
         stepNumber: s.stepNumber,
         action: s.action,
         expected: s.expectedResult,
-        actual: pwCheck?.actual || matchedApiVec?.verdictReason || 'Measured pass',
+        actual: observedActual,
         status: isBrowserFail ? ('FAILED' as const) : ('PASSED' as const),
       })) || [
         {
           stepNumber: 1,
           action: `Verify ${tc.testTitle}`,
           expected: tc.expectedOutcome,
-          actual: pwCheck?.actual || matchedApiVec?.verdictReason || 'Measured pass',
+          actual: observedActual,
           status: isBrowserFail ? ('FAILED' as const) : ('PASSED' as const),
         },
       ],
       evidence: {
         screenshotDataUrl: pwCheck?.screenshotDataUrl,
-        httpStatus: pwCheck?.httpStatus ?? matchedApiVec?.actualStatus ?? null,
-        messageExcerpt: pwCheck?.actual || matchedApiVec?.verdictReason,
+        httpStatus: grantedHttpStatus,
+        messageExcerpt: observedActual,
       },
       executionEvidence: {
         steps: evidenceSteps,
@@ -688,7 +700,7 @@ export async function POST(req: NextRequest) {
         errorMessage: isBrowserFail ? (pwCheck?.errorReason || matchedApiVec?.verdictReason) : undefined,
       },
       diagnostics: isBrowserFail
-        ? (pwCheck?.actual || matchedApiVec?.verdictReason)
+        ? (browserFailed ? pwCheck?.actual : matchedApiVec?.verdictReason) || 'Assertion failed'
         : isSlow
         ? `Execution duration ${duration}ms exceeds SLA threshold.`
         : matchedApiVec
@@ -764,7 +776,7 @@ export async function POST(req: NextRequest) {
         for (const r of functionalResults) {
           if (r.verdict !== 'NOT_RUN' && /auth|login|valid credentials|invalid credentials|empty.*login/i.test(r.title)) {
             r.assertionLevel = 'FUNCTIONAL';
-            r.provenance = 'EMPIRICAL_PLAYWRIGHT';
+            if (!r.provenance || r.provenance === 'NOT_RUN') r.provenance = 'EMPIRICAL_PLAYWRIGHT';
             r.durationMs = Math.max(1, r.durationMs ?? 1);
           }
         }
@@ -995,7 +1007,7 @@ export async function POST(req: NextRequest) {
           componentSource: domSelector !== '—' ? `page.locator('${domSelector}')` : 'page.goto(targetUrl)',
           latencyMs: firstUiDuration ?? 0,
           status: firstUiDuration !== null ? (firstUiDuration > 500 ? 'BOTTLENECK' : 'NOMINAL') : 'NOT_RUN',
-          inputPayload: domSelector !== '—' ? `DOM selector: ${domSelector}` : `Navigate: ${probeBaseUrl}`,
+          inputPayload: domSelector !== '—' ? `DOM selector: ${domSelector}` : `Navigate: ${redactUrlSecrets(probeBaseUrl)}`,
           outputPayload: firstUiDuration !== null ? `Measured in ${firstUiDuration}ms` : 'NOT_RUN',
         },
         {
@@ -1006,7 +1018,7 @@ export async function POST(req: NextRequest) {
           componentSource: `${primaryMethod} ${primaryEndpoint}`,
           latencyMs: primaryLatencyMs,
           status: isTargetSlow ? 'ELEVATED' : 'NOMINAL',
-          inputPayload: `Probe dispatched to ${primaryProbeUrl}`,
+          inputPayload: `Probe dispatched to ${redactUrlSecrets(primaryProbeUrl)}`,
           outputPayload: `HTTP ${primaryStatus} (TTFB: ${primaryLatencyMs}ms)`,
         },
         ...(controllerSourceRef !== '—'
@@ -1069,7 +1081,7 @@ export async function POST(req: NextRequest) {
       body.targetModuleIds?.length || body.crId
         ? { moduleIds: body.targetModuleIds, crId: body.crId }
         : undefined,
-    targetUrl,
+    targetUrl: redactUrlSecrets(targetUrl),
     executedAt: new Date().toISOString(),
     isBaseline: Boolean(body.setAsBaseline),
     summary: {
@@ -1115,7 +1127,7 @@ export async function POST(req: NextRequest) {
               httpProbe: r.executionEvidence.httpProbe
                 ? {
                     method: r.executionEvidence.httpProbe.method,
-                    url: r.executionEvidence.httpProbe.url,
+                    url: redactUrlSecrets(r.executionEvidence.httpProbe.url),
                     status: r.executionEvidence.httpProbe.status,
                     durationMs: r.executionEvidence.httpProbe.durationMs,
                     contractErrors: r.executionEvidence.httpProbe.contractErrors,
@@ -1230,7 +1242,7 @@ export async function POST(req: NextRequest) {
     profile: activeProfile,
     failFast: profileFilter.failFast,
     targetModuleIds: profileFilter.targetModuleIds,
-    targetUrl,
+    targetUrl: redactUrlSecrets(targetUrl),
     timestamp: new Date().toISOString(),
     totalExecutionTimeMs: totalElapsedMs,
     provenance: runProvenance,
@@ -1239,7 +1251,7 @@ export async function POST(req: NextRequest) {
       targetReachable,
       measuredStatus: primaryStatus,
       measuredLatencyMs: primaryLatencyMs,
-      responsePreview: primarySnippet,
+      responsePreview: redactSensitiveText(primarySnippet),
       capturedHeaders: capturedResponseHeaders,
       authenticated: Boolean(authCookieHeader),
       isReplayOrMirror,
@@ -1254,7 +1266,7 @@ export async function POST(req: NextRequest) {
     playwrightExecutedCount: browserVerdicts.size,
     widgetChecksExecuted,
     authFlowDetected,
-    authLoginUrl,
+    authLoginUrl: authLoginUrl ? redactUrlSecrets(authLoginUrl) : null,
     executionRun,
     baselineRun,
     regressionDiff,

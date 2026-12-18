@@ -315,34 +315,38 @@ export function projectC4FromSystemIr(ir: SystemIR): ProjectedC4Architecture {
       role: 'ACTOR',
       label: 'Operator / Client Browser',
       sublabel: `Web & Mobile Ingress (${ir.modules.length} Modules)`,
-      technology: 'HTTPS / Web Browser',
-      description: `Discovered user surface with ${ir.stats.totalPrimaryControls} verified controls.`,
+      technology: 'HTTPS / Web Browser (observed)',
+      description: `Discovered user surface with ${ir.stats.totalPrimaryControls} observed primary controls.`,
       refIds: ir.modules.map((m) => m.moduleId),
       provenance: 'PLAYWRIGHT_DOM_CRAWL',
     },
   ];
 
-  // Rank 2: API Gateway & Security Perimeter (2 nodes)
+  // Rank 2: API Ingress & Policy Perimeter (evidence-limited labels)
+  const authEndpoints = ir.endpoints.filter((e) => e.authRequired || /auth|login|token|session|oauth/i.test(e.path));
   const rank2: Array<{ id: string; role: C4NodeRole; label: string; sublabel: string; technology: string; description: string; refIds: string[]; provenance: EvidenceProvenance }> = [
     {
       id: 'gateway-ingress',
       role: 'GATEWAY',
-      label: 'API Gateway & Ingress Router',
+      label: 'API Ingress Router (inferred)',
       sublabel: targetHost,
-      technology: 'Reverse Proxy / Envoy / Fastify',
-      description: `Routes incoming traffic across ${ir.stats.totalEndpoints} endpoints.`,
+      technology: 'Ingress framework not observed',
+      description: `Observed contracts include ${ir.stats.totalEndpoints} endpoint(s); routing implementation is inferred from endpoint inventory.`,
       refIds: ir.endpoints.map((e) => e.endpointId),
-      provenance: 'NETWORK_XHR_INTERCEPT',
+      provenance: ir.endpoints[0]?.provenance || 'INFERRED',
     },
     {
       id: 'security-guard',
       role: 'SECURITY',
-      label: 'Identity & Access Guard',
-      sublabel: 'RBAC & Token Policy',
-      technology: 'JWT / OAuth2 / Session Gate',
-      description: `Evaluates access control and validation rules (${ir.stats.totalValidationRules} invariants).`,
-      refIds: ir.validationRules.map((v) => v.ruleId),
-      provenance: 'FORMAL_VERIFICATION',
+      label: authEndpoints.length > 0 ? 'Auth & Validation Boundary (observed routes)' : 'Auth & Validation Boundary (not observed)',
+      sublabel: authEndpoints.length > 0 ? 'Auth routes observed; scheme not verified' : 'No auth route observed',
+      technology: 'Auth scheme not observed',
+      description: `Observed validation contracts: ${ir.stats.totalValidationRules}. Authentication/authorization mechanism is not asserted without evidence.`,
+      refIds: [
+        ...authEndpoints.map((e) => e.endpointId),
+        ...ir.validationRules.map((v) => v.ruleId),
+      ],
+      provenance: 'INFERRED',
     },
   ];
 
@@ -356,10 +360,10 @@ export function projectC4FromSystemIr(ir: SystemIR): ProjectedC4Architecture {
       role: 'SERVICE',
       label: cluster.label,
       sublabel: `${epCount} Active Endpoint${epCount > 1 ? 's' : ''}`,
-      technology: 'Node.js / Clean Architecture Service',
-      description: `Encapsulates domain logic for ${key} operations.`,
+      technology: 'Domain handler (implementation not observed)',
+      description: `Endpoints grouped by route prefix "${key}"; internal controller logic is not asserted.`,
       refIds: cluster.endpoints.map((e) => e.endpointId),
-      provenance: cluster.endpoints[0]?.provenance || 'STATIC_AST',
+      provenance: cluster.endpoints[0]?.provenance || 'INFERRED',
     });
   }
 
@@ -371,8 +375,8 @@ export function projectC4FromSystemIr(ir: SystemIR): ProjectedC4Architecture {
       role: 'SERVICE',
       label: 'Shared Platform Services',
       sublabel: `${overflowDomains.length} Sub-Domains (${overflowEpCount} APIs)`,
-      technology: 'TypeScript / Internal Services',
-      description: `Consolidated domain handlers for ${overflowDomains.map(([k]) => k).join(', ')}.`,
+      technology: 'Domain handler (implementation not observed)',
+      description: `Consolidated endpoint groups for ${overflowDomains.map(([k]) => k).join(', ')}.`,
       refIds: overflowDomains.flatMap(([, d]) => d.endpoints.map((e) => e.endpointId)),
       provenance: 'STATIC_AST',
     });
@@ -392,7 +396,7 @@ export function projectC4FromSystemIr(ir: SystemIR): ProjectedC4Architecture {
       role: 'DATABASE',
       label: 'Primary Relational Database',
       sublabel: `${physicalEntities.length} Tables · ${totalCols} Cols`,
-      technology: 'PostgreSQL / MySQL / SQLite (ACID)',
+      technology: 'Relational database (engine not observed)',
       description: `Live physical schema rooted at ${primaryTable}.`,
       refIds: physicalEntities.map((e) => e.entityId),
       provenance: physicalEntities[0]?.provenance || 'DB_CATALOG_LIVE',
@@ -402,11 +406,11 @@ export function projectC4FromSystemIr(ir: SystemIR): ProjectedC4Architecture {
       id: 'db-primary-rdbms',
       role: 'DATABASE',
       label: 'System Persistence Store',
-      sublabel: 'ACID Relational Storage',
-      technology: 'SQL / ORM Entity Store',
-      description: 'Persistent relational data storage.',
+      sublabel: 'Persistence not observed',
+      technology: 'Database engine not observed',
+      description: 'No physical schema or ORM migration evidence was present; persistence is not asserted.',
       refIds: [],
-      provenance: 'ORM_MIGRATION_AST',
+      provenance: 'INFERRED',
     });
   }
 
@@ -443,15 +447,15 @@ export function projectC4FromSystemIr(ir: SystemIR): ProjectedC4Architecture {
       id: 'edge-client-gw',
       source: 'actor-client',
       target: 'gateway-ingress',
-      label: 'HTTPS / TLS 1.3 Requests',
+      label: 'Observed HTTP(S) requests',
       protocol: 'HTTPS',
     },
     {
       id: 'edge-gw-sec',
       source: 'gateway-ingress',
       target: 'security-guard',
-      label: 'Token & Rule Verification',
-      protocol: 'Internal gRPC / In-Process',
+      label: 'Validation boundary (inferred)',
+      protocol: 'Internal implementation not observed',
     },
   ];
 
@@ -461,8 +465,8 @@ export function projectC4FromSystemIr(ir: SystemIR): ProjectedC4Architecture {
       id: `edge-sec-${svc.id}`,
       source: 'security-guard',
       target: svc.id,
-      label: 'Dispatch Authorized Request',
-      protocol: 'In-Memory / HTTP',
+      label: 'Dispatch contract (inferred)',
+      protocol: 'Internal protocol not observed',
     });
 
     // Connect service to database
@@ -470,7 +474,7 @@ export function projectC4FromSystemIr(ir: SystemIR): ProjectedC4Architecture {
       id: `edge-${svc.id}-db`,
       source: svc.id,
       target: 'db-primary-rdbms',
-      label: 'ACID Read/Write Queries',
+      label: 'Persistence access (inferred)',
       protocol: 'SQL Connection Pool',
     });
   }
@@ -522,7 +526,7 @@ export function projectC4FromSystemIr(ir: SystemIR): ProjectedC4Architecture {
 
   actor-client -->|HTTPS| gateway-ingress
   gateway-ingress -->|Authorize| security-guard
-  ${rank3.map((s) => `security-guard -->|Dispatch| ${s.id}\n  ${s.id} -->|ACID Write| db-primary-rdbms`).join('\n  ')}
+  ${rank3.map((s) => `security-guard -->|Dispatch| ${s.id}\n  ${s.id} -->|Persistence access| db-primary-rdbms`).join('\n  ')}
 
   style Presentation_Tier fill:#0B0C0E,stroke:#22262E,color:#A1A1A1
   style Gateway_Tier fill:#0B0C0E,stroke:#22262E,color:#A1A1A1
@@ -613,16 +617,16 @@ export function projectBpmnFromSystemIr(ir: SystemIR): ProjectedBpmnResult {
     businessRuleIds: ir.validationRules.slice(0, 4).map((r) => r.ruleId),
     laneUserTitle: 'Actor / UI (Presentation Layer)',
     laneApiTitle: 'API & Validation Gate (Contract Guard)',
-    laneDbTitle: 'Service & Data Store (ACID Persistence)',
+    laneDbTitle: 'Service & Data Store (Persistence)',
     startEventName: 'User Surface Ingress',
     userTaskName: 'Client Surface Interaction',
     gatewayTaskName: 'Verify Authorization & Schemas',
     serviceTaskName: 'Enforce Business Invariants',
-    dbTaskName: discoveredModules.some((m) => Boolean(m.tableName)) ? 'ACID Commit & Row Lock' : '',
+    dbTaskName: discoveredModules.some((m) => Boolean(m.tableName)) ? 'Persistence write (inferred)' : '',
     includePersistenceStep: discoveredModules.some((m) => Boolean(m.tableName)),
     gatewayName: 'Contract Valid?',
-    endSuccessName: 'HTTP 200 OK',
-    endErrorName: 'HTTP 422 Unprocessable',
+    endSuccessName: 'Success Response (inferred)',
+    endErrorName: 'Rejection Response (inferred)',
     discoveredModules: discoveredModules.length > 0 ? discoveredModules : undefined,
   };
 
@@ -640,7 +644,7 @@ export function projectBpmnFromSystemIr(ir: SystemIR): ProjectedBpmnResult {
     swimlanes: [
       'Actor / UI (Presentation Layer)',
       'API & Validation Gate (Contract Guard)',
-      'Service & Data Store (ACID Persistence)',
+      'Service & Data Store (Persistence)',
     ],
   };
 }
@@ -662,35 +666,40 @@ export interface ProjectedDfdResult extends ReverseDfdResult {
  * - Zero ungrounded hallucinated processes or stores.
  */
 export function projectDfdFromSystemIr(ir: SystemIR): ProjectedDfdResult {
-  const isHttps = ir.targetUrl.startsWith('https://') || ir.targetUrl.includes('localhost');
-  const inputFields = ir.validationRules.map((v) => v.field);
-  const physicalEntities = ir.entities.filter((e) => e.kind === 'PHYSICAL_DB_TABLE');
-  const primaryTable = physicalEntities[0]?.name || ir.entities[0]?.name || '—';
-  const primaryEp = ir.endpoints[0]?.path || '/api/v1/transaction';
+  const isHttps = ir.targetUrl.startsWith('https://');
+  const ingressProtocol = isHttps ? 'HTTPS (TLS version not inspected)' : 'HTTP (not encrypted)';
+  const inputFields = ir.validationRules.map((v) => v.field).filter(Boolean);
 
-  // --- DFD LEVEL 0: CONTEXT DIAGRAM ---
+  let targetHost = '';
+  try {
+    targetHost = new URL(ir.targetUrl).hostname.toLowerCase();
+  } catch {}
+  const externalEndpoints = ir.endpoints.filter((ep) => {
+    const raw = ep.rawUrls.find((u) => /^https?:\/\//i.test(u));
+    if (!raw) return false;
+    try {
+      const host = new URL(raw).hostname.toLowerCase();
+      return Boolean(targetHost && host !== targetHost);
+    } catch {
+      return false;
+    }
+  });
+
+  // --- DFD LEVEL 0: OBSERVED CONTEXT DIAGRAM ---
   const l0Nodes: DfdNode[] = [
     {
       id: 'ENT-USER',
       name: 'Client / End User',
       type: 'EXTERNAL_ENTITY',
       level: 'LEVEL_0',
-      description: `Discovered user interface with ${ir.stats.totalPrimaryControls} primary controls.`,
+      description: `Observed UI surface with ${ir.stats.totalPrimaryControls} primary control(s).`,
     },
     {
       id: 'PROC-0.0',
-      name: `${ir.appName} Core Platform`,
+      name: `${ir.appName} System (Observed Boundary)`,
       type: 'PROCESS',
       level: 'LEVEL_0',
-      description: `Monolithic or microservice system running at ${ir.targetUrl} (Ingress: ${primaryEp}).`,
-      systemOwner: 'Core Platform Engineering',
-    },
-    {
-      id: 'ENT-GATEWAY',
-      name: 'Downstream / External Gateway',
-      type: 'EXTERNAL_ENTITY',
-      level: 'LEVEL_0',
-      description: 'External payment, SMS, or compliance partner egress endpoint.',
+      description: `Observed target scope at ${ir.targetUrl}. Internal process claims require source or live schema evidence.`,
     },
   ];
 
@@ -699,58 +708,83 @@ export function projectDfdFromSystemIr(ir: SystemIR): ProjectedDfdResult {
       id: 'FLOW-L0-1',
       fromNodeId: 'ENT-USER',
       toNodeId: 'PROC-0.0',
-      dataLabel: 'User Credentials & Module Input Payloads',
-      dataAttributes: inputFields.length > 0 ? inputFields : ['username', 'payload'],
+      dataLabel: 'Observed client input fields',
+      dataAttributes: inputFields.length > 0 ? inputFields : ['NOT_OBSERVED'],
       piiClassification: classifyPii(inputFields),
       isEncrypted: isHttps,
-      protocol: isHttps ? 'HTTPS/REST (TLS 1.3)' : 'HTTP/1.1',
+      protocol: ingressProtocol,
     },
     {
       id: 'FLOW-L0-2',
       fromNodeId: 'PROC-0.0',
       toNodeId: 'ENT-USER',
-      dataLabel: 'Rendered Presentation View & State Updates',
-      dataAttributes: ['status', 'message', 'token', 'timestamp'],
+      dataLabel: 'Observed HTTP response',
+      dataAttributes: ['NOT_OBSERVED'],
       piiClassification: 'OPERATIONAL',
       isEncrypted: isHttps,
-      protocol: isHttps ? 'HTTPS/JSON' : 'HTTP/JSON',
-    },
-    {
-      id: 'FLOW-L0-3',
-      fromNodeId: 'PROC-0.0',
-      toNodeId: 'ENT-GATEWAY',
-      dataLabel: 'Settlement & Audit Telemetry Egress',
-      dataAttributes: ['transactionId', 'amount', 'auditDigest'],
-      piiClassification: 'OPERATIONAL',
-      isEncrypted: true,
-      protocol: 'HTTPS/mTLS',
+      protocol: ingressProtocol,
     },
   ];
 
-  // --- DFD LEVEL 1: PROCESS DECOMPOSITION ---
+  const externalHosts = new Map<string, SystemIrEndpoint[]>();
+  for (const ep of externalEndpoints) {
+    const raw = ep.rawUrls.find((u) => /^https?:\/\//i.test(u)) || '';
+    let host = 'unknown-external-host';
+    try {
+      host = new URL(raw).hostname.toLowerCase() || host;
+    } catch {}
+    const list = externalHosts.get(host) || [];
+    list.push(ep);
+    externalHosts.set(host, list);
+  }
+  let extIndex = 0;
+  for (const [host, eps] of externalHosts.entries()) {
+    extIndex += 1;
+    const nodeId = `ENT-EXT-${extIndex}`;
+    l0Nodes.push({
+      id: nodeId,
+      name: `External system: ${host}`,
+      type: 'EXTERNAL_ENTITY',
+      level: 'LEVEL_0',
+      description: `Observed external endpoint(s): ${eps.map((e) => `${e.method} ${e.path}`).join(', ')}. Business role is not inferred.`,
+    });
+    l0Flows.push({
+      id: `FLOW-L0-EXT-${extIndex}`,
+      fromNodeId: 'PROC-0.0',
+      toNodeId: nodeId,
+      dataLabel: `Observed request to ${host}`,
+      dataAttributes: ['NOT_OBSERVED'],
+      piiClassification: 'OPERATIONAL',
+      isEncrypted: eps.every((e) => e.rawUrls.some((u) => u.startsWith('https://'))),
+      protocol: 'Outbound target observed; transport details not verified',
+    });
+  }
+
+  // --- DFD LEVEL 1: MODULES & ENTITIES ---
   const l1Nodes: DfdNode[] = [
     {
       id: 'ENT-USER-L1',
-      name: 'Authorized Client Actor',
+      name: 'Observed Client Actor',
       type: 'EXTERNAL_ENTITY',
       level: 'LEVEL_1',
-      description: 'Human or programmatic actor issuing commands.',
-    },
-    {
-      id: 'ENT-EXT-L1',
-      name: 'External Audit / Gateway Partner',
-      type: 'EXTERNAL_ENTITY',
-      level: 'LEVEL_1',
-      description: 'Third-party clearing house, SMS provider, or regulatory authority.',
+      description: 'Actor inferred from observed browser/API surface.',
     },
   ];
-
   const l1Flows: DfdDataFlow[] = [];
 
-  // Map each SystemIrModule to a Level 1 Process
+  if (ir.modules.length === 0) {
+    l1Nodes.push({
+      id: 'PROC-1.0',
+      name: `${ir.appName} Scope (not decomposed)`,
+      type: 'PROCESS',
+      level: 'LEVEL_1',
+      description: 'No modules were discovered; internal processes are not asserted.',
+    });
+  }
+
   ir.modules.forEach((mod, idx) => {
     const procId = `PROC-${idx + 1}.0`;
-    const modControls = mod.primaryControls.map((c) => c.label).filter(Boolean);
+    const modControls = mod.primaryControls.map((c) => c.label || c.controlId).filter(Boolean);
     const linkedEps = ir.endpoints.filter((e) => mod.endpoints.includes(e.endpointId) || e.moduleId === mod.moduleId);
     const epDesc = linkedEps[0] ? `${linkedEps[0].method} ${linkedEps[0].path}` : mod.routePath;
 
@@ -759,119 +793,78 @@ export function projectDfdFromSystemIr(ir: SystemIR): ProjectedDfdResult {
       name: `${idx + 1}.0: ${mod.name}`,
       type: 'PROCESS',
       level: 'LEVEL_1',
-      description: `Handles ${mod.routePath} across ${mod.primaryControls.length} controls and ${linkedEps.length} endpoints (${epDesc}).`,
-      systemOwner: 'Module Controller',
+      description: `Observed route ${mod.routePath} with ${mod.primaryControls.length} control(s) and ${linkedEps.length} endpoint(s) (${epDesc}).`,
     });
 
-    // Ingress data flow: Actor -> Process
     l1Flows.push({
       id: `FLOW-L1-${l1Flows.length + 1}`,
       fromNodeId: 'ENT-USER-L1',
       toNodeId: procId,
-      dataLabel: `${mod.name} Input Payload`,
-      dataAttributes: modControls.length > 0 ? modControls : ['sessionToken', 'actionPayload'],
+      dataLabel: `${mod.name} observed input`,
+      dataAttributes: modControls.length > 0 ? modControls : ['NOT_OBSERVED'],
       piiClassification: classifyPii(modControls),
       isEncrypted: isHttps,
-      protocol: isHttps ? 'HTTPS/REST (TLS 1.3)' : 'HTTP/1.1',
+      protocol: ingressProtocol,
     });
   });
 
-  // Map physical DB tables to Level 1 Data Stores
+  const physicalEntities = ir.entities.filter((e) => e.kind === 'PHYSICAL_DB_TABLE');
   physicalEntities.forEach((table, tIdx) => {
     const dsId = `DS-${String(tIdx + 1).padStart(2, '0')}`;
-    const piiCols = table.fields.filter((f) => /nik|ktp|email|phone|password|secret/i.test(f.name));
-
+    const colNames = table.fields.map((f) => f.name);
     l1Nodes.push({
       id: dsId,
-      name: `D${tIdx + 1}: ${table.name}`,
+      name: `Data store ${tIdx + 1}: ${table.name}`,
       type: 'DATA_STORE',
       level: 'LEVEL_1',
-      description: `Physical database table (${table.fields.length} columns, provenance: ${table.provenance}).`,
-      systemOwner: 'Data Engineering',
-      piiFlag: piiCols.length > 0,
+      description: `Physical schema entity (${table.fields.length} field(s), provenance: ${table.provenance}).`,
+      piiFlag: classifyPii(colNames) !== 'OPERATIONAL',
     });
 
-    // Link processes that reference this entity
-    ir.modules.forEach((mod, mIdx) => {
-      const procId = `PROC-${mIdx + 1}.0`;
-      const isLinked = mod.entities.includes(table.entityId) || mod.name.toLowerCase().includes(table.name.toLowerCase());
-
-      if (isLinked) {
-        // Write flow: Process -> Data Store
-        l1Flows.push({
-          id: `FLOW-L1-${l1Flows.length + 1}`,
-          fromNodeId: procId,
-          toNodeId: dsId,
-          dataLabel: `${table.name} ACID Mutation`,
-          dataAttributes: table.fields.slice(0, 4).map((f) => f.name),
-          piiClassification: piiCols.length > 0 ? 'PII_CRITICAL' : 'OPERATIONAL',
-          isEncrypted: true,
-          protocol: 'PostgreSQL / SQL Connection Pool',
-        });
-
-        // Read flow: Data Store -> Process
-        l1Flows.push({
-          id: `FLOW-L1-${l1Flows.length + 1}`,
-          fromNodeId: dsId,
-          toNodeId: procId,
-          dataLabel: `${table.name} Record Set`,
-          dataAttributes: table.fields.slice(0, 4).map((f) => f.name),
-          piiClassification: 'OPERATIONAL',
-          isEncrypted: true,
-          protocol: 'PostgreSQL / SQL Connection Pool',
-        });
-      }
-    });
+    const linkedModules = ir.modules.filter(
+      (mod) => mod.entities.includes(table.entityId) || table.associatedModuleIds.includes(mod.moduleId)
+    );
+    for (const mod of linkedModules) {
+      const idx = ir.modules.findIndex((m) => m.moduleId === mod.moduleId);
+      if (idx < 0) continue;
+      const procId = `PROC-${idx + 1}.0`;
+      l1Flows.push({
+        id: `FLOW-L1-${l1Flows.length + 1}`,
+        fromNodeId: procId,
+        toNodeId: dsId,
+        dataLabel: `${table.name} entity access (inferred from module linkage)`,
+        dataAttributes: table.fields.slice(0, 12).map((f) => f.name),
+        piiClassification: classifyPii(colNames),
+        isEncrypted: isHttps,
+        protocol: 'Database transport not observed',
+      });
+    }
   });
 
-  // Only emit fallback D1 data store when at least an inferred/discovered entity exists
-  if (physicalEntities.length === 0 && primaryTable && primaryTable !== '—') {
-    const dsId = 'DS-01';
-    l1Nodes.push({
-      id: dsId,
-      name: `D1: ${primaryTable}`,
-      type: 'DATA_STORE',
-      level: 'LEVEL_1',
-      description: 'Inferred payload entity store (no live DB introspection).',
-      systemOwner: 'Data Engineering',
-    });
-    l1Flows.push({
-      id: `FLOW-L1-${l1Flows.length + 1}`,
-      fromNodeId: 'PROC-1.0',
-      toNodeId: dsId,
-      dataLabel: 'Payload State Contract',
-      dataAttributes: ['recordId', 'timestamp'],
-      piiClassification: 'OPERATIONAL',
-      isEncrypted: true,
-      protocol: 'HTTP/JSON',
-    });
-  }
-
-  // Count processes and data stores
   const totalProcesses = l1Nodes.filter((n) => n.type === 'PROCESS').length;
   const totalDataStores = l1Nodes.filter((n) => n.type === 'DATA_STORE').length;
   const totalExternalEntities = l1Nodes.filter((n) => n.type === 'EXTERNAL_ENTITY').length;
-  const piiFlows = l1Flows.filter((f) => f.piiClassification === 'PII_CRITICAL' || f.piiClassification === 'PII_STANDARD');
+  const piiFlows = [...l0Flows, ...l1Flows].filter((f) => f.piiClassification === 'PII_CRITICAL' || f.piiClassification === 'PII_STANDARD');
 
   return {
     level0: {
       level: 'LEVEL_0',
-      title: `${ir.appName} DFD Level 0 (Context Diagram)`,
-      description: 'System boundary, ingress actors, and egress audit partners.',
+      title: `${ir.appName} DFD Level 0 (Observed Context)`,
+      description: 'Observed actor, application boundary, and observed external targets only.',
       nodes: l0Nodes,
       flows: l0Flows,
     },
     level1: {
       level: 'LEVEL_1',
-      title: `${ir.appName} DFD Level 1 (Functional Decomposition)`,
-      description: 'Module controllers, database stores, and inter-entity data flows.',
+      title: `${ir.appName} DFD Level 1 (Module & Entity Decomposition)`,
+      description: 'Modules and entities derived from System IR; data-store links are inferred from declared module/entity associations.',
       nodes: l1Nodes,
       flows: l1Flows,
     },
     level2: {
       level: 'LEVEL_2',
-      title: `${ir.appName} DFD Level 2 (Sub-Process Detail)`,
-      description: 'Granular sub-state data paths.',
+      title: `${ir.appName} DFD Level 2 (Not Asserted)`,
+      description: 'Sub-process and cryptographic/concurrency details are not asserted without verified internal evidence.',
       nodes: [],
       flows: [],
     },

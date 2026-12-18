@@ -109,7 +109,7 @@ export function DecompiledBundleVault({
             THREAT: {unpackResult.highestSeverity}
           </span>
           <span className="badge-tag px-1.5 py-0.2 bg-[#2563EB]/20 text-[#3B82F6] font-bold text-xs">
-            {unpackResult.reconstructedFiles.length} Source Files Recovered
+            {unpackResult.reconstructedFiles.length} Inferred Summary Stubs
           </span>
         </div>
 
@@ -124,7 +124,7 @@ export function DecompiledBundleVault({
                   : 'text-[#A1A1A1] hover:text-[#EDEDED]'
               }`}
             >
-              Source Tree ({unpackResult.reconstructedFiles.length})
+              Stubs ({unpackResult.reconstructedFiles.length})
             </button>
             <button
               onClick={() => setActiveSubTab('LEAKED_SECRETS')}
@@ -184,7 +184,7 @@ export function DecompiledBundleVault({
             <span className="text-[18px] font-bold text-[#3B82F6] font-mono tabular-nums">
               {unpackResult.reconstructedFiles.length}
             </span>
-            <span className="text-xs text-[#10B981]">Virtual Source Tree</span>
+            <span className="text-xs text-[#A1A1A1]">Inferred catalog stubs</span>
           </div>
           <div className="p-3 bg-[#111317] border border-[#22262E] rounded-[3px] flex flex-col justify-between">
             <span className="text-xs text-[#707070] uppercase font-bold">Leaked Secrets</span>
@@ -202,13 +202,13 @@ export function DecompiledBundleVault({
           </div>
           <div className="p-3 bg-[#111317] border border-[#22262E] rounded-[3px] flex flex-col justify-between">
             <span className="text-xs text-[#707070] uppercase font-bold">Source Maps</span>
-            <span className="text-[16px] font-bold text-[#10B981]">RECOVERED</span>
-            <span className="text-xs text-[#A1A1A1]">AST Reconstructed</span>
+            <span className="text-[16px] font-bold text-[#A1A1A1]">NOT_OBSERVED</span>
+            <span className="text-xs text-[#A1A1A1]">No source maps inspected</span>
           </div>
         </div>
 
         {/* =========================================================================
-         * SUB-VIEW 1: RECONSTRUCTED SOURCE TREE
+         * SUB-VIEW 1: INFERRED SUMMARY STUBS (NOT RECOVERED SOURCE)
          * ========================================================================= */}
         {activeSubTab === 'SOURCE_TREE' && (
           <div className="grid grid-cols-12 gap-3 h-[600px] min-h-[600px] font-sans text-[11px]">
@@ -217,7 +217,7 @@ export function DecompiledBundleVault({
               <div className="p-2.5 bg-[#16191F] border-b border-[#22262E] flex items-center justify-between text-[#EDEDED] font-bold text-xs">
                 <div className="flex items-center gap-1.5">
                   <Folder className="h-3.5 w-3.5 text-[#3B82F6]" />
-                  <span>Virtual Project Tree</span>
+                  <span>Inferred Summary Stubs</span>
                 </div>
                 <span className="text-[#707070] text-xs">{unpackResult.reconstructedFiles.length} Files</span>
               </div>

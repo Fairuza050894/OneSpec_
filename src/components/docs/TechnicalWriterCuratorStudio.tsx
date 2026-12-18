@@ -52,11 +52,11 @@ export interface TechnicalWriterCuratorStudioProps {
 
 const DEFAULT_CORP_META: CorporateDocMetadata = {
   companyName: '',
-  documentCode: 'DOC-ONESPEC-2026',
-  department: 'Product & QA Engineering',
-  author: 'Technical Writer',
-  reviewer: 'Lead QA Engineer',
-  approver: 'VP of Engineering',
+  documentCode: '',
+  department: '',
+  author: '',
+  reviewer: '',
+  approver: '',
 };
 
 function clampPercent(raw: string): number {
@@ -85,7 +85,7 @@ export function TechnicalWriterCuratorStudio({
   );
 
   const [selectedModId, setSelectedModId] = useState<string>(modules[0]?.moduleId || 'MOD-01');
-  const [verifierName, setVerifierName] = useState<string>('Technical Writer Lead');
+  const [verifierName, setVerifierName] = useState<string>('');
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState<boolean>(false);
@@ -213,7 +213,16 @@ export function TechnicalWriterCuratorStudio({
   if (!isOpen) return null;
 
   const safeProjectId = projectId || compiledState?.appName || 'active-project';
-  const effectiveVerifier = verifierName.trim() || 'Technical Writer Lead';
+  const effectiveVerifier = verifierName.trim();
+  const requireVerifierName = (): boolean => {
+    if (effectiveVerifier) return true;
+    setErrorMessage(
+      locale === 'id'
+        ? 'Isi nama verifikator sebelum menyimpan kurasi HUMAN_VERIFIED.'
+        : 'Enter the verifier name before saving HUMAN_VERIFIED curation.'
+    );
+    return false;
+  };
 
   const applyAndNotify = (bundle: ProjectCurationBundle, notice?: string) => {
     if (compiledState) {
@@ -273,6 +282,7 @@ export function TechnicalWriterCuratorStudio({
   };
 
   const handleSaveCorporateProfile = async () => {
+    if (!requireVerifierName()) return;
     await submitCurationRequest(
       'POST',
       {
@@ -285,7 +295,7 @@ export function TechnicalWriterCuratorStudio({
   };
 
   const handleSaveModuleOverrides = async () => {
-    if (!activeMod) return;
+    if (!activeMod || !requireVerifierName()) return;
     const fp = computeModuleSourceFingerprint(activeMod);
     const overrides: Array<Omit<HumanCuratedOverride, 'projectId' | 'verifiedAt' | 'provenance'>> = [
       { moduleId: activeMod.moduleId, entityKey: activeMod.moduleId, field: 'title', value: titleDraft, verifiedBy: effectiveVerifier, sourceFingerprint: fp },
@@ -311,7 +321,7 @@ export function TechnicalWriterCuratorStudio({
   };
 
   const handleSavePinLayout = async () => {
-    if (!activeMod) return;
+    if (!activeMod || !requireVerifierName()) return;
     const fp = computeModuleSourceFingerprint(activeMod);
     await submitCurationRequest(
       'POST',
@@ -525,7 +535,7 @@ export function TechnicalWriterCuratorStudio({
                 {!isCorpExpanded && (
                   <span className="text-xs text-[#94A3B8] truncate">
                     {corpMeta.companyName?.trim()
-                      ? `${corpMeta.companyName} · ${corpMeta.documentCode || 'DOC-ONESPEC-2026'} · ${corpMeta.author || 'Technical Writer'}`
+                      ? `${corpMeta.companyName} · ${corpMeta.documentCode || 'NO_DOC_CODE'} · ${corpMeta.author || 'AUTHOR_NOT_SET'}`
                       : c.corpEmptyHint}
                   </span>
                 )}

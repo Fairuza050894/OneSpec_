@@ -44,3 +44,40 @@ Pertanyaan berikut sengaja dicatat sebagai **blocker/decision record**, bukan di
 6. **HA multi-node**: arsitektur saat ini SQLite single-writer + volume lokal. Keputusan migration ke PostgreSQL/object storage/KMS dan target RPO/RTO belum ditetapkan; lihat `docs/DEPLOYMENT_HA.md`.
 7. **Docker/Compose**: aset deployment sudah tersedia tetapi belum di-build/diuji pada lingkungan ini; verifikasi image dan restore drill perlu dilakukan di CI/staging sebelum klaim deployment siap produksi.
 8. **OIDC/SCIM**: issuer, audience, JWKS, role mapping, dan token SCIM harus diisi operator; tanpa itu adapter hanya berstatus siap-konfigurasi.
+
+
+---
+
+## Keputusan & Bukti Lokal (2026-12-18)
+
+### 1. Identitas Organisasi & Integrasi Provisioning
+- **WSO2 Identity Server** adalah kandidat IdP utama yang akan dihubungkan melalui adapter OIDC (`src/services/platform/authFederationService.ts`), tetapi issuer/audience/JWKS/role mapping tetap **belum diisi** dan wajib berasal dari operator.
+- **Integrasi SCIM/CM (change management) ditahan (on hold)** sampai keputusan arsitektur dan kredensial operator tersedia. OneSpec tidak melakukan auto-provisioning atau sinkronisasi user diam-diam; adapter tetap `ADAPTER_READY_ENV_NOT_CONFIGURED` dan tidak diklaim aktif.
+
+### 2. Burp Suite / Pentest: Kebijakan External Process & Import/Export
+- Integrasi Burp/pentest diimplementasikan sebagai **import/export laporan dan perencanaan yang digerbangi kebijakan** melalui `src/services/security/burpPentestService.ts` dan rute terautentikasi `src/app/api/integrations/pentest-burp/route.ts`.
+- Didukung impor laporan `BURP_XML` / `BURP_JSON` (path/URL eksternal yang diotorisasi) serta ekspor draf pekerjaan yang dapat ditinjau. Ekspor selalu berlabel `executionStatus: "NOT_RUN_BY_ONESPEC"`; OneSpec tidak mengklaim menjalankan Burp.
+- **Tidak ada biner, source, atau lisensi pihak ketiga Burp yang di-embed / didistribusikan.**
+- Rencana eksekusi eksternal default-nya `BLOCKED_BY_POLICY` (dry-run) dan hanya mengembalikan command bila seluruh syarat terpenuhi:
+  1. `ONESPEC_ENABLE_BURP_EXTERNAL=true` (default `false`),
+  2. host target ada di allowlist eksplisit,
+  3. otorisasi tertulis (`authorizationReference`) dicatat,
+  4. persetujuan operator (`operatorApproved`) dicatat.
+- Kredensial/query rahasia pada path impor dan draf HTTP request diekspor dalam bentuk teredaksi; tidak ada token yang dipersist di artefak uji.
+- Bukti uji: `src/__tests__/burpPentestWorkflow.test.ts` (impor/ekspor tanpa kredensial, status tidak dijalankan, serta rencana eksekusi tetap diblokir tanpa seluruh gerbang kebijakan).
+
+### 3. Kejujuran Bukti (Evidence Honesty) — Keputusan Produk
+- **Gap auditor**: kecocokan lemah/leksikal berstatus `CANDIDATE_MATCH` dan **dikeluarkan dari pembilang maupun penyebut** tingkat kepatuhan (`totalAudited - candidateMatchCount`); status `VERIFIED_MATCH` hanya untuk bukti yang valid.
+- **QA/architecture/OpenAPI/BPMN**: metrik dan status yang tidak terukur tidak boleh diisi default sukses. AST-only multi-viewport QA berstatus `DETERMINISTIC_AST_TELEMETRY` dengan rute `NOT_RUN` dan render timing nol; probe BVA `NOT_EXECUTED`; guardrail tak terukur `NOT_MEASURED`; status respons OpenAPI yang tak teramati memakai respons `default` dengan label `NOT_OBSERVED`.
+- **Skenario domain & laporan**: skenario yang disintesis dari struktur DOM/AST tanpa eksekusi berstatus `NOT_RUN` (kecuali anomali yang benar-benar teramati saat crawl), dan keluaran JUnit menandainya `skipped` dengan waktu terukur `0.000` tanpa status/latency karangan.
+- **Sandbox mirror**: permintaan POST/non-GET tanpa fixture rekaman mengembalikan `404 not-recorded`; login tanpa fixture tidak lagi memalsukan sesi/token sukses. Fallback GET kosong tetap diberi label eksplisit `_onespecFallback`/header `X-OneSpec-Mirror-Fallback` untuk mempertahankan kontrak pengujian yang ada.
+- **PII/rahasia**: masking hanya untuk field sensitif (password, token, email, nomor kartu/rekening, dsb.); nama dan jabatan biasa tetap dapat digunakan untuk fixture resmi. Redaksi URL/OAuth/Bearer dan contoh payload berlaku pada screenshot/network/report/OpenAPI.
+- **StageNav**: Step 4 dengan RTM `UNLINKED` berstatus `PARTIAL`; Step 8 dengan kontrol non-compliant/action-required berstatus `BLOCKED` (bukan lolos).
+- Bukti uji lokal: `src/__tests__/evidenceHonestyP0.test.ts`, `src/__tests__/burpPentestWorkflow.test.ts`, `src/__tests__/sandboxMirror.test.ts`, dan seluruh `pnpm test:unit` (297 lulus) serta `pnpm test:types` lulus.
+
+### 4. Blocker Eksternal yang Masih Terbuka
+- Push Git ke remote (`ssh.github.com:443`) masih gagal karena koneksi SSH ditolak dari lingkungan ini; commit lokal tersimpan.
+- Validasi eksternal, UAT sign-off, dan bukti pentest nyata tetap `BLOCKED_EXTERNAL_EVIDENCE` sampai pemilik target/penanda tangan/vendor mendaftarkan bukti sah melalui `/api/platform/validation-evidence`.
+- Eksekusi scanner/SOC/Burp eksternal tetap diblokir sampai env kebijakan diaktifkan, allowlist diisi, otorisasi tertulis dan persetujuan operator dicatat.
+- Testaccino (sumber/lisensi) dan PerformanceTest (MIT vs GPL) tetap belum selesai untuk redistribusi; hanya impor/preset yang tersedia.
+- Docker image/Compose, HA multi-node, Firefox/WebKit, dan verifikasi toolchain penuh belum terverifikasi di lingkungan lokal ini.

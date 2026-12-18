@@ -65,6 +65,25 @@ export class UnifiedReportGenerator {
     const { executionSummary, projectName, sourceIdentifier, gitRefOrFile, generatedAt } = data;
     const { e2eSummary, k6Summary, functionalResults, executionTrace, testScenarios = [], bugReports = [], uatFlows = [] } = executionSummary;
     const bottleneckStage = executionTrace.stages.find((s) => s.status === 'BOTTLENECK');
+    const releaseGateStatus = e2eSummary.releaseGateStatus;
+    const notRunCount = e2eSummary.notRun ?? Math.max(0, e2eSummary.total - e2eSummary.passed - e2eSummary.failed);
+    const hasExecutedE2E = (e2eSummary.executed ?? (e2eSummary.total - notRunCount)) > 0;
+    const overallVerdictLabel = bottleneckStage
+      ? 'BOTTLENECK DETECTED (REMEDIATION REQUIRED)'
+      : !hasExecutedE2E || releaseGateStatus === 'NOT_EXECUTED' || e2eSummary.overallVerdict === 'NOT_EXECUTED'
+      ? 'NOT EXECUTED — RUNTIME EVIDENCE REQUIRED'
+      : releaseGateStatus === 'NO_GO' || e2eSummary.failed > 0
+      ? 'RELEASE BLOCKED — FAILED CASES PRESENT'
+      : releaseGateStatus === 'CONDITIONAL_GO' || notRunCount > 0 || e2eSummary.overallVerdict === 'SMOKE_ONLY'
+      ? 'CONDITIONAL — EVIDENCE INCOMPLETE'
+      : releaseGateStatus === 'PRODUCTION_GO' && e2eSummary.overallVerdict === 'ALL_PASSED'
+      ? 'READY FOR PRODUCTION REVIEW (EVIDENCE-SCOPED)'
+      : 'REVIEW REQUIRED';
+    const overallBadgeClass = bottleneckStage || releaseGateStatus === 'NO_GO' || e2eSummary.failed > 0
+      ? 'badge-warn'
+      : releaseGateStatus === 'PRODUCTION_GO' && e2eSummary.overallVerdict === 'ALL_PASSED'
+      ? 'badge-pass'
+      : 'badge-warn';
     const moduleGroups = new Map<string, FunctionalTestCaseResult[]>();
     for (const tc of functionalResults) {
       const modKey = tc.moduleName || tc.pagePath || 'Core System';
@@ -239,8 +258,8 @@ export class UnifiedReportGenerator {
       </div>
     </div>
     <div style="text-align: right;">
-      <span class="badge ${bottleneckStage ? 'badge-warn' : 'badge-pass'}">
-        VERDICT: ${bottleneckStage ? 'BOTTLENECK DETECTED (REMEDIATION REQUIRED)' : 'READY FOR PRODUCTION'}
+      <span class="badge ${overallBadgeClass}">
+        VERDICT: ${overallVerdictLabel}
       </span>
       <div style="font-size: 11px; color: var(--text-dim); margin-top: 4px;" class="tabular-nums">
         Generated At: ${generatedAt}
@@ -577,6 +596,25 @@ export class UnifiedReportGenerator {
     const { executionSummary, projectName, sourceIdentifier, gitRefOrFile, generatedAt } = data;
     const { e2eSummary, k6Summary, functionalResults, executionTrace, testScenarios = [], bugReports = [], uatFlows = [] } = executionSummary;
     const bottleneckStage = executionTrace.stages.find((s) => s.status === 'BOTTLENECK');
+    const releaseGateStatus = e2eSummary.releaseGateStatus;
+    const notRunCount = e2eSummary.notRun ?? Math.max(0, e2eSummary.total - e2eSummary.passed - e2eSummary.failed);
+    const hasExecutedE2E = (e2eSummary.executed ?? (e2eSummary.total - notRunCount)) > 0;
+    const overallVerdictLabel = bottleneckStage
+      ? 'BOTTLENECK DETECTED (REMEDIATION REQUIRED)'
+      : !hasExecutedE2E || releaseGateStatus === 'NOT_EXECUTED' || e2eSummary.overallVerdict === 'NOT_EXECUTED'
+      ? 'NOT EXECUTED — RUNTIME EVIDENCE REQUIRED'
+      : releaseGateStatus === 'NO_GO' || e2eSummary.failed > 0
+      ? 'RELEASE BLOCKED — FAILED CASES PRESENT'
+      : releaseGateStatus === 'CONDITIONAL_GO' || notRunCount > 0 || e2eSummary.overallVerdict === 'SMOKE_ONLY'
+      ? 'CONDITIONAL — EVIDENCE INCOMPLETE'
+      : releaseGateStatus === 'PRODUCTION_GO' && e2eSummary.overallVerdict === 'ALL_PASSED'
+      ? 'READY FOR PRODUCTION REVIEW (EVIDENCE-SCOPED)'
+      : 'REVIEW REQUIRED';
+    const overallBadgeClass = bottleneckStage || releaseGateStatus === 'NO_GO' || e2eSummary.failed > 0
+      ? 'badge-warn'
+      : releaseGateStatus === 'PRODUCTION_GO' && e2eSummary.overallVerdict === 'ALL_PASSED'
+      ? 'badge-pass'
+      : 'badge-warn';
 
     const moduleGroups = new Map<string, FunctionalTestCaseResult[]>();
     for (const tc of functionalResults) {
@@ -606,7 +644,7 @@ export class UnifiedReportGenerator {
 ---
 
 ## 1. Executive Summary & Verdict
-- **Overall Verdict:** ${bottleneckStage ? '**BOTTLENECK DETECTED (REMEDIATION REQUIRED)**' : '**READY FOR PRODUCTION**'}
+- **Overall Verdict:** **${overallVerdictLabel}**
 - **Playwright E2E & API Contract:** ${e2eSummary.passed}/${e2eSummary.total} Passed (${e2eSummary.passRatePercent}% pass rate)
 - **Defects Logged:** ${bugReports.length}
 - **k6 Load Concurrency:** ${k6Summary.vus} VUs for ${k6Summary.durationSeconds}s
@@ -771,7 +809,7 @@ ${executionTrace.stages
     sheets.push({
       name: isId ? 'Ringkasan' : 'Summary',
       rows: [
-        [isId ? 'Metrik / Metadata Kendali' : 'Metric / Control Metadata', isId ? 'Nilai Resmi' : 'Official Value', isId ? 'Keterangan Standar' : 'Standard Description'],
+        [isId ? 'Metrik / Metadata Kendali' : 'Metric / Control Metadata', isId ? 'Nilai Tercatat' : 'Recorded Value', isId ? 'Keterangan Standar' : 'Standard Description'],
         [isId ? 'Aplikasi' : 'Application', params.appName, 'Target Application Identity'],
         ...(corpMeta?.companyName ? [[isId ? 'Perusahaan / Organisasi' : 'Company / Organization', corpMeta.companyName, corpMeta.department || 'Corporate Profile']] : []),
         ...(corpMeta?.documentCode ? [[isId ? 'Kode Dokumen Resmi' : 'Corporate Document Code', corpMeta.documentCode, `${corpMeta.author || '-'} / ${corpMeta.approver || '-'}`]] : []),
@@ -1132,8 +1170,8 @@ ${executionTrace.stages
         name: isId ? 'Kesiapan SRE & CTO' : 'SRE & CTO PRR',
         rows: [
           ['Gate ID / Metric', 'Name', 'Score / Value', 'Status', 'Evidence / Impact'],
-          ['BUS-FACTOR-INDEX', isId ? 'Indeks Eliminasi Ketergantungan Developer' : 'Bus-Factor Elimination Index', `${sreCard.busFactorEliminationPercent}%`, 'VERIFIED', isId ? '100% pengetahuan produk, alur, API & DB terekam di ISO Library' : '100% product knowledge captured'],
-          ['MAN-HOURS-SAVED', isId ? 'Total Penghematan Jam Kerja Rekayasa' : 'Total Engineering Man-Hours Saved', `${sreCard.manHoursSavedTotal} Jam`, 'ROI HIGH', `BA/PM: ${sreCard.roleHoursSaved.baAndPmHours}h | SA/Arch: ${sreCard.roleHoursSaved.systemAnalystAndArchHours}h | QA: ${sreCard.roleHoursSaved.qaAndSdetHours}h | TechWriter: ${sreCard.roleHoursSaved.techWriterHours}h`],
+          ['BUS-FACTOR-INDEX', isId ? 'Indeks Eliminasi Ketergantungan Developer' : 'Bus-Factor Elimination Index', `${sreCard.busFactorEliminationPercent === null ? 'NOT_MEASURED' : `${sreCard.busFactorEliminationPercent}%`}`, sreCard.busFactorProvenance || 'ESTIMATED', isId ? 'ESTIMASI heuristik (50% cakupan kepatuhan + 50% unit terdokumentasi); bukan klaim 100% terverifikasi' : 'ESTIMATED heuristic (50% compliance coverage + 50% documented units); not a verified completeness claim'],
+          ['MAN-HOURS-SAVED', isId ? 'Total Penghematan Jam Kerja Rekayasa' : 'Total Engineering Man-Hours Saved', `${sreCard.manHoursSavedTotal} Jam`, sreCard.manHoursProvenance || 'ESTIMATED_HEURISTIC', `BA/PM: ${sreCard.roleHoursSaved.baAndPmHours}h | SA/Arch: ${sreCard.roleHoursSaved.systemAnalystAndArchHours}h | QA: ${sreCard.roleHoursSaved.qaAndSdetHours}h | TechWriter: ${sreCard.roleHoursSaved.techWriterHours}h`],
           ...sreCard.gates.map((g) => [
             g.gateId,
             isId ? g.gateNameId : g.gateNameEn,
@@ -1459,12 +1497,12 @@ ${executionTrace.stages
   ${params.compiledState ? (() => {
     const sre = productKnowledgeAndMonitoringService.buildSreAndCtoGovernanceScorecard(params.compiledState);
     const mods = params.compiledState.discoveredFeatureModules || [];
-    return `<h2>13. ${isId ? 'Kesiapan Produksi SRE & Indeks Bus-Factor CTO' : 'SRE Production Readiness & CTO Bus-Factor Scorecard'} (${sre.overallSreScore}%)</h2>
+    return `<h2>13. ${isId ? 'Skor Heuristik SRE & Indeks Bus-Factor CTO' : 'SRE Heuristic Score & CTO Bus-Factor Scorecard'} (${sre.overallSreScore}% · ${sre.overallSreProvenance})</h2>
     <table>
       <thead><tr><th>Gate ID</th><th>Gate Name</th><th>Score</th><th>Status</th><th>Verification Evidence</th></tr></thead>
       <tbody>
-        <tr><td><b>BUS-FACTOR-INDEX</b></td><td>${isId ? 'Indeks Eliminasi Ketergantungan Developer' : 'Bus-Factor Elimination Index'}</td><td><b>${sre.busFactorEliminationPercent}%</b></td><td>VERIFIED</td><td>${isId ? '100% pengetahuan produk, alur, API & DB terekam di ISO Library' : '100% product knowledge captured'}</td></tr>
-        <tr><td><b>MAN-HOURS-SAVED</b></td><td>${isId ? 'Total Penghematan Jam Kerja Rekayasa' : 'Total Engineering Man-Hours Saved'}</td><td><b>${sre.manHoursSavedTotal} Jam</b></td><td>ROI HIGH</td><td>BA/PM: ${sre.roleHoursSaved.baAndPmHours}h | SA: ${sre.roleHoursSaved.systemAnalystAndArchHours}h | QA: ${sre.roleHoursSaved.qaAndSdetHours}h | TechWriter: ${sre.roleHoursSaved.techWriterHours}h</td></tr>
+        <tr><td><b>BUS-FACTOR-INDEX</b></td><td>${isId ? 'Indeks Eliminasi Ketergantungan Developer' : 'Bus-Factor Elimination Index'}</td><td><b>${sre.busFactorEliminationPercent === null ? 'NOT_MEASURED' : `${sre.busFactorEliminationPercent}%`}</b></td><td>${sre.busFactorProvenance || 'ESTIMATED'}</td><td>${isId ? 'ESTIMASI heuristik (50% cakupan kepatuhan + 50% unit terdokumentasi); bukan klaim 100% terverifikasi' : 'ESTIMATED heuristic (50% compliance coverage + 50% documented units); not a verified completeness claim'}</td></tr>
+        <tr><td><b>MAN-HOURS-SAVED</b></td><td>${isId ? 'Total Penghematan Jam Kerja Rekayasa' : 'Total Engineering Man-Hours Saved'}</td><td><b>${sre.manHoursSavedTotal} Jam</b></td><td>${sre.manHoursProvenance || 'ESTIMATED_HEURISTIC'}</td><td>BA/PM: ${sre.roleHoursSaved.baAndPmHours}h | SA: ${sre.roleHoursSaved.systemAnalystAndArchHours}h | QA: ${sre.roleHoursSaved.qaAndSdetHours}h | TechWriter: ${sre.roleHoursSaved.techWriterHours}h</td></tr>
         ${sre.gates.map((g) => `<tr><td>${esc(g.gateId)}</td><td>${esc(isId ? g.gateNameId : g.gateNameEn)}</td><td><b>${g.scorePercent}%</b></td><td>${esc(g.status)}</td><td>${esc(g.evidenceId)}</td></tr>`).join('')}
       </tbody>
     </table>

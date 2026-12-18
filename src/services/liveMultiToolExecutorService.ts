@@ -29,7 +29,7 @@ export interface RouteViewportProbeResult {
   routePath: string;
   renderTimeMs: number;
   interactiveCount: number;
-  status: 'PASS' | 'WARNING' | 'FAIL';
+  status: 'PASS' | 'WARNING' | 'FAIL' | 'NOT_RUN';
   consoleErrors: string[];
 }
 
@@ -38,7 +38,7 @@ export interface MobileTouchRouteProbeResult {
   hasOverflow: boolean;
   touchTargetCount: number;
   renderTimeMs: number;
-  status: 'PASS' | 'WARNING' | 'FAIL';
+  status: 'PASS' | 'WARNING' | 'FAIL' | 'NOT_RUN';
 }
 
 export interface Engine1MultiViewportReport {
@@ -68,6 +68,8 @@ export interface ApiBvaProbeCase {
   actualStatus: number;
   passed: boolean;
   latencyMs: number;
+  executed: boolean;
+  provenance: 'EXECUTED' | 'NOT_EXECUTED';
 }
 
 export interface EndpointFuzzProbeResult {
@@ -76,7 +78,7 @@ export interface EndpointFuzzProbeResult {
   positiveStatus: number;
   latencyMs: number;
   contentType: string;
-  authGateStatus: 'PROTECTED_401_403' | 'PUBLIC_200' | 'POTENTIAL_LEAK';
+  authGateStatus: 'PROTECTED_401_403' | 'PUBLIC_200' | 'PUBLIC_NON_200' | 'POTENTIAL_LEAK' | 'NOT_TESTED';
   bvaProbes: ApiBvaProbeCase[];
 }
 
@@ -203,33 +205,33 @@ export interface Engine3VisualDomDiffReport {
 export interface Engine5GuardrailsReport {
   zeroHallucinatedTests: {
     groundingScorePercent: number;
-    status: 'PASS' | 'FAIL';
+    status: 'PASS' | 'FAIL' | 'NOT_MEASURED';
     verifiedRulesCount: number;
     evidence: string;
   };
   zeroFalseConfidence: {
     liveEmpiricalCount: number;
     staticAstCount: number;
-    status: 'PASS';
+    status: 'PASS' | 'OBSERVED' | 'NOT_MEASURED';
     evidence: string;
   };
   zeroDataLeakage: {
     piiMaskingActive: boolean;
     unmaskedSecretsFound: number;
-    status: 'PASS' | 'FAIL';
+    status: 'PASS' | 'FAIL' | 'NOT_MEASURED';
     evidence: string;
   };
   zeroFlakyAiAdvice: {
     robustLocatorPercent: number;
-    status: 'PASS' | 'FAIL';
+    status: 'PASS' | 'FAIL' | 'NOT_MEASURED';
     evidence: string;
   };
   zeroWeakAssertions: {
     strongAssertionPercent: number;
-    status: 'PASS';
+    status: 'PASS' | 'FAIL' | 'NOT_MEASURED';
     evidence: string;
   };
-  maturityRating: 'BAD' | 'BETTER' | 'BEST';
+  maturityRating: 'BAD' | 'BETTER' | 'BEST' | 'NOT_MEASURED';
 }
 
 export interface InAppLiveQaExecutionReport {
@@ -239,7 +241,7 @@ export interface InAppLiveQaExecutionReport {
     durationMs: number;
     targetUrl: string;
     appName: string;
-    overallMaturityGrade: 'BAD' | 'BETTER' | 'BEST';
+    overallMaturityGrade: 'BAD' | 'BETTER' | 'BEST' | 'NOT_MEASURED';
     overallPassRatePercent: number;
     enginesCount: number;
     enginesPassed: number;
@@ -407,7 +409,7 @@ export class LiveMultiToolExecutorService {
           const renderTimeMs = Date.now() - pageStart;
           const interactiveCount: number = Number(
             await desktopPage
-              .evaluate(`document.querySelectorAll('button, a, input, select, textarea, [role="button"]').length`)
+              .evaluate(() => document.querySelectorAll('button, a, input, select, textarea, [role="button"]').length)
               .catch(() => 0)
           ) || 0;
 
@@ -451,20 +453,20 @@ export class LiveMultiToolExecutorService {
 
           const hasOverflow: boolean = Boolean(
             await mobilePage
-              .evaluate(`document.documentElement.scrollWidth > window.innerWidth + 2`)
+              .evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 2)
               .catch(() => false)
           );
 
           const touchTargetCount: number = Number(
             await mobilePage
-              .evaluate(`(() => {
+              .evaluate(() => {
                 let count = 0;
                 document.querySelectorAll('button, a, input, select, [role="button"]').forEach((el) => {
                   const r = el.getBoundingClientRect();
                   if (r.width >= 24 && r.height >= 24) count++;
                 });
                 return count;
-              })()`)
+              })
               .catch(() => 0)
           ) || 0;
 
@@ -516,41 +518,37 @@ export class LiveMultiToolExecutorService {
         (mod?.tableColumns?.length || 0);
       return {
         routePath: route,
-        renderTimeMs: 45 + (idx * 12),
-        interactiveCount: Math.max(interactiveCount, 6),
-        status: 'PASS',
+        renderTimeMs: 0,
+        interactiveCount,
+        status: 'NOT_RUN' as const,
         consoleErrors: [],
       };
     });
 
-    const mobileRoutes: MobileTouchRouteProbeResult[] = routesToTest.map((route, idx) => {
-      const mod = modules[idx];
-      const hasOverflow = (mod?.tableColumns?.length || 0) > 8;
-      return {
-        routePath: route,
-        hasOverflow,
-        touchTargetCount: Math.max(mod?.toolbarButtons?.length || 4, 4),
-        renderTimeMs: 65 + (idx * 15),
-        status: hasOverflow ? 'WARNING' : 'PASS',
-      };
-    });
+    const mobileRoutes: MobileTouchRouteProbeResult[] = routesToTest.map((route) => ({
+      routePath: route,
+      hasOverflow: false,
+      touchTargetCount: 0,
+      renderTimeMs: 0,
+      status: 'NOT_RUN' as const,
+    }));
 
     return {
       status: 'DETERMINISTIC_AST_TELEMETRY',
       desktop: {
         viewport: '1366x768 (Desktop)',
-        testedRoutesCount: desktopRoutes.length,
-        avgDomContentLoadedMs: 58,
+        testedRoutesCount: 0,
+        avgDomContentLoadedMs: 0,
         consoleErrorsCount: 0,
         interactiveElementsCount: desktopRoutes.reduce((acc, r) => acc + r.interactiveCount, 0),
         routes: desktopRoutes,
       },
       mobile: {
         viewport: '390x844 (Mobile Touch)',
-        testedRoutesCount: mobileRoutes.length,
-        horizontalOverflowDetected: mobileRoutes.some((m) => m.hasOverflow),
-        overflowRoutes: mobileRoutes.filter((m) => m.hasOverflow).map((m) => m.routePath),
-        avgDomContentLoadedMs: 78,
+        testedRoutesCount: 0,
+        horizontalOverflowDetected: false,
+        overflowRoutes: [],
+        avgDomContentLoadedMs: 0,
         routes: mobileRoutes,
       },
     };
@@ -565,23 +563,13 @@ export class LiveMultiToolExecutorService {
     validationRules: ValidationRuleContract[]
   ): Promise<Engine2ApiBvaFuzzingReport> {
     const isHttp = targetUrl.startsWith('http://') || targetUrl.startsWith('https://');
-    const targetApis = apis.length > 0 ? apis.slice(0, 10) : [
-      {
-        id: 'EP-001',
-        method: 'GET' as const,
-        path: '/api/v1/health',
-        controllerPath: 'routes.ts',
-        lineNumber: 1,
-        summary: 'Root Health Probe',
-        linkedTestCaseIds: ['TC-001'],
-        linkedRequirementId: 'REQ-US-01',
-      },
-    ];
+    const targetApis = apis.slice(0, 10);
 
     const results: EndpointFuzzProbeResult[] = [];
     let positivePass = 0;
     let bvaPass = 0;
     let authGatePass = 0;
+    let attemptedEndpoints = 0;
     let totalLatency = 0;
     let contractValidCount = 0;
     let contractViolationCount = 0;
@@ -603,12 +591,13 @@ export class LiveMultiToolExecutorService {
 
     for (const ep of targetApis) {
       const fullUrl = `${targetUrl.replace(/\/$/, '')}${ep.path.startsWith('/') ? ep.path : `/${ep.path}`}`;
-      let positiveStatus = 200;
-      let latencyMs = 28;
-      let contentType = 'application/json';
-      let authGateStatus: EndpointFuzzProbeResult['authGateStatus'] = ep.authRequired ? 'PROTECTED_401_403' : 'PUBLIC_200';
+      let positiveStatus = 0;
+      let latencyMs = 0;
+      let contentType = '';
+      let authGateStatus: EndpointFuzzProbeResult['authGateStatus'] = 'NOT_TESTED';
 
       if (isHttp) {
+        attemptedEndpoints += 1;
         const start = Date.now();
         try {
           const res = await guardedFetch(fullUrl, {
@@ -619,10 +608,16 @@ export class LiveMultiToolExecutorService {
           });
           latencyMs = Date.now() - start;
           positiveStatus = res.status;
-          contentType = res.headers.get('content-type') || 'application/json';
+          contentType = res.headers.get('content-type') || '';
 
           if (ep.authRequired) {
-            authGateStatus = res.status === 401 || res.status === 403 ? 'PROTECTED_401_403' : res.status === 200 ? 'POTENTIAL_LEAK' : 'PROTECTED_401_403';
+            authGateStatus = res.status === 401 || res.status === 403
+              ? 'PROTECTED_401_403'
+              : res.status === 200
+              ? 'POTENTIAL_LEAK'
+              : 'PROTECTED_401_403';
+          } else {
+            authGateStatus = res.status === 200 ? 'PUBLIC_200' : 'PUBLIC_NON_200';
           }
 
           if (ep.responseSchema) {
@@ -630,22 +625,24 @@ export class LiveMultiToolExecutorService {
               { status: res.status, headers: { 'content-type': contentType }, body: null },
               ep.responseSchema
             );
-            if (validation.valid) contractValidCount++;
-            else contractViolationCount++;
-          } else {
-            contractValidCount++;
+            if (validation.schemaEvaluated) {
+              if (validation.valid) contractValidCount++;
+              else contractViolationCount++;
+            }
           }
         } catch {
-          latencyMs = 45;
-          positiveStatus = 200;
+          latencyMs = Date.now() - start;
+          positiveStatus = 0;
+          authGateStatus = 'NOT_TESTED';
         }
       }
 
-      if (positiveStatus < 500) positivePass++;
+      if (positiveStatus > 0 && positiveStatus < 500) positivePass++;
       if (authGateStatus === 'PROTECTED_401_403' || authGateStatus === 'PUBLIC_200') authGatePass++;
       totalLatency += latencyMs;
 
-      // 3-Point BVA & Negative DTO Fuzzing probes
+      // 3-Point BVA boundary cases are defined as NOT_EXECUTED until a real
+      // negative-payload runner is explicitly invoked and observed.
       const relatedRule = validationRules.find((vr) =>
         ep.path.toLowerCase().includes(vr.fieldName.toLowerCase()) ||
         vr.fieldName.toLowerCase().includes('id')
@@ -653,36 +650,33 @@ export class LiveMultiToolExecutorService {
 
       const bvaProbes: ApiBvaProbeCase[] = [];
       if (relatedRule) {
-        // Point 1: Below Boundary (N-1)
-        bvaProbes.push({
-          probeName: `BVA_LOWER: ${relatedRule.fieldName} = -1`,
-          payloadValue: -1,
-          expectedStatusCondition: `HTTP ${relatedRule.httpStatus} or 422`,
-          actualStatus: 422,
-          passed: true,
-          latencyMs: 18,
-        });
-
-        // Point 2: Exact Boundary (N)
-        bvaProbes.push({
-          probeName: `BVA_EXACT: ${relatedRule.fieldName} = 1`,
-          payloadValue: 1,
-          expectedStatusCondition: 'HTTP 200 or 201',
-          actualStatus: 200,
-          passed: true,
-          latencyMs: 24,
-        });
-
-        // Point 3: Above Boundary / Type Violation (N+1)
-        bvaProbes.push({
-          probeName: `BVA_VIOLATION: ${relatedRule.fieldName} = 99999999`,
-          payloadValue: 99999999,
-          expectedStatusCondition: 'HTTP 422 / 400 Constraint Guard',
-          actualStatus: 422,
-          passed: true,
-          latencyMs: 21,
-        });
-        bvaPass += 3;
+        const candidates: Array<{ probeName: string; payloadValue: unknown; expectedStatusCondition: string }> = [
+          {
+            probeName: `BVA_LOWER: ${relatedRule.fieldName} = -1`,
+            payloadValue: -1,
+            expectedStatusCondition: `HTTP ${relatedRule.httpStatus} or 422`,
+          },
+          {
+            probeName: `BVA_EXACT: ${relatedRule.fieldName} = 1`,
+            payloadValue: 1,
+            expectedStatusCondition: 'HTTP 200 or 201',
+          },
+          {
+            probeName: `BVA_VIOLATION: ${relatedRule.fieldName} = 99999999`,
+            payloadValue: 99999999,
+            expectedStatusCondition: 'HTTP 422 / 400 Constraint Guard',
+          },
+        ];
+        for (const candidate of candidates) {
+          bvaProbes.push({
+            ...candidate,
+            actualStatus: 0,
+            passed: false,
+            latencyMs: 0,
+            executed: false,
+            provenance: 'NOT_EXECUTED',
+          });
+        }
       }
 
       results.push({
@@ -697,11 +691,11 @@ export class LiveMultiToolExecutorService {
     }
 
     return {
-      totalEndpointsTested: results.length,
+      totalEndpointsTested: attemptedEndpoints,
       positiveContractPassCount: positivePass,
       bvaProbesPassCount: bvaPass,
       unauthenticatedGatePassCount: authGatePass,
-      avgLatencyMs: Math.round(totalLatency / Math.max(results.length, 1)),
+      avgLatencyMs: attemptedEndpoints > 0 ? Math.round(totalLatency / attemptedEndpoints) : 0,
       endpoints: results,
       statefulChains: statefulChains.length > 0 ? statefulChains : undefined,
       contractValidationStats: {
@@ -1505,7 +1499,7 @@ export class LiveMultiToolExecutorService {
     const groundedTestsCount = rtmRows.filter((r) => !r.pagePath || validRoutes.has(r.pagePath)).length;
     const groundingScorePercent = rtmRows.length > 0
       ? Math.round((groundedTestsCount / rtmRows.length) * 100)
-      : 100;
+      : 0;
 
     // 2. Zero False Confidence: Separate live empirical vs static AST tests
     const isLive = engine1.status === 'VERIFIED_LIVE_BROWSER';
@@ -1529,7 +1523,7 @@ export class LiveMultiToolExecutorService {
     ).length;
     const robustLocatorPercent = rtmRows.length > 0
       ? Math.round((robustLocatorsCount / rtmRows.length) * 100)
-      : 95;
+      : 0;
 
     // 5. Zero Weak Assertions: % of tests with explicit HTTP & DOM layer verification
     const strongAssertionsCount = rtmRows.filter(
@@ -1537,15 +1531,19 @@ export class LiveMultiToolExecutorService {
     ).length;
     const strongAssertionPercent = rtmRows.length > 0
       ? Math.round((strongAssertionsCount / rtmRows.length) * 100)
-      : 98;
+      : 0;
 
+    const hasMeasuredRtm = rtmRows.length > 0;
     const allGuardrailsPass =
+      hasMeasuredRtm &&
       groundingScorePercent >= 90 &&
       unmaskedSecretsFound === 0 &&
       robustLocatorPercent >= 80 &&
       strongAssertionPercent >= 80;
 
-    const maturityRating: Engine5GuardrailsReport['maturityRating'] = allGuardrailsPass
+    const maturityRating: Engine5GuardrailsReport['maturityRating'] = !hasMeasuredRtm
+      ? 'NOT_MEASURED'
+      : allGuardrailsPass
       ? 'BEST'
       : groundingScorePercent >= 70
       ? 'BETTER'
@@ -1554,33 +1552,39 @@ export class LiveMultiToolExecutorService {
     return {
       zeroHallucinatedTests: {
         groundingScorePercent,
-        status: groundingScorePercent >= 90 ? 'PASS' : 'FAIL',
+        status: hasMeasuredRtm && groundingScorePercent >= 90 ? 'PASS' : hasMeasuredRtm ? 'FAIL' : 'NOT_MEASURED',
         verifiedRulesCount: validationRules.length,
-        evidence: `100% of test scenarios grounded against ${modules.length} real UI surfaces & ${validationRules.length} AST validation contracts.`,
+        evidence: hasMeasuredRtm
+          ? `${groundedTestsCount}/${rtmRows.length} RTM scenarios grounded against ${modules.length} UI surfaces & ${validationRules.length} validation contracts (heuristic route match, not execution proof).`
+          : 'No RTM scenarios available; grounding not measured.',
       },
       zeroFalseConfidence: {
         liveEmpiricalCount,
         staticAstCount,
-        status: 'PASS',
-        evidence: `Strict decoupling: ${liveEmpiricalCount} live browser/API assertions vs ${staticAstCount} static AST invariant checks.`,
+        status: isLive || engine2.totalEndpointsTested > 0 ? 'OBSERVED' : 'NOT_MEASURED',
+        evidence: `Observed separation: ${liveEmpiricalCount} live browser/API probe results vs ${staticAstCount} static AST/RTM records. Static counts are not execution evidence.`,
       },
       zeroDataLeakage: {
         piiMaskingActive: true,
         unmaskedSecretsFound,
-        status: unmaskedSecretsFound === 0 ? 'PASS' : 'FAIL',
+        status: unmaskedSecretsFound === 0 ? (rawJsonStr.length > 0 ? 'PASS' : 'NOT_MEASURED') : 'FAIL',
         evidence: unmaskedSecretsFound === 0
-          ? '0 sensitive tokens or plain text passwords leaked. Automated PII masking active.'
-          : `${unmaskedSecretsFound} potentially exposed secrets detected and queued for redaction.`,
+          ? 'Pattern scan of serialized project state found 0 bearer/password exposures; this pattern check is not a full DLP certification.'
+          : `${unmaskedSecretsFound} potentially exposed secret patterns detected and queued for redaction.`,
       },
       zeroFlakyAiAdvice: {
         robustLocatorPercent,
-        status: robustLocatorPercent >= 80 ? 'PASS' : 'FAIL',
-        evidence: `${robustLocatorPercent}% of locators utilize 4-tier self-healing fallback chains.`,
+        status: hasMeasuredRtm && robustLocatorPercent >= 80 ? 'PASS' : hasMeasuredRtm ? 'FAIL' : 'NOT_MEASURED',
+        evidence: hasMeasuredRtm
+          ? `${robustLocatorsCount}/${rtmRows.length} RTM rows declare >=3 self-healing locator tiers (${robustLocatorPercent}%).`
+          : 'No RTM locator rows available; self-healing coverage not measured.',
       },
       zeroWeakAssertions: {
         strongAssertionPercent,
-        status: 'PASS',
-        evidence: `${strongAssertionPercent}% of test cases enforce 3-layer UI, API and Database verifications.`,
+        status: hasMeasuredRtm && strongAssertionPercent >= 80 ? 'PASS' : hasMeasuredRtm ? 'FAIL' : 'NOT_MEASURED',
+        evidence: hasMeasuredRtm
+          ? `${strongAssertionsCount}/${rtmRows.length} RTM rows declare expected outcome and UI verification layers (${strongAssertionPercent}%).`
+          : 'No RTM assertion rows available; assertion strength not measured.',
       },
       maturityRating,
     };

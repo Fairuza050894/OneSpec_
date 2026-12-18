@@ -182,8 +182,8 @@ export function CamundaBpmnViewer({
             userStoryId = 'REQ-US-01';
             validationRuleId = 'VR-01';
           } else if (id.includes('ServiceTask_Db') || id.includes('Lane_DB') || id.includes('Success')) {
-            laneTitle = 'Persistence & ACID Settlement';
-            businessRuleId = 'BR-02 (ACID Row Lock)';
+            laneTitle = 'Persistence (inferred)';
+            businessRuleId = 'Persistence boundary (unverified)';
             validationRuleId = 'VR-03';
           } else if (id.includes('Gateway')) {
             laneTitle = 'Gateway Invariant Decision';
@@ -320,15 +320,15 @@ export function CamundaBpmnViewer({
               },
               {
                 nodeId: 'ServiceTask_DbCommit',
-                name: '6. Persistence ACID Commit & Row Lock',
+                name: '6. Persistence Step (inferred)',
                 edgeId: 'Flow_DecisionHappyPath',
-                tokenLabel: 'TOKEN #006: ACID ROW LOCKED',
+                tokenLabel: 'TOKEN #006: PERSISTENCE INFERRED',
               },
               {
                 nodeId: 'EndEvent_Success',
-                name: '7. Transaction Completed [HTTP 200 OK]',
+                name: '7. Request Completion (simulated; status NOT_OBSERVED)',
                 edgeId: 'Flow_DbToSuccess',
-                tokenLabel: 'TOKEN #007: SETTLED [HTTP 200 OK]',
+                tokenLabel: 'TOKEN #007: SIMULATION END [STATUS NOT_OBSERVED]',
               },
             ]
           : [

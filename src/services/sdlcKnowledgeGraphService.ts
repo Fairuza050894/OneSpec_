@@ -697,7 +697,14 @@ RETURN b.ruleId, inv.verdict, t.tableName, c.framework`,
     const bugsCount = bugReports.length;
 
     const securityGrade = owaspDastSummary?.securityPostureGrade || 'N/A';
-    const complianceScore = complianceAssessment?.scorecard?.overallComplianceRate ?? 92;
+    const rawComplianceRate = complianceAssessment?.scorecard?.overallComplianceRate;
+    const complianceScoreMeasured = typeof rawComplianceRate === 'number' && Number.isFinite(rawComplianceRate)
+      ? rawComplianceRate
+      : null;
+    const complianceScore = complianceScoreMeasured ?? 0;
+    const complianceDisplay = complianceScoreMeasured !== null
+      ? `${complianceScoreMeasured}%`
+      : isId ? 'BELUM DIUKUR' : 'NOT_MEASURED';
     const uatAcceptedCount = uatFlows.filter((u) => u.uatStatus === 'ACCEPTED' || u.uatStatus === 'ACCEPTED_WITH_NOTES').length;
     const totalUats = Math.max(uatFlows.length, 1);
 
@@ -706,23 +713,39 @@ RETURN b.ruleId, inv.verdict, t.tableName, c.framework`,
       validationRules.some((v) => /pass|sandi|user|email/i.test(v.fieldName));
     const tablesCount = databaseTables.length;
 
-    const secScore = securityGrade.startsWith('A') ? 100 : securityGrade === 'B' ? 85 : securityGrade === 'C' ? 68 : securityGrade === 'N/A' ? 75 : 45;
-    const rawScore = Math.round(
-      passRate * 0.4 +
-        secScore * 0.25 +
-        complianceScore * 0.25 +
-        (bugsCount === 0 ? 10 : Math.max(0, 10 - criticalBugs * 5 - majorBugs * 2))
-    );
-    const healthScorePercent = Math.max(15, Math.min(100, rawScore));
+    const secScore = securityGrade.startsWith('A') ? 100 : securityGrade === 'B' ? 85 : securityGrade === 'C' ? 68 : 45;
+    const executedCaseCount = Math.max(0, unifiedQuality.totalCases - unifiedQuality.notRunCount);
+    const weightedHealthComponents: Array<{ score: number; weight: number }> = [];
+    if (executedCaseCount > 0) {
+      weightedHealthComponents.push({ score: passRate, weight: 0.4 });
+      weightedHealthComponents.push({
+        score: Math.max(0, 100 - criticalBugs * 50 - majorBugs * 20),
+        weight: 0.1,
+      });
+    }
+    if (securityGrade !== 'N/A') weightedHealthComponents.push({ score: secScore, weight: 0.25 });
+    if (complianceScoreMeasured !== null) weightedHealthComponents.push({ score: complianceScoreMeasured, weight: 0.25 });
+    const totalHealthWeight = weightedHealthComponents.reduce((acc, c) => acc + c.weight, 0);
+    const healthScoreMeasured = totalHealthWeight > 0;
+    const healthScorePercent = healthScoreMeasured
+      ? Math.max(0, Math.min(100, Math.round(weightedHealthComponents.reduce((acc, c) => acc + c.score * c.weight, 0) / totalHealthWeight)))
+      : 0;
 
     const isGateBlocked = gateStatus === 'NO_GO' || criticalBugs > 0 || securityGrade === 'F';
     const isNotExecuted = gateStatus === 'NOT_EXECUTED' && !isGateBlocked;
+    const isReadyForRelease =
+      !isGateBlocked &&
+      !isNotExecuted &&
+      gateStatus === 'PRODUCTION_GO' &&
+      bugsCount === 0 &&
+      healthScoreMeasured &&
+      healthScorePercent >= 90;
 
     const verdictTone: LaypersonSdlcDigest['overallHealthBanner']['verdictTone'] = isGateBlocked
       ? 'BLOCKED'
-      : isNotExecuted || gateStatus === 'CONDITIONAL_GO' || bugsCount > 0 || healthScorePercent < 90
-      ? 'ADVISORY'
-      : 'READY';
+      : isReadyForRelease
+      ? 'READY'
+      : 'ADVISORY';
 
     const verdictStatus = isGateBlocked
       ? 'BELUM SIAP'
@@ -757,17 +780,17 @@ RETURN b.ruleId, inv.verdict, t.tableName, c.framework`,
     const plainSummaryParagraph = isId
       ? `Audit otomatis terhadap ${appName} (${targetUrl}) mencakup ${modulesCount} menu fitur dan ${apiEndpoints.length} jalur pertukaran data. ` +
         `${hasAuth ? 'Pintu masuk autentikasi dan kontrol akses akun terdeteksi aktif' : 'Seluruh halaman utama terbuka normal'}${tablesCount > 0 ? ` dengan ${tablesCount} entitas penyimpanan data` : ''}. ` +
-        `Dari ${totalTests} skenario pengujian: ${passedTests} lulus, ${failedTests} gagal, ${notRunTests} NOT_RUN${warningTests > 0 ? `, dan ${warningTests} catatan warning` : ''} (${passRate}%) dengan peringkat keamanan Grade ${securityGrade} dan kepatuhan data ${complianceScore}%.`
+        `Dari ${totalTests} skenario pengujian: ${passedTests} lulus, ${failedTests} gagal, ${notRunTests} NOT_RUN${warningTests > 0 ? `, dan ${warningTests} catatan warning` : ''} (${passRate}%) dengan peringkat keamanan Grade ${securityGrade} dan kepatuhan data ${complianceDisplay}.`
       : `An automated assessment of ${appName} (${targetUrl}) inspected ${modulesCount} feature view(s) and ${apiEndpoints.length} service endpoint(s). ` +
         `${hasAuth ? 'Sign-in and access control surfaces were detected' : 'Application views and controls were inspected'}${tablesCount > 0 ? ` alongside ${tablesCount} data entity schema(s)` : ''}. ` +
-        `Out of ${totalTests} scenarios: ${passedTests} passed, ${failedTests} failed, ${notRunTests} NOT_RUN${warningTests > 0 ? `, and ${warningTests} warning advisories` : ''} (${passRate}%) with Security Grade ${securityGrade} and ${complianceScore}% compliance score.`;
+        `Out of ${totalTests} scenarios: ${passedTests} passed, ${failedTests} failed, ${notRunTests} NOT_RUN${warningTests > 0 ? `, and ${warningTests} warning advisories` : ''} (${passRate}%) with Security Grade ${securityGrade} and compliance status ${complianceDisplay}.`;
 
     const keyHighlights: LaypersonHighlightCard[] = isId
       ? [
           {
             label: 'Modul & Halaman Teruji',
             valueText: `${modulesCount} Modul / Halaman`,
-            explanation: 'Antarmuka operasional yang terverifikasi end-to-end',
+            explanation: 'Permukaan antarmuka yang terdeteksi dari crawl/DOM (bukan bukti seluruh alur dieksekusi)',
             tone: 'INFO',
           },
           {
@@ -786,16 +809,16 @@ RETURN b.ruleId, inv.verdict, t.tableName, c.framework`,
           },
           {
             label: 'Keamanan & Kepatuhan',
-            valueText: `Grade ${securityGrade} (${complianceScore}% Patuh)`,
+            valueText: `Grade ${securityGrade} (${complianceDisplay})`,
             explanation: 'Postur autentikasi dan kontrol perlindungan data pribadi',
-            tone: securityGrade.startsWith('A') && complianceScore >= 80 ? 'GOOD' : 'WARN',
+            tone: securityGrade.startsWith('A') && complianceScoreMeasured !== null && complianceScore >= 80 ? 'GOOD' : 'WARN',
           },
         ]
       : [
           {
             label: 'Features Inspected',
             valueText: `${modulesCount} Feature View(s)`,
-            explanation: 'Screens and workflows exercised end-to-end',
+            explanation: 'UI surfaces detected from crawl/DOM (not proof all workflows were executed)',
             tone: 'INFO',
           },
           {
@@ -814,19 +837,22 @@ RETURN b.ruleId, inv.verdict, t.tableName, c.framework`,
           },
           {
             label: 'Security & Compliance',
-            valueText: `Grade ${securityGrade} (${complianceScore}% Compliant)`,
+            valueText: `Grade ${securityGrade} (${complianceDisplay})`,
             explanation: 'Authentication posture and data privacy controls',
-            tone: securityGrade.startsWith('A') && complianceScore >= 80 ? 'GOOD' : 'WARN',
+            tone: securityGrade.startsWith('A') && complianceScoreMeasured !== null && complianceScore >= 80 ? 'GOOD' : 'WARN',
           },
         ];
 
     const shadowCount = gapAuditSummary?.shadowApiCount || 0;
     const missingCount = gapAuditSummary?.missingInBackendCount || 0;
     const mismatchCount = gapAuditSummary?.schemaMismatchCount || 0;
-    const avgLatencyMs =
-      executionTraces.length > 0
-        ? Math.round(executionTraces.reduce((acc, t) => acc + t.totalDurationMs, 0) / executionTraces.length)
-        : 95;
+    const avgLatencyMs = executionTraces.length > 0
+      ? Math.round(executionTraces.reduce((acc, t) => acc + t.totalDurationMs, 0) / executionTraces.length)
+      : null;
+    const latencyDisplay = avgLatencyMs !== null
+      ? `${avgLatencyMs}ms`
+      : isId ? 'BELUM DIUKUR' : 'NOT_MEASURED';
+    const hasMeasuredLatency = avgLatencyMs !== null;
     const piiFields = complianceAssessment?.scorecard?.piiExposureAudit?.piiFieldsDetected || [];
     const smtZ3 = smtVerificationSummary?.z3Installed ?? false;
     const smtTrust = smtVerificationSummary?.formalTrustScore ?? null;
@@ -838,7 +864,7 @@ RETURN b.ruleId, inv.verdict, t.tableName, c.framework`,
       0;
     const arbVerdict = delphiConsensusSummary?.clearanceVerdict || 'NOT_CONSENSUS';
     const componentCount =
-      deconstructedArchitecture?.hla?.tiers?.reduce((acc, t) => acc + t.components.length, 0) || Math.max(4, modulesCount);
+      deconstructedArchitecture?.hla?.tiers?.reduce((acc, t) => acc + t.components.length, 0) || modulesCount;
 
     const badgeLabel = (tone: 'PASS' | 'WARN' | 'FAIL') =>
       isId
@@ -918,20 +944,20 @@ RETURN b.ruleId, inv.verdict, t.tableName, c.framework`,
           {
             stepNumber: 'Step 07',
             stepTitlePlain: '7. Uji Otomatis & Kecepatan Akses',
-            statusBadge: badgeLabel(avgLatencyMs <= 500 && failedTests === 0 ? 'PASS' : 'WARN'),
-            statusTone: avgLatencyMs <= 500 && failedTests === 0 ? 'PASS' : 'WARN',
+            statusBadge: badgeLabel(hasMeasuredLatency && avgLatencyMs <= 500 && failedTests === 0 ? 'PASS' : 'WARN'),
+            statusTone: hasMeasuredLatency && avgLatencyMs <= 500 && failedTests === 0 ? 'PASS' : 'WARN',
             whatWasChecked: 'Mengukur kecepatan respon sistem saat diakses bersamaan dan mendeteksi bottleneck.',
-            plainResult: `Rata-rata respon ${avgLatencyMs}ms (target < 500ms); ${passedTests}/${totalTests} skenario lolos uji otomatis.`,
+            plainResult: `Rata-rata respon ${latencyDisplay} (target < 500ms); ${passedTests}/${totalTests} skenario lolos uji otomatis.`,
             businessImpact: 'Menjamin sistem tetap cepat dan responsif pada jam sibuk operasional.',
             targetStepId: 7,
           },
           {
             stepNumber: 'Step 08',
             stepTitlePlain: '8. Kepatuhan Regulasi & Risiko (UU PDP)',
-            statusBadge: badgeLabel(complianceScore >= 80 && (isoRiskSummary?.extremeCount || 0) === 0 ? 'PASS' : 'WARN'),
-            statusTone: complianceScore >= 80 && (isoRiskSummary?.extremeCount || 0) === 0 ? 'PASS' : 'WARN',
+            statusBadge: badgeLabel(complianceScoreMeasured !== null && complianceScoreMeasured >= 80 && (isoRiskSummary?.extremeCount || 0) === 0 ? 'PASS' : 'WARN'),
+            statusTone: complianceScoreMeasured !== null && complianceScoreMeasured >= 80 && (isoRiskSummary?.extremeCount || 0) === 0 ? 'PASS' : 'WARN',
             whatWasChecked: 'Menilai perlindungan data pribadi (UU PDP) dan mitigasi risiko operasional.',
-            plainResult: `Kepatuhan ${complianceScore}%${piiFields.length > 0 ? ` (${piiFields.join(', ')} terlindungi)` : ''}; ${isoRiskSummary?.mitigatedCount ?? 0}/${isoRiskSummary?.totalRisks ?? 0} risiko termitigasi.`,
+            plainResult: `Kepatuhan ${complianceDisplay}${piiFields.length > 0 ? ` (${piiFields.join(', ')} terdeteksi)` : ''}; ${isoRiskSummary?.mitigatedCount ?? 0}/${isoRiskSummary?.totalRisks ?? 0} risiko termitigasi.`,
             businessImpact: 'Melindungi perusahaan dari risiko kebocoran data dan ketidakpatuhan regulasi.',
             targetStepId: 8,
           },
@@ -1048,20 +1074,20 @@ RETURN b.ruleId, inv.verdict, t.tableName, c.framework`,
           {
             stepNumber: 'Step 07',
             stepTitlePlain: '7. Automated Load & Latency Benchmarks',
-            statusBadge: badgeLabel(avgLatencyMs <= 500 && failedTests === 0 ? 'PASS' : 'WARN'),
-            statusTone: avgLatencyMs <= 500 && failedTests === 0 ? 'PASS' : 'WARN',
+            statusBadge: badgeLabel(hasMeasuredLatency && avgLatencyMs <= 500 && failedTests === 0 ? 'PASS' : 'WARN'),
+            statusTone: hasMeasuredLatency && avgLatencyMs <= 500 && failedTests === 0 ? 'PASS' : 'WARN',
             whatWasChecked: 'Measured response speed under concurrent load and identified slow execution stages.',
-            plainResult: `Measured ${avgLatencyMs}ms average latency (SLO < 500ms); ${passedTests}/${totalTests} automated checks passed.`,
+            plainResult: `Average latency ${latencyDisplay} (SLO < 500ms); ${passedTests}/${totalTests} automated checks passed.`,
             businessImpact: 'Confirms smooth user experience even during peak traffic.',
             targetStepId: 7,
           },
           {
             stepNumber: 'Step 08',
             stepTitlePlain: '8. Privacy Compliance & Risk Register',
-            statusBadge: badgeLabel(complianceScore >= 80 && (isoRiskSummary?.extremeCount || 0) === 0 ? 'PASS' : 'WARN'),
-            statusTone: complianceScore >= 80 && (isoRiskSummary?.extremeCount || 0) === 0 ? 'PASS' : 'WARN',
+            statusBadge: badgeLabel(complianceScoreMeasured !== null && complianceScoreMeasured >= 80 && (isoRiskSummary?.extremeCount || 0) === 0 ? 'PASS' : 'WARN'),
+            statusTone: complianceScoreMeasured !== null && complianceScoreMeasured >= 80 && (isoRiskSummary?.extremeCount || 0) === 0 ? 'PASS' : 'WARN',
             whatWasChecked: 'Evaluated personal data privacy safeguards (UU PDP / ISO 27001) and operational risks.',
-            plainResult: `Compliance at ${complianceScore}%${piiFields.length > 0 ? ` (${piiFields.join(', ')} protected)` : ''}; ${isoRiskSummary?.mitigatedCount ?? 0}/${isoRiskSummary?.totalRisks ?? 0} risks mitigated.`,
+            plainResult: `Compliance status ${complianceDisplay}${piiFields.length > 0 ? ` (${piiFields.join(', ')} detected)` : ''}; ${isoRiskSummary?.mitigatedCount ?? 0}/${isoRiskSummary?.totalRisks ?? 0} risks mitigated.`,
             businessImpact: 'Reduces data exposure risks and ensures regulatory audit readiness.',
             targetStepId: 8,
           },
@@ -1300,7 +1326,7 @@ RETURN b.ruleId, inv.verdict, t.tableName, c.framework`,
           searchFilterSelectors: modInputs.map((i) => i.selector),
           toolbarButtons: modButtons,
           formsAndModals: modInputs.length > 0 ? [{ formTitle: `${mod.moduleName} Form`, inputs: modInputs.map((inp, iIdx) => ({ id: `f_${iIdx + 1}`, name: inp.name, type: inp.type, placeholder: inp.placeholder || '', labelText: inp.labelText, required: inp.required, selector: inp.selector })), submitButtonText: modButtons[0] || 'Submit' }] : [],
-          triggeredApis: modApis.map((a) => ({ method: a.method, path: a.path, status: a.status || 200, latencyMs: 45 })),
+          triggeredApis: modApis.map((a) => ({ method: a.method, path: a.path, status: a.status ?? 0, latencyMs: 0 })),
           observedAnomalies: [],
         };
         featureUserGuides.push({
@@ -1348,7 +1374,7 @@ RETURN b.ruleId, inv.verdict, t.tableName, c.framework`,
         hasSearchOrFilter: false,
         searchFilterSelectors: [],
         formsAndModals: [],
-        triggeredApis: apiEndpoints.map((a) => ({ method: a.method, path: a.path, status: 200, latencyMs: 45 })),
+        triggeredApis: apiEndpoints.map((a) => ({ method: a.method, path: a.path, status: 0, latencyMs: 0 })),
         observedAnomalies: [],
       };
       featureUserGuides.push({
@@ -1855,8 +1881,10 @@ RETURN b.ruleId, e.path, t.tableName, tc.testId
     const totalTests = qm.totalCases || testScenarios.length;
     const passedTests = qm.passedCases;
     const passRatePercent = qm.passRatePercent;
-    const complianceRatePercent = params.complianceAssessment?.scorecard?.overallComplianceRate ?? 92;
-    const securityGrade = params.owaspDastSummary?.securityPostureGrade || 'A';
+    const rawComplianceRate = params.complianceAssessment?.scorecard?.overallComplianceRate;
+    const complianceRatePercent = typeof rawComplianceRate === 'number' && Number.isFinite(rawComplianceRate) ? rawComplianceRate : 0;
+    const complianceRateText = typeof rawComplianceRate === 'number' && Number.isFinite(rawComplianceRate) ? `${rawComplianceRate}%` : 'NOT_MEASURED';
+    const securityGrade = params.owaspDastSummary?.securityPostureGrade || 'N/A';
 
     // Master Data Dictionary across all database tables & validation contracts
     const masterDataDictionary: DataDictionaryEntry[] = [];
@@ -2024,7 +2052,7 @@ ${handoff ? `${handoff.summaryEn}\n\n**Auth Flow:** ${handoff.authFlowGuideEn}\n
     const regDiff = params.regressionDiffSummary;
     const book4Markdown = isId
       ? `# BUKU 4: Laporan QA, Matriks Uji (RTM ISO 29119), Log Bug, Regresi & UAT — ${appName}
-**Total Skenario:** ${testScenarios.length} · **Total Test Case:** ${totalTests} · **Lulus:** ${passedTests} (${passRatePercent}%) · **Temuan Bug:** ${bugReports.length} · **Keamanan:** ${securityGrade === 'N/A' ? 'N/A (Belum Diuji)' : `Grade ${securityGrade}`} · **Kepatuhan:** ${complianceRatePercent}%
+**Total Skenario:** ${testScenarios.length} · **Total Test Case:** ${totalTests} · **Lulus:** ${passedTests} (${passRatePercent}%) · **Temuan Bug:** ${bugReports.length} · **Keamanan:** ${securityGrade === 'N/A' ? 'N/A (Belum Diuji)' : `Grade ${securityGrade}`} · **Kepatuhan:** ${complianceRateText}
 
 ${regDiff ? `## 1. Perbandingan Regresi vs Snapshot Sebelumnya (${regDiff.comparedAgainstLabel})\n${regDiff.plainDiffSummary}\n- **Delta Pass Rate:** ${regDiff.passRateDelta >= 0 ? `+${regDiff.passRateDelta}%` : `${regDiff.passRateDelta}%`}\n- **Modul Baru:** ${regDiff.newModulesAdded.join(', ') || '-'}\n- **Bug Terselesaikan:** ${regDiff.bugsResolved.join(', ') || '-'}\n- **Regresi Baru:** ${regDiff.newBugsIntroduced.join(', ') || '-'}\n` : ''}
 
@@ -2034,7 +2062,7 @@ ${bugReports.length > 0 ? bugReports.map((b) => `- **${b.bugId} [${b.severity}] 
 ## 3. Daftar UAT Sign-Off (${uatFlows.length})
 ${uatFlows.map((u) => `- **${u.uatId} (${u.moduleName}):** ${u.businessScenarioTitle} — Status: **${u.uatStatus}**`).join('\n')}`
       : `# BOOK 4: QA Engineering Report, RTM (ISO 29119), Defect Log, Regression & UAT — ${appName}
-**Scenarios:** ${testScenarios.length} · **Test Cases:** ${totalTests} · **Passed:** ${passedTests} (${passRatePercent}%) · **Defects:** ${bugReports.length} · **Security:** ${securityGrade === 'N/A' ? 'N/A (Not Tested)' : `Grade ${securityGrade}`} · **Compliance:** ${complianceRatePercent}%
+**Scenarios:** ${testScenarios.length} · **Test Cases:** ${totalTests} · **Passed:** ${passedTests} (${passRatePercent}%) · **Defects:** ${bugReports.length} · **Security:** ${securityGrade === 'N/A' ? 'N/A (Not Tested)' : `Grade ${securityGrade}`} · **Compliance:** ${complianceRateText}
 
 ${regDiff ? `## 1. Regression Diff vs Prior Snapshot (${regDiff.comparedAgainstLabel})\n${regDiff.plainDiffSummaryEn}\n- **Pass Rate Delta:** ${regDiff.passRateDelta >= 0 ? `+${regDiff.passRateDelta}%` : `${regDiff.passRateDelta}%`}\n- **New Modules:** ${regDiff.newModulesAdded.join(', ') || '-'}\n- **Bugs Resolved:** ${regDiff.bugsResolved.join(', ') || '-'}\n- **New Regressions:** ${regDiff.newBugsIntroduced.join(', ') || '-'}\n` : ''}
 
@@ -2403,10 +2431,10 @@ ${uatFlows.map((u) => `- **${u.uatId} (${u.moduleName}):** ${u.businessScenarioT
 
     <section id="book4">
       <h2 class="book-title">${esc(lib.book4QaAndCompliance.title)}</h2>
-      <p style="font-size:13px;">${isId ? 'Kelulusan' : 'Pass Rate'}: <strong>${lib.book4QaAndCompliance.passedTests}/${lib.book4QaAndCompliance.totalTests} (${lib.book4QaAndCompliance.passRatePercent}%)</strong> · Security Grade: <strong>${esc(lib.book4QaAndCompliance.securityGrade)}</strong> · Compliance: <strong>${lib.book4QaAndCompliance.complianceRatePercent}%</strong></p>
+      <p style="font-size:13px;">${isId ? 'Kelulusan' : 'Pass Rate'}: <strong>${lib.book4QaAndCompliance.passedTests}/${lib.book4QaAndCompliance.totalTests} (${lib.book4QaAndCompliance.passRatePercent}%)</strong> · Security Grade: <strong>${esc(lib.book4QaAndCompliance.securityGrade)}</strong> · Compliance: <strong>${lib.book4QaAndCompliance.complianceRatePercent > 0 ? `${lib.book4QaAndCompliance.complianceRatePercent}%` : 'NOT_MEASURED'}</strong></p>
       ${lib.book4QaAndCompliance.regressionDiffSummary ? `<div class="card" style="border-left:4px solid #2563eb;margin-bottom:14px;"><strong>${isId ? 'Perbandingan Regresi vs Snapshot Sebelumnya' : 'Regression Diff vs Prior Snapshot'} (${esc(lib.book4QaAndCompliance.regressionDiffSummary.comparedAgainstLabel)})</strong><p style="font-size:12.5px;">${esc(isId ? lib.book4QaAndCompliance.regressionDiffSummary.plainDiffSummary : lib.book4QaAndCompliance.regressionDiffSummary.plainDiffSummaryEn)}</p></div>` : ''}
       <h3>${isId ? 'Register Cacat / Bug Log' : 'Defect Register'} (${lib.book4QaAndCompliance.bugReports.length})</h3>
-      ${lib.book4QaAndCompliance.bugReports.length > 0 ? `<table><thead><tr><th>ID</th><th>${isId ? 'Modul' : 'Module'}</th><th>Severity</th><th>${isId ? 'Temuan & Perbaikan' : 'Defect & Remediation'}</th></tr></thead><tbody>${lib.book4QaAndCompliance.bugReports.map((b) => `<tr><td><code>${esc(b.bugId)}</code></td><td>${esc(b.moduleName)}</td><td><span class="badge badge-err">${esc(b.severity)}</span></td><td><strong>${esc(b.title)}</strong><br/><small>${esc(b.recommendedFix)}</small></td></tr>`).join('')}</tbody></table>` : `<p style="color:#059669;font-weight:600;">${isId ? 'Nihil cacat runtime terdeteksi.' : 'Zero runtime defects detected.'}</p>`}
+      ${lib.book4QaAndCompliance.bugReports.length > 0 ? `<table><thead><tr><th>ID</th><th>${isId ? 'Modul' : 'Module'}</th><th>Severity</th><th>${isId ? 'Temuan & Perbaikan' : 'Defect & Remediation'}</th></tr></thead><tbody>${lib.book4QaAndCompliance.bugReports.map((b) => `<tr><td><code>${esc(b.bugId)}</code></td><td>${esc(b.moduleName)}</td><td><span class="badge badge-err">${esc(b.severity)}</span></td><td><strong>${esc(b.title)}</strong><br/><small>${esc(b.recommendedFix)}</small></td></tr>`).join('')}</tbody></table>` : `<p style="color:#059669;font-weight:600;">${isId ? 'Tidak ada catatan cacat pada register; belum berarti tidak ada cacat runtime.' : 'No defect records logged; not proof of zero runtime defects.'}</p>`}
       <h3>${isId ? 'Checklist UAT Sign-Off' : 'UAT Sign-Off Checklist'} (${lib.book4QaAndCompliance.uatFlows.length})</h3>
       <table>
         <thead><tr><th>UAT ID</th><th>${isId ? 'Modul' : 'Module'}</th><th>${isId ? 'Skenario Bisnis' : 'Business Scenario'}</th><th>Status</th></tr></thead>

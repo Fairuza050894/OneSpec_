@@ -177,7 +177,7 @@ export interface DomainScenarioBlueprint {
   testData: Record<string, unknown>;
   expectedOutcome: string;
   actualObservedResult: string;
-  executionVerdict: 'PASSED' | 'FAILED' | 'WARNING';
+  executionVerdict: 'PASSED' | 'FAILED' | 'WARNING' | 'NOT_RUN';
   manualSteps: ManualTestStep[];
   domSelector?: string;
   httpStatus?: number;
@@ -331,8 +331,8 @@ export class DomainLogicBrainService {
     const primaryApi = (mod.triggeredApis || [])[0] || {
       method: 'GET',
       path: mod.routePath || '/',
-      status: 200,
-      latencyMs: 45,
+      status: 0,
+      latencyMs: 0,
     };
     const apiLabel = `${primaryApi.method} ${primaryApi.path}`;
     const anomalies = mod.observedAnomalies || [];
@@ -403,8 +403,8 @@ export class DomainLogicBrainService {
         testObjective: `Verify login view displays username, password inputs and action button cleanly with HTTP 200.`,
         testData: { route: mod.routePath },
         expectedOutcome: `Halaman login tampil utuh dengan kolom username dan password siap menerima input.`,
-        actualObservedResult: viewFailed ? `ANOMALY: ${httpErr?.actualBehavior || consoleErr?.actualBehavior}` : `Halaman autentikasi tampil optimal (HTTP ${primaryApi.status}).`,
-        executionVerdict: viewFailed ? 'FAILED' : 'PASSED',
+        actualObservedResult: viewFailed ? `ANOMALY: ${httpErr?.actualBehavior || consoleErr?.actualBehavior}` : `NOT_RUN: form login terdeteksi (${mod.moduleName}); belum ada bukti eksekusi render/login.`,
+        executionVerdict: viewFailed ? 'FAILED' : 'NOT_RUN',
         manualSteps: [
           { stepNumber: 1, action: `Buka ${targetUrl} (${mod.routePath}) dalam kondisi belum terautentikasi.`, expectedResult: `Form login tampil lengkap.` },
           { stepNumber: 2, action: `Pastikan field Username dan Password dapat menerima input.`, expectedResult: `Input responsif.` },
@@ -421,8 +421,8 @@ export class DomainLogicBrainService {
         testObjective: `Verify authenticating with valid credentials returns HTTP 200/302 and sets secure session token.`,
         testData: { username: 'valid_operator', password: '***REDACTED_VALID_CRED***' },
         expectedOutcome: `Login berhasil (HTTP 200/302), token sesi diterbitkan, dan pengguna diarahkan ke workspace.`,
-        actualObservedResult: `Gerbang autentikasi menerima kredensial sah.`,
-        executionVerdict: 'PASSED',
+        actualObservedResult: `NOT_RUN: kredensial sah belum diuji; tidak ada bukti sesi/token runtime.`,
+        executionVerdict: 'NOT_RUN',
         httpStatus: 200,
         manualSteps: [
           { stepNumber: 1, action: `Buka halaman masuk "${mod.moduleName}" (${mod.routePath}).`, expectedResult: `Form kredensial tampil.` },
@@ -440,8 +440,8 @@ export class DomainLogicBrainService {
         testObjective: `Verify authentication gate rejects invalid credentials with HTTP 401 and zero session token.`,
         testData: { username: 'operator', password: '***REDACTED_INVALID_CRED***' },
         expectedOutcome: `Sistem menampilkan pesan galat kredensial umum dan menolak akses (HTTP 401).`,
-        actualObservedResult: `Percobaan login dengan password salah ditolak aman.`,
-        executionVerdict: 'PASSED',
+        actualObservedResult: `NOT_RUN: penolakan kredensial salah belum diuji; tidak ada bukti respons HTTP 401.`,
+        executionVerdict: 'NOT_RUN',
         httpStatus: 401,
         manualSteps: [
           { stepNumber: 1, action: `Buka halaman masuk "${mod.moduleName}".`, expectedResult: `Form login tampil.` },
@@ -459,8 +459,8 @@ export class DomainLogicBrainService {
         testObjective: `Verify submitting empty username or password triggers client/server validation error.`,
         testData: { username: '', password: '' },
         expectedOutcome: `Sistem menampilkan peringatan kolom wajib diisi dan mencegah pengiriman request kosong.`,
-        actualObservedResult: `Validasi form login wajib aktif.`,
-        executionVerdict: 'PASSED',
+        actualObservedResult: `NOT_RUN: validasi field wajib login belum diuji; atribut form bukan bukti eksekusi.`,
+        executionVerdict: 'NOT_RUN',
         httpStatus: 422,
         manualSteps: [
           { stepNumber: 1, action: `Buka halaman masuk "${mod.moduleName}".`, expectedResult: `Form login tampil.` },
@@ -478,8 +478,8 @@ export class DomainLogicBrainService {
         testObjective: `Verify consecutive failed sign-in attempts trigger rate limit (HTTP 429) or temporary lockout.`,
         testData: { username: 'test_user', repeatedAttempts: 5, password: '***REDACTED_RETRY_CRED***' },
         expectedOutcome: `Sistem merespons HTTP 429 Too Many Requests atau mengunci sementara percobaan login.`,
-        actualObservedResult: `Proteksi rate limit / brute-force aktif.`,
-        executionVerdict: 'PASSED',
+        actualObservedResult: `NOT_RUN: proteksi rate limit/brute-force belum diuji; tidak ada bukti respons HTTP 429.`,
+        executionVerdict: 'NOT_RUN',
         httpStatus: 429,
         manualSteps: [
           { stepNumber: 1, action: `Kirim percobaan login gagal berulang kali dalam jendela waktu singkat.`, expectedResult: `Sistem membatasi percobaan (HTTP 429).` },
@@ -502,8 +502,8 @@ export class DomainLogicBrainService {
           testObjective: `Verify selecting a valid authorization context in (${selectNames}) routes operator to authorized workspace.`,
           testData: { username: 'valid_operator', password: '***', authorizationContext: loginSelects[0]?.placeholder || 'AUTHORIZED_UNIT' },
           expectedOutcome: `Login berhasil (HTTP 200) dan sesi terikat pada konteks otorisasi (${selectNames}) yang dipilih.`,
-          actualObservedResult: `Dropdown otorisasi login (${selectNames}) terdeteksi aktif pada form autentikasi.`,
-          executionVerdict: 'PASSED',
+          actualObservedResult: `NOT_RUN: dropdown otorisasi (${selectNames}) terdeteksi di DOM; pemilihan opsi dan login belum diuji.`,
+          executionVerdict: 'NOT_RUN',
           httpStatus: 200,
           manualSteps: [
             { stepNumber: 1, action: `Buka halaman login "${mod.moduleName}" dan isi User ID serta Password valid.`, expectedResult: `Kredensial terisi.` },
@@ -519,8 +519,8 @@ export class DomainLogicBrainService {
           testObjective: `Verify sign-in is rejected with HTTP 403/422 when login dropdown (${selectNames}) is unselected or mismatched.`,
           testData: { username: 'valid_operator', password: '***', authorizationContext: 'UNAUTHORIZED_TENANT_OR_EMPTY' },
           expectedOutcome: `Sistem menolak login dengan pesan validasi otorisasi eksplisit (HTTP 403/422) tanpa menerbitkan token.`,
-          actualObservedResult: `Guard validasi konteks dropdown otorisasi (${selectNames}) aktif.`,
-          executionVerdict: 'PASSED',
+          actualObservedResult: `NOT_RUN: guard dropdown otorisasi (${selectNames}) belum diuji; tidak ada bukti respons HTTP 403/422.`,
+          executionVerdict: 'NOT_RUN',
           httpStatus: 403,
           manualSteps: [
             { stepNumber: 1, action: `Masukkan User ID & Password namun kosongkan dropdown "${selectNames}".`, expectedResult: `Form siap diuji.` },
@@ -545,8 +545,8 @@ export class DomainLogicBrainService {
         expectedOutcome: `Halaman "${mod.pageHeading}" menampilkan "${firstItemTitle}" beserta struktur kolom/kartu lengkap dengan HTTP 200.`,
         actualObservedResult: viewFailed
           ? `ANOMALY: ${httpErr?.actualBehavior || consoleErr?.actualBehavior}`
-          : `Halaman "${mod.pageHeading}" tampil optimal (${cardSamples.length > 0 ? `${cardSamples.length} kartu: ${firstItemTitle}` : `${mod.tableColumns.length} kolom, sampel: ${firstItemTitle}`}); ${apiLabel} HTTP ${primaryApi.status} (${primaryApi.latencyMs}ms).`,
-        executionVerdict: viewFailed ? 'FAILED' : slowAnomaly ? 'WARNING' : 'PASSED',
+          : `NOT_RUN: struktur "${mod.pageHeading}" terdeteksi (${cardSamples.length > 0 ? `${cardSamples.length} kartu: ${firstItemTitle}` : `${mod.tableColumns.length} kolom, sampel: ${firstItemTitle}`}); ${apiLabel} ${primaryApi.status > 0 ? `HTTP ${primaryApi.status} (${primaryApi.latencyMs}ms)` : 'status NOT_OBSERVED'}. Interaksi belum dieksekusi.`,
+        executionVerdict: viewFailed ? 'FAILED' : slowAnomaly ? 'WARNING' : 'NOT_RUN',
         manualSteps: [
           { stepNumber: 1, action: `Login ke ${appName} dan buka menu "${mod.moduleName}" (${mod.routePath}).`, expectedResult: `Halaman "${mod.pageHeading}" tampil penuh.` },
           { stepNumber: 2, action: `Verifikasi data utama ("${firstItemTitle}") dan atribut/kolom [${mod.tableColumns.slice(0, 4).join(', ') || firstItemBadges.join(', ') || 'utama'}].`, expectedResult: `Data tampil utuh dan akurat.` },
@@ -568,8 +568,8 @@ export class DomainLogicBrainService {
             expectedOutcome: `Sub-tab "${tab.tabName}" aktif dan menampilkan ${tabSample} tanpa error.`,
             actualObservedResult: consoleErr
               ? `Error saat transisi tab: ${consoleErr.actualBehavior}`
-              : `Sub-tab "${tab.tabName}" berhasil dimuat (${tab.columnsOrCards.length} elemen data, tombol: ${tab.actionButtons.slice(0, 3).join(', ') || 'standar'}).`,
-            executionVerdict: consoleErr ? 'FAILED' : 'PASSED',
+              : `NOT_RUN: sub-tab "${tab.tabName}" terdeteksi (${tab.columnsOrCards.length} elemen data); perpindahan tab belum diuji.`,
+            executionVerdict: consoleErr ? 'FAILED' : 'NOT_RUN',
             domSelector: `[role="tab"]:has-text("${tab.tabName}")`,
             manualSteps: [
               { stepNumber: 1, action: `Buka "${mod.moduleName}" lalu klik tab "${tab.tabName}".`, expectedResult: `Tab "${tab.tabName}" menjadi aktif.` },
@@ -588,8 +588,8 @@ export class DomainLogicBrainService {
           testObjective: `Verify layout columns and toolbar controls render without horizontal clipping.`,
           testData: { route: mod.routePath, columns: mod.tableColumns },
           expectedOutcome: `Seluruh kolom dan kontrol tetap terbaca utuh tanpa overlap.`,
-          actualObservedResult: `Tampilan "${mod.moduleName}" stabil (${mod.tableColumns.length || cardSamples.length || 1} elemen struktur).`,
-          executionVerdict: consoleErr ? 'FAILED' : 'PASSED',
+          actualObservedResult: `NOT_RUN: struktur "${mod.moduleName}" terdeteksi (${mod.tableColumns.length || cardSamples.length || 1} elemen); stabilitas viewport belum diukur.`,
+          executionVerdict: consoleErr ? 'FAILED' : 'NOT_RUN',
           manualSteps: [
             { stepNumber: 1, action: `Buka "${mod.moduleName}" pada resolusi desktop standar.`, expectedResult: `Semua kolom/kartu tampil rapi.` },
             { stepNumber: 2, action: `Periksa tidak ada teks terpotong atau overflow horizontal.`, expectedResult: `Layout bersih.` },
@@ -623,12 +623,12 @@ export class DomainLogicBrainService {
           testObjective: `Verify search box narrows visible rows/cards accurately to "${searchQueryToken}".`,
           testData: { keyword: searchQueryToken, searchField: filterNames[0] || 'Search' },
           expectedOutcome: `Layar menyaring data sehingga item "${firstItemTitle}" tampil sesuai kueri.`,
-          actualObservedResult: `Probe pencarian "${searchQueryToken}" pada [${mod.searchFilterSelectors[0] || 'search'}] selesai tanpa runtime error.`,
-          executionVerdict: consoleErr ? 'FAILED' : 'PASSED',
+          actualObservedResult: `NOT_RUN: kontrol pencarian terdeteksi; probe pencarian "${searchQueryToken}" belum dijalankan.`,
+          executionVerdict: consoleErr ? 'FAILED' : 'NOT_RUN',
           domSelector: mod.searchFilterSelectors[0] || 'input[type="search"], input[placeholder*="cari" i], input[placeholder*="search" i]',
           manualSteps: [
             { stepNumber: 1, action: `Ketik "${searchQueryToken}" pada kolom pencarian "${filterNames[0] || 'Pencarian'}".`, expectedResult: `Daftar tersaring otomatis.` },
-            { stepNumber: 2, action: `Pastikan item "${firstItemTitle}" muncul pada hasil.`, expectedResult: `Data cocok 100%.` },
+            { stepNumber: 2, action: `Pastikan item "${firstItemTitle}" muncul pada hasil.`, expectedResult: `Data cocok dengan kueri.` },
           ],
         });
 
@@ -641,8 +641,8 @@ export class DomainLogicBrainService {
           testObjective: `Verify non-matching query renders graceful empty state without JS errors.`,
           testData: { keyword: '__INVALID_QUERY_999__' },
           expectedOutcome: `Menampilkan pesan "Data tidak ditemukan" / 0 baris tanpa error console.`,
-          actualObservedResult: `Empty-state search aman dengan 0 runtime JS exception.`,
-          executionVerdict: consoleErr ? 'FAILED' : 'PASSED',
+          actualObservedResult: `NOT_RUN: skenario empty-state belum dijalankan; tidak ada bukti runtime 0 exception.`,
+          executionVerdict: consoleErr ? 'FAILED' : 'NOT_RUN',
           domSelector: mod.searchFilterSelectors[0] || 'input[type="search"]',
           manualSteps: [
             { stepNumber: 1, action: `Masukkan string acak "__INVALID_QUERY_999__" ke kolom pencarian.`, expectedResult: `0 item tampil dengan empty-state yang jelas.` },
@@ -664,8 +664,8 @@ export class DomainLogicBrainService {
           testObjective: `Verify pairwise filter intersection returns only records matching both predicates.`,
           testData: { [f1.name]: v1, [f2.name]: v2 },
           expectedOutcome: `Hanya data yang memenuhi "${v1}" sekaligus "${v2}" tampil di daftar.`,
-          actualObservedResult: `Kombinasi filter "${f1.name}" & "${f2.name}" terdeteksi aktif (${f1.options.length + f2.options.length} opsi DOM).`,
-          executionVerdict: consoleErr ? 'FAILED' : 'PASSED',
+          actualObservedResult: `NOT_RUN: opsi filter "${f1.name}" & "${f2.name}" terdeteksi di DOM (${f1.options.length + f2.options.length} opsi); kombinasi belum dijalankan.`,
+          executionVerdict: consoleErr ? 'FAILED' : 'NOT_RUN',
           domSelector: mod.searchFilterSelectors[1] || 'select',
           manualSteps: [
             { stepNumber: 1, action: `Pilih "${v1}" pada "${f1.name}".`, expectedResult: `Filter pertama aktif.` },
@@ -684,8 +684,8 @@ export class DomainLogicBrainService {
           testObjective: `Verify selecting "${v1}" in "${f1.name}" filters records cleanly.`,
           testData: { [f1.name]: v1 },
           expectedOutcome: `Daftar menampilkan item dengan atribut "${v1}".`,
-          actualObservedResult: `Filter "${f1.name}" aktif dengan opsi [${f1.options.join(', ') || v1}].`,
-          executionVerdict: consoleErr ? 'FAILED' : 'PASSED',
+          actualObservedResult: `NOT_RUN: opsi filter "${f1.name}" terdeteksi di DOM; interaksi filter belum dijalankan.`,
+          executionVerdict: consoleErr ? 'FAILED' : 'NOT_RUN',
           domSelector: mod.searchFilterSelectors[1] || 'select',
           manualSteps: [
             { stepNumber: 1, action: `Buka dropdown "${f1.name}" dan pilih "${v1}".`, expectedResult: `Data tersaring.` },
@@ -703,8 +703,8 @@ export class DomainLogicBrainService {
           testObjective: `Verify clearing search/filters restores complete baseline dataset.`,
           testData: { action: 'RESET_FILTERS' },
           expectedOutcome: `Seluruh data awal tampil kembali lengkap.`,
-          actualObservedResult: `Pemulihan daftar awal berjalan bersih tanpa runtime error.`,
-          executionVerdict: consoleErr ? 'FAILED' : 'PASSED',
+          actualObservedResult: `NOT_RUN: tombol reset filter belum diuji; pemulihan dataset belum diverifikasi.`,
+          executionVerdict: consoleErr ? 'FAILED' : 'NOT_RUN',
           manualSteps: [
             { stepNumber: 1, action: `Terapkan kriteria filter sehingga jumlah item berkurang.`, expectedResult: `Item tersaring.` },
             { stepNumber: 2, action: `Klik Reset Filter atau hapus teks pencarian.`, expectedResult: `Jumlah item kembali penuh.` },
@@ -724,8 +724,8 @@ export class DomainLogicBrainService {
         testObjective: `Verify clicking "${firstItemTitle}" displays full record details accurately.`,
         testData: { item: firstItemTitle, badges: firstItemBadges },
         expectedOutcome: `Detail item "${firstItemTitle}" tampil lengkap beserta seluruh parameter bisnisnya.`,
-        actualObservedResult: `Struktur detail "${firstItemTitle}" terverifikasi (${firstItemBadges.length || mod.tableColumns.length} atribut).`,
-        executionVerdict: consoleErr ? 'FAILED' : 'PASSED',
+        actualObservedResult: `NOT_RUN: struktur detail "${firstItemTitle}" terdeteksi (${firstItemBadges.length || mod.tableColumns.length} atribut); klik dan inspeksi detail belum dijalankan.`,
+        executionVerdict: consoleErr ? 'FAILED' : 'NOT_RUN',
         manualSteps: [
           { stepNumber: 1, action: `Klik kartu/baris "${firstItemTitle}" pada daftar utama.`, expectedResult: `Halaman/drawer detail terbuka.` },
           { stepNumber: 2, action: `Periksa kesesuaian nilai dan atribut pada detail.`, expectedResult: `Konsisten dengan daftar utama.` },
@@ -784,8 +784,8 @@ export class DomainLogicBrainService {
         expectedOutcome: sc.expectedOutcome,
         actualObservedResult: valAnomaly
           ? `ANOMALY: ${valAnomaly.actualBehavior}`
-          : sc.actualObservedDefault,
-        executionVerdict: valAnomaly ? 'WARNING' : 'PASSED',
+          : `NOT_RUN: skenario template paket domain ${activeDomainPack.id}; interaksi belum dieksekusi.`,
+        executionVerdict: valAnomaly ? 'WARNING' : 'NOT_RUN',
         httpStatus: sc.httpStatus,
         manualSteps: sc.manualStepsTemplate.map((ms) => ({
           stepNumber: ms.stepNumber,
@@ -852,8 +852,8 @@ export class DomainLogicBrainService {
           testObjective: `Verify mandatory inputs reject empty submission cleanly.`,
           testData: { emptyPayload: true },
           expectedOutcome: `Form menampilkan pesan error validasi dan tidak menyimpan data kosong.`,
-          actualObservedResult: valAnomaly ? `ANOMALY: ${valAnomaly.actualBehavior}` : `Validasi form terverifikasi aktif.`,
-          executionVerdict: valAnomaly ? 'WARNING' : 'PASSED',
+          actualObservedResult: valAnomaly ? `ANOMALY: ${valAnomaly.actualBehavior}` : `NOT_RUN: form terdeteksi; validasi input wajib belum diuji.`,
+          executionVerdict: valAnomaly ? 'WARNING' : 'NOT_RUN',
           httpStatus: 422,
           manualSteps: [
             { stepNumber: 1, action: `Buka form melalui tombol "${primaryActionBtn}".`, expectedResult: `Form tampil.` },
@@ -935,8 +935,8 @@ export class DomainLogicBrainService {
         testObjective: `Verify backend logic guard and DTO constraint '${vr.fieldName}' strictly rejects violation with HTTP ${vr.httpStatus}.`,
         testData: boundsData,
         expectedOutcome: `Backend melempar error validasi eksplisit HTTP ${vr.httpStatus} (${vr.errorCode}): ${vr.exactUiErrorString}`,
-        actualObservedResult: `AST verified in code: ${vr.exactUiErrorString}. Guard aktif pada endpoint modul (${apiLabel}).`,
-        executionVerdict: 'PASSED',
+        actualObservedResult: `NOT_RUN: aturan AST ${vr.ruleId} ditemukan di kode sumber; eksekusi guard backend belum dijalankan.`,
+        executionVerdict: 'NOT_RUN',
         httpStatus: vr.httpStatus,
         manualSteps: [
           { stepNumber: 1, action: `Kirim payload dengan nilai '${vr.fieldName}' yang melanggar batas (${vr.constraintExpression}): ${JSON.stringify(boundsData.lowerViolationNMinus1 || boundsData.upperViolationMPlus1)}.`, expectedResult: `Server menolak request dengan HTTP ${vr.httpStatus} (${vr.errorCode}).` },
@@ -998,8 +998,8 @@ export class DomainLogicBrainService {
             orphanForeignKeyViolation: { [fk.sourceCol]: 'ORPHAN_NON_EXISTENT_ID_999999', expectedError: 'HTTP 409 / 422 Foreign Key Constraint Violation' },
           },
           expectedOutcome: `Relasi sah berhasil disimpan (HTTP 200/201); ID relasi non-existent ditolak dengan pelanggaran constraint integritas referensial (HTTP 409/422).`,
-          actualObservedResult: `Relasi foreign key ${fk.sourceTable}.${fk.sourceCol} ➔ ${fk.targetTable}.${fk.targetCol} terverifikasi pada skema AST database.`,
-          executionVerdict: 'PASSED',
+          actualObservedResult: `NOT_RUN: relasi FK ${fk.sourceTable}.${fk.sourceCol} ➔ ${fk.targetTable}.${fk.targetCol} terdeteksi pada skema AST database; uji constraint belum dijalankan.`,
+          executionVerdict: 'NOT_RUN',
           httpStatus: 422,
           manualSteps: [
             { stepNumber: 1, action: `Coba simpan data pada "${fk.sourceTable}" dengan ID induk non-existent pada kolom '${fk.sourceCol}'.`, expectedResult: `Database menolak operasi dengan Foreign Key Constraint Violation (HTTP 409/422).` },
@@ -1037,8 +1037,8 @@ export class DomainLogicBrainService {
         testObjective: `Verify complete valid form submission succeeds and persists record.`,
         testData: validPayload,
         expectedOutcome: `Data tersimpan sukses (HTTP 200/201) dan tampil di daftar "${mod.moduleName}".`,
-        actualObservedResult: `Struktur form "${firstForm.formTitle}" terdeteksi (${modInputs.length} field, tombol "${firstForm.submitButtonText}").`,
-        executionVerdict: viewFailed ? 'FAILED' : 'PASSED',
+        actualObservedResult: `NOT_RUN: struktur form "${firstForm.formTitle}" terdeteksi (${modInputs.length} field); submit belum dijalankan.`,
+        executionVerdict: viewFailed ? 'FAILED' : 'NOT_RUN',
         domSelector: modInputs[0]?.selector,
         httpStatus: 201,
         manualSteps: [
@@ -1057,8 +1057,8 @@ export class DomainLogicBrainService {
         testObjective: `Verify submitting without mandatory inputs triggers explicit error message.`,
         testData: { omittedFields: requiredFields.length > 0 ? requiredFields : [modInputs[0].name] },
         expectedOutcome: `Submit diblokir dengan pesan error spesifik serta HTTP 400/422.`,
-        actualObservedResult: valAnomaly ? `ANOMALY: ${valAnomaly.actualBehavior}` : `Atribut validasi field mandatory terpasang rapi.`,
-        executionVerdict: valAnomaly ? 'WARNING' : 'PASSED',
+        actualObservedResult: valAnomaly ? `ANOMALY: ${valAnomaly.actualBehavior}` : `NOT_RUN: atribut validasi field mandatory terdeteksi; penolakan submit belum diuji.`,
+        executionVerdict: valAnomaly ? 'WARNING' : 'NOT_RUN',
         domSelector: modInputs[0]?.selector,
         httpStatus: 422,
         manualSteps: [
@@ -1077,8 +1077,8 @@ export class DomainLogicBrainService {
       testObjective: `Verify boundary lengths and pagination size/page switching handle edge limits gracefully.`,
       testData: { minLen: 1, maxLen: 255, pageSizes: [10, 25, 50] },
       expectedOutcome: `Batas minimum/maksimum divalidasi rapi dan perpindahan halaman tidak menyebabkan error/duplikasi.`,
-      actualObservedResult: `Batas tampilan "${mod.moduleName}" responsif (${mod.totalRowCountText || 'paginasi aktif'}).`,
-      executionVerdict: consoleErr ? 'FAILED' : 'PASSED',
+      actualObservedResult: `NOT_RUN: batas input dan paginasi "${mod.moduleName}" belum diuji.`,
+      executionVerdict: consoleErr ? 'FAILED' : 'NOT_RUN',
       manualSteps: [
         { stepNumber: 1, action: `Masukkan teks 1 karakter dan 255+ karakter pada kolom teks/pencarian.`, expectedResult: `UI tetap stabil tanpa layout overflow.` },
         { stepNumber: 2, action: `Ubah ukuran halaman atau berpindah ke halaman berikutnya jika tersedia.`, expectedResult: `Data berpindah akurat.` },
@@ -1094,8 +1094,8 @@ export class DomainLogicBrainService {
       testObjective: `Verify unauthorized requests and injection payloads are blocked cleanly.`,
       testData: { sqli: "' OR 1=1 --", xss: '<script>alert(1)</script>', unauthenticated: true },
       expectedOutcome: `Payload disanitasi/ditolak (HTTP 400/401/422) tanpa kebocoran stack trace atau eksekusi script.`,
-      actualObservedResult: consoleErr ? `ANOMALY: ${consoleErr.actualBehavior}` : `Proteksi DOM & jaringan ${apiLabel} bersih tanpa XSS/error.`,
-      executionVerdict: consoleErr ? 'FAILED' : 'PASSED',
+      actualObservedResult: consoleErr ? `ANOMALY: ${consoleErr.actualBehavior}` : `NOT_RUN: probe injeksi dan akses tanpa sesi pada ${apiLabel} belum dijalankan.`,
+      executionVerdict: consoleErr ? 'FAILED' : 'NOT_RUN',
       httpStatus: 401,
       manualSteps: [
         { stepNumber: 1, action: `Masukkan payload "' OR 1=1 --" dan "<script>alert(1)</script>" ke input pencarian/form.`, expectedResult: `Teks di-escape aman, tidak ada popup script.` },

@@ -592,7 +592,7 @@ export function LiveRunnerWorkbench({
       engineOrTool: `${toolKeys.length}-TOOL-RUNNER`,
       category: 'TOOL_RUNNER',
       message: `SUCCESS: ${toolKeys.length} Enterprise Tool integrations and export bundles inspected.`,
-      latencyMs: 140,
+      latencyMs: 0,
       status: 'PASS',
     });
   }, [appendStreamLog, effectiveCompiledState, locale, isId]);
@@ -746,16 +746,16 @@ export function LiveRunnerWorkbench({
         engineOrTool: 'RELEASE GATE',
         category: 'E2E_K6',
         message: `Execution complete: ${postRunCounts.executedCount}/${postRunCounts.total} executed (${postRunCounts.passedCount} passed, ${postRunCounts.failedCount} failed, ${postRunCounts.notRunCount} NOT_RUN) • Gate: ${postRunGate}.`,
-        latencyMs: runnerJson?.totalExecutionTimeMs || 142,
+        latencyMs: runnerJson?.totalExecutionTimeMs ?? 0,
         status: postRunGate === 'NO_GO' ? 'WARN' : 'PASS',
       });
-    } catch {
+    } catch (err) {
       appendStreamLog({
         engineOrTool: 'SUITE-RUNNER',
         category: 'E2E_K6',
-        message: 'Completed with active project telemetry fallback.',
-        latencyMs: 50,
-        status: 'PASS',
+        message: `Execution request failed before completion: ${err instanceof Error ? err.message : 'network or server error'}. No execution evidence recorded.`,
+        latencyMs: 0,
+        status: 'WARN',
       });
     } finally {
       setIsRunningAll(false);
@@ -842,7 +842,7 @@ export function LiveRunnerWorkbench({
           engineOrTool: 'BASELINE-GUARD',
           category: 'TOOL_RUNNER',
           message: `Locked regression baseline ${savedBaseline.runId} for project ${resolvedProjectId}.`,
-          latencyMs: 10,
+          latencyMs: 0,
           status: 'PASS',
         });
       }
@@ -892,7 +892,7 @@ export function LiveRunnerWorkbench({
           engineOrTool: 'VISUAL-DIFF',
           category: 'TOOL_RUNNER',
           message: `Approved visual baseline for ${routePath} (${resolvedProjectId}) by ${actorName}.`,
-          latencyMs: 12,
+          latencyMs: 0,
           status: 'PASS',
         });
 

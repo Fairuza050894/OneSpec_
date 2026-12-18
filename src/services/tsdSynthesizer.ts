@@ -63,115 +63,121 @@ export class TsdSynthesizerService {
     const rows: TsdMatrixRow[] = [];
     let counter = 1;
     const nextId = () => `TSD-${String(counter++).padStart(3, '0')}`;
+    const linkedBrd = (moduleName?: string) =>
+      businessRules.find((b) => moduleName && b.moduleName === moduleName)?.ruleId || 'UNMAPPED';
+    const linkedPrd = (ref?: string) => ref || 'UNMAPPED';
+    const isSourceBackedController = (controllerPath?: string) =>
+      Boolean(controllerPath) &&
+      !/black-box|tidak tersedia|not available|live-network|client-bundle|crawler-inference|routes\.ts|^form:/i.test(
+        controllerPath || ''
+      );
 
-    // 1. Ingress & Routing Contracts
+    // 1. Ingress & Routing Contracts. Rows remain candidates until an explicit
+    // grep/AST verification pass confirms the route in source code.
     apiEndpoints.forEach((ep) => {
       const regexSafe = ep.path.replace(/\//g, '\\/');
-      const queryKeys = ep.queryParameters ? Object.keys(ep.queryParameters) : [];
-      const reqProps = (ep.requestBodySchema as any)?.properties ? Object.keys((ep.requestBodySchema as any).properties) : [];
-      const respCodes = ep.responseSchemas ? Object.keys(ep.responseSchemas) : ['200'];
-      const dtoParts = [
-        queryKeys.length > 0 ? `query=[${queryKeys.join(', ')}]` : '',
-        reqProps.length > 0 ? `body=[${reqProps.join(', ')}]` : '',
-        `responses=[${respCodes.join(', ')}]`,
-      ].filter(Boolean).join(', ');
+      const sourceBacked = isSourceBackedController(ep.controllerPath);
       rows.push({
         specId: nextId(),
         layer: 'INGRESS_ROUTING',
         title: `HTTP Route Ingress Specification: ${ep.method} ${ep.path}${ep.featureModule ? ` (${ep.featureModule})` : ''}`,
-        statement: `The service gateway SHALL register and route ${ep.method} requests to ${ep.path} bound to controller ${ep.controllerPath || 'routes.ts'} enforcing DTO contract (${dtoParts}).`,
-        linkedBrdRef: businessRules.find((b) => ep.featureModule && b.moduleName === ep.featureModule)?.ruleId || businessRules[0]?.ruleId || 'BR-01',
-        linkedPrdRef: ep.linkedRequirementId || 'REQ-US-01',
-        grepPattern: `(?:fastify|app|router)\\.${ep.method.toLowerCase()}\\(['"]${regexSafe}['"]|export\\s+async\\s+function\\s+${ep.method}`,
-        matchedFile: ep.controllerPath ? `${ep.controllerPath}:${ep.lineNumber || 1}` : undefined,
-        matchedSnippet: `${ep.method} ${ep.path} -> ${ep.handlerName || 'handler'}() // ${dtoParts}`,
-        verificationStatus: ep.controllerPath ? 'VERIFIED_IN_CODEBASE' : 'AST_MATCHED',
+        statement: sourceBacked
+          ? `The service SHALL route ${ep.method} requests to ${ep.path} using the recorded controller metadata (${ep.controllerPath}); handler behavior is not verified.`
+          : `The service SHALL route ${ep.method} requests to ${ep.path}. This route was observed/inferred from discovery metadata; controller binding is not verified.`,
+        linkedBrdRef: linkedBrd(ep.featureModule),
+        linkedPrdRef: linkedPrd(ep.linkedRequirementId),
+        grepPattern: `(?:fastify|app|router)\.${ep.method.toLowerCase()}\(['"]${regexSafe}['"]|export\s+async\s+function\s+${ep.method}`,
+        matchedFile: undefined,
+        matchedSnippet: undefined,
+        verificationStatus: 'SYNTHETIC_CANDIDATE',
         sourceLanguage: 'typescript',
       });
     });
 
-    // 2. Schema & Field Validation Contracts (from ALL PRD ValidationRules)
+    // 2. Schema & Field Validation Contracts. Constraints are candidates from
+    // PRD/discovery metadata; no source snippet is fabricated.
     validationRules.forEach((vr) => {
       rows.push({
         specId: nextId(),
         layer: 'SCHEMA_CONTRACT',
         title: `Data Schema Validation Contract for "${vr.fieldName}"${vr.moduleName ? ` [${vr.moduleName}]` : ''}`,
-        statement: `The API request pipeline SHALL parse payload/query field "${vr.fieldName}" (${vr.dataType}) against constraint "${vr.constraintExpression}" and reject violations with HTTP ${vr.httpStatus} (${vr.errorCode}).`,
-        linkedBrdRef: businessRules.find((b) => vr.moduleName && b.moduleName === vr.moduleName)?.ruleId || businessRules[0]?.ruleId || 'BR-01',
-        linkedPrdRef: vr.userStoryId || 'REQ-US-01',
+        statement: `The API request pipeline SHALL validate payload/query field "${vr.fieldName}" (${vr.dataType}) against candidate constraint "${vr.constraintExpression}" and reject violations with HTTP ${vr.httpStatus} (${vr.errorCode}). Enforcement is not verified.`,
+        linkedBrdRef: linkedBrd(vr.moduleName),
+        linkedPrdRef: linkedPrd(vr.userStoryId),
         linkedVrRef: vr.ruleId,
         grepPattern: `(?:${vr.fieldName}|${vr.errorCode}|${vr.httpStatus})`,
-        matchedFile: `schema:${vr.fieldName}`,
-        matchedSnippet: `const ${vr.fieldName}Schema = z.${vr.dataType === 'number' ? 'number()' : 'string()'}; // ${vr.constraintExpression}`,
-        verificationStatus: 'AST_MATCHED',
+        matchedFile: undefined,
+        matchedSnippet: undefined,
+        verificationStatus: 'SYNTHETIC_CANDIDATE',
         sourceLanguage: 'typescript',
       });
     });
 
-    // 3. Database Persistence Contracts (ALL tables and ALL columns with types & FKs)
+    // 3. Persistence Contracts. Payload/UI models are not asserted as physical tables.
     databaseTables.forEach((tbl) => {
-      const pk = tbl.primaryKeys.join(', ') || 'id';
+      const pk = tbl.primaryKeys.join(', ') || 'NOT_OBSERVED';
       const colList = tbl.columns
         .map((c) => `${c.name}:${c.type}${c.isForeignKey ? '[FK]' : ''}`)
         .join(', ');
       const fkCols = tbl.columns.filter((c) => c.isForeignKey).map((c) => c.name);
-      const prismaFields = tbl.columns
-        .map((c) => `  ${c.name} ${c.type.replace(/\s*\(.*?\)/g, '')}${c.isPrimaryKey ? ' @id' : ''}${c.isNullable ? '?' : ''}`)
-        .join('\n');
+      const physical = tbl.kind === 'PHYSICAL_DB_TABLE';
       rows.push({
         specId: nextId(),
         layer: 'DATABASE_PERSISTENCE',
         title: `Relational Persistence Contract: ${tbl.tableName}`,
-        statement: `The persistence layer SHALL manage entity "${tbl.tableName}" with primary key (${pk})${fkCols.length > 0 ? `, foreign keys (${fkCols.join(', ')})` : ''}, and ${tbl.columns.length} columns (${colList}) under ACID isolation.`,
-        linkedBrdRef: businessRules.find((b) => b.statement.includes(tbl.tableName))?.ruleId || businessRules[1]?.ruleId || businessRules[0]?.ruleId || 'BR-01',
-        linkedPrdRef: 'REQ-US-02',
-        grepPattern: `model\\s+${tbl.tableName}\\b|CREATE\\s+TABLE\\s+["\`]?${tbl.tableName}["\`]?|table\\(['"]${tbl.tableName}['"]`,
-        matchedFile: `schema.prisma:${tbl.tableName}`,
-        matchedSnippet: `model ${tbl.tableName} {\n${prismaFields}\n}`,
-        verificationStatus: 'VERIFIED_IN_CODEBASE',
-        sourceLanguage: 'prisma',
+        statement: physical
+          ? `The persistence layer SHALL manage entity "${tbl.tableName}" with primary key (${pk})${fkCols.length > 0 ? `, foreign keys (${fkCols.join(', ')})` : ''}, and ${tbl.columns.length} columns (${colList}). Transaction isolation is not verified.`
+          : `The system SHALL treat "${tbl.tableName}" as an API/UI data model candidate with ${tbl.columns.length} field(s) (${colList}). Physical table persistence is not verified.`,
+        linkedBrdRef: linkedBrd(tbl.tableName),
+        linkedPrdRef: 'UNMAPPED',
+        grepPattern: `model\s+${tbl.tableName}\b|CREATE\s+TABLE\s+["\`]?${tbl.tableName}["\`]?|table\(['"]${tbl.tableName}['"]`,
+        matchedFile: undefined,
+        matchedSnippet: undefined,
+        verificationStatus: 'SYNTHETIC_CANDIDATE',
+        sourceLanguage: 'sql',
       });
     });
 
-    // 4. Security & Concurrency Invariant Contracts
+    // 4. Cross-cutting candidate requirements. These are specification candidates,
+    // not claims that the target implements them.
     rows.push(
       {
         specId: nextId(),
         layer: 'AUTHENTICATION_GATE',
-        title: 'Authentication & Session Token Security Invariant',
-        statement: `The ingress security layer SHALL terminate unauthenticated ingress requests with HTTP 401 and validate bearer token expiration.`,
-        linkedBrdRef: businessRules.find((b) => b.category === 'SECURITY_LIMIT')?.ruleId || 'BR-01',
-        linkedPrdRef: 'REQ-US-01',
-        grepPattern: `Authorization|Bearer|jwt\\.verify|authRequired|session`,
-        matchedFile: 'src/middleware/auth.ts',
-        matchedSnippet: 'if (!token) throw createError({ statusCode: 401, message: "Unauthorized" });',
-        verificationStatus: 'AST_MATCHED',
+        title: 'Authentication & Session Token Requirement (candidate)',
+        statement: `Authentication ingress SHALL reject unauthenticated requests with HTTP 401 and validate session/token expiry. Observed authentication mechanism and enforcement are not verified.`,
+        linkedBrdRef: businessRules.find((b) => b.category === 'SECURITY_LIMIT')?.ruleId || 'UNMAPPED',
+        linkedPrdRef: 'UNMAPPED',
+        grepPattern: `Authorization|Bearer|jwt\.verify|authRequired|session`,
+        matchedFile: undefined,
+        matchedSnippet: undefined,
+        verificationStatus: 'SYNTHETIC_CANDIDATE',
         sourceLanguage: 'typescript',
       },
       {
         specId: nextId(),
         layer: 'CONCURRENCY_ISOLATION',
-        title: 'ACID Transaction Serialization & Idempotency Lock',
-        statement: `The transactional engine SHALL enforce serializable row-level locking or UNIQUE constraint check to reject concurrent racing operations with HTTP 409 Conflict.`,
-        linkedBrdRef: businessRules[1]?.ruleId || 'BR-02',
-        linkedPrdRef: 'REQ-US-02',
-        grepPattern: `\\$transaction|SELECT.*FOR UPDATE|UNIQUE\\(|409|CONFLICT`,
-        matchedFile: 'Not scanned (black-box)',
-        matchedSnippet: 'await prisma.$transaction(async (tx) => { ... });',
-        verificationStatus: 'VERIFIED_IN_CODEBASE',
+        title: 'Transaction Serialization & Idempotency Requirement (candidate)',
+        statement: `The transactional engine SHALL prevent concurrent lost updates and duplicate writes using the target's selected isolation or uniqueness mechanism. Isolation and locking behavior are not verified.`,
+        linkedBrdRef: businessRules.find((b) => b.category === 'CONCURRENCY')?.ruleId || 'UNMAPPED',
+        linkedPrdRef: 'UNMAPPED',
+        grepPattern: `\$transaction|SELECT.*FOR UPDATE|UNIQUE\(|409|CONFLICT`,
+        matchedFile: undefined,
+        matchedSnippet: undefined,
+        verificationStatus: 'SYNTHETIC_CANDIDATE',
         sourceLanguage: 'typescript',
       },
       {
         specId: nextId(),
         layer: 'TELEMETRY_OBSERVABILITY',
-        title: 'Performance Latency SLA & Telemetry Contract',
-        statement: `All service endpoints for ${appName} SHALL maintain P95 latency under 500ms and emit structured JSON telemetry traces on every ingress dispatch.`,
-        linkedBrdRef: businessRules.find((b) => b.category === 'PERFORMANCE_SLA')?.ruleId || 'BR-03',
-        linkedPrdRef: 'REQ-US-01',
-        grepPattern: `performance\\.now|latencyMs|logger\\.|fastify\\.log`,
-        matchedFile: 'src/server/index.ts',
-        matchedSnippet: 'const latencyMs = Date.now() - startTime; logger.info({ latencyMs });',
-        verificationStatus: 'VERIFIED_IN_CODEBASE',
+        title: 'Telemetry & Latency Requirement (candidate)',
+        statement: `All service endpoints for ${appName} SHALL emit structured telemetry for ingress dispatch and error paths. No latency SLA is claimed unless supplied by a stakeholder requirement.`,
+        linkedBrdRef: businessRules.find((b) => b.category === 'PERFORMANCE_SLA')?.ruleId || 'UNMAPPED',
+        linkedPrdRef: 'UNMAPPED',
+        grepPattern: `performance\.now|latencyMs|logger\.|fastify\.log`,
+        matchedFile: undefined,
+        matchedSnippet: undefined,
+        verificationStatus: 'SYNTHETIC_CANDIDATE',
         sourceLanguage: 'typescript',
       }
     );
@@ -194,13 +200,13 @@ export class TsdSynthesizerService {
 ## Project: ${appName}
 **Standard Reference:** ISO/IEC/IEEE 29148:2018 Clause 8 & IEEE Std 1016-2009
 **Target Identifier:** \`${targetUrl}\`
-**Status:** NORMATIVE TECHNICAL SPECIFICATION APPROVED
-**Verification Engine:** Static AST & Schema Contract Harvester
+**Status:** DRAFT — EACH ROW CARRIES ITS OWN VERIFICATION STATUS
+**Verification Engine:** Static AST / grep verification is run separately via the explicit grep-verify endpoint; rows are candidates until then.
 
 ---
 
-### 1. Architectural Scope & Technology Stack Invariants
-The system architecture enforces deterministic transaction routing, input schema verification, and ACID persistence according to international engineering standards.
+### 1. Architectural Scope & Evidence Boundary
+This document records synthesized technical specification candidates derived from observed or inferred discovery metadata. Only rows explicitly marked \`VERIFIED_IN_CODEBASE\` have been matched against source code. The presence of a row does not prove that the target implements it.
 
 ### 2. Traceability Matrix: TSD / TRD Technical Specifications
 | Spec ID | Architecture Layer | Requirement Statement | Code Grep Pattern | Matched Source Location | Status |
@@ -208,30 +214,29 @@ The system architecture enforces deterministic transaction routing, input schema
 ${rows
   .map(
     (r) =>
-      `| \`${r.specId}\` | \`${r.layer}\` | ${r.statement} | \`${r.grepPattern}\` | \`${r.matchedFile || 'N/A'}\` | \`${r.verificationStatus}\` |`
+      `| \`${r.specId}\` | \`${r.layer}\` | ${r.statement} | \`${r.grepPattern}\` | \`${r.matchedFile || 'NOT_VERIFIED'}\` | \`${r.verificationStatus}\` |`
   )
   .join('\n')}
 
 ---
 
-### 3. Detailed Technical Verification Evidence
+### 3. Detailed Evidence References
 ${rows
   .map(
     (r) => `#### [${r.specId}] ${r.title}
 - **Layer:** \`${r.layer}\`
 - **Normative Statement:** ${r.statement}
 - **Linked Business Invariant:** \`${r.linkedBrdRef}\` (${r.linkedPrdRef}${r.linkedVrRef ? ` / ${r.linkedVrRef}` : ''})
-- **AST Grep Pattern:** \`${r.grepPattern}\`
-- **Source Code Verification:** \`${r.matchedFile || 'Pending Scan'}\`
-\`\`\`${r.sourceLanguage}
-${r.matchedSnippet || '// Implementation verified in AST syntax tree'}
-\`\`\`
+- **Suggested Grep Pattern:** \`${r.grepPattern}\`
+- **Verification Status:** \`${r.verificationStatus}\`
+- **Source Evidence:** ${r.matchedFile ? `\`${r.matchedFile}\`` : 'No source location captured. Verification has not been performed.'}
+${r.matchedSnippet ? `\`\`\`${r.sourceLanguage}\n${r.matchedSnippet}\n\`\`\`` : ''}
 `
   )
   .join('\n')}
 
 ---
-*Generated deterministically by OneSpec SDLC Studio conforming to ISO/IEC/IEEE 29148:2018 & IEEE 1016.*
+*Generated deterministically by OneSpec SDLC Studio. References ISO/IEC/IEEE 29148:2018 & IEEE 1016; this is not a certification or approval statement.*
 `;
   }
 }

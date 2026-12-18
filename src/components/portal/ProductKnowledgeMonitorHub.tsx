@@ -1071,7 +1071,7 @@ export function ProductKnowledgeMonitorHub({
                   {isId ? 'Eliminasi Ketergantungan (Bus-Factor)' : 'Bus-Factor Elimination'}
                 </div>
                 <div className="text-lg font-bold text-emerald-400 font-mono tabular-nums">
-                  {sreCard.busFactorEliminationPercent}%
+                  {sreCard.busFactorEliminationPercent === null ? 'NOT_MEASURED' : `${sreCard.busFactorEliminationPercent}%`} · ESTIMATED
                 </div>
                 <div className="text-[11px] text-[#707070] truncate">
                   {featureModules.length} Modul, {compiledState.discoveryResult?.apiEndpoints?.length || 0} APIs, {compiledState.discoveryResult?.databaseTables?.length || 0} Tables
@@ -1083,7 +1083,7 @@ export function ProductKnowledgeMonitorHub({
                   {isId ? 'Kesiapan Produksi SRE (6 Gate)' : 'SRE Production Readiness'}
                 </div>
                 <div className="text-lg font-bold text-blue-400 font-mono tabular-nums">
-                  {sreCard.overallSreScore}% READY
+                  {sreCard.overallSreScore}% HEURISTIC
                 </div>
                 <div className="text-[11px] text-[#707070] truncate">OpenAPI 3.1 & ISO/IEC 25010</div>
               </div>
@@ -1105,7 +1105,7 @@ export function ProductKnowledgeMonitorHub({
                   {isId ? 'Penghematan Jam Rekayasa' : 'Engineering Hours Saved'}
                 </div>
                 <div className="text-lg font-bold text-emerald-300 font-mono tabular-nums">
-                  {sreCard.manHoursSavedTotal} Jam
+                  {sreCard.manHoursSavedTotal} Jam (ESTIMATED)
                 </div>
                 <div className="text-[11px] text-[#707070] truncate">
                   BA:{sreCard.roleHoursSaved.baAndPmHours}j | SA:{sreCard.roleHoursSaved.systemAnalystAndArchHours}j | QA:{sreCard.roleHoursSaved.qaAndSdetHours}j

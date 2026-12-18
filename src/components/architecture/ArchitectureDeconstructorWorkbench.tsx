@@ -215,7 +215,7 @@ export function ArchitectureDeconstructorWorkbench({
               </div>
               <div className="p-3 bg-[#111317] border border-[#22262E] rounded-[3px] flex flex-col justify-between">
                 <span className="text-xs text-[#707070] uppercase font-bold">Persistence</span>
-                <span className="text-[#EDEDED] font-bold truncate mt-1">ACID Relational DB</span>
+                <span className="text-[#EDEDED] font-bold truncate mt-1">Persistence Tier (inferred)</span>
                 <span className="text-xs text-[#F59E0B] truncate">{hla.techStackSummary.databaseEngine}</span>
               </div>
               <div className="p-3 bg-[#111317] border border-[#22262E] rounded-[3px] flex flex-col justify-between">
@@ -489,7 +489,7 @@ export function ArchitectureDeconstructorWorkbench({
                     <Lock className="h-4 w-4 text-[#10B981]" />
                     <span className="text-[#EDEDED] font-bold">Security &amp; Concurrency Architecture</span>
                   </div>
-                  <span className="text-xs text-[#707070]">ACID &amp; Ingress Defense</span>
+                  <span className="text-xs text-[#707070]">Ingress &amp; Persistence Evidence</span>
                 </div>
 
                 <div className="space-y-2">
@@ -567,7 +567,7 @@ export function ArchitectureDeconstructorWorkbench({
                   ARCHITECTURE_BLUEPRINT_{hla.systemName.replace(/[^a-zA-Z0-9]/g, '_')}.md
                 </span>
                 <span className="badge-tag px-1.5 py-0.2 bg-[#059669]/20 text-[#10B981] font-bold text-xs">
-                  EXECUTIVE READY
+                  EVIDENCE-SCOPED DRAFT
                 </span>
               </div>
 
@@ -673,7 +673,7 @@ export function ArchitectureDeconstructorWorkbench({
                   <p className="text-[13px] text-[#A1A1A1] leading-relaxed">
                     This formal Software Design Description (SDD) establishes normative system structures, component interfaces,
                     and persistence models governing <strong className="text-[#EDEDED]">{hla.systemName}</strong>. The architecture
-                    enforces strict layer segregation across client ingress, gateway routing, invariant validation, and ACID storage.
+                    separates observed client surfaces, API routes, inferred invariant candidates, and declared persistence metadata; unobserved runtime guarantees are not asserted.
                   </p>
 
                   <div className="border border-[#22262E] rounded-[2px] overflow-hidden font-sans text-[11.5px]">
@@ -681,7 +681,7 @@ export function ArchitectureDeconstructorWorkbench({
                       <thead className="bg-[#16191F] text-[#707070] border-b border-[#22262E]">
                         <tr>
                           <th className="p-2.5 border-r border-[#22262E] w-52">Architectural Layer</th>
-                          <th className="p-2.5 border-r border-[#22262E] w-60">Verified Technology Stack</th>
+                          <th className="p-2.5 border-r border-[#22262E] w-60">Detected / Declared Technology Stack</th>
                           <th className="p-2.5">Engineering Responsibility</th>
                         </tr>
                       </thead>
@@ -689,22 +689,22 @@ export function ArchitectureDeconstructorWorkbench({
                         <tr>
                           <td className="p-2.5 font-bold text-[#3B82F6] border-r border-[#22262E]">Client Presentation Tier</td>
                           <td className="p-2.5 border-r border-[#22262E]">{hla.techStackSummary.clientRuntime}</td>
-                          <td className="p-2.5 text-[#A1A1A1]">DOM event capture, form pre-validation, token storage</td>
+                          <td className="p-2.5 text-[#A1A1A1]">Observed DOM event surface; form validation and token storage not verified</td>
                         </tr>
                         <tr>
                           <td className="p-2.5 font-bold text-[#8B5CF6] border-r border-[#22262E]">API Ingress Gateway</td>
                           <td className="p-2.5 border-r border-[#22262E]">{hla.techStackSummary.gatewayFramework}</td>
-                          <td className="p-2.5 text-[#A1A1A1]">Route dispatch, bearer JWT authentication, schema DTO parsing</td>
+                          <td className="p-2.5 text-[#A1A1A1]">Observed route paths; authentication and DTO handling not verified</td>
                         </tr>
                         <tr>
                           <td className="p-2.5 font-bold text-[#10B981] border-r border-[#22262E]">Domain Invariant Engine</td>
                           <td className="p-2.5 border-r border-[#22262E]">{hla.techStackSummary.serviceLanguage}</td>
-                          <td className="p-2.5 text-[#A1A1A1]">ISO 29148 RFC-2119 business logic and constraint enforcement</td>
+                          <td className="p-2.5 text-[#A1A1A1]">Candidate business/validation rules; enforcement not verified</td>
                         </tr>
                         <tr>
                           <td className="p-2.5 font-bold text-[#F59E0B] border-r border-[#22262E]">Persistence Store</td>
                           <td className="p-2.5 border-r border-[#22262E]">{hla.techStackSummary.databaseEngine}</td>
-                          <td className="p-2.5 text-[#A1A1A1]">ACID row-level concurrency locking and B-Tree indexed queries</td>
+                          <td className="p-2.5 text-[#A1A1A1]">Declared schema metadata; transaction, locking, and index behavior not verified</td>
                         </tr>
                       </tbody>
                     </table>
@@ -761,7 +761,7 @@ export function ArchitectureDeconstructorWorkbench({
                       <span className="text-[#A1A1A1] font-sans">{lla.securityTopology.tokenLifecycle}</span>
                     </div>
                     <div className="p-3 bg-[#111317] border border-[#22262E] rounded-[2px] space-y-1">
-                      <span className="text-xs text-[#707070] uppercase font-bold block">ACID Concurrency Locking:</span>
+                      <span className="text-xs text-[#707070] uppercase font-bold block">Concurrency / Transaction Guarantees:</span>
                       <span className="text-[#10B981] font-sans">{lla.securityTopology.concurrencyIsolation}</span>
                     </div>
                     <div className="p-3 bg-[#111317] border border-[#22262E] rounded-[2px] space-y-1">

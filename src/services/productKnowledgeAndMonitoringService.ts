@@ -378,8 +378,8 @@ export function buildBugAndIssueMonitoringBoard(
     );
     const apis = mod.triggeredApis ?? [];
     const slowApis = apis.filter((a) => (a.latencyMs || 0) > 500);
-    const errorApis = apis.filter((a) => (a.status || 200) >= 400);
-    const serverErrors = errorApis.filter((a) => (a.status || 200) >= 500);
+    const errorApis = apis.filter((a) => typeof a.status === 'number' && a.status >= 400);
+    const serverErrors = errorApis.filter((a) => (a.status ?? 0) >= 500);
     const avgLatencyMs =
       apis.length > 0 ? Math.round(apis.reduce((sum, a) => sum + (a.latencyMs || 0), 0) / apis.length) : null;
     const httpStatusObserved = errorApis.length > 0 ? Math.max(...errorApis.map((a) => a.status || 0)) : apis.at(-1)?.status ?? null;
@@ -608,8 +608,13 @@ export function buildSreAndCtoGovernanceScorecard(compiledState: CompiledSdlcSta
   const bugs = compiledState.bugReports || [];
 
   const hasAuthModule = modules.some((m) => /login|signin|auth|masuk/i.test(`${m.moduleName} ${m.routePath}`));
+  const measuredLocatorScores = rtm
+    .map((r) => r.locatorStabilityScore)
+    .filter((v): v is number => typeof v === 'number' && Number.isFinite(v));
   const avgLocatorStability =
-    rtm.length > 0 ? Math.round(rtm.reduce((acc, r) => acc + (r.locatorStabilityScore ?? 88), 0) / rtm.length) : 90;
+    measuredLocatorScores.length > 0
+      ? Math.round(measuredLocatorScores.reduce((acc, v) => acc + v, 0) / measuredLocatorScores.length)
+      : null;
   const pkCoverage =
     tables.length > 0
       ? Math.round(
@@ -617,75 +622,91 @@ export function buildSreAndCtoGovernanceScorecard(compiledState: CompiledSdlcSta
             tables.length) *
             100
         )
-      : 100;
+      : null;
+  const schemaCoverage = apis.length > 0
+    ? Math.round((apis.filter((a) => Boolean(a.requestBodySchema || a.responseSchema)).length / apis.length) * 100)
+    : null;
+  const manuals = compiledState.userManuals || [];
+  const manualModuleIds = new Set(manuals.map((m) => m.moduleId));
+  const manualsCovered = modules.filter((m) => manualModuleIds.has(m.moduleId)).length;
+  const manualCoverage = modules.length > 0 ? Math.round((manualsCovered / modules.length) * 100) : 0;
   const criticalBugs = bugs.filter((b) => b.severity === 'CRITICAL').length;
 
   const gates = [
     {
       gateId: 'G1_AUTH_AND_DROPDOWN_SURFACE',
-      gateNameId: 'Kelengkapan Dokumentasi Login, Sesi & Otorisasi Dropdown',
-      gateNameEn: 'Authentication, Session & Login Dropdown Coverage',
-      scorePercent: hasAuthModule ? 100 : 85,
-      status: 'PASS' as const,
+      gateNameId: 'Deteksi Permukaan Login & Otorisasi (belum verifikasi sesi/SOP)',
+      gateNameEn: 'Auth Surface Detection (session/SOP not verified)',
+      scorePercent: hasAuthModule ? 100 : 0,
+      status: hasAuthModule ? ('OBSERVED_ONLY' as const) : ('NOT_VERIFIED' as const),
       evidenceId: hasAuthModule
-        ? 'Layar autentikasi, input kredensial, dan aturan validasi otorisasi (VR-01..VR-03) terdokumentasi penuh.'
-        : 'Rute autentikasi terpetakan pada gerbang API.',
+        ? 'Rute login/auth terdeteksi pada metadata modul; kelengkapan sesi dan SOP belum diverifikasi.'
+        : 'Tidak ada rute login/auth terdeteksi pada metadata modul.',
     },
     {
       gateId: 'G2_OPENAPI_ERROR_CONTRACTS',
-      gateNameId: 'Standarisasi Kontrak API & Matriks Error (HTTP 200–500)',
-      gateNameEn: 'OpenAPI 3.1 Request, Success & Error Contract Parity',
-      scorePercent: apis.length > 0 ? 100 : 80,
-      status: 'PASS' as const,
-      evidenceId: `${apis.length} endpoint memiliki kontrak skema Request, Respons 200/201, dan Matriks Error 400/401/403/409/422/500.`,
+      gateNameId: 'Cakupan Skema Request/Response Terdeteksi',
+      gateNameEn: 'Detected Request/Response Schema Coverage',
+      scorePercent: schemaCoverage ?? 0,
+      status: schemaCoverage === null ? ('NOT_MEASURED' as const) : schemaCoverage === 100 ? ('SCHEMA_OBSERVED' as const) : ('PARTIAL' as const),
+      evidenceId: `${apis.length} endpoint terdeteksi; ${schemaCoverage ?? 0}% memiliki skema request/response tercatat. Matriks error penuh tidak diasumsikan.`,
     },
     {
       gateId: 'G3_SELF_HEALING_RESILIENCE',
-      gateNameId: 'Ketahanan Self-Healing Locator Otomasi QA (3-Tier Fallback)',
-      gateNameEn: 'Self-Healing Multi-Locator Automation Resilience',
-      scorePercent: avgLocatorStability,
-      status: avgLocatorStability >= 75 ? ('PASS' as const) : ('WARNING' as const),
-      evidenceId: `Rata-rata skor stabilitas locator ${avgLocatorStability}% dengan 3 lapis fallback selector per Test Case.`,
+      gateNameId: 'Skor Stabilitas Locator Tercatat (bukan uji self-healing)',
+      gateNameEn: 'Recorded Locator Stability Scores (self-healing not execution-tested)',
+      scorePercent: avgLocatorStability ?? 0,
+      status: avgLocatorStability === null ? ('NOT_MEASURED' as const) : avgLocatorStability >= 75 ? ('RECORDED_SCORE' as const) : ('LOW_RECORDED_SCORE' as const),
+      evidenceId: measuredLocatorScores.length > 0
+        ? `Rata-rata ${avgLocatorStability}% dari ${measuredLocatorScores.length}/${rtm.length} RTM yang memiliki skor stabilitas locator.`
+        : 'Belum ada skor stabilitas locator yang tercatat pada RTM.',
     },
     {
       gateId: 'G4_DATABASE_ACID_INTEGRITY',
-      gateNameId: 'Integritas Skema Database, Primary Key & Pemetaan CRUD',
-      gateNameEn: 'Database Schema, Primary Key & CRUD Lineage Integrity',
-      scorePercent: pkCoverage,
-      status: pkCoverage >= 80 ? ('PASS' as const) : ('WARNING' as const),
-      evidenceId: `${tables.length} tabel basis data terpetakan ke matriks CRUD dan jalur 3-lapis (UI -> API -> DB).`,
+      gateNameId: 'Cakupan Primary Key Terdeteksi (integritas ACID tidak diverifikasi)',
+      gateNameEn: 'Detected Primary Key Coverage (ACID integrity not verified)',
+      scorePercent: pkCoverage ?? 0,
+      status: pkCoverage === null ? ('NOT_MEASURED' as const) : pkCoverage === 100 ? ('METADATA_OBSERVED' as const) : ('PARTIAL' as const),
+      evidenceId: tables.length > 0
+        ? `${tables.length} tabel terdeteksi; ${pkCoverage}% memiliki metadata primary key. Integritas transaksi/ACID tidak diuji.`
+        : 'Belum ada tabel database yang terdeteksi.',
     },
     {
       gateId: 'G5_RUNTIME_DEFECT_CONTAINMENT',
-      gateNameId: 'Bebas Blocker Kritis & Kesehatan Modul Operasional',
-      gateNameEn: 'Zero Critical Blocker & Module Operational Health',
-      scorePercent: criticalBugs === 0 ? 100 : Math.max(40, 100 - criticalBugs * 25),
-      status: criticalBugs === 0 ? ('PASS' as const) : ('WARNING' as const),
-      evidenceId:
-        criticalBugs === 0
-          ? '0 bug kritis terdeteksi; seluruh modul utama merespons normal.'
-          : `Terdapat ${criticalBugs} temuan kritis yang memerlukan tindak lanjut developer.`,
+      gateNameId: 'Jumlah Bug Kritis Tercatat (kesehatan runtime tidak disimpulkan)',
+      gateNameEn: 'Recorded Critical Bug Count (runtime health not inferred)',
+      scorePercent: criticalBugs === 0 ? 0 : 100,
+      status: 'EVIDENCE_LIMITED' as const,
+      evidenceId: `${criticalBugs} bug kritis tercatat pada laporan bug; status kesehatan modul tidak disimpulkan dari ketiadaan bug.`,
     },
     {
       gateId: 'G6_ZERO_UNDOCUMENTED_SURFACE',
-      gateNameId: 'Kepatuhan Living Documentation 9-Seksi (ISO/IEC/IEEE 26514)',
-      gateNameEn: '100% Zero-Undocumented UI Controls & Domain Glossary',
-      scorePercent: 100,
-      status: 'PASS' as const,
-      evidenceId: `Seluruh ${modules.length} modul memiliki User Manual 9-Seksi, Pin Visual, SOP-01..05, dan Glosarium.`,
+      gateNameId: 'Cakupan Modul Memiliki Entri User Manual (kelengkapan 9-seksi belum diverifikasi)',
+      gateNameEn: 'Modules With a User Manual Entry (9-section completeness not verified)',
+      scorePercent: manualCoverage,
+      status: manualCoverage === 100 && modules.length > 0 ? ('MANUAL_PRESENT' as const) : ('PARTIAL' as const),
+      evidenceId: `${manualsCovered}/${modules.length} modul memiliki entri pada daftar user manual; kelengkapan 9-seksi/glosarium tidak diverifikasi di sini.`,
     },
   ];
 
   const overallSreScore = Math.round(gates.reduce((acc, g) => acc + g.scorePercent, 0) / gates.length);
+  // Explicit estimates only; these are not measured time savings.
   const baHours = modules.length * 6 + apis.length * 1.5;
   const saHours = modules.length * 5 + tables.length * 3;
   const qaHours = rtm.length * 1.2 + modules.length * 4;
   const twHours = modules.length * 8;
   const manHoursSavedTotal = Math.round(baHours + saHours + qaHours + twHours);
+  const documentedUnits = apis.length + rtm.length;
+  const busFactorEliminationPercent = documentedUnits > 0
+    ? Math.min(100, Math.round(manualCoverage * 0.5 + Math.min(100, Math.round(((apis.length + rtm.length) / Math.max(1, documentedUnits)) * 100)) * 0.5))
+    : null;
 
   return {
-    busFactorEliminationPercent: 98,
+    busFactorEliminationPercent,
+    busFactorProvenance: 'ESTIMATED_HEURISTIC' as const,
+    manHoursProvenance: 'ESTIMATED_HEURISTIC' as const,
     overallSreScore,
+    overallSreProvenance: 'HEURISTIC_FROM_OBSERVED_COUNTS' as const,
     manHoursSavedTotal,
     roleHoursSaved: {
       baAndPmHours: Math.round(baHours),

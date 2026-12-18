@@ -64,8 +64,8 @@ function ErdTableNode({ data, selected }: NodeProps) {
         </div>
         <div className="flex items-center gap-1">
           {isPhysical && (
-            <span className="px-1 py-0.2 bg-[#10B981]/15 text-[#10B981] border border-[#10B981]/30 text-xs font-bold rounded-[2px]" title="Physical Database Table with ACID integrity">
-              ACID
+            <span className="px-1 py-0.2 bg-[#10B981]/15 text-[#10B981] border border-[#10B981]/30 text-xs font-bold rounded-[2px]" title="Physical Database Table metadata (transaction/ACID integrity not verified)">
+              DB SCHEMA
             </span>
           )}
           {isApiPayload && (

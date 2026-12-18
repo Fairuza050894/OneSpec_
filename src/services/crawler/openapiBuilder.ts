@@ -21,6 +21,7 @@ import {
 } from '@/lib/apiDiscoveryMetadata';
 import { generateCanonicalBpmn2Xml } from '../bpmnXmlGenerator';
 import { isNoiseUiControlOrInternalId } from '@/lib/noiseFilter';
+import { isSensitiveFieldName, redactSensitiveText } from '@/lib/presentationSanitizer';
 import { composeLoginFeatureModule, type LoginSurfaceSnapshot } from './auth';
 import { formatHumanFieldLabel, type ScrapedButton, type ScrapedInput, type ScrapedTab, type ScrapedTableHeader } from './domHarvest';
 import { inferJsonSchema, type CapturedNetworkRequest } from './networkCapture';
@@ -336,7 +337,7 @@ export function buildFactualCrawlResult(params: BuildFactualCrawlResultParams): 
         url: net.url || `${targetUrl.replace(/\/$/, '')}${net.path.startsWith('/') ? net.path : `/${net.path}`}`,
         method: net.method,
         path: net.path,
-        responseStatus: net.status || 200,
+        responseStatus: net.status ?? 0,
       });
       const queryParameters = net.queryParams
         ? Object.fromEntries(
@@ -345,7 +346,7 @@ export function buildFactualCrawlResult(params: BuildFactualCrawlResultParams): 
               {
                 type: /^\d+$/.test(qv) ? 'integer' : /^(true|false)$/i.test(qv) ? 'boolean' : 'string',
                 required: false,
-                example: qv,
+                example: isSensitiveFieldName(qk) ? '[REDACTED]' : redactSensitiveText(qv),
               },
             ])
           )
@@ -355,13 +356,13 @@ export function buildFactualCrawlResult(params: BuildFactualCrawlResultParams): 
         net.requestBodyJson !== undefined
           ? {
               ...inferJsonSchema(net.requestBodyJson),
-              example: net.requestBodyJson,
+              example: redactSensitiveSample(net.requestBodyJson),
             }
           : net.requestBody
           ? {
               type: 'object',
               description: 'Captured request payload',
-              example: net.requestBody,
+              example: redactSensitiveText(String(net.requestBody)),
             }
           : undefined;
 
@@ -377,17 +378,17 @@ export function buildFactualCrawlResult(params: BuildFactualCrawlResultParams): 
       const responseSchemaObj =
         redactedResponseJson !== undefined
           ? {
-              description: `HTTP ${net.status || 200} JSON payload`,
+              description: `HTTP ${net.status !== undefined ? net.status : 'NOT_OBSERVED'} JSON payload`,
               schema: inferJsonSchema(redactedResponseJson),
               example: redactedResponseJson,
             }
           : redactedSnippet !== undefined
           ? {
-              description: `HTTP ${net.status || 200}`,
+              description: `HTTP ${net.status !== undefined ? net.status : 'NOT_OBSERVED'}`,
               example: redactedSnippet,
             }
           : {
-              description: `HTTP ${net.status || 200}`,
+              description: `HTTP ${net.status !== undefined ? net.status : 'NOT_OBSERVED'}`,
               example: '—',
             };
 
@@ -414,12 +415,12 @@ export function buildFactualCrawlResult(params: BuildFactualCrawlResultParams): 
         lineNumber: 1,
         handlerName: undefined,
         summary: `Captured ${net.method} request to ${net.path}`,
-        description: `Discovered in module "${net.featureModule || targetMod?.moduleName || 'Portal'}" during crawl of ${targetUrl}. Status: ${net.status || 200}. Latency: ${net.latencyMs || 45}ms.`,
+        description: `Discovered in module "${net.featureModule || targetMod?.moduleName || 'Portal'}" during crawl of ${targetUrl}. Status: ${net.status !== undefined ? net.status : 'NOT_OBSERVED'}. Latency: ${net.latencyMs !== undefined ? `${net.latencyMs}ms` : 'NOT_OBSERVED'}.`,
         featureModule: net.featureModule || targetMod?.moduleName,
         queryParameters,
         requestBodySchema,
         responseSchemas: {
-          [net.status || 200]: responseSchemaObj,
+          [net.status !== undefined ? String(net.status) : 'NOT_OBSERVED']: responseSchemaObj,
         },
         linkedTestCaseIds: [`TC-${String(extractedApis.length + 1).padStart(3, '0')}`],
         linkedRequirementId: resolveStoryId(net.featureModule || targetMod?.moduleName, targetMod?.pagePath),
@@ -453,9 +454,6 @@ export function buildFactualCrawlResult(params: BuildFactualCrawlResultParams): 
         handlerName: undefined,
         summary: `Discovered API path in client bundle: ${jsApi.path}`,
         description: `Extracted from JS chunk ${jsApi.sourceChunk.split('/').pop()} via script scanner.`,
-        responseSchemas: {
-          200: { description: 'HTTP 200', example: '—' },
-        },
         linkedTestCaseIds: [`TC-${String(extractedApis.length + 1).padStart(3, '0')}`],
         linkedRequirementId: 'REQ-US-01',
         authRequired: jsApi.path.includes('auth') || jsApi.path.includes('session'),
@@ -467,13 +465,14 @@ export function buildFactualCrawlResult(params: BuildFactualCrawlResultParams): 
   if (extractedApis.length === 0) {
     if (discoveredForms.length > 0) {
       for (const form of discoveredForms) {
-        let actionPath = form.action || '/api/form-submit';
+        if (!form.action) continue;
+        let actionPath = form.action;
         try {
-          if (form.action && form.action.startsWith('http')) {
+          if (form.action.startsWith('http')) {
             actionPath = new URL(form.action).pathname;
           }
         } catch {
-          actionPath = '/api/form-submit';
+          continue;
         }
         const key = `${form.method} ${actionPath}`;
         if (!seenPaths.has(key)) {
@@ -481,9 +480,10 @@ export function buildFactualCrawlResult(params: BuildFactualCrawlResultParams): 
           const epId = `EP-${String(extractedApis.length + 1).padStart(2, '0')}`;
           const reqProps: Record<string, { type: string; example?: string }> = {};
           for (const inp of form.inputs) {
+            const placeholder = inp.validationAttrs?.placeholder;
             reqProps[inp.name] = {
               type: inp.type === 'number' ? 'number' : 'string',
-              example: inp.validationAttrs?.placeholder || 'test',
+              ...(placeholder ? { example: placeholder } : {}),
             };
           }
           const formOrigin = extractUrlOrigin(form.action) || targetOrigin || '';
@@ -492,7 +492,7 @@ export function buildFactualCrawlResult(params: BuildFactualCrawlResultParams): 
             method: form.method as any,
             path: actionPath,
             controllerPath: 'Tidak tersedia (black-box)',
-            observedUrl: form.action?.startsWith('http') ? form.action : `${targetUrl.replace(/\/$/, '')}${actionPath.startsWith('/') ? actionPath : `/${actionPath}`}`,
+            observedUrl: form.action.startsWith('http') ? form.action : `${targetUrl.replace(/\/$/, '')}${actionPath.startsWith('/') ? actionPath : `/${actionPath}`}`,
             hostOrigin: formOrigin || undefined,
             isThirdParty: Boolean(targetOrigin && formOrigin && formOrigin !== targetOrigin),
             lineNumber: 1,
@@ -503,10 +503,6 @@ export function buildFactualCrawlResult(params: BuildFactualCrawlResultParams): 
               type: 'object',
               properties: reqProps,
               required: form.inputs.filter((i) => i.required).map((i) => i.name),
-            },
-            responseSchemas: {
-              200: { description: 'HTTP 200', example: '—' },
-              400: { description: 'HTTP 400', example: '—' },
             },
             linkedTestCaseIds: [`TC-${String(extractedApis.length + 1).padStart(3, '0')}`],
             linkedRequirementId: 'REQ-US-01',
@@ -532,9 +528,6 @@ export function buildFactualCrawlResult(params: BuildFactualCrawlResultParams): 
             handlerName: undefined,
             summary: `Page route ${pagePath} on ${appName}`,
             description: `Discovered from live navigation on ${targetUrl}`,
-            responseSchemas: {
-              200: { description: 'HTML document returned', example: '—' },
-            },
             linkedTestCaseIds: [`TC-${String(extractedApis.length + 1).padStart(3, '0')}`],
             linkedRequirementId: resolveStoryId(undefined, pagePath),
             authRequired: false,
@@ -566,14 +559,14 @@ export function buildFactualCrawlResult(params: BuildFactualCrawlResultParams): 
       bindingId,
       componentName: compName,
       userStoryId: resolveStoryId(inp.moduleName, inp.pagePath),
-      businessRuleId: `BR-${String(Math.min(idx + 1, Math.max(discoveredModules.length, 3))).padStart(2, '0')}`,
+      businessRuleId: 'UNMAPPED',
       testCaseId: `TC-${String(idx + 1).padStart(3, '0')}`,
       domSelector: inp.selector,
       ariaRole: inp.type === 'password' ? 'textbox' : inp.type === 'select' ? 'combobox' : 'textbox',
       targetElement: `<input type="${inp.type}" name="${inp.name}" placeholder="${inp.placeholder || inp.name}" />`,
       apiEndpoint: modApi ? `${modApi.method} ${modApi.path}` : primaryApiEndpoint,
-      dbTarget: `${(inp.moduleName || 'Entity').replace(/[^a-zA-Z0-9]/g, '')}.${inp.name || 'field'}`,
-      parityStatus: 'BOUND_AND_VERIFIED',
+      dbTarget: 'NOT_OBSERVED',
+      parityStatus: 'SYNTHETIC_CANDIDATE',
     });
   });
 
@@ -583,14 +576,14 @@ export function buildFactualCrawlResult(params: BuildFactualCrawlResultParams): 
       bindingId,
       componentName: `TabSwitcher_${tab.text.replace(/[^a-zA-Z0-9]/g, '_')}`,
       userStoryId: resolveStoryId(tab.moduleName, tab.pagePath),
-      businessRuleId: 'BR-01',
+      businessRuleId: 'UNMAPPED',
       testCaseId: `TC-${String(domBindings.length + 1).padStart(3, '0')}`,
       domSelector: tab.selector,
       ariaRole: 'tab',
       targetElement: `<button role="tab">${tab.text}</button>`,
       apiEndpoint: primaryApiEndpoint,
-      dbTarget: 'Navigation.activeTab',
-      parityStatus: 'BOUND_AND_VERIFIED',
+      dbTarget: 'NOT_OBSERVED',
+      parityStatus: 'SYNTHETIC_CANDIDATE',
     });
     void idx;
   });
@@ -604,14 +597,14 @@ export function buildFactualCrawlResult(params: BuildFactualCrawlResultParams): 
       bindingId,
       componentName: `${btn.text.replace(/[^a-zA-Z0-9]/g, '_') || 'Action'}Btn`,
       userStoryId: resolveStoryId(btn.moduleName, btn.pagePath),
-      businessRuleId: 'BR-01',
+      businessRuleId: 'UNMAPPED',
       testCaseId: `TC-${String(idx + 1).padStart(3, '0')}`,
       domSelector: btn.selector,
       ariaRole: 'button',
       targetElement: `<button type="${btn.type}">${btn.text}</button>`,
       apiEndpoint: modApi ? `${modApi.method} ${modApi.path}` : primaryApiEndpoint,
-      dbTarget: 'AuditLog.action',
-      parityStatus: 'BOUND_AND_VERIFIED',
+      dbTarget: 'NOT_OBSERVED',
+      parityStatus: 'SYNTHETIC_CANDIDATE',
     });
   });
 
@@ -629,26 +622,13 @@ export function buildFactualCrawlResult(params: BuildFactualCrawlResultParams): 
     seenVrKeys.add(vrKey);
 
     const ruleId = `VR-${String(inferredValidationContracts.length + 1).padStart(2, '0')}`;
-    const isPassword = inp.type === 'password' || fieldName.toLowerCase().includes('pass') || fieldName.toLowerCase().includes('sandi');
-    const isEmail = inp.type === 'email' || fieldName.toLowerCase().includes('email');
     const isNumber = inp.type === 'number';
-
-    let constraintExpr = inp.pattern || 'nonEmpty()';
-    let uiError = `${inp.labelText || fieldName} is required and must be valid`;
-
-    if (isPassword) {
-      constraintExpr = inp.minLength ? `^.{${inp.minLength},${inp.maxLength || 64}}$` : '^.{6,64}$';
-      uiError = `${inp.labelText || 'Password'} must be at least ${inp.minLength || 6} characters`;
-    } else if (isEmail) {
-      constraintExpr = '^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$';
-      uiError = `Enter a valid email address for ${inp.labelText || fieldName}`;
-    } else if (isNumber) {
-      constraintExpr = 'value >= 0';
-      uiError = `${inp.labelText || fieldName} must be a valid non-negative number`;
-    } else if (inp.required) {
-      constraintExpr = inp.minLength ? `^[A-Za-z0-9_.-]{${inp.minLength},${inp.maxLength || 50}}$` : '^[A-Za-z0-9_.-]{1,100}$';
-      uiError = `${inp.labelText || fieldName} is required`;
-    }
+    const observedConstraints: string[] = [];
+    if (inp.pattern) observedConstraints.push(`pattern: ${inp.pattern}`);
+    if (typeof inp.minLength === 'number') observedConstraints.push(`minLength: ${inp.minLength}`);
+    if (typeof inp.maxLength === 'number') observedConstraints.push(`maxLength: ${inp.maxLength}`);
+    if (inp.required) observedConstraints.push('required');
+    const constraintExpr = observedConstraints.length > 0 ? observedConstraints.join('; ') : 'NOT_OBSERVED';
 
     inferredValidationContracts.push({
       ruleId,
@@ -656,9 +636,9 @@ export function buildFactualCrawlResult(params: BuildFactualCrawlResultParams): 
       fieldName,
       dataType: isNumber ? 'number' : 'string',
       constraintExpression: constraintExpr,
-      errorCode: `ERR_${fieldName.toUpperCase().replace(/[^A-Z0-9]/g, '_')}_INVALID`,
-      httpStatus: isPassword ? 401 : 422,
-      exactUiErrorString: uiError,
+      errorCode: `ERR_${fieldName.toUpperCase().replace(/[^A-Z0-9]/g, '_')}_NOT_OBSERVED`,
+      httpStatus: 0,
+      exactUiErrorString: 'NOT_OBSERVED',
       moduleName: inp.moduleName,
       pagePath: inp.pagePath,
     });
@@ -678,10 +658,10 @@ export function buildFactualCrawlResult(params: BuildFactualCrawlResultParams): 
           userStoryId: ep.linkedRequirementId || 'REQ-US-01',
           fieldName: propName,
           dataType: pType,
-          constraintExpression: pType === 'number' ? 'value >= 0' : 'nonEmpty()',
-          errorCode: `ERR_${propName.toUpperCase().replace(/[^A-Z0-9]/g, '_')}_INVALID`,
-          httpStatus: ep.authRequired ? 401 : 422,
-          exactUiErrorString: `API parameter "${propName}" on ${ep.method} ${ep.path} must satisfy schema contract`,
+          constraintExpression: typeof propSchema?.pattern === 'string' ? `pattern: ${propSchema.pattern}` : (ep.requestBodySchema as any)?.required?.includes?.(propName) ? 'required' : 'NOT_OBSERVED',
+          errorCode: `ERR_${propName.toUpperCase().replace(/[^A-Z0-9]/g, '_')}_NOT_OBSERVED`,
+          httpStatus: 0,
+          exactUiErrorString: 'NOT_OBSERVED',
           moduleName: ep.featureModule,
           pagePath: ep.path,
         });
@@ -698,40 +678,15 @@ export function buildFactualCrawlResult(params: BuildFactualCrawlResultParams): 
           userStoryId: ep.linkedRequirementId || 'REQ-US-01',
           fieldName: qName,
           dataType: qType,
-          constraintExpression: qType === 'number' ? 'value >= 0' : '^[A-Za-z0-9_.-]{1,64}$',
-          errorCode: `ERR_QUERY_${qName.toUpperCase().replace(/[^A-Z0-9]/g, '_')}_INVALID`,
-          httpStatus: 400,
-          exactUiErrorString: `Query parameter "${qName}" on ${ep.path} must match ${qSpec.type} format`,
+          constraintExpression: 'NOT_OBSERVED',
+          errorCode: `ERR_QUERY_${qName.toUpperCase().replace(/[^A-Z0-9]/g, '_')}_NOT_OBSERVED`,
+          httpStatus: 0,
+          exactUiErrorString: 'NOT_OBSERVED',
           moduleName: ep.featureModule,
           pagePath: ep.path,
         });
       }
     }
-  }
-
-  if (inferredValidationContracts.length === 0) {
-    inferredValidationContracts.push(
-      {
-        ruleId: 'VR-01',
-        userStoryId: 'REQ-US-01',
-        fieldName: 'httpResponseStatus',
-        dataType: 'number',
-        constraintExpression: 'status >= 200 && status < 300',
-        errorCode: 'ERR_ENDPOINT_UNREACHABLE',
-        httpStatus: 200,
-        exactUiErrorString: `Target route ${extractedApis[0]?.path || '/'} must return HTTP 2xx success`,
-      },
-      {
-        ruleId: 'VR-02',
-        userStoryId: 'REQ-US-01',
-        fieldName: 'responseTimeLatency',
-        dataType: 'number',
-        constraintExpression: 'latencyMs < 500',
-        errorCode: 'ERR_SLA_LATENCY_BREACH',
-        httpStatus: 408,
-        exactUiErrorString: 'Response latency SLA must remain under 500ms',
-      }
-    );
   }
 
   // 4. Build Exhaustive Business Rules (BR-01..BR-N) grounded strictly in observed evidence or explicit template heuristics
@@ -1117,8 +1072,8 @@ export function buildFactualCrawlResult(params: BuildFactualCrawlResultParams): 
     dbTaskName: databaseTables[0] ? `Persist: ${databaseTables[0].tableName} [INFERRED]` : '',
     includePersistenceStep: databaseTables.length > 0 && hasMutatingApi,
     gatewayName: 'Contract Valid?',
-    endSuccessName: 'HTTP 200 OK',
-    endErrorName: 'HTTP 422 Rejection',
+    endSuccessName: 'Success Response (inferred)',
+    endErrorName: 'Rejection Response (inferred)',
     discoveredModules: discoveredModules.map((mod) => {
       const mutatingApi = mod.apis.find((a) => /^(POST|PUT|PATCH|DELETE)$/i.test(a.method));
       const selectedApi = mutatingApi || mod.apis[0];
@@ -1144,7 +1099,7 @@ export function buildFactualCrawlResult(params: BuildFactualCrawlResultParams): 
         `- Interactive Buttons (${mod.buttons.length}): ${mod.buttons.join(', ') || 'None'}\n` +
         `- Sub-Tabs (${mod.tabs.length}): ${mod.tabs.join(', ') || 'None'}\n` +
         `- Data Tables (${mod.tables.length}): ${mod.tables.map((t) => `${t.tableName}(${t.columns.join(', ')})`).join('; ') || 'None'}\n` +
-        `- Backend APIs (${mod.apis.length}): ${mod.apis.map((a) => `${a.method} ${a.path} [${a.status || 200}]`).join(', ') || 'Page Route Only'}`
+        `- Backend APIs (${mod.apis.length}): ${mod.apis.map((a) => `${a.method} ${a.path} [${a.status !== undefined ? `HTTP ${a.status}` : 'HTTP NOT_OBSERVED'}]`).join(', ') || 'Page Route Only'}`
     )
     .join('\n\n');
 
@@ -1328,17 +1283,17 @@ Standards Alignment:
             triggeredApis: mod.apis.map((a) => ({
               method: a.method,
               path: a.path,
-              status: a.status || 200,
-              latencyMs: 45,
+              status: a.status ?? 0,
+              latencyMs: 0,
             })),
             observedAnomalies: (mod.apis || [])
-              .filter((a) => (a.status || 200) >= 400)
+              .filter((a) => typeof a.status === 'number' && a.status >= 400)
               .map((a) => ({
                 type: 'HTTP_ERROR' as const,
                 title: `HTTP ${a.status} on ${a.method} ${a.path}`,
-                severity: (a.status || 200) >= 500 ? ('CRITICAL' as const) : ('MAJOR' as const),
+                severity: (a.status ?? 0) >= 500 ? ('CRITICAL' as const) : ('MAJOR' as const),
                 stepsToReproduce: [`Navigate to "${mod.moduleName}" (${mod.pagePath})`],
-                expectedBehavior: 'HTTP 200 OK',
+                expectedBehavior: 'Observed response status (if recorded)',
                 actualBehavior: `HTTP ${a.status}`,
                 technicalEvidence: `${a.method} ${a.path} -> HTTP ${a.status}`,
               })),
@@ -1470,10 +1425,13 @@ export function buildRichOpenApiSpecFromSystemIr(
               ])
             ),
           };
-    const statusCode = String(epAny.observedStatuses?.[0] || 200);
+    const observedStatusCode = epAny.observedStatuses?.[0];
+    const statusCode = observedStatusCode ? String(observedStatusCode) : 'default';
     op.responses = {
       [statusCode]: {
-        description: `HTTP ${statusCode} schema from ${ep.provenance || 'SystemIR'}`,
+        description: observedStatusCode
+          ? `HTTP ${statusCode} schema from ${ep.provenance || 'SystemIR'}`
+          : `Response status NOT_OBSERVED (inferred schema from ${ep.provenance || 'SystemIR'})`,
         content: {
           'application/json': {
             schema: respSchema,

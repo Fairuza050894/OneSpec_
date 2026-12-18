@@ -439,12 +439,11 @@ export class SandboxMirrorServer {
           return;
         }
 
-        res.setHeader('X-OneSpec-Mirror-Fallback', 'mock-success');
-        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.setHeader('X-OneSpec-Mirror-Fallback', 'not-recorded');
+        res.writeHead(404, { 'Content-Type': 'application/json; charset=utf-8' });
         res.end(
           JSON.stringify({
-            success: true,
-            message: 'Offline Mock Success',
+            error: 'No recorded sandbox fixture for this request; mock success is not fabricated.',
             _onespecFallback: true,
             origin: targetOrigin,
             path: targetPath,
@@ -463,22 +462,19 @@ export class SandboxMirrorServer {
 
     if (isAuthLoginEndpoint) {
       const existingAuthFixture = this.matchApiFixture('POST', pathname, queryString);
-      res.setHeader(
-        'Set-Cookie',
-        'onespec_sandbox_session=ONESPEC_OFFLINE_SANDBOX_TOKEN; Path=/; SameSite=Lax; Max-Age=86400'
+      if (existingAuthFixture) {
+        this.serveFixture(res, existingAuthFixture);
+        return;
+      }
+      res.setHeader('X-OneSpec-Mirror-Fallback', 'not-recorded');
+      res.writeHead(404, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(
+        JSON.stringify({
+          error: 'No recorded sandbox fixture for this authentication request; mock authentication is not fabricated.',
+          _onespecFallback: true,
+          path: pathname,
+        })
       );
-      res.writeHead(200, { 'Content-Type': 'application/json' });
-      const authPayload = existingAuthFixture?.responseBody || {
-        access_token: 'ONESPEC_OFFLINE_SANDBOX_TOKEN',
-        token_type: 'Bearer',
-        expires_in: 86400,
-        user: {
-          id: 'usr-offline-01',
-          name: 'Offline Sandbox User',
-          role: 'admin',
-        },
-      };
-      res.end(JSON.stringify(authPayload));
       return;
     }
 
@@ -525,9 +521,9 @@ export class SandboxMirrorServer {
         res.end(JSON.stringify({ data: [], items: [], ok: true, _onespecFallback: true }));
         return;
       }
-      res.setHeader('X-OneSpec-Mirror-Fallback', 'mock-success');
-      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-      res.end(JSON.stringify({ success: true, message: 'Offline Mock Success', _onespecFallback: true }));
+      res.setHeader('X-OneSpec-Mirror-Fallback', 'not-recorded');
+      res.writeHead(404, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ error: 'No recorded sandbox fixture for this request; mock success is not fabricated.', _onespecFallback: true }));
       return;
     }
 
@@ -727,7 +723,7 @@ export class SandboxMirrorServer {
    * Serves an API fixture response.
    */
   private serveFixture(res: http.ServerResponse, fixture: SandboxApiFixture): void {
-    const status = fixture.status || 200;
+    const status = typeof fixture.status === 'number' && fixture.status > 0 ? fixture.status : 502;
     const contentType = fixture.contentType || 'application/json; charset=utf-8';
     res.setHeader('Content-Type', contentType);
 

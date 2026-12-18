@@ -118,16 +118,16 @@ export function generateCanonicalBpmn2Xml(input: BpmnGeneratorInput = {}): strin
 
   const laneUser = escapeXml(input.laneUserTitle || 'UI Layer (DOM)');
   const laneApi = escapeXml(input.laneApiTitle || 'API & Service');
-  const laneDb = escapeXml(input.laneDbTitle || 'Database (ACID)');
+  const laneDb = escapeXml(input.laneDbTitle || 'Persistence (inferred)');
 
   const startName = escapeXml(input.startEventName || 'User Ingress');
   const userTaskName = escapeXml(input.userTaskName || `Client Form Dispatch [${userStoryId}]`);
-  const gatewayTaskName = escapeXml(input.gatewayTaskName || 'Verify Signature & Rate Limit');
+  const gatewayTaskName = escapeXml(input.gatewayTaskName || 'Validate Contract (inferred)');
   const serviceTaskName = escapeXml(input.serviceTaskName || `Evaluate Invariants [${brList}]`);
-  const dbTaskName = escapeXml(input.dbTaskName || 'ACID Commit & Row Lock');
+  const dbTaskName = escapeXml(input.dbTaskName || 'Persistence Step (inferred)');
   const gatewayName = escapeXml(input.gatewayName || 'Contract Valid?');
-  const endSuccessName = escapeXml(input.endSuccessName || 'HTTP 200 OK');
-  const endErrorName = escapeXml(input.endErrorName || 'HTTP 422 Rejection');
+  const endSuccessName = escapeXml(input.endSuccessName || 'Success Response (inferred)');
+  const endErrorName = escapeXml(input.endErrorName || 'Rejection Response (inferred)');
 
   const rawModules = (input.discoveredModules || []).filter((m) => m.moduleName || m.pagePath);
 
@@ -629,7 +629,7 @@ export function generateCanonicalBpmn2Xml(input: BpmnGeneratorInput = {}): strin
       <bpmn:outgoing>Flow_DecisionNegativePath</bpmn:outgoing>
     </bpmn:exclusiveGateway>
 
-    ${includeDbCommit ? `<!-- Service Task 3 in Lane 3: Database Commit & Row Lock (Camunda 8 Zeebe + Camunda 7 Dual-Engine) -->
+    ${includeDbCommit ? `<!-- Service Task 3 in Lane 3: Inferred Persistence Step (Camunda 8 Zeebe + Camunda 7 Dual-Engine) -->
     <bpmn:serviceTask id="ServiceTask_DbCommit" name="${dbTaskName}" camunda:type="external" camunda:topic="persistence-engine" data-ref-id="ENT-01">
       <bpmn:extensionElements>
         <zeebe:taskDefinition type="persistence-engine" retries="2" />
@@ -638,7 +638,7 @@ export function generateCanonicalBpmn2Xml(input: BpmnGeneratorInput = {}): strin
           <zeebe:output source="= commitResult" target="commitResult" />
         </zeebe:ioMapping>
       </bpmn:extensionElements>
-      <bpmn:documentation>ACID transactional persistence with idempotency serialization.</bpmn:documentation>
+      <bpmn:documentation>Inferred persistence step; transaction/ACID guarantees and idempotency are not verified by discovery.</bpmn:documentation>
       <bpmn:incoming>Flow_DecisionHappyPath</bpmn:incoming>
       <bpmn:outgoing>Flow_DbToSuccess</bpmn:outgoing>
     </bpmn:serviceTask>` : ''}

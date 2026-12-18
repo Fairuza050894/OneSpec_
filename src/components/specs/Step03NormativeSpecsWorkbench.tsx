@@ -627,7 +627,7 @@ ${brdMatrixRows
                       </code>
                     </td>
                     <td className="py-3 px-3 text-xs text-[#10B981] border-r border-[#22262E] break-all align-top">
-                      {t.matchedFile || 'Pending Scan'}
+                      {t.matchedFile || 'NOT_VERIFIED'}
                     </td>
                     <td className="py-3 px-3 whitespace-nowrap align-top">
                       <span
@@ -637,7 +637,11 @@ ${brdMatrixRows
                             : 'bg-[#2563EB]/20 text-[#3B82F6]'
                         }`}
                       >
-                        {t.verificationStatus === 'VERIFIED_IN_CODEBASE' ? 'VERIFIED' : 'AST MATCHED'}
+                        {t.verificationStatus === 'VERIFIED_IN_CODEBASE'
+                          ? 'VERIFIED'
+                          : t.verificationStatus === 'AST_MATCHED'
+                          ? 'AST MATCHED'
+                          : 'CANDIDATE'}
                       </span>
                     </td>
                   </tr>

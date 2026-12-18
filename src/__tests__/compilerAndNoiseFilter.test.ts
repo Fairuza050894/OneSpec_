@@ -1827,7 +1827,14 @@ test('T-29: Repository Hygiene & Zero Stale/Secret Tracking Verification', () =>
   const forbiddenTracked = trackedFiles
     .split('\n')
     .map((f: string) => f.trim())
-    .filter((f: string) => Boolean(f) && (/^\.env$/i.test(f) || /backup/i.test(f) || /graphify-out/i.test(f)));
+    .filter((f: string) =>
+      Boolean(f) &&
+      (/^\.env$/i.test(f) ||
+        /(^|\/)\.onespec-crawler-backup-/i.test(f) ||
+        /(^|\/)backups?\//i.test(f) ||
+        /\.(bak|backup)$/i.test(f) ||
+        /(^|\/)graphify-out(\/|$)/i.test(f))
+    );
 
   assert.deepStrictEqual(
     forbiddenTracked,

@@ -2,7 +2,7 @@
  * OneSpec SDLC Workbench - Native Modern OOXML (.docx) Document Exporter
  * Produces genuine WordprocessingML (.docx) packages (ZIP + [Content_Types].xml + word/document.xml + embedded media)
  * Features:
- * - Page 1: Official ISO 9001:2015 Clause 7.5 Document Control Sheet & Revision History Ledger
+ * - Page 1: Document Control Sheet & Revision History Ledger (ISO 9001:2015 Clause 7.5 reference)
  * - Book 1: Server-side Sharp-baked numbered callout pins (#1, #2, #3) directly onto feature screenshots!
  * - Book 3: Server-side rasterized Verified System Architecture PNG embedded natively!
  * - Book 4: Full Detailed Test Cases (Expected vs Actual), Scenarios, Defect Register & UAT Sign-Off!
@@ -327,10 +327,10 @@ export class ModernDocumentExporterService {
     );
     addBody(digest.overallHealthBanner.plainSummaryParagraph);
 
-    addHeading2(isId ? 'Lembar Kendali Dokumen Resmi (ISO 9001:2015 Klausul 7.5)' : 'Official Document Control Sheet (ISO 9001:2015 Clause 7.5)');
+    addHeading2(isId ? 'Lembar Kendali Dokumen (Referensi ISO 9001:2015 Klausul 7.5)' : 'Document Control Sheet (ISO 9001:2015 Clause 7.5 Reference)');
     children.push(
       makeStyledTable(
-        isId ? ['Atribut Kendali Dokumen', 'Nilai / Informasi Resmi'] : ['Document Control Attribute', 'Official Value'],
+        isId ? ['Atribut Kendali Dokumen', 'Nilai Tercatat'] : ['Document Control Attribute', 'Recorded Value'],
         [
           ['Document Control ID', corpMeta?.documentCode || docControl.documentControlId],
           ...(corpMeta?.companyName ? [[isId ? 'Perusahaan / Organisasi' : 'Company / Organization', corpMeta.companyName]] : []),
@@ -343,7 +343,7 @@ export class ModernDocumentExporterService {
           [isId ? 'Snapshot SHA-256 Hash' : 'State SHA-256 Seal', (cleanState as any).stateHash || '-'],
           [isId ? 'Klasifikasi Dokumen' : 'Classification', corpMeta?.classification || docControl.classification],
           [isId ? 'Tanggal Efektif / Tinjauan Berikutnya' : 'Effective Date / Next Review', `${docControl.effectiveDate} -> ${docControl.nextReviewDate}`],
-          [isId ? 'Penulis / Peninjau / Disetujui Oleh' : 'Author / Reviewer / Approver', `${corpMeta?.author || docControl.preparedBy} / ${corpMeta?.reviewer || '-'} / ${corpMeta?.approver || docControl.approvedBy}`],
+          [isId ? 'Penulis / Peninjau / Disetujui Oleh' : 'Author / Reviewer / Approver', `${corpMeta?.author || docControl.preparedBy || 'NOT_RECORDED'} / ${corpMeta?.reviewer || 'NOT_REVIEWED'} / ${corpMeta?.approver || docControl.approvedBy || 'NOT_APPROVED'}`],
         ],
         [32, 68]
       )
@@ -486,7 +486,7 @@ export class ModernDocumentExporterService {
       children.push(
         makeStyledTable(
           isId ? ['Status Rilis', 'Disetujui Oleh', 'Jabatan / Peran', 'Waktu Tanda Tangan', 'Catatan Rilis'] : ['Release Status', 'Approved By', 'Role Title', 'Signed At', 'Release Notes'],
-          [[so.status, so.approvedBy, so.roleTitle, so.signedAt, so.releaseNotes || 'All ISO 29148 / 29119 / 26514 gates verified.']],
+          [[so.status, so.approvedBy, so.roleTitle, so.signedAt, so.releaseNotes || 'No release note supplied. Gate evidence is not inferred.']],
           [20, 20, 18, 18, 24]
         )
       );
@@ -1177,9 +1177,9 @@ export class ModernDocumentExporterService {
       featureMods.length > 0 && featureMods.every((m) => m.curationProvenance === 'HUMAN_VERIFIED');
     if (allModulesHumanVerified) {
       reviewLedger = transitionSectionReview(reviewLedger, 'BOOK-1-MANUAL', 'REVIEWED', {
-        name: featureMods[0]?.curationVerifiedBy || corpMeta?.reviewer || 'Technical Writer',
-        role: 'Technical Writer (HUMAN_VERIFIED)',
-        note: 'All discovered modules curated and locked in Technical Writer Studio.',
+        name: featureMods[0]?.curationVerifiedBy || corpMeta?.reviewer || 'NOT_RECORDED',
+        role: 'Human curator (HUMAN_VERIFIED)',
+        note: 'Modules marked HUMAN_VERIFIED in curation records; verifier identity is taken from recorded metadata.',
       });
     }
 
@@ -1192,7 +1192,7 @@ export class ModernDocumentExporterService {
           sec.sectionId,
           sec.title,
           sec.status,
-          sec.lastReviewedBy ? `${sec.lastReviewedBy} (${sec.lastReviewedRole || 'Reviewer'})` : (isId ? 'Belum ditinjau' : 'Unreviewed'),
+          sec.lastReviewedBy ? `${sec.lastReviewedBy} (${sec.lastReviewedRole || 'Reviewer recorded'})` : (isId ? 'Belum ditinjau' : 'Unreviewed'),
           sec.contentHash.slice(0, 16),
         ]),
         [18, 32, 14, 20, 16]

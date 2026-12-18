@@ -1,6 +1,6 @@
 /**
  * OneSpec SDLC Workbench - 5-Layer Deep SPA Feature, Router, Sub-Tab, Modal & API JSON Harvester
- * Guarantees 100% feature discovery across Vue/Nuxt/React/Next/Angular enterprise applications.
+ * Best-effort multi-layer feature discovery for Vue/Nuxt/React/Next/Angular applications.
  */
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -16,6 +16,13 @@ import type {
 } from '@/types/sdlc';
 import { guardedFetch } from '@/lib/guardedFetch';
 import {
+  SENSITIVE_FIELD_PATTERN,
+  isSensitiveFieldName,
+  redactSensitiveText,
+  redactUrlSecrets,
+  sanitizeHarvestedHeading,
+} from '@/lib/presentationSanitizer';
+import {
   normalizeDiscoveredRoutePath,
   parameterizeRoutePath,
   inferJsonSchema,
@@ -28,7 +35,106 @@ import {
 const AUTH_STATE_PATH = path.resolve(process.cwd(), '.onespec-auth-state.json');
 const SESSION_STATE_PATH = path.resolve(process.cwd(), '.onespec-session-storage.json');
 
+function maskSensitiveClaims(value: unknown, depth = 0): unknown {
+  if (depth > 4 || value === null || value === undefined) return value;
+  if (Array.isArray(value)) return value.map((item) => maskSensitiveClaims(item, depth + 1));
+  if (typeof value === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [key, item] of Object.entries(value as Record<string, unknown>)) {
+      out[key] = isSensitiveFieldName(key) ? '[REDACTED]' : maskSensitiveClaims(item, depth + 1);
+    }
+    return out;
+  }
+  return value;
+}
+
+export async function maskSensitiveFieldsForCapture(page: any): Promise<() => Promise<void>> {
+  await page
+    .evaluate((patternSource: string) => {
+      const existing = document.getElementById('__onespec_sensitive_field_mask');
+      if (existing) existing.remove();
+      const pattern = new RegExp(patternSource, 'i');
+      const layer = document.createElement('div');
+      layer.id = '__onespec_sensitive_field_mask';
+      layer.setAttribute('aria-hidden', 'true');
+      layer.style.cssText =
+        'position:fixed;inset:0;z-index:2147483647;pointer-events:none;background:transparent;';
+
+      const addMask = (rect: DOMRect) => {
+        if (rect.width < 2 || rect.height < 2) return;
+        const box = document.createElement('div');
+        box.style.cssText = [
+          'position:fixed',
+          `left:${Math.max(0, rect.left)}px`,
+          `top:${Math.max(0, rect.top)}px`,
+          `width:${Math.max(2, rect.width)}px`,
+          `height:${Math.max(2, rect.height)}px`,
+          'background:#0B0C0E',
+          'border-radius:2px',
+          'box-sizing:border-box',
+        ].join(';');
+        layer.appendChild(box);
+      };
+
+      const describeField = (el: Element): string =>
+        [
+          el.getAttribute('type'),
+          el.getAttribute('name'),
+          el.id,
+          el.getAttribute('autocomplete'),
+          el.getAttribute('aria-label'),
+          el.getAttribute('placeholder'),
+          el.getAttribute('data-field'),
+          el.closest('label')?.textContent || '',
+        ]
+          .filter(Boolean)
+          .join(' ');
+
+      document
+        .querySelectorAll(
+          'input:not([type="hidden"]), textarea, select, [contenteditable="true"], [data-sensitive="true"]'
+        )
+        .forEach((el) => {
+          const inputType = (el.getAttribute('type') || '').toLowerCase();
+          const sensitive =
+            inputType === 'password' ||
+            el.getAttribute('data-sensitive') === 'true' ||
+            pattern.test(describeField(el));
+          if (!sensitive) return;
+          addMask(el.getBoundingClientRect());
+        });
+
+      const tables = Array.from(document.querySelectorAll('table'));
+      for (const table of tables) {
+        const headers = Array.from(table.querySelectorAll('thead th, tr th, [role="columnheader"]'));
+        const sensitiveColumns = new Set<number>();
+        headers.forEach((th, idx) => {
+          if (pattern.test((th.textContent || '').trim())) sensitiveColumns.add(idx);
+        });
+        if (sensitiveColumns.size === 0) continue;
+        Array.from(table.querySelectorAll('tbody tr, [role="row"]')).forEach((tr) => {
+          const cells = Array.from(tr.querySelectorAll('td, [role="cell"]'));
+          cells.forEach((cell, idx) => {
+            if (sensitiveColumns.has(idx)) addMask(cell.getBoundingClientRect());
+          });
+        });
+      }
+
+      document.documentElement.appendChild(layer);
+    }, SENSITIVE_FIELD_PATTERN.source)
+    .catch(() => {});
+
+  return async () => {
+    await page
+      .evaluate(() => {
+        document.getElementById('__onespec_sensitive_field_mask')?.remove();
+      })
+      .catch(() => {});
+  };
+}
+
 export async function captureInstantCdpScreenshot(page: any): Promise<string | undefined> {
+  let cleanupMask: (() => Promise<void>) | null = null;
   try {
     await page.evaluate(() => {
       window.scrollTo(0, 0);
@@ -39,9 +145,37 @@ export async function captureInstantCdpScreenshot(page: any): Promise<string | u
           '*, *::before, *::after { transition: none !important; animation: none !important; } body, main, #__nuxt, #__next, #app { opacity: 1 !important; visibility: visible !important; }',
       })
       .catch(() => {});
+    // Wait briefly for visible images/fonts so screenshots capture rendered assets
+    // instead of blank placeholders. Bounded so broken/slow CDN assets never hang capture.
+    await page
+      .evaluate(async () => {
+        const waitWithTimeout = (promise: Promise<unknown>, ms: number) =>
+          Promise.race([promise.catch(() => undefined), new Promise((resolve) => setTimeout(resolve, ms))]);
+        const images = Array.from(document.images || []).filter((img) => {
+          const rect = img.getBoundingClientRect();
+          return rect.width > 0 && rect.height > 0 && rect.top < window.innerHeight * 1.5;
+        });
+        await waitWithTimeout(
+          Promise.all(
+            images.map((img) => {
+              if (img.complete && img.naturalWidth > 0) return Promise.resolve();
+              return new Promise<void>((resolve) => {
+                img.addEventListener('load', () => resolve(), { once: true });
+                img.addEventListener('error', () => resolve(), { once: true });
+              });
+            })
+          ),
+          1800
+        );
+        if (document.fonts?.ready) {
+          await waitWithTimeout(document.fonts.ready, 800);
+        }
+      })
+      .catch(() => {});
     await page
       .evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
       .catch(() => {});
+    cleanupMask = await maskSensitiveFieldsForCapture(page);
 
     // Lapis 1: Playwright native screenshot (paling stabil di Chromium headless)
     const buf = await page
@@ -84,6 +218,9 @@ export async function captureInstantCdpScreenshot(page: any): Promise<string | u
       return `data:image/jpeg;base64,${bodyBuf.toString('base64')}`;
     }
   } catch {}
+  finally {
+    if (cleanupMask) await cleanupMask().catch(() => {});
+  }
   return undefined;
 }
 
@@ -103,10 +240,10 @@ export async function waitForSpaDataReady(
   const start = Date.now();
   while (Date.now() - start < maxWaitMs) {
     const ready = await page
-      .evaluate(`((expectedPath) => {
+      .evaluate((expectedPath: string | undefined) => {
         if (expectedPath && expectedPath !== '/') {
           const cur = window.location.pathname + window.location.hash;
-          const cleanExp = expectedPath.replace(/^\\//, '').replace(/\\?.*$/, '');
+          const cleanExp = expectedPath.replace(/^\//, '').replace(/\?.*$/, '');
           if (!cur.toLowerCase().includes(cleanExp.toLowerCase())) {
             return false;
           }
@@ -127,7 +264,7 @@ export async function waitForSpaDataReady(
         }
         const textLen = (document.body?.innerText || '').trim().length;
         return textLen > 80;
-      })(${JSON.stringify(expectedRoutePath)})`)
+      }, expectedRoutePath)
       .catch(() => true);
     if (ready) break;
     await page.waitForTimeout(200);
@@ -257,15 +394,13 @@ export async function runDeepSpaHarvester(
         const rawSession = fs.readFileSync(SESSION_STATE_PATH, 'utf8');
         const parsedSession = JSON.parse(rawSession);
         if (parsedSession && typeof parsedSession === 'object' && Object.keys(parsedSession).length > 0) {
-          const serializedPayload = JSON.stringify(parsedSession);
-          await context.addInitScript(`(() => {
+          await context.addInitScript((dump: Record<string, unknown>) => {
             try {
-              const dump = ${serializedPayload};
-              for (const [k, v] of Object.entries(dump)) {
+              for (const [k, v] of Object.entries(dump || {})) {
                 if (typeof v === 'string') window.sessionStorage.setItem(k, v);
               }
             } catch {}
-          })()`);
+          }, parsedSession);
         }
       } catch (sessionErr) {
         console.warn('[DeepSpaHarvester] Could not restore sessionStorage:', sessionErr);
@@ -312,7 +447,7 @@ export async function runDeepSpaHarvester(
           const displayPath = u.origin !== origin ? `[${u.hostname}]${u.pathname}` : u.pathname;
           const key = `${method} ${displayPath}`;
           const startTime = reqStartMap.get(req);
-          const latencyMs = startTime ? Math.max(8, Date.now() - startTime) : 38;
+          const latencyMs = typeof startTime === 'number' ? Math.max(0, Date.now() - startTime) : 0;
 
           let reqBodySchema: Record<string, any> | undefined;
           let graphQlOpName: string | undefined;
@@ -344,10 +479,11 @@ export async function runDeepSpaHarvester(
             queryParams = {};
             u.searchParams.forEach((v, k) => {
               if (queryParams) {
+                const safeValue = isSensitiveFieldName(k) ? '[REDACTED]' : redactSensitiveText(v);
                 queryParams[k] = {
                   type: /^\d+$/.test(v) ? 'integer' : 'string',
                   required: false,
-                  example: v || 'sample',
+                  ...(safeValue ? { example: safeValue } : {}),
                 };
               }
             });
@@ -439,6 +575,9 @@ export async function runDeepSpaHarvester(
               linkedTestCaseIds: [`TC-${String(apiMap.size + 1).padStart(3, '0')}`],
               linkedRequirementId: 'REQ-US-01',
               authRequired: true,
+              observedStatus: resp.status(),
+              observedLatencyMs: latencyMs,
+              observedResponseSample: jsonBody ? maskSensitiveClaims(jsonBody) : undefined,
               triggerPhase: currentCapturePhase,
               triggerAction: currentTriggerLabel,
             });
@@ -453,6 +592,13 @@ export async function runDeepSpaHarvester(
               }
               if (isSuccess2xx && responseSchemaData && !existing.responseSchema) {
                 existing.responseSchema = responseSchemaData;
+              }
+              if (typeof existing.observedStatus !== 'number') {
+                existing.observedStatus = resp.status();
+                existing.observedLatencyMs = latencyMs;
+                if (jsonBody !== null && jsonBody !== undefined) {
+                  existing.observedResponseSample = maskSensitiveClaims(jsonBody);
+                }
               }
             }
           }
@@ -576,7 +722,7 @@ export async function runDeepSpaHarvester(
 
     // Cek apakah saat ini berada di layar Login (atau belum terautentikasi)
     const isAtLoginScreen = await page
-      .evaluate(`Boolean(document.querySelector('input[type="password"]')) || /\/login|\/signin|\/auth/i.test(window.location.pathname)`)
+      .evaluate(() => Boolean(document.querySelector('input[type="password"]')) || /\/login|\/signin|\/auth/i.test(window.location.pathname))
       .catch(() => false);
 
     // Simpan modul Login dari initialResult jika sudah ada, atau potret sekarang sebelum submit login
@@ -587,18 +733,18 @@ export async function runDeepSpaHarvester(
     if (isAtLoginScreen) {
       // Buka custom dropdown sebentar untuk mendata opsi (Pancaran / Eksternal)
       await page
-        .evaluate(`(() => {
+        .evaluate(() => {
           document.querySelectorAll('[role="combobox"], [aria-haspopup="listbox"], .el-select, .v-select, .ant-select').forEach((el) => {
-            try { el.click(); } catch (e) {}
+            try { (el as HTMLElement).click(); } catch (e) {}
           });
-        })()`)
+        })
         .catch(() => {});
       await page.waitForTimeout(350);
 
       const loginShot = await captureInstantCdpScreenshot(page);
       const loginSurface = await page
-        .evaluate(`(() => {
-          const inputs = [];
+        .evaluate(() => {
+          const inputs: Array<Record<string, unknown>> = [];
           document.querySelectorAll('input:not([type="hidden"]), select, [role="combobox"]').forEach((el, idx) => {
             const r = el.getBoundingClientRect();
             if (r.width < 12 || r.height < 12) return;
@@ -621,7 +767,7 @@ export async function runDeepSpaHarvester(
           const btns = Array.from(document.querySelectorAll('button, input[type="submit"]'))
             .map((b) => {
               const r = b.getBoundingClientRect();
-              const t = (b.textContent || b.value || '').replace(/\s+/g, ' ').trim();
+              const t = (b.textContent || (b as HTMLInputElement).value || '').replace(/\s+/g, ' ').trim();
               return (t && r.width > 15 && r.height > 14)
                 ? {
                     name: t.slice(0, 40),
@@ -632,7 +778,7 @@ export async function runDeepSpaHarvester(
             })
             .filter(Boolean);
           return { inputs, btns, heading: document.title || 'Authentication Gate' };
-        })()`)
+        })
         .catch(() => ({ inputs: [], btns: [], heading: 'Authentication Gate' }));
 
       featureModules.push({
@@ -685,7 +831,7 @@ export async function runDeepSpaHarvester(
         ],
         searchFilterSelectors: [],
         paginationControls: [],
-        triggeredApis: [{ method: 'POST', path: '/api/v1/auth/login', status: 200, latencyMs: 45 }],
+        triggeredApis: [],
         observedAnomalies: [],
       });
 
@@ -707,8 +853,8 @@ export async function runDeepSpaHarvester(
 
             // 1. Coba klik Tab / Tombol Role (Pancaran / External / dsb)
             const clickedTab = await page
-              .evaluate(`(({ rawVal, cleanVal, primaryToken }) => {
-                const matchTab = (text) => {
+              .evaluate(({ rawVal, cleanVal, primaryToken }: { rawVal: string; cleanVal: string; primaryToken: string }) => {
+                const matchTab = (text: string | null) => {
                   const t = (text || '').trim().toLowerCase();
                   if (!t) return false;
                   return (
@@ -720,11 +866,11 @@ export async function runDeepSpaHarvester(
                 const tabEls = Array.from(document.querySelectorAll('[role="tab"], .el-tabs__item, .v-tab, button, [class*="tab" i]'));
                 const hit = tabEls.find((el) => matchTab(el.textContent) && el.getBoundingClientRect().width > 10);
                 if (hit) {
-                  hit.click();
+                  (hit as HTMLElement).click();
                   return true;
                 }
                 return false;
-              })(${JSON.stringify({ rawVal, cleanVal, primaryToken })})`)
+              }, { rawVal, cleanVal, primaryToken })
               .catch(() => false);
 
             if (clickedTab) {
@@ -733,8 +879,8 @@ export async function runDeepSpaHarvester(
 
             // 2. Coba pilih dropdown / select / combobox jika ada
             await page
-              .evaluate(`(({ rawVal, cleanVal, primaryToken }) => {
-                const matchOption = (text, valueAttr = '') => {
+              .evaluate(({ rawVal, cleanVal, primaryToken }: { rawVal: string; cleanVal: string; primaryToken: string }) => {
+                const matchOption = (text: string | null, valueAttr = '') => {
                   const t = (text || '').trim().toLowerCase();
                   const vAttr = (valueAttr || '').trim().toLowerCase();
                   if (!t && !vAttr) return false;
@@ -746,7 +892,7 @@ export async function runDeepSpaHarvester(
                   );
                 };
 
-                const selects = Array.from(document.querySelectorAll('select'));
+                const selects = Array.from(document.querySelectorAll('select')) as HTMLSelectElement[];
                 for (const s of selects) {
                   const opt = Array.from(s.options).find((o) => matchOption(o.textContent, o.value));
                   if (opt) {
@@ -757,14 +903,14 @@ export async function runDeepSpaHarvester(
                   }
                 }
                 document.querySelectorAll('[role="combobox"], [aria-haspopup="listbox"], .el-select, .v-select, .ant-select, [class*="select" i]').forEach((el) => {
-                  try { el.click(); } catch (e) {}
+                  try { (el as HTMLElement).click(); } catch (e) {}
                 });
-              })(${JSON.stringify({ rawVal, cleanVal, primaryToken })})`)
+              }, { rawVal, cleanVal, primaryToken })
               .catch(() => {});
             await page.waitForTimeout(250);
             await page
-              .evaluate(`(({ rawVal, cleanVal, primaryToken }) => {
-                const matchOption = (text, valueAttr = '') => {
+              .evaluate(({ rawVal, cleanVal, primaryToken }: { rawVal: string; cleanVal: string; primaryToken: string }) => {
+                const matchOption = (text: string | null, valueAttr = '') => {
                   const t = (text || '').trim().toLowerCase();
                   const vAttr = (valueAttr || '').trim().toLowerCase();
                   if (!t && !vAttr) return false;
@@ -778,8 +924,8 @@ export async function runDeepSpaHarvester(
 
                 const items = Array.from(document.querySelectorAll('[role="option"], li, .el-select-dropdown__item, .v-list-item, .ant-select-item-option, span, div'));
                 const hit = items.find((el) => matchOption(el.textContent, el.getAttribute('data-value') || el.getAttribute('value') || '') && el.getBoundingClientRect().width > 10);
-                if (hit) hit.click();
-              })(${JSON.stringify({ rawVal, cleanVal, primaryToken })})`)
+                if (hit) (hit as HTMLElement).click();
+              }, { rawVal, cleanVal, primaryToken })
               .catch(() => {});
             await page.waitForTimeout(250);
           }
@@ -818,7 +964,7 @@ export async function runDeepSpaHarvester(
         for (let waitStep = 0; waitStep < 16; waitStep++) {
           await page.waitForTimeout(500);
           const stillOnLogin = await page
-            .evaluate(`Boolean(document.querySelector('input[type="password"]')) && /\/login|\/signin/i.test(window.location.pathname)`)
+            .evaluate(() => Boolean(document.querySelector('input[type="password"]')) && /\/login|\/signin/i.test(window.location.pathname))
             .catch(() => false);
           if (!stillOnLogin) break;
         }
@@ -826,8 +972,8 @@ export async function runDeepSpaHarvester(
 
         // SPA State Store & JWT RBAC Claims X-Ray
         try {
-          const authXRay = await page.evaluate(`(() => {
-            const parseJwt = (token) => {
+          const authXRay = await page.evaluate(() => {
+            const parseJwt = (token: unknown) => {
               try {
                 if (typeof token !== 'string') return null;
                 const parts = token.split('.');
@@ -846,13 +992,13 @@ export async function runDeepSpaHarvester(
               }
             };
 
-            let foundToken = null;
+            let foundToken: string | null = null;
             let source = 'localStorage';
-            let rawClaims = null;
-            let role = undefined;
-            let roles = [];
-            let permissions = [];
-            let tenant_id = undefined;
+            let rawClaims: Record<string, unknown> | null = null;
+            let role: unknown = undefined;
+            let roles: unknown[] = [];
+            let permissions: unknown[] = [];
+            let tenant_id: unknown = undefined;
 
             // 1. Search localStorage & sessionStorage
             const storages = [
@@ -895,14 +1041,14 @@ export async function runDeepSpaHarvester(
 
             // 2. Search Pinia / Vuex / Nuxt / Next / Inertia
             if (!rawClaims) {
-              if (window.__NUXT__) {
+              if ((window as any).__NUXT__) {
                 source = 'nuxt';
-                const nStr = JSON.stringify(window.__NUXT__);
+                const nStr = JSON.stringify((window as any).__NUXT__);
                 const m = /"ey[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+"/.exec(nStr);
                 if (m) rawClaims = parseJwt(m[0].replace(/"/g, ''));
-              } else if (window.__NEXT_DATA__) {
+              } else if ((window as any).__NEXT_DATA__) {
                 source = 'next';
-                const nStr = JSON.stringify(window.__NEXT_DATA__);
+                const nStr = JSON.stringify((window as any).__NEXT_DATA__);
                 const m = /"ey[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+"/.exec(nStr);
                 if (m) rawClaims = parseJwt(m[0].replace(/"/g, ''));
               }
@@ -926,18 +1072,23 @@ export async function runDeepSpaHarvester(
               jwtClaims: rawClaims || undefined,
               storageSource: source,
             };
-          })()`).catch(() => null);
+          }).catch(() => null);
 
           if (authXRay) {
-            discoveredAuthContext = authXRay;
+            discoveredAuthContext = {
+              ...authXRay,
+              jwtClaims: authXRay.jwtClaims
+                ? (maskSensitiveClaims(authXRay.jwtClaims) as Record<string, unknown>)
+                : undefined,
+            };
           }
         } catch {}
 
         // Jika diarahkan ke /home atau /dashboard (atau rute non-login), pastikan menu sidebar dibuka penuh sebelum diekstrak
-        const postLoginPath = await page.evaluate(`window.location.pathname`).catch(() => '');
+        const postLoginPath = await page.evaluate(() => window.location.pathname).catch(() => '');
         if (/\/home|\/dashboard/i.test(postLoginPath) || !/\/login|\/signin/i.test(postLoginPath)) {
           await page
-            .evaluate(`(() => {
+            .evaluate(() => {
               const expandableSelectors = [
                 'aside [aria-expanded="false"]',
                 'nav [aria-expanded="false"]',
@@ -956,23 +1107,23 @@ export async function runDeepSpaHarvester(
               document.querySelectorAll(expandableSelectors.join(', ')).forEach((el) => {
                 const txt = (el.textContent || '').trim();
                 if (!/logout|keluar|sign out|hapus|delete/i.test(txt)) {
-                  try { el.click(); } catch (e) {}
+                  try { (el as HTMLElement).click(); } catch (e) {}
                 }
               });
-            })()`)
+            })
             .catch(() => {});
           await page.waitForTimeout(600);
         }
         await page.waitForTimeout(1800);
         await context.storageState({ path: AUTH_STATE_PATH }).catch(() => {});
-        const sessionDump = await page.evaluate(`(() => {
-          const out = {};
+        const sessionDump = await page.evaluate(() => {
+          const out: Record<string, string> = {};
           for (let i = 0; i < window.sessionStorage.length; i++) {
             const k = window.sessionStorage.key(i);
-            if (k) out[k] = window.sessionStorage.getItem(k);
+            if (k) out[k] = window.sessionStorage.getItem(k) || '';
           }
           return out;
-        })()`).catch(() => ({}));
+        }).catch(() => ({}));
         if (sessionDump && Object.keys(sessionDump).length > 0) {
           fs.writeFileSync(SESSION_STATE_PATH, JSON.stringify(sessionDump, null, 2), 'utf8');
         }
@@ -988,9 +1139,9 @@ export async function runDeepSpaHarvester(
         const lp = await cleanLoginCtx.newPage();
         await lp.goto(`${origin}/login`, { waitUntil: 'domcontentloaded', timeout: 9000 }).catch(() => lp.goto(rawUrl, { waitUntil: 'domcontentloaded', timeout: 9000 }));
         await lp.waitForTimeout(900);
-        const hasLoginInputs = await lp.evaluate(`Boolean(document.querySelector('input[type="password"], input[name*="user" i]'))`).catch(() => false);
+        const hasLoginInputs = await lp.evaluate(() => Boolean(document.querySelector('input[type="password"], input[name*="user" i]'))).catch(() => false);
         if (hasLoginInputs) {
-          await lp.evaluate(`(() => { document.querySelectorAll('[role="combobox"], .el-select, .v-select').forEach((el) => { try { el.click(); } catch (e) {} }); })()`).catch(() => {});
+          await lp.evaluate(() => { document.querySelectorAll('[role="combobox"], .el-select, .v-select').forEach((el) => { try { (el as HTMLElement).click(); } catch (e) {} }); }).catch(() => {});
           await lp.waitForTimeout(300);
           const lShot = await captureInstantCdpScreenshot(lp);
           featureModules.push({
@@ -1026,7 +1177,7 @@ export async function runDeepSpaHarvester(
             ],
             searchFilterSelectors: [],
             paginationControls: [],
-            triggeredApis: [{ method: 'POST', path: '/api/v1/auth/login', status: 200, latencyMs: 45 }],
+            triggeredApis: [],
             observedAnomalies: [...activeRouteAnomalies],
           });
         }
@@ -1041,14 +1192,14 @@ export async function runDeepSpaHarvester(
 
     // 2A. 3-Putaran Buka Semua Accordion Grup Menu Sidebar + Smooth Scroll + Vue/Nuxt Router Memory + JS Bundles
     const accordionEvalResult = await page
-      .evaluate(`(async () => {
-        const collected = new Set();
-        const addRoute = (r) => {
+      .evaluate(async () => {
+        const collected = new Set<string>();
+        const addRoute = (r: unknown) => {
           if (typeof r === 'string' && r.startsWith('/') && !r.includes('undefined') && r.length < 140) {
             collected.add(r);
           }
         };
-        const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+        const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
         collected.add(window.location.pathname);
 
         const harvestAnchors = () => {
@@ -1105,7 +1256,7 @@ export async function runDeepSpaHarvester(
             const txt = (el.textContent || '').trim();
             if (/logout|keluar|sign out|hapus|delete/i.test(txt)) continue;
             try {
-              el.click();
+              (el as HTMLElement).click();
               await sleep(100);
               harvestAnchors();
             } catch {}
@@ -1128,25 +1279,26 @@ export async function runDeepSpaHarvester(
             document.querySelector('#app'),
             document.body,
             ...Array.from(document.querySelectorAll('*')).slice(0, 160)
-          ].filter(Boolean);
+          ].filter(Boolean) as Element[];
 
           for (const node of roots) {
-            const vueApp = node.__vue_app__ || node.__vue__?.$root || window.$nuxt || window.__NUXT__;
+            const anyNode = node as any;
+            const vueApp = anyNode.__vue_app__ || anyNode.__vue__?.$root || (window as any).$nuxt || (window as any).__NUXT__;
             const router =
               vueApp?.config?.globalProperties?.$router ||
               vueApp?.$router ||
-              node.__vueParentComponent?.appContext?.config?.globalProperties?.$router ||
-              window.$nuxt?.$router;
+              anyNode.__vueParentComponent?.appContext?.config?.globalProperties?.$router ||
+              (window as any).$nuxt?.$router;
             if (router) {
               if (typeof router.getRoutes === 'function') {
-                router.getRoutes().forEach((r) => {
+                router.getRoutes().forEach((r: any) => {
                   if (r.path) {
                     const cleanPath = r.path.startsWith('/') ? r.path : ('/' + r.path);
                     if (!/logout|signout|keluar/i.test(cleanPath)) collected.add(cleanPath);
                   }
                 });
               }
-              const walkOpts = (list, prefix = '') => {
+              const walkOpts = (list: any, prefix = '') => {
                 if (!Array.isArray(list)) return;
                 for (const item of list) {
                   if (item?.path) {
@@ -1167,7 +1319,7 @@ export async function runDeepSpaHarvester(
         // Kumpulkan URL file JavaScript Bundles (/_nuxt/*.js, /_next/*.js, /assets/*.js) untuk dipindai lewat guardedFetch di Node
         const scriptUrlsList: string[] = [];
         try {
-          const scriptUrls = new Set();
+          const scriptUrls = new Set<string>();
           document.querySelectorAll('script[src], link[rel="modulepreload"][href], link[rel="preload"][as="script"][href]').forEach((el) => {
             const src = el.getAttribute('src') || el.getAttribute('href');
             if (src) {
@@ -1181,7 +1333,7 @@ export async function runDeepSpaHarvester(
         } catch {}
 
         return { routes: Array.from(collected), scriptUrls: scriptUrlsList };
-      })()`)
+      })
       .catch(() => ({ routes: [], scriptUrls: [] }));
 
     const accordionRouteSet = new Set<string>(
@@ -1233,28 +1385,28 @@ export async function runDeepSpaHarvester(
     const clickDiscoveredRoutes: string[] = [];
     try {
       const menuLabels: string[] = await page
-        .evaluate(`(() => {
+        .evaluate(() => {
           const items = Array.from(document.querySelectorAll('aside li, nav li, .el-menu-item, .v-list-item, [class*="sidebar" i] a, [class*="sidebar" i] button, [class*="sidebar" i] [role="menuitem"], [class*="nav-item" i]'));
           return Array.from(new Set(
             items
               .map((el) => (el.textContent || '').replace(/\s+/g, ' ').trim())
               .filter((t) => t.length >= 2 && t.length <= 40 && !/logout|keluar|sign out|profil|password/i.test(t))
           )).slice(0, 25);
-        })()`)
+        })
         .catch(() => []);
 
       for (const lbl of menuLabels) {
         try {
           const clicked = await page
-            .evaluate(`((targetText) => {
+            .evaluate((targetText: string) => {
               const els = Array.from(document.querySelectorAll('aside li, nav li, .el-menu-item, .v-list-item, [class*="sidebar" i] *'));
               const hit = els.find((el) => (el.textContent || '').replace(/\s+/g, ' ').trim() === targetText && el.getBoundingClientRect().width > 12);
               if (hit) {
-                hit.click();
+                (hit as HTMLElement).click();
                 return true;
               }
               return false;
-            })(${JSON.stringify(lbl)})`)
+            }, lbl)
             .catch(() => false);
           if (clicked) {
             await page.waitForTimeout(350);
@@ -1296,13 +1448,13 @@ export async function runDeepSpaHarvester(
     });
 
     // Pastikan jika ada rute selain '/', kita memprioritaskan rute fitur nyata
-    const currentPostLoginPath = normalizeRoutePath(await page.evaluate(`window.location.pathname + window.location.hash`).catch(() => '/'));
+    const currentPostLoginPath = normalizeRoutePath(await page.evaluate(() => window.location.pathname + window.location.hash).catch(() => '/'));
     const safeFallbackRoute = currentPostLoginPath && currentPostLoginPath !== '/login' && currentPostLoginPath !== '/home' ? currentPostLoginPath : '/';
 
     const routesToVisit = allCandidateRoutes.length > 0 ? allCandidateRoutes.slice(0, 40) : [safeFallbackRoute];
 
     // Deteksi apakah target menggunakan Hash-Mode SPA Routing (e.g. /#/route atau #/route)
-    const usesHashRouter = rawUrl.includes('#/') || (await page.evaluate(`Boolean(window.location.hash.startsWith('#/'))`).catch(() => false));
+    const usesHashRouter = rawUrl.includes('#/') || (await page.evaluate(() => Boolean(window.location.hash.startsWith('#/'))).catch(() => false));
 
     // ------------------------------------------------------------------------
     // TAHAP 3: KUNJUNGI SETIAP RUTE FITUR & GREP SEMUA ELEMEN (TOMBOL, FILTER, SUB-TAB, MODAL, TABEL, KARTU & SCREENSHOT)
@@ -1325,7 +1477,7 @@ export async function runDeepSpaHarvester(
             title: `Uncaught Runtime Exception on ${routePath}`,
             expectedBehavior: '0 uncaught exceptions during navigation',
             actualBehavior: (err?.message || 'Uncaught error').slice(0, 180),
-            technicalEvidence: err?.stack || err?.message || 'Console error',
+            technicalEvidence: err?.message || 'Uncaught page error',
             stepsToReproduce: [`Navigate to ${routePath}`],
           });
         }
@@ -1336,13 +1488,17 @@ export async function runDeepSpaHarvester(
         try {
           if (msg.type() === 'error' && activeRouteAnomalies.length < 8) {
             const text = (msg.text() || '').slice(0, 200);
+            if (text.includes('[OneSpec-DAST-Probe]')) {
+              return;
+            }
+            const isFatal = /uncaught|typeerror|referenceerror|rangeerror|syntaxerror|chunkloaderror/i.test(text);
             if (!activeRouteAnomalies.some((a) => a.type === 'CONSOLE_ERROR' && a.actualBehavior.includes(text.slice(0, 40)))) {
               activeRouteAnomalies.push({
                 type: 'CONSOLE_ERROR',
-                severity: 'MAJOR',
-                title: `Browser Console Error on ${routePath}`,
-                expectedBehavior: 'Clean browser console without runtime JS exceptions',
-                actualBehavior: text || 'Uncaught console error',
+                severity: isFatal ? 'MAJOR' : 'MINOR',
+                title: `${isFatal ? 'Runtime Console Error' : 'Non-Fatal Console Error'} on ${routePath}`,
+                expectedBehavior: 'Clean browser console without console.error output',
+                actualBehavior: text || 'console.error emitted with empty text',
                 technicalEvidence: `console.error: ${text}`,
                 stepsToReproduce: [`Open ${routePath} and inspect DevTools console`],
               });
@@ -1357,27 +1513,27 @@ export async function runDeepSpaHarvester(
         await Promise.race([
           (async () => {
             const navigatedViaSpa = await page
-              .evaluate(`(([targetPath, isHash]) => {
-                const hashTarget = '#/' + targetPath.replace(/^\\//, '');
+              .evaluate(([targetPath, isHash]: [string, boolean]) => {
+                const hashTarget = '#/' + targetPath.replace(/^\//, '');
                 const link = document.querySelector('a[href="' + targetPath + '"]') ||
                   document.querySelector('a[href="' + hashTarget + '"]') ||
                   document.querySelector('a[href="/#' + targetPath + '"]');
                 if (link) {
-                  link.click();
+                  (link as HTMLElement).click();
                   return true;
                 }
                 if (isHash) {
                   window.location.hash = hashTarget;
                   return true;
                 }
-                const nuxtRoot = document.querySelector('#__nuxt') || document.querySelector('#app');
-                const router = nuxtRoot?.__vue_app__?.config?.globalProperties?.$router || window.$nuxt?.$router;
+                const nuxtRoot = document.querySelector('#__nuxt') || document.querySelector('#app') as any;
+                const router = nuxtRoot?.__vue_app__?.config?.globalProperties?.$router || (window as any).$nuxt?.$router;
                 if (router && typeof router.push === 'function') {
                   router.push(targetPath);
                   return true;
                 }
                 return false;
-              })([${JSON.stringify(routePath)}, ${Boolean(usesHashRouter)}])`)
+              }, [routePath, Boolean(usesHashRouter)])
               .catch(() => false);
 
             if (!navigatedViaSpa) {
@@ -1399,26 +1555,26 @@ export async function runDeepSpaHarvester(
 
         // Ambil link baru yang mungkin hanya muncul di halaman ini (BFS, termasuk SPA Hash Routes)
         const newlyFoundLinks: string[] = await page
-          .evaluate(`(() => {
+          .evaluate(() => {
             return Array.from(document.querySelectorAll('a[href], [data-route], [data-path], [to]'))
               .map((a) => {
                 try {
                   const rawHref = a.getAttribute('href') || a.getAttribute('data-route') || a.getAttribute('data-path') || a.getAttribute('to') || '';
                   if (rawHref.startsWith('/#/') || rawHref.startsWith('#/')) {
-                    return '/' + rawHref.replace(/^\\/?#\\/?/, '').split('?')[0];
+                    return '/' + rawHref.replace(/^\/?#\/?/, '').split('?')[0];
                   }
                   const u = new URL(rawHref, window.location.origin);
                   if (u.origin === window.location.origin) {
                     if (u.hash && (u.hash.startsWith('#/') || u.hash.startsWith('#!/'))) {
-                      return '/' + u.hash.replace(/^#\\/?!?\\/?/, '').split('?')[0];
+                      return '/' + u.hash.replace(/^#\/?!?\/?/, '').split('?')[0];
                     }
                     return u.pathname;
                   }
                   return '';
                 } catch { return ''; }
               })
-              .filter((p) => p && p.startsWith('/') && !/login|logout|_nuxt|_next|\\./i.test(p));
-          })()`)
+              .filter((p) => p && p.startsWith('/') && !/login|logout|_nuxt|_next|\./i.test(p));
+          })
           .catch(() => []);
 
         for (const rawNf of newlyFoundLinks) {
@@ -1436,7 +1592,8 @@ export async function runDeepSpaHarvester(
 
         // 3. Ekstrak seluruh permukaan halaman utama
         const domSurface = await page
-          .evaluate(`(() => {
+          .evaluate((sensitivePatternSource: string) => {
+            const SENSITIVE_RE = new RegExp(sensitivePatternSource, 'i');
             const heading =
               document.querySelector('h1, h2, [class*="page-title" i], [class*="header-title" i], main h3')?.textContent?.replace(/\s+/g, ' ').trim() ||
               document.title ||
@@ -1444,7 +1601,7 @@ export async function runDeepSpaHarvester(
 
             const bodySnippet = (document.body?.innerText || '').slice(0, 600);
 
-            const isNoise = (str) => {
+            const isNoise = (str: string | null | undefined) => {
               if (!str) return true;
               const s = String(str).trim();
               if (!s) return true;
@@ -1455,8 +1612,8 @@ export async function runDeepSpaHarvester(
               return false;
             };
 
-            const contentButtons = [];
-            const headerNavButtons = [];
+            const contentButtons: Array<{ name: string; loc: string; xPercent: number; yPercent: number }> = [];
+            const headerNavButtons: Array<{ name: string; loc: string; xPercent: number; yPercent: number }> = [];
             document.querySelectorAll('button, a[role="button"], [class*="btn" i]').forEach((b) => {
               const txt = (b.textContent || b.getAttribute('aria-label') || b.getAttribute('title') || '').replace(/\s+/g, ' ').trim();
               if (isNoise(txt)) return;
@@ -1483,8 +1640,8 @@ export async function runDeepSpaHarvester(
             // Prioritaskan tombol konten utama di depan, header global maksimal 2 di belakang
             const buttons = [...contentButtons, ...headerNavButtons];
 
-            const mainInputs = [];
-            const otherInputs = [];
+            const mainInputs: Array<Record<string, unknown>> = [];
+            const otherInputs: Array<Record<string, unknown>> = [];
             document.querySelectorAll('input:not([type="hidden"]), select, textarea, [role="combobox"]').forEach((inp, idx) => {
               const r = inp.getBoundingClientRect();
               if (r.width < 14 || r.height < 12) return;
@@ -1517,9 +1674,9 @@ export async function runDeepSpaHarvester(
                 yPercent: Math.round(Math.min(94, Math.max(6, ((r.top + r.height / 2) / window.innerHeight) * 100)))
               };
               if (isMain) {
-                if (!mainInputs.some((x) => x.name.toLowerCase() === cleanLabel.toLowerCase())) mainInputs.push(inputItem);
+                if (!mainInputs.some((x) => String(x.name).toLowerCase() === cleanLabel.toLowerCase())) mainInputs.push(inputItem);
               } else {
-                if (!otherInputs.some((x) => x.name.toLowerCase() === cleanLabel.toLowerCase())) otherInputs.push(inputItem);
+                if (!otherInputs.some((x) => String(x.name).toLowerCase() === cleanLabel.toLowerCase())) otherInputs.push(inputItem);
               }
             });
             const inputs = [...mainInputs, ...otherInputs];
@@ -1527,17 +1684,26 @@ export async function runDeepSpaHarvester(
             const cols = Array.from(document.querySelectorAll('table th, [role="columnheader"], .el-table__header th, .v-data-table th'))
               .map((th) => (th.textContent || '').replace(/\s+/g, ' ').trim())
               .filter(Boolean);
+            const sensitiveColIdx = new Set<number>();
+            cols.forEach((col, idx) => {
+              if (SENSITIVE_RE.test(col)) sensitiveColIdx.add(idx);
+            });
 
             const rows = Array.from(document.querySelectorAll('table tbody tr, [role="row"], .el-table__row'))
               .slice(0, 12)
-              .map((tr) =>
-                Array.from(tr.querySelectorAll('td, [role="cell"]'))
-                  .map((td) => (td.textContent || '').replace(/\s+/g, ' ').trim())
-                  .filter((c) => c.length > 0)
-              )
+              .map((tr) => {
+                const rowCells = Array.from(tr.querySelectorAll('td, [role="cell"]'));
+                return rowCells
+                  .map((td, cellIdx) =>
+                    sensitiveColIdx.has(cellIdx)
+                      ? '[REDACTED]'
+                      : (td.textContent || '').replace(/\s+/g, ' ').trim()
+                  )
+                  .filter((c) => c.length > 0);
+              })
               .filter((r) => r.length > 0);
 
-            const cards = [];
+            const cards: Array<{ title: string; badges: string[]; metadata: unknown[] }> = [];
             document.querySelectorAll('[class*="card" i], article, [class*="widget" i], [class*="stat" i], [class*="box" i]').forEach((c) => {
               const title = c.querySelector('h2, h3, h4, strong, [class*="title" i], [class*="label" i]')?.textContent?.replace(/\s+/g, ' ').trim();
               if (title && title.length >= 2 && title.length <= 75 && !cards.some((x) => x.title === title) && cards.length < 20) {
@@ -1545,7 +1711,7 @@ export async function runDeepSpaHarvester(
                   .map((b) => (b.textContent || '').replace(/\s+/g, ' ').trim())
                   .filter((t) => t.length > 0 && t.length <= 30)
                   .slice(0, 4);
-                cards.push({ title, badges: badges.length ? badges : ['ACTIVE'], metadata: [] });
+                cards.push({ title, badges, metadata: [] });
               }
             });
 
@@ -1554,7 +1720,7 @@ export async function runDeepSpaHarvester(
               .filter((t) => t.length >= 2 && t.length <= 45);
 
             return { heading, bodySnippet, buttons, inputs, cols, rows, cards, tabNames: Array.from(new Set(tabNames)) };
-          })()`)
+          }, SENSITIVE_FIELD_PATTERN.source)
           .catch(() => ({ heading: routePath, bodySnippet: '', buttons: [], inputs: [], cols: [], rows: [], cards: [], tabNames: [] }));
 
         // Deteksi halaman 404 / Halaman Tidak Ditemukan / Not Found
@@ -1580,15 +1746,15 @@ export async function runDeepSpaHarvester(
             currentSubTabTriggeredApis = [];
 
             await page
-              .evaluate(`((name) => {
+              .evaluate((name: string) => {
                 const tabs = Array.from(document.querySelectorAll('[role="tab"], .el-tabs__item, .v-tab, [class*="tab-item" i], [class*="tabs" i] button'));
                 const hit = tabs.find((el) => (el.textContent || '').replace(/\s+/g, ' ').trim() === name);
-                if (hit) hit.click();
-              })(${JSON.stringify(tName)})`)
+                if (hit) (hit as HTMLElement).click();
+              }, tName)
               .catch(() => {});
             await page.waitForTimeout(300);
             const tabDetails = await page
-              .evaluate(`(() => {
+              .evaluate(() => {
                 const cols = Array.from(document.querySelectorAll('table th, [role="columnheader"]')).map((th) => (th.textContent || '').trim()).filter(Boolean);
                 const rows = Array.from(document.querySelectorAll('table tbody tr, [role="row"], .el-table__row'))
                   .slice(0, 12)
@@ -1601,7 +1767,7 @@ export async function runDeepSpaHarvester(
                 const cards = Array.from(document.querySelectorAll('[class*="card" i] h3, [class*="card" i] h4, [class*="card" i] strong')).map((c) => (c.textContent || '').trim()).filter(Boolean).slice(0, 6);
                 const btns = Array.from(document.querySelectorAll('main button')).map((b) => (b.textContent || '').replace(/\s+/g, ' ').trim()).filter((b) => b.length >= 2 && b.length <= 35).slice(0, 5);
                 return { cols, rows, columnsOrCards: cols.length ? cols : cards, actionButtons: btns };
-              })()`)
+              })
               .catch(() => ({ cols: [], rows: [], columnsOrCards: [tName], actionButtons: [] }));
 
             if (domSurface.cols.length === 0 && tabDetails.cols.length > 0) {
@@ -1638,7 +1804,7 @@ export async function runDeepSpaHarvester(
             await triggerBtn.click({ timeout: 1500 }).catch(() => {});
             await page.waitForTimeout(450);
             const modalInputs = await page
-              .evaluate(`(() => {
+              .evaluate(() => {
                 const container = document.querySelector('[role="dialog"], .modal, .el-dialog, .v-dialog, [class*="modal" i], [class*="drawer" i]');
                 if (!container) return [];
                 return Array.from(container.querySelectorAll('input:not([type="hidden"]), select, textarea, [role="combobox"]')).map((el, i) => {
@@ -1654,11 +1820,11 @@ export async function runDeepSpaHarvester(
                     labelText: lbl.replace(/\s+/g, ' ').slice(0, 50),
                     type: isSel ? 'select' : (el.getAttribute('type') || 'text'),
                     placeholder: el.getAttribute('placeholder') || lbl,
-                    required: el.hasAttribute('required') || true,
+                    required: el.hasAttribute('required'),
                     selector: 'input'
                   };
                 });
-              })()`)
+              })
               .catch(() => []);
 
             const observedValidationMessages: string[] = [];
@@ -1671,12 +1837,12 @@ export async function runDeepSpaHarvester(
                 if (submitBtn) {
                   await submitBtn.click({ timeout: 1000 }).catch(() => {});
                   await page.waitForTimeout(350);
-                  const errMsgs = await page.evaluate(`(() => {
+                  const errMsgs = await page.evaluate(() => {
                     const dialog = document.querySelector('[role="dialog"], .modal, .el-dialog, .v-dialog, [class*="modal" i]');
                     if (!dialog) return [];
                     const errEls = Array.from(dialog.querySelectorAll('.el-form-item__error, .v-messages__message, .invalid-feedback, [role="alert"], [class*="error" i]'));
-                    return errEls.map(el => (el.textContent || '').trim()).filter(t => t.length > 1 && t.length < 120);
-                  })()`).catch(() => []);
+                    return errEls.map((el) => (el.textContent || '').trim()).filter((t) => t.length > 1 && t.length < 120);
+                  }).catch(() => []);
                   if (Array.isArray(errMsgs)) {
                     for (const m of errMsgs) {
                       if (!observedValidationMessages.includes(m)) observedValidationMessages.push(m);
@@ -1702,15 +1868,17 @@ export async function runDeepSpaHarvester(
         } catch {}
 
         const modNum = featureModules.length + 1;
+        const sanitizedHeading = sanitizeHarvestedHeading(domSurface.heading);
+        const routeDerivedModuleName = routePath
+          .replace(/^\//, '')
+          .replace(/[-_/]+/g, ' ')
+          .replace(/\b\w/g, (c: string) => c.toUpperCase());
         const cleanModuleName =
           routePath === '/' || routePath === '/home' || routePath === '/dashboard'
-            ? domSurface.heading && domSurface.heading.length <= 45
-              ? domSurface.heading
+            ? sanitizedHeading && sanitizedHeading.length <= 45
+              ? sanitizedHeading
               : 'Dashboard & Operational Overview'
-            : routePath
-                .replace(/^\//, '')
-                .replace(/[-_/]+/g, ' ')
-                .replace(/\b\w/g, (c: string) => c.toUpperCase());
+            : routeDerivedModuleName || 'Dashboard & Operational Overview';
 
         if (domSurface.cols.length > 0 && domSurface.rows.length === 0 && activeRouteAnomalies.length < 8) {
           activeRouteAnomalies.push({
@@ -1729,7 +1897,7 @@ export async function runDeepSpaHarvester(
           moduleName: cleanModuleName,
           routePath,
           fullUrl: fullPageUrl,
-          pageHeading: domSurface.heading || cleanModuleName,
+          pageHeading: sanitizedHeading || cleanModuleName,
           hasDataTable: domSurface.cols.length > 0,
           screenshotDataUrl: cleanScreenshot,
           capturedAt: new Date().toISOString(),
@@ -1738,17 +1906,8 @@ export async function runDeepSpaHarvester(
               ? domSurface.cols
               : domSurface.cards.map((c: any) => c.title).slice(0, 8),
           sampleRowData:
-            domSurface.rows[0] ||
-            domSurface.cards.map((c: any) => c.title).slice(0, 4) || [cleanModuleName, 'ACTIVE'],
-          sampleRows:
-            domSurface.rows.length > 0
-              ? domSurface.rows
-              : domSurface.cards.map((c: any, cIdx: number) => [
-                  `ITEM-0${cIdx + 1}`,
-                  c.title,
-                  (c.badges || []).join(', ') || 'ACTIVE',
-                  'VERIFIED',
-                ]),
+            domSurface.rows[0] || domSurface.cards.map((c: any) => c.title).slice(0, 4),
+          sampleRows: domSurface.rows.length > 0 ? domSurface.rows : [],
           cardItems: domSurface.cards,
           subTabsCatalog,
           toolbarButtons: domSurface.buttons.map((b: any) => b.name),
@@ -1876,21 +2035,25 @@ export async function runDeepSpaHarvester(
 
     try {
       const replaySlug = (initialResult.appName || 'onespec-project').toLowerCase().replace(/[^a-z0-9]+/g, '-');
-      const replayItems = Array.from(apiMap.values()).map((ep) => ({
-        method: ep.method,
-        path: ep.path,
-        status: 200,
-        responseJson: ep.responseSchema || { status: 'success', path: ep.path },
-        latencyMs: 30,
-      }));
-      recordReplayBundle({
-        projectSlug: replaySlug,
-        targetUrl: initialResult.targetUrl,
-        items: replayItems,
-      });
-      try {
-        sandboxRecorder.flushToDisk();
-      } catch {}
+      const replayItems = Array.from(apiMap.values())
+        .filter((ep) => typeof ep.observedStatus === 'number' && ep.observedStatus > 0)
+        .map((ep) => ({
+          method: ep.method,
+          path: ep.path,
+          status: ep.observedStatus as number,
+          responseJson: ep.observedResponseSample ?? ep.responseSchema,
+          latencyMs: ep.observedLatencyMs ?? 0,
+        }));
+      if (replayItems.length > 0) {
+        recordReplayBundle({
+          projectSlug: replaySlug,
+          targetUrl: initialResult.targetUrl,
+          items: replayItems,
+        });
+        try {
+          sandboxRecorder.flushToDisk();
+        } catch {}
+      }
     } catch {}
 
     return finalResult;

@@ -83,7 +83,7 @@ export const ALLOWLIST: AllowlistRule[] = [
     reason: 'Export artifact package descriptor or technical delivery manifest title',
   },
   {
-    pattern: /^(?:PIPELINE VERIFIED \[200\]|REJECTION VERIFIED \[422\]|Workflow Contract Validation Succeeded|Evaluating Invariants\.\.\.|Test Contract Dispatch|Active Contract Invariants Matrix|Bi-Directional Tracing|Simulate Negative Rejection Flow|Execute Live Visual Token Flow Simulation|Open a live Chrome browser|Device Archive \/ Local Workspace Ingestion|Inception to Code|Operational Logic|Payload Summary|Plain Condition|Portal \(\.html\)|Post-Mitigation|Potential Risk|Under Evaluation|Surface Mapped|Sample cURL|Scanning\.\.\.|Fetched|Fetching\.\.\.|Pin|0'\) && num|m\.replace\(\/|e\.g\. Staging deployment accepted with advisory monitoring|Browse \.ZIP Archive from Device|Recalculate graph layout with ELK layered engine|Open a live Chrome browser for manual sign-in and guided exploration)$/i,
+    pattern: /^(?:PIPELINE VERIFIED \[200\]|REJECTION VERIFIED \[422\]|Workflow Contract Validation Succeeded|Simulated Contract Validation \(client-side only\)|Evaluating Invariants\.\.\.|Test Contract Dispatch|Active Contract Invariants Matrix|Bi-Directional Tracing|Simulate Negative Rejection Flow|Execute Live Visual Token Flow Simulation|Open a live Chrome browser|Device Archive \/ Local Workspace Ingestion|Inception to Code|Operational Logic|Payload Summary|Plain Condition|Portal \(\.html\)|Post-Mitigation|Potential Risk|Under Evaluation|Surface Mapped|Sample cURL|Scanning\.\.\.|Fetched|Fetching\.\.\.|Pin|0'\) && num|m\.replace\(\/|e\.g\. Staging deployment accepted with advisory monitoring|Browse \.ZIP Archive from Device|Recalculate graph layout with ELK layered engine|Open a live Chrome browser for manual sign-in and guided exploration)$/i,
     reason: 'Interactive simulation dispatch state, wireframe contract inspection labels, or code syntax snippet',
   },
   {
@@ -101,6 +101,14 @@ export const ALLOWLIST: AllowlistRule[] = [
   {
     pattern: /^(?:Total Invariants|Lead Systems Architect|DevSecOps Lead|GO \(Lolos\)|0 Temuan Kritis|Alur Pengecualian Rilis \(Release Exception Approval\)|Prerequisites|Notes|200\/201 Success|Open Bugs|Business Scenario|Sign-Off Status|Download SDK \(\.ts\)|PARAMS:|200\/201 RES:|Business Meaning|Total Nodes|Ontological Entities|Semantic Edges|Status Tiket:|Bugs|Artifacts|Description of Changes & Impact|Description of Changes &amp; Impact|Success \(200\/201\) Reaction|Params:|No custom parameters required|\[- HAPUS\])$/i,
     reason: 'Ontological graph node types, enterprise approval roles, or machine-readable invariant responses',
+  },
+  {
+    pattern: /^(?:Inferred catalog stubs|No source maps inspected|Inferred Summary Stubs|Bindings are candidates until a live automation run confirms them\.|Detected \/ Declared Technology Stack|Candidate business\/validation rules; enforcement not verified|EVIDENCE-SCOPED DRAFT)$/i,
+    reason: 'Evidence-provenance UI labels explaining inferred summary stubs and candidate bindings',
+  },
+  {
+    pattern: /^(?:6\. HTTP Response \(status NOT_OBSERVED\)|7\. Request Completion \(simulated; status NOT_OBSERVED\)|TOKEN #007: SIMULATION END \[STATUS NOT_OBSERVED\])$/i,
+    reason: 'Simulation and inferred architecture diagram labels that explicitly avoid claiming observed response status',
   },
   {
     pattern: /^(?:Tests|Clusters|8\. GUARDRAILS|Interactive Controls:|Pin Drift Coordinates:|Engine 04: 5 AI Guardrails Gate|Logs|Pin Coordinates|Secrets Redaction|AI Root-Cause Anomaly Clusters \(LG_LOG_CLUSTER\)|Probing All Tools\.\.\.|Run All 16 Tool Probes|Diagnosis:|handler\.controller\.ts:42|UNIQUE\(id, status\)|Endpoints|\d+\s+Files|\d+\s+Sheets|ACCESS:)$/i,
